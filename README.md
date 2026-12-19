@@ -114,3 +114,112 @@ Its purpose is not to improve the original hardware, hide its imperfections or m
 Because sometimes, the limitations are what make a machine special.
 
 *BadZX is a work in progress. There are a lot of features, functionalities and optional ideas planned to implement.*
+
+## Building from source
+
+BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations.
+
+### Requirements
+
+Install the following tools:
+
+- **Windows 10 or Windows 11, x64.**
+- **Visual Studio or Visual Studio Build Tools**, with the **Desktop development with C++** workload. Make sure the MSVC x64/x86 build tools and a Windows SDK are selected. The workload provides the compiler and Windows resource tools used by the project.
+- **CMake 4.3 or newer.** This is the minimum version declared by `CMakeLists.txt`.
+- **Ninja**, available on `PATH`. The supplied CMake presets use Ninja as their generator.
+- **Git**, to clone the repository.
+
+The third-party libraries used by BadZX are included in the repository under `src/libs`, so a separate vcpkg or package-manager installation is not required for the standard build.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/tmjamc/BadZX.git
+cd BadZX
+```
+
+### 2. Open an MSVC developer terminal
+
+Before configuring the project, open **Developer PowerShell for Visual Studio** or the **x64 Native Tools Command Prompt for Visual Studio**. This initializes the environment so CMake can find `cl.exe` and the Windows SDK tools.
+
+Check that the required tools are available:
+
+```powershell
+cmake --version
+ninja --version
+cl
+```
+
+If `cl` or `ninja` is not found, check the Visual Studio workload/components and make sure Ninja and CMake are on `PATH`.
+
+### 3. Configure and build
+
+The repository provides these configure presets:
+
+| Preset | Configuration | Notes |
+| --- | --- | --- |
+| `x64-debug` | Debug | Debug build for 64-bit Windows. |
+| `x64-release` | Release | Optimized release build. |
+| `x64-release-avx2` | Release | Explicit AVX2 target. |
+| `x64-release-pgo-gen` | Release | Instrumented build for collecting profile-guided optimization data. |
+| `x64-release-pgo-use` | Release | Uses previously collected profile-guided optimization data. |
+
+For a normal development build, configure and build Debug:
+
+```powershell
+cmake --preset x64-debug
+cmake --build build/x64-debug --parallel
+```
+
+For an optimized Release build:
+
+```powershell
+cmake --preset x64-release
+cmake --build build/x64-release --parallel
+```
+
+The resulting executable is `build\x64-debug\BadZX.exe` or `build\x64-release\BadZX.exe`, depending on the selected preset. Run it from PowerShell, for example:
+
+```powershell
+.\build\x64-release\BadZX.exe
+```
+
+After changing source files, run the corresponding `cmake --build` command again. CMake and Ninja will rebuild the files that need updating.
+
+### CPU instruction-set target
+
+The CMake project currently sets `BADZX_ARCH` to `AVX2` by default. This applies to the standard Debug and Release presets as well, so binaries built with the default settings require an AVX2-capable CPU.
+
+The supported values in `CMakeLists.txt` are `AVX`, `AVX2`, and `AVX512`. Override the default when configuring if you need a different target. For example, to build for AVX instead of AVX2:
+
+```powershell
+cmake --preset x64-release -DBADZX_ARCH=AVX
+cmake --build build/x64-release --parallel
+```
+
+To omit the explicit `/arch` compiler option and use the normal MSVC x64 baseline, pass an empty value:
+
+```powershell
+cmake --preset x64-release -DBADZX_ARCH=
+cmake --build build/x64-release --parallel
+```
+
+Choose `AVX` or `AVX512` only when the target processor supports that instruction set. If you change the architecture setting in an existing build directory, pass the desired value again when reconfiguring it.
+
+### Optional: profile-guided optimization (PGO)
+
+The supplied `x64-release-pgo-gen` and `x64-release-pgo-use` presets enable MSVC's profile-guided optimization workflow. First create and build the instrumented configuration:
+
+```powershell
+cmake --preset x64-release-pgo-gen
+cmake --build build/x64-release-pgo-gen --parallel
+```
+
+Run the instrumented `BadZX.exe` and exercise representative workloads so that the compiler can collect profile data. Then configure and build the optimized profile-use configuration:
+
+```powershell
+cmake --preset x64-release-pgo-use
+cmake --build build/x64-release-pgo-use --parallel
+```
+
+The PGO configuration uses the `pgo` directory in the repository by default. The profile-use build depends on profile data having been generated first; it is not a standalone alternative to the normal Release build.

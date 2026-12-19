@@ -74,10 +74,10 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){"      Floppy disk manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_disk_manager}, &x, &y);
     y += 2.0f;
     
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Audio manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, NULL}, &x, &y);
-    y += 2.0f;
+    // x = left_x;
+    // y += UI_theme_current->BUTTON_HEIGHT;
+    // UI_button_render(window, &(UI_Button){"      Audio manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, NULL}, &x, &y);
+    // y += 2.0f;
     
     x = left_x;
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
@@ -131,7 +131,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_context_menu =
 {
-    NULL, 0.0f, 0.0f, 0, 476.0f,
+    NULL, 0.0f, 0.0f, 0, 446.0f,
     UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_CLOSE_MODAL_ON_CLICK,
     render
 };

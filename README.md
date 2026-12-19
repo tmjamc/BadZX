@@ -84,13 +84,10 @@ Third-party libraries currently used:
 
 The following projects and references were consulted for ideas and compatibility research; BadZX does not claim to implement their full feature sets.
 
-- [ESPectrum](https://github.com/EremusOne/ESPectrum) - WD1793 emulation.
-
-- [Unreal Speccy Portable](https://github.com/djdron/unrealspeccyp) - Pentagon 128k timings and demos testing.
+- [ESPectrum](https://github.com/EremusOne/ESPectrum) — WD1793 emulation.
+- [Unreal Speccy Portable](https://github.com/djdron/unrealspeccyp) — Pentagon 128k timings and demos testing.
 - [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load.
-
 - [Spectramine](https://fuse-emulator.sourceforge.net/) — Snow effect comparison tests.
-
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
 ## The philosophy behind BadZX

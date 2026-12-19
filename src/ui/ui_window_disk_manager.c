@@ -252,12 +252,15 @@ void UI_window_disk_manager_open(void)
     UI_window_disk_manager.width = (float)Settings_current.windows.disk_manager_width;
     UI_window_disk_manager.height = UI_window_disk_manager.min_height;
 
-    if (UI_window_disk_manager.x == 0.0f && UI_window_disk_manager.y == 0.0f && UI_window_disk_manager.width == 0.0f && UI_window_disk_manager.height == 0.0f)
+    if (UI_window_disk_manager.x == 0.0f && UI_window_disk_manager.y == 0.0f)
     {
         UI_window_disk_manager.x = UI_viewport_width - UI_window_disk_manager.width - 10.0f;
         UI_window_disk_manager.y = 10.0f;
+    }
+
+    if (UI_window_disk_manager.width == 0.0f)
+    {
         UI_window_disk_manager.width = 400.0f;
-        UI_window_disk_manager.height = UI_window_disk_manager.min_height;
     }
 
     UI_window_open(&UI_window_disk_manager);

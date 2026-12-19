@@ -1,0 +1,163 @@
+#include "spectrum.h"
+#include <stdbool.h>
+#include "settings.h"
+#include "models.h"
+#include "memory.h"
+#include "z80.h"
+#include "ula.h"
+#include "beeper.h"
+#include "ay_3_8912.h"
+#include "wd_1793.h"
+#include "tape.h"
+#include "tape_player.h"
+#include "audio.h"
+#include "u_pd_765_a.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define BETA_DISK_ROM_EXIT_ADDRESS          0x4000
+#define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
+#define ROM_PAGE_48K_BASIC                  1
+
+#define SPECTRUM_DEVICE_TACT_MASK           0x0f
+
+bool Spectrum_throttle = false;
+
+static inline void update_beta_disk_rom(void)
+{
+    if (Memory_beta_disk_rom_enabled)
+    {
+        if (Z80_registers.pc.w >= BETA_DISK_ROM_EXIT_ADDRESS)
+        {
+            Memory_set_beta_disk_rom(false);
+        }
+    }
+    else if ((Model_current->id == MODEL_ZX_SPECTRUM_48K_ID || Memory_active_rom_page == ROM_PAGE_48K_BASIC) && Z80_registers.pc.b.h == BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE)
+    {
+        Memory_set_beta_disk_rom(true);
+    }
+}
+
+static inline void step(void)
+{
+    if (Settings_current.devices.beta_disk)
+    {
+        update_beta_disk_rom();
+    }
+
+    if (Tape_player_ear_bit_tracking)
+    {
+        Tape_player_track_ear_bit();
+    }
+
+    if (Settings_current.devices.tape_instant_loading && Z80_registers.pc.w == 0x056c && !Tape_player_is_loading)
+    {
+        if (!Tape_player_instant_load() && !Tape_player_is_playing)
+        {
+            Tape_player_play(false);
+        }
+    }
+
+    Z80_execute_instruction();
+}
+
+void Spectrum_init(void)
+{
+    Model_set(Settings_current.hardware.model_id);
+
+    Memory_init();
+    Z80_init();
+    ULA_init();
+    Beeper_init();
+    AY_init();
+    WD_reset();
+    UPD_reset();
+    Tape_player_stop();
+}
+
+void Spectrum_clean_up(void)
+{
+    Tape_clean_up();
+    WD_clean_up();
+    UPD_clean_up();
+    ULA_clean_up();
+    Memory_clean_up();
+}
+
+void Spectrum_reset(void)
+{
+    Audio_clear_buffers();
+    
+    Memory_clean_up();
+    Memory_init();
+
+    Z80_init();
+
+    ULA_clean_up();
+    ULA_init();
+
+    Beeper_init();
+
+    AY_init();
+
+    WD_reset();
+    UPD_reset();
+
+    Tape_player_stop();
+}
+
+void Spectrum_emulate_frame(void)
+{
+    Audio_start_frame();
+
+    const int frame = ULA_current_frame;
+    while (frame == ULA_current_frame)
+    {
+        const bool interrupt_requested = ULA_current_tact < Model_current->interrupt_signal_tacts && Z80_request_interrupt();
+
+        if (!interrupt_requested)
+        {
+            step();
+        }
+    }
+
+    Audio_end_frame();
+}
+
+void Spectrum_tact(void)
+{
+    if (ULA_tacts & SPECTRUM_DEVICE_TACT_MASK)
+    {
+        return;
+    }
+
+    if (WD_enabled)
+    {
+        WD_tact();
+    }
+
+    if (Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID)
+    {
+        UPD_tact();
+    }
+
+    if (Settings_current.devices.ay_3_8912)
+    {
+        AY_tact();
+    }
+
+    Audio_tact();
+}
+
+void Spectrum_set_throttle(bool throttle)
+{
+    Spectrum_throttle = throttle;
+}
+
+bool Spectrum_update_throttling(void)
+{
+    ULA_update_render_skipping(Spectrum_throttle);
+    return Spectrum_throttle;
+}

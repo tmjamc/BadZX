@@ -1,0 +1,5 @@
+{
+    "C_Cpp.codeAnalysis.exclude": {
+        "src/libs/**": true
+    }
+}

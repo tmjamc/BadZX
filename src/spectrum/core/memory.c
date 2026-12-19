@@ -1,0 +1,256 @@
+#include "memory.h"
+
+#include <windows.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include "models.h"
+#include "paths.h"
+#include "settings.h"
+#include "ula.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define PAGE_SIZE           0x4000
+#define PAGE_SHIFT          14
+#define PAGE_OFFSET_MASK    0x3fff
+#define BANK_COUNT          4
+
+#define READ_ONLY_PAGE      -1
+
+#define PAGING_RAM_PAGE     0x07
+#define PAGING_SCREEN       0x08
+#define PAGING_ROM          0x10
+#define PAGING_LOCK         0x20
+
+#define PAGING_SPECIAL      0x01
+#define PAGING_SPECIAL_MASK 0x06
+#define PAGING_ROM_HIGH     0x04
+
+#define SCREEN_PAGE_NORMAL  5
+#define SCREEN_PAGE_SHADOW  7
+
+#define PAGED_BANK_1_PAGE   5
+#define PAGED_BANK_2_PAGE   2
+
+static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
+{
+    { 0, 1, 2, 3 },
+    { 4, 5, 6, 7 },
+    { 4, 5, 6, 3 },
+    { 4, 7, 6, 3 }
+};
+
+uint8_t* Memory_screen;
+int Memory_active_rom_page;
+int Memory_active_ram_page;
+bool Memory_beta_disk_rom_enabled;
+bool Memory_contended_bank[BANK_COUNT];
+
+static bool paging_enabled = false;
+static uint8_t port_7ffd;
+static uint8_t port_1ffd;
+
+Memory_Map Memory_map;
+
+static int bank_ram_pages[BANK_COUNT];
+static uint8_t rom_write_sink[PAGE_SIZE];
+
+static uint8_t* rom;
+static int rom_count = 0;
+
+static uint8_t* ram;
+static int ram_count = 0;
+
+static int active_screen_page;
+
+static int beta_disk_rom_page;
+
+static void load_rom_page(int page, const char* file_name)
+{
+    char buffer[MAX_PATH + 1];
+    snprintf(buffer, sizeof(buffer), "%s\\roms\\%s", Paths_app, file_name);
+    FILE* file = fopen(buffer, "rb");
+    if (file != NULL)
+    {
+        fread(rom + page * PAGE_SIZE, 1, PAGE_SIZE, file);
+        fclose(file);
+    }
+}
+
+// Pointer for 'bank' such that pointer[addr] is page[addr - bank * PAGE_SIZE]. The arithmetic is done on
+// integers, because the biased pointer itself usually does not point inside the page.
+static inline uint8_t* biased(uint8_t* page, int bank)
+{
+    return (uint8_t*)((uintptr_t)page - ((uintptr_t)bank << PAGE_SHIFT));
+}
+
+static void map_read(int bank, uint8_t* page)
+{
+    Memory_map.read[bank] = biased(page, bank);
+}
+
+static void set_ram_bank(int bank, int page)
+{
+    uint8_t* ptr = ram + page * PAGE_SIZE;
+
+    map_read(bank, ptr);
+    Memory_map.write[bank] = biased(ptr, bank);
+    bank_ram_pages[bank] = page;
+}
+
+static void set_rom_bank(int page)
+{
+    map_read(0, rom + page * PAGE_SIZE);
+    Memory_map.write[0] = biased(rom_write_sink, 0);
+    bank_ram_pages[0] = READ_ONLY_PAGE;
+}
+
+static void update_contended_banks(void)
+{
+    for (int bank = 0; bank < BANK_COUNT; bank++)
+    {
+        const int page = bank_ram_pages[bank];
+        Memory_contended_bank[bank] = Model_current->contended_memory && page != READ_ONLY_PAGE && (Model_current->contended_pages & (1 << page)) != 0;
+    }
+}
+
+static void update_banks(void)
+{
+    Memory_screen = ram + ((port_7ffd & PAGING_SCREEN) ? SCREEN_PAGE_SHADOW : SCREEN_PAGE_NORMAL) * PAGE_SIZE;
+    Memory_active_ram_page = port_7ffd & PAGING_RAM_PAGE;
+
+    if (Model_current->has_port_1ffd && (port_1ffd & PAGING_SPECIAL))
+    {
+        const int* pages = SPECIAL_CONFIGURATIONS[(port_1ffd & PAGING_SPECIAL_MASK) >> 1];
+        for (int bank = 0; bank < BANK_COUNT; bank++)
+        {
+            set_ram_bank(bank, pages[bank]);
+        }
+    }
+    else
+    {
+        Memory_active_rom_page = ((port_7ffd & PAGING_ROM) >> 4) | (Model_current->has_port_1ffd ? (port_1ffd & PAGING_ROM_HIGH) >> 1 : 0);
+        set_rom_bank(Memory_active_rom_page);
+        set_ram_bank(1, PAGED_BANK_1_PAGE);
+        set_ram_bank(2, PAGED_BANK_2_PAGE);
+        set_ram_bank(3, Memory_active_ram_page);
+    }
+
+    update_contended_banks();
+}
+
+void Memory_init(void)
+{
+    ram_count = Model_current->ram_pages_count * PAGE_SIZE;
+    ram = malloc(ram_count);
+
+    for (int addr = 0; addr < ram_count; addr++)
+    {
+        ram[addr] = (uint8_t)(((rand() % 5) == 0) ? rand() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
+    }
+
+    rom_count = Model_current->rom_pages_count * PAGE_SIZE;
+
+    if (Settings_current.devices.beta_disk)
+    {
+        beta_disk_rom_page = Model_current->rom_pages_count;
+        rom_count += PAGE_SIZE;
+    }
+
+    rom = malloc(rom_count);
+
+    for (int i = 0; i < Model_current->rom_pages_count; i++)
+    {
+        load_rom_page(i, Model_current->rom_file_names[i]);
+    }
+
+    if (Settings_current.devices.beta_disk)
+    {
+        load_rom_page(beta_disk_rom_page, "trdos.rom");
+    }
+
+    paging_enabled = Model_current->paging_enabled;
+    port_7ffd = 0;
+    port_1ffd = 0;
+
+    if (paging_enabled)
+    {
+        update_banks();
+    }
+    else
+    {
+        Memory_active_rom_page = Model_current->default_bank_pages[0];
+        set_rom_bank(Memory_active_rom_page);
+        for (int bank = 1; bank < BANK_COUNT; bank++)
+        {
+            set_ram_bank(bank, Model_current->default_bank_pages[bank]);
+        }
+        Memory_active_ram_page = Model_current->default_bank_pages[3];
+        Memory_screen = ram + Model_current->active_screen_page * PAGE_SIZE;
+        update_contended_banks();
+    }
+
+    Memory_beta_disk_rom_enabled = false;
+}
+
+void Memory_clean_up(void)
+{
+    free(ram);
+    free(rom);
+}
+
+void Memory_set_paging_7ffd(uint8_t data)
+{
+    if (!paging_enabled)
+    {
+        return;
+    }
+
+    port_7ffd = data;
+    update_banks();
+
+    if ((data & PAGING_LOCK) != 0)
+    {
+        paging_enabled = false;
+    }
+}
+
+void Memory_set_paging_1ffd(uint8_t data)
+{
+    if (!paging_enabled)
+    {
+        return;
+    }
+
+    port_1ffd = data;
+    update_banks();
+}
+
+uint8_t Memory_get_paging_7ffd(void)
+{
+    return port_7ffd;
+}
+
+uint8_t Memory_get_paging_1ffd(void)
+{
+    return port_1ffd;
+}
+
+const uint8_t* Memory_get_ram_page(int page)
+{
+    if (page < 0 || page >= Model_current->ram_pages_count)
+    {
+        return NULL;
+    }
+
+    return ram + page * PAGE_SIZE;
+}
+
+void Memory_set_beta_disk_rom(bool enable)
+{
+    map_read(0, rom + (enable ? beta_disk_rom_page : Memory_active_rom_page) * PAGE_SIZE);
+    Memory_beta_disk_rom_enabled = enable;
+}

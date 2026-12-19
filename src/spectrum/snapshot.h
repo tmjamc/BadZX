@@ -1,0 +1,46 @@
+#ifndef SNAPSHOT_H
+#define SNAPSHOT_H
+
+#include "z80.h"
+#include "models.h"
+
+#define SNAPSHOT_AY_REGISTER_COUNT  16
+#define SNAPSHOT_BANKS_MAX          8
+#define SNAPSHOT_BANK_SIZE          0x4000
+
+typedef enum
+{
+    SNAPSHOT_Z80_OK,
+    SNAPSHOT_Z80_ERR_OPEN,
+    SNAPSHOT_Z80_ERR_READ,
+    SNAPSHOT_Z80_ERR_WRITE,
+    SNAPSHOT_Z80_ERR_NO_MEMORY,
+    SNAPSHOT_Z80_ERR_TOO_BIG,
+    SNAPSHOT_Z80_ERR_TRUNCATED,
+    SNAPSHOT_Z80_ERR_BAD_HEADER,
+    SNAPSHOT_Z80_ERR_BAD_DATA,
+    SNAPSHOT_Z80_ERR_MISSING_PAGE,
+    SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE
+} Snapshot_Z80Result;
+
+typedef struct
+{
+    Z80_Registers registers;
+    uint8_t border;
+    const Model_Info* model;
+    uint8_t port_7ffd_value;
+    uint8_t port_1ffd_value;
+    uint8_t ay_selected_register;
+    uint8_t ay_registers_values[SNAPSHOT_AY_REGISTER_COUNT];
+    int ula_tact;
+    uint8_t ram[SNAPSHOT_BANKS_MAX * SNAPSHOT_BANK_SIZE];
+} Snapshot_Z80;
+
+Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result);
+Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result);
+void Snapshot_z80_free(Snapshot_Z80* snapshot);
+void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
+Snapshot_Z80* Snapshot_z80_capture(void);
+Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name);
+
+#endif

@@ -1,0 +1,69 @@
+#ifndef MODELS_H
+#define MODELS_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#define MODEL_COUNT 6
+
+typedef enum
+{
+    MODEL_ZX_SPECTRUM_48K_ID = 0x01,
+    MODEL_ZX_SPECTRUM_128K_ID = 0x10,
+    MODEL_ZX_SPECTRUM_128K_PLUS2_ID = 0x11,
+    MODEL_ZX_SPECTRUM_128K_PLUS2A_ID = 0x12,
+    MODEL_ZX_SPECTRUM_128K_PLUS3_ID = 0x13,
+    MODEL_PENTAGON_128K_ID = 0x30
+} Model_Id;
+
+typedef enum
+{
+    MODEL_JAILBARS_MODE_NONE = 0,
+    MODEL_JAILBARS_MODE_ALWAYS = 1,
+    MODEL_JAILBARS_MODE_SCREEN = 2
+} Model_JailbarsMode;
+
+typedef struct
+{
+    Model_Id id;
+    const char* name;
+    int tacts_per_frame;
+    int tacts_per_line;
+    int tacts_to_first_screen_byte;
+    int interrupt_signal_tacts;
+    int cpu_hz;
+    bool hires_border;
+    bool contended_memory;
+    int contended_pages;
+    const uint8_t* contention_pattern;
+    bool contends_mreq_only;
+    bool floating_bus;
+    int banks_count;
+    int ram_pages_count;
+    int rom_pages_count;
+    bool paging_enabled;
+    bool has_port_1ffd;
+    const uint8_t* default_bank_pages;
+    int active_screen_page;
+    const char* const* rom_file_names;
+    Model_JailbarsMode jailbars_mode;
+    bool has_snow;
+    bool ay_3_8912;
+    bool beta_disk;
+} Model_Info;
+
+extern const Model_Info* Model_current;
+
+extern const Model_Info MODEL_ZX_SPECTRUM_48K;
+extern const Model_Info MODEL_ZX_SPECTRUM_128K;
+extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2;
+extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A;
+extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3;
+extern const Model_Info MODEL_PENTAGON_128K;
+
+extern const Model_Info* Model_models[MODEL_COUNT];
+
+const Model_Info* Model_get_info(Model_Id id);
+void Model_set(Model_Id id);
+
+#endif

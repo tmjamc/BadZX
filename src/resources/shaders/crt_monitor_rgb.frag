@@ -1,0 +1,48 @@
+#version 330 core
+
+in  vec2 TEX0;
+
+out vec4 frag_color;
+
+uniform vec2 output_size;
+uniform vec2 texture_size;
+uniform vec2 input_size;
+uniform sampler2D u_texture;
+
+#define SourceSize vec4(texture_size, 1.0 / texture_size)
+
+#define sharpness 0.3
+
+#define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
+#define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
+#define scanlineBoost     1.15  // brightness compensation for the darkening
+
+vec2 f(vec2 x, float n)
+{
+    float c = 2.0 / (1.0-sharpness) - 1.0;
+    return pow(x,vec2(c)) / pow(n,c-1.0);
+}
+
+void main()
+{
+    vec2 SStep = TEX0 * SourceSize.xy + 0.5;
+    vec2 SStepInt = floor(SStep);
+    vec2 SStepFra = SStep - SStepInt;
+
+    vec2 f0 = f(SStepFra,0.5);
+    vec2 f2 = 1-f(1-SStepFra,0.5);
+
+    SStep = ((mix(f0,f2,greaterThanEqual(SStepFra,vec2(0.5)))) + SStepInt - 0.5) * SourceSize.zw;
+
+    vec4 final = texture(u_texture, SStep);
+
+    // Scanlines
+    float line = TEX0.y * texture_size.y;
+    float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
+    scan = pow(scan, scanlineSharpness);
+    float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;
+    float lineFade = clamp(output_size.y / input_size.y - 1.0, 0.0, 1.0);
+    final.rgb *= mix(1.0, mask, lineFade);
+
+    frag_color = final;
+}

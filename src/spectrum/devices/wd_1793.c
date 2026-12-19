@@ -1,0 +1,1920 @@
+#include "wd_1793.h"
+
+#include <stdio.h>
+#include <string.h>
+#include "ula.h"
+#include "settings.h"
+#include "str.h"
+#include "paths.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define WD_TRACKHEADER             0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc2, 0xc2, 0xc2, 0xfc, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e
+
+#define WD_SECTORHEADER_PRE        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa1, 0xa1, 0xa1, 0xfe, 0x00, 0x00
+
+#define WD_SECTORHEADER_POST       0x01, 0x00, 0x00, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e
+
+#define WD_SECTORDATA_PRE          0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa1, 0xa1, 0xa1, 0xfb
+
+#define WD_SECTORDATA              0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
+                                   0x00, 0x00
+
+#define WD_SECTORDATA_POST         0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e
+
+#define WD_TRACK_POST              0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
+                                   0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e
+
+#define WD_DISK_CONTROL_READ       0x0000
+#define WD_DISK_CONTROL_SEEK_UP    0x0100
+#define WD_DISK_CONTROL_SEEK_DOWN  0x0300
+#define WD_DISK_CONTROL_WRITE      0x0400
+
+#define WD_DISK_OUT_STEPPING       0x40
+#define WD_DISK_OUT_TRACK_0        0x80
+#define WD_DISK_OUT_INDEX          0x20
+
+#define WD_CLK                     0x01
+#define WD_DDEN                    0x02
+#define WD_TEST                    0x04
+
+#define WD_RATE_SELECT             (WD_CLK | WD_DDEN | WD_TEST)
+
+#define WD_HLD                     0x000008
+#define WD_HLT                     0x000010
+#define WD_INTRQ                   0x000020
+#define WD_DIRE                    0x000040
+#define WD_WRITING                 0x000080
+#define WD_DRQ                     0x000100
+#define WD_COMMAND_TYPE            0x000200
+#define WD_FINTRQ                  0x000400
+#define WD_ONE                     0x000800
+#define WD_POWER_0                 0x001000
+#define WD_POWER_1                 0x002000
+#define WD_POWER_2                 0x004000
+#define WD_POWER_3                 0x008000
+#define WD_NOT_TO_READY            0x010000
+#define WD_READY_TO_NOT            0x020000
+#define WD_INDEX_PULSE             0x040000
+#define WD_INMEDIATE               0x080000
+
+#define WD_STEP_IDLE               0x00
+#define WD_STEP_WAITING            0x01
+#define WD_STEP_WAITING_MARK       0x02
+#define WD_STEP_READ_BYTE          0x03
+#define WD_STEP_WRITE_BYTE         0x04
+#define WD_STEP_LAST_WRITE_BYTE    0x05
+#define WD_STEP_WAIT_INDEX         0x06
+#define WD_STEP_WRITE_RAW          0x07
+
+#define WD_NONE                    0x00
+#define WD_SETTING_HEADER          0x01
+#define WD_SETTING_END             0x02
+#define WD_TYPE_I_0                0x03
+#define WD_TYPE_I_1                0x04
+#define WD_TYPE_I_CHECK            0x05
+#define WD_TYPE_I_UPDATE           0x06
+#define WD_TYPE_I_SEEK             0x07
+#define WD_TYPE_I_END              0x08
+#define WD_READ_HEADER             0x09
+#define WD_TYPE_I_HEADER_READED    0x0a
+#define WD_READ_HEADER_BYTES       0x0b
+#define WD_READ_CRC                0x0c
+#define WD_TYPE_I_HEAD_SET         0x0d
+#define WD_TYPE_II_SET_HEAD        0x0e
+#define WD_TYPE_II_COMMAND         0x0f
+#define WD_READ_DATA_FLAG          0x10
+#define WD_READ_DATA_FLAG_2        0x11
+#define WD_READ_DATA               0x12
+#define WD_READ_SECTOR_HEADER      0x13
+#define WD_READ_ADDRESS_WAIT       0x14
+#define WD_READ_ADDRESS_BYTES      0x15
+#define WD_WRITE_DATA_FLAG         0x16
+#define WD_WRITE_DATA              0x17
+#define WD_WRITE_CRC_1             0x18
+#define WD_WRITE_CRC_2             0x19
+#define WD_WRITE_END               0x1a
+#define WD_WRITE_LAST              0x1b
+#define WD_READ_ADDRESS_DATA_FLAG  0x1c
+#define WD_WRITE_TRACK             0x1d
+#define WD_WRITE_TRACK_CRC         0x1e
+#define WD_WRITE_TRACK_START       0x1f
+#define WD_READ_TRACK_START        0x20
+#define WD_READ_TRACK_DATA         0x21
+
+#define WD_STATUS_BUSY             0x01
+#define WD_STATUS_INDEX            0x02
+#define WD_STATUS_TRACK_0          0x04
+#define WD_STATUS_CRC              0x08
+#define WD_STATUS_SEEK             0x10
+#define WD_STATUS_HEAD_LOADED      0x20
+#define WD_STATUS_PROTECTED        0x40
+#define WD_STATUS_NOT_READY        0x80
+
+#define WD_STATUS_DATA_REQUEST     0x02
+#define WD_STATUS_LOST_DATA        0x04
+#define WD_STATUS_RECORD_NOT_FOUND 0x10
+#define WD_STATUS_RECORD_TYPE      0x20
+#define WD_STATUS_WRITE_FAULT      0x20
+
+#define WD_STATUS_SET_WP           0x0100
+#define WD_STATUS_SET_TRACK_0      0x0200
+#define WD_STATUS_SET_INDEX        0x0400
+#define WD_STATUS_SET_HEAD         0x0800
+
+#define WD_HEAD_BIT                0x08
+#define WD_UPDATE_BIT              0x10
+#define WD_VERIFY_BIT              0x04
+#define WD_STEP_IN_OUT             0x40
+#define WD_TYPE_I                  0x80
+
+#define WD_MARK                    0xa1a1a1
+#define WD_INDEX_MARK              0xc2
+#define WD_SECTOR_MARK             0xa1
+
+#define WD_STEP_TACTS              112
+#define WD_IDLE_CATCH_UP_MAX       6700
+#define WD_SETTING_HEADER_TIME     3750
+
+static const uint8_t WD_SYSTEM_34_TRACK[] =
+{
+    WD_TRACKHEADER,
+    WD_SECTORHEADER_PRE, 0x01, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x02, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x03, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x04, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x05, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x06, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x07, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x08, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x09, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0a, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0b, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0c, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0d, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0e, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x0f, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_SECTORHEADER_PRE, 0x10, WD_SECTORHEADER_POST, WD_SECTORDATA_PRE, WD_SECTORDATA, WD_SECTORDATA_POST,
+    WD_TRACK_POST
+};
+
+static const uint32_t WD_RATES[8][4] =
+{
+    {1500, 3000, 5000, 7500},
+    { 750, 1500, 2500, 3750},
+    {1500, 3000, 5000, 7500},
+    { 750, 1500, 2500, 3750},
+    {  92,   95,   99,  104},
+    {  46,   47,   49,   52},
+    {  92,   95,   99,  104},
+    {  46,   47,   49,   52}
+};
+
+static const uint16_t WD_SECTOR_DATA_POSITION[] = {162, 554, 946, 1338, 1730, 2122, 2514, 2906, 3298, 3690, 4082, 4474, 4866, 5258, 5650, 6042};
+
+int WD_drive;
+int WD_led;
+uint8_t WD_track;
+uint8_t WD_side;
+uint8_t WD_sector;
+bool WD_enabled = false;
+WD_Disk* WD_disks[4];
+
+static int state;
+static int step_state;
+static int next_state;
+static uint32_t control;
+static uint32_t counter;
+
+static uint8_t command;
+static uint8_t track;
+static uint8_t sector;
+static uint8_t data;
+static uint8_t data_seek_register;
+static uint16_t status;
+
+static uint8_t header[7];
+static uint8_t header_index;
+
+static int selected_disk_index;
+static uint8_t previous_disk_index;
+
+static uint8_t retries;
+
+static int skipped_steps;
+
+static uint64_t mark_at_head;
+static uint8_t byte_at_head;
+static uint8_t byte_to_write;
+
+static int side;
+
+static bool scl_converted;
+static uint8_t track_0[2304];
+
+static int write_track_mark;
+static int write_track_sector;
+
+static int led_off_count = 0;
+
+static void led_on(int value)
+{
+    WD_drive = selected_disk_index;
+    WD_led = value;
+    if (track <= WD_disks[selected_disk_index]->track_count)
+    {
+        WD_track = track;
+    }
+    WD_side = (uint8_t)side;
+    WD_sector = sector;
+    led_off_count = 40000;
+}
+
+static void read_disk_data(WD_Disk* disk, uint8_t* buffer, int count)
+{
+    while (count--)
+    {
+        *buffer++ = (disk->data_index < disk->data_length) ? disk->data[disk->data_index] : 0;
+        disk->data_index++;
+    }
+}
+
+static void write_disk_data(WD_Disk* disk, const uint8_t* buffer, int count)
+{
+    while (count--)
+    {
+        if (disk->data_index < disk->data_length)
+        {
+            disk->data[disk->data_index] = *buffer;
+        }
+
+        disk->data_index++;
+        buffer++;
+    }
+}
+
+static void scl_to_trd(WD_Disk* disk, uint8_t* trd_track_0)
+{
+    uint8_t number_of_files;
+
+    memset(trd_track_0, 0, 2304);
+
+    disk->data_index = 8;
+    read_disk_data(disk, &number_of_files, 1);
+
+    const int entries = number_of_files > 128 ? 128 : number_of_files;
+
+    char disk_name_array[9] = "SCL_DISK";
+
+    int start_sector = 0;
+    int start_track = 1;
+
+    uint8_t value;
+    for (int i = 0; i < entries; i++)
+    {
+        int n = i << 4;
+
+        for (int j = 0; j < 13; j++)
+        {
+            read_disk_data(disk, &value, 1);
+            trd_track_0[n + j] = value;
+        }
+
+        read_disk_data(disk, &value, 1);
+        trd_track_0[n + 13] = value;
+        trd_track_0[n + 14] = (uint8_t)start_sector;
+        trd_track_0[n + 15] = (uint8_t)start_track;
+
+        int new_start_track = (start_track * 16 + start_sector + value) / 16;
+        start_sector = (start_track * 16 + start_sector + value) - 16 * new_start_track;
+        start_track = new_start_track;
+    }
+
+    trd_track_0[2273] = (uint8_t)start_sector;
+    trd_track_0[2274] = (uint8_t)start_track;
+    trd_track_0[2275] = 22;
+    trd_track_0[2276] = (uint8_t)entries;
+    const int free_count = 2560 - (start_track << 4) - start_sector;
+    uint16_t free_sectors = (uint16_t)(free_count > 0 ? free_count : 0);
+    trd_track_0[2277] = (uint8_t)(free_sectors & 0x00ff);
+    trd_track_0[2278] = (uint8_t)(free_sectors >> 8);
+    trd_track_0[2279] = 0x10;
+
+    for (int i = 0; i < 9; i++)
+    {
+        trd_track_0[2282 + i] = 0x20;
+    }
+
+    for (int i = 0; i < 8; i++)
+    {
+        trd_track_0[2293 + i] = disk_name_array[i];
+    }
+
+    disk->scl_data_offset = (9 + (number_of_files * 14)) - 4096;
+}
+
+static void disk_step_read(void)
+{
+    WD_Disk* disk = WD_disks[selected_disk_index];
+
+    if (disk == NULL)
+    {
+        return;
+    }
+
+    disk->byte_at_head = 0;
+
+    disk->signal = disk->track_index ? 0 : WD_DISK_OUT_TRACK_0;
+
+    if (disk->index_delay)
+    {
+        disk->index_delay--;
+        disk->signal |= WD_DISK_OUT_INDEX;
+        return;
+    }
+
+    if (disk->sector_buffer_index < 0xff)
+    {
+        disk->sector_buffer_index++;
+        disk->index++;
+        disk->byte_at_head = disk->sector_buffer[disk->sector_buffer_index];
+        return;
+    }
+
+    if (disk->index != 0xffffffff && disk->index >= /*6417*/ 6663)
+    {
+        disk->index = 0xffffffff;
+        disk->sector_buffer_index = 0xff;
+        disk->index_delay = 25;
+        return;
+    }
+
+    disk->index++;
+
+    const uint32_t current_sector = (disk->index - 146) / 392;
+
+    if (current_sector < 16)
+    {
+        if (disk->index == WD_SECTOR_DATA_POSITION[current_sector])
+        {
+            disk->byte_at_head = (!disk->track_index && side) ? (uint8_t)disk->track_0_side_1_data : (uint8_t)disk->track_index;
+            return;
+        }
+
+        if (disk->index == (uint32_t)WD_SECTOR_DATA_POSITION[current_sector] + 1)
+        {
+            // Side byte of the ID field
+            disk->byte_at_head = (uint8_t)side;
+            return;
+        }
+
+        if (disk->index == (uint32_t)(WD_SECTOR_DATA_POSITION[current_sector] + 44))
+        {
+            if ((disk->scl) && (!disk->track_index) && (!side))
+            {
+                if (!scl_converted)
+                {
+                    scl_to_trd(disk, track_0);
+                    scl_converted = true;
+                }
+
+                if (current_sector < 9)
+                {
+                    memcpy(disk->sector_buffer, track_0 + (current_sector << 8), 0x100);
+                }
+                else
+                {
+                    memset(disk->sector_buffer, 0, 0x100);
+                }
+            }
+            else
+            {
+                const int seek_pointer = (disk->track_index << (11 + disk->side_count)) + (side << 12) + (current_sector << 8) + disk->scl_data_offset;
+
+                disk->data_index = seek_pointer;
+                read_disk_data(disk, disk->sector_buffer, 0x100);
+            }
+
+            disk->byte_at_head = disk->sector_buffer[0];
+            disk->sector_buffer_index = 0;
+
+            return;
+        }
+    }
+
+    disk->byte_at_head = WD_SYSTEM_34_TRACK[disk->index];
+}
+
+static void disk_step_write(uint8_t byte)
+{
+    WD_Disk* disk = WD_disks[selected_disk_index];
+
+    if (disk == NULL)
+    {
+        return;
+    }
+
+    disk->byte_at_head = 0;
+
+    disk->signal = disk->track_index ? 0 : WD_DISK_OUT_TRACK_0;
+
+    if (disk->index_delay)
+    {
+        disk->index_delay--;
+        disk->signal |= WD_DISK_OUT_INDEX;
+        return;
+    }
+
+    if (disk->sector_buffer_index < 0xff)
+    {
+        disk->sector_buffer_index++;
+
+        disk->sector_buffer[disk->sector_buffer_index] = byte;
+
+        if (disk->sector_buffer_index == 0xff)
+        {
+            disk->data_index -= 0x100;
+            write_disk_data(disk, disk->sector_buffer, 0x100);
+        }
+
+        disk->index++;
+
+        return;
+    }
+
+    if (disk->index != 0xffffffff && disk->index >= 6663)
+    {
+        disk->index = 0xffffffff;
+        disk->sector_buffer_index = 0xff;
+        disk->index_delay = 25;
+        return;
+    }
+
+    disk->index++;
+
+    const uint32_t current_sector = (disk->index - 146) / 392;
+
+    if (current_sector < 16)
+    {
+        if (disk->index == (uint32_t)(WD_SECTOR_DATA_POSITION[current_sector] + 44))
+        {
+            const int seek_pointer = (disk->track_index << (11 + disk->side_count)) + (side << 12) + (current_sector << 8);
+
+            disk->data_index = seek_pointer;
+            read_disk_data(disk, disk->sector_buffer, 0x100);
+
+            disk->sector_buffer[0] = byte;
+
+            disk->sector_buffer_index = 0;
+        }
+    }
+}
+
+static void end_process(void)
+{
+    status &= ~WD_STATUS_BUSY;
+    state = WD_NONE;
+    step_state = WD_STEP_IDLE;
+    control &= ~(WD_WRITING | WD_DRQ);
+    retries = 15;
+    control |= WD_INTRQ;
+}
+
+static void process(void)
+{
+    if (state != WD_NONE && WD_disks[selected_disk_index] == NULL)
+    {
+        status |= WD_STATUS_NOT_READY;
+        end_process();
+        return;
+    }
+
+    switch (state)
+    {
+
+        case WD_SETTING_HEADER:
+        {
+            if (control & WD_HLD)
+            {
+                state = next_state;
+                process();
+                return;
+            }
+
+            led_on(1);
+
+            control |= WD_HLD;
+            counter = 1;
+            state = WD_SETTING_END;
+            step_state = WD_STEP_WAITING;
+            return;
+        }
+
+        case WD_SETTING_END:
+        {
+            control |= WD_HLT;
+            state = next_state;
+            process();
+            return;
+        }
+
+        case WD_TYPE_I_0:
+        {
+            if (command & WD_HEAD_BIT)
+            {
+                next_state = WD_TYPE_I_1;
+                state = WD_SETTING_HEADER;
+            }
+            else
+            {
+                control &= ~(WD_HLD | WD_HLT);
+                state = WD_TYPE_I_1;
+            }
+            process();
+            return;
+        }
+
+        case WD_TYPE_I_1:
+        {
+            if (command & WD_STEP_IN_OUT)
+            {
+                if (command & 0x20)
+                {
+                    control &= ~WD_DIRE;
+                }
+                else
+                {
+                    control |= WD_DIRE;
+                }
+
+                if (command & WD_UPDATE_BIT)
+                {
+                    state = WD_TYPE_I_UPDATE;
+                }
+                else
+                {
+                    state = WD_TYPE_I_SEEK;
+                }
+            }
+            else
+            {
+                if (command & 0x20)
+                {
+                    if (command & WD_UPDATE_BIT)
+                    {
+                        state = WD_TYPE_I_UPDATE;
+                    }
+                    else
+                    {
+                        state = WD_TYPE_I_SEEK;
+                    }
+                }
+                else
+                {
+                    if (!(command & 0x10))
+                    {
+                        track = 0xff;
+                        data = 0;
+                    }
+
+                    data_seek_register = data;
+                    state = WD_TYPE_I_CHECK;
+                }
+            }
+
+            process();
+            return;
+        }
+
+        case WD_TYPE_I_CHECK:
+        {
+            if (track == data_seek_register)
+            {
+                state = WD_TYPE_I_END;
+            }
+            else
+            {
+                if (data_seek_register > track)
+                {
+                    control |= WD_DIRE;
+                }
+                else
+                {
+                    control &= ~WD_DIRE;
+                }
+                state = WD_TYPE_I_UPDATE;
+            }
+            process();
+            return;
+        }
+
+        case WD_TYPE_I_UPDATE:
+        {
+            if (control & WD_DIRE)
+            {
+                track++;
+            }
+            else
+            {
+                track--;
+            }
+
+            state = WD_TYPE_I_SEEK;
+            process();
+            return;
+        }
+
+        case WD_TYPE_I_SEEK:
+        {
+            if (!(control & WD_DIRE) && (WD_disks[selected_disk_index]->signal & WD_DISK_OUT_TRACK_0))
+            {
+                track = 0;
+                state = WD_TYPE_I_END;
+                process();
+                return;
+            }
+            else
+            {
+                if (control & WD_DIRE)
+                {
+                    if (WD_disks[selected_disk_index]->track_index < WD_disks[selected_disk_index]->track_count)
+                    {
+                        WD_disks[selected_disk_index]->track_index++;
+                    }
+                }
+                else
+                {
+                    if (WD_disks[selected_disk_index]->track_index > 0)
+                    {
+                        WD_disks[selected_disk_index]->track_index--;
+                    }
+                }
+
+                disk_step_read();
+
+                led_on(1);
+
+                counter = (WD_RATES[(control & WD_RATE_SELECT) ^ 0x4][command & 0x3]) >> 3;
+
+                step_state = WD_STEP_WAITING;
+                if (!(command & 0xe0))
+                {
+                    state = WD_TYPE_I_CHECK;
+                }
+                else
+                {
+                    state = WD_TYPE_I_END;
+                }
+
+                return;
+            }
+        }
+
+        case WD_TYPE_I_END:
+        {
+            if (command & WD_VERIFY_BIT)
+            {
+                if (control & WD_HLD)
+                {
+                    next_state = WD_TYPE_I_HEAD_SET;
+                    state = WD_SETTING_HEADER;
+                }
+                else
+                {
+                    retries = 5;
+                    state = WD_READ_HEADER;
+                    next_state = WD_TYPE_I_HEADER_READED;
+                }
+
+                process();
+                return;
+            }
+            else
+            {
+                status |= WD_STATUS_SET_HEAD;
+                end_process();
+            }
+            return;
+        }
+
+        case WD_TYPE_I_HEAD_SET:
+        {
+            retries = 5;
+            state = WD_READ_HEADER;
+            next_state = WD_TYPE_I_HEADER_READED;
+            process();
+            return;
+        }
+
+        case WD_READ_HEADER:
+        {
+            if (!retries)
+            {
+                status |= WD_STATUS_SEEK;
+                end_process();
+                return;
+            }
+
+            step_state = WD_STEP_WAITING_MARK;
+            mark_at_head = WD_MARK;
+
+            header_index = 0xff;
+            state = WD_READ_HEADER_BYTES;
+            return;
+        }
+
+        case WD_READ_ADDRESS_WAIT:
+        {
+            if (!retries)
+            {
+                status |= WD_STATUS_SEEK;
+                end_process();
+                return;
+            }
+
+            step_state = WD_STEP_WAITING_MARK;
+            mark_at_head = WD_MARK;
+
+            header_index = 0xff;
+            state = WD_READ_ADDRESS_DATA_FLAG;
+            return;
+        }
+
+        case WD_READ_ADDRESS_DATA_FLAG:
+        {
+            step_state = WD_STEP_READ_BYTE;
+            state = WD_READ_ADDRESS_BYTES;
+            return;
+        }
+
+        case WD_READ_ADDRESS_BYTES:
+        {
+            if (!retries)
+            {
+                status |= WD_STATUS_SEEK;
+                end_process();
+                return;
+            }
+
+            led_on(1);
+
+            if (header_index == 0xff)
+            {
+                if (byte_at_head != 0xfe)
+                {
+                    state = WD_READ_ADDRESS_WAIT;
+                    process();
+                    return;
+                }
+            }
+            else
+            {
+                if (header_index < 7)
+                {
+                    header[header_index] = byte_at_head;
+                }
+
+                data = byte_at_head;
+
+                if (control & WD_DRQ)
+                {
+                    status |= WD_STATUS_LOST_DATA;
+                }
+                control |= WD_DRQ;
+            }
+
+            header_index++;
+
+            if (header_index == 0x6)
+            {
+                sector = header[0];
+                end_process();
+                return;
+            }
+
+            return;
+        }
+
+        case WD_READ_HEADER_BYTES:
+        {
+            if (!retries)
+            {
+                status |= WD_STATUS_SEEK;
+                end_process();
+                return;
+            }
+
+            if (header_index != 0xff)
+            {
+                if (header_index < 7)
+                {
+                    header[header_index] = byte_at_head;
+                }
+            }
+
+            header_index++;
+
+            if (header_index == 0x7)
+            {
+                state = next_state;
+                process();
+                return;
+            }
+
+            step_state = WD_STEP_READ_BYTE;
+            return;
+        }
+
+        case WD_TYPE_I_HEADER_READED:
+        {
+            if (!retries)
+            {
+                status |= WD_STATUS_SEEK;
+                end_process();
+                return;
+            }
+
+            if (header[0] != 0xfe)
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            if (header[1] != track)
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            status &= ~WD_STATUS_CRC;
+            end_process();
+            return;
+        }
+
+        case WD_TYPE_II_SET_HEAD:
+        {
+            next_state = WD_TYPE_II_COMMAND;
+            state = WD_SETTING_HEADER;
+            process();
+            return;
+        }
+
+        case WD_TYPE_II_COMMAND:
+        {
+            if ((command & 0xc0) == 0x80)
+            {
+                if (command & 0x20)
+                {
+                    if (WD_disks[selected_disk_index]->write_protect)
+                    {
+                        status |= WD_STATUS_PROTECTED;
+                        end_process();
+                        return;
+                    }
+                }
+
+                retries = 5;
+                step_state = WD_STEP_WAITING_MARK;
+                mark_at_head = WD_MARK;
+
+                header_index = 0xff;
+                state = WD_READ_HEADER_BYTES;
+                next_state = WD_READ_SECTOR_HEADER;
+            }
+            else if ((command & 0xf0) == 0xc0)
+            {
+                retries = 5;
+                state = WD_READ_ADDRESS_WAIT;
+                process();
+            }
+            else if ((command & 0xf0) == 0xf0)
+            {
+                if (WD_disks[selected_disk_index]->write_protect)
+                {
+                    status |= WD_STATUS_PROTECTED;
+                    end_process();
+                    return;
+                }
+
+                state = WD_WRITE_TRACK_START;
+                step_state = WD_STEP_WAIT_INDEX;
+                control |= WD_DRQ;
+                write_track_mark = 0;
+            }
+            else if ((command & 0xf0) == 0xe0)
+            {
+                state = WD_READ_TRACK_START;
+                step_state = WD_STEP_WAIT_INDEX;
+            }
+
+            return;
+        }
+
+        case WD_READ_SECTOR_HEADER:
+        {
+            if (header[0] != 0xfe)
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            if (header[1] != track)
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            if (header[3] != sector)
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            if ((command & 0x2) && (header[2] != ((command >> 3) & 0x1)))
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+
+            status &= ~WD_STATUS_CRC;
+
+            counter = 0x100;
+
+            step_state = WD_STEP_WAITING_MARK;
+            mark_at_head = WD_MARK;
+
+            if (command & 0x20)
+            {
+                state = WD_WRITE_DATA_FLAG;
+                control |= WD_DRQ;
+            }
+            else
+            {
+                state = WD_READ_DATA_FLAG;
+            }
+
+            return;
+        }
+
+        case WD_READ_DATA_FLAG:
+        {
+            step_state = WD_STEP_READ_BYTE;
+            state = WD_READ_DATA_FLAG_2;
+            return;
+        }
+
+        case WD_WRITE_DATA_FLAG:
+        {
+            step_state = WD_STEP_WRITE_BYTE;
+            state = WD_WRITE_DATA;
+            control |= WD_WRITING;
+            byte_at_head = (command & 0x1) ? 0xf8 : 0xfb;
+            return;
+        }
+
+        case WD_WRITE_DATA:
+        {
+            if (control & WD_DRQ)
+            {
+                if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+                {
+                    WD_disks[selected_disk_index]->data_index -= 0x100;
+                    write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
+                }
+
+                status |= WD_STATUS_LOST_DATA;
+                control &= ~WD_WRITING;
+                end_process();
+                return;
+            }
+
+            led_on(2);
+
+            byte_at_head = data;
+            data = 0;
+
+            if (--counter)
+            {
+                control |= WD_DRQ;
+            }
+            else
+            {
+                state = WD_WRITE_CRC_1;
+            }
+            return;
+        }
+
+        case WD_WRITE_CRC_1:
+        {
+            state = WD_WRITE_CRC_2;
+            return;
+        }
+
+        case WD_WRITE_CRC_2:
+        {
+            state = WD_WRITE_LAST;
+            return;
+        }
+
+        case WD_WRITE_LAST:
+        {
+            state = WD_WRITE_END;
+            step_state = WD_STEP_LAST_WRITE_BYTE;
+            return;
+        }
+
+        case WD_WRITE_END:
+        {
+            control &= ~WD_WRITING;
+
+            if (command & 0x10)
+            {
+                sector++;
+                state = WD_TYPE_II_COMMAND;
+                process();
+            }
+            else
+            {
+                end_process();
+            }
+            return;
+        }
+
+        case WD_READ_DATA_FLAG_2:
+        {
+            if (byte_at_head == 0xf8)
+            {
+                status |= WD_STATUS_RECORD_TYPE;
+            }
+            else if (byte_at_head == 0xfb)
+            {
+                status &= ~WD_STATUS_RECORD_TYPE;
+            }
+            else
+            {
+                state = WD_READ_HEADER;
+                process();
+                return;
+            }
+            state = WD_READ_DATA;
+            return;
+        }
+
+        case WD_READ_DATA:
+        {
+            led_on(1);
+
+            data = byte_at_head;
+
+            if (control & WD_DRQ)
+            {
+                status |= WD_STATUS_LOST_DATA;
+            }
+
+            control |= WD_DRQ;
+            if (!--counter)
+            {
+                state = WD_READ_CRC;
+                counter = 2;
+                return;
+            }
+            return;
+        }
+
+        case WD_READ_CRC:
+        {
+            if (!--counter)
+            {
+                status &= ~WD_STATUS_CRC;
+
+                if (command & 0x10)
+                {
+                    sector++;
+                    state = WD_TYPE_II_COMMAND;
+                    process();
+                }
+                else
+                {
+                    end_process();
+                }
+            }
+
+            return;
+        }
+
+        case WD_WRITE_TRACK_START:
+        {
+            if (control & WD_DRQ)
+            {
+                status |= WD_STATUS_LOST_DATA;
+                end_process();
+                return;
+            }
+
+            control |= WD_WRITING;
+            state = WD_WRITE_TRACK;
+
+            WD_disks[selected_disk_index]->index = 0xffffffff;
+            WD_disks[selected_disk_index]->sector_buffer_index = 0xff;
+            WD_disks[selected_disk_index]->index_delay = 0;
+
+            process();
+            return;
+        }
+
+        case WD_WRITE_TRACK:
+        {
+
+            if (!retries)
+            {
+                end_process();
+                return;
+            }
+
+            if (control & WD_DRQ)
+            {
+                if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+                {
+                    WD_disks[selected_disk_index]->data_index -= 0x100;
+                    write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
+                }
+
+                status |= WD_STATUS_LOST_DATA;
+                control &= ~WD_WRITING;
+                end_process();
+                return;
+            }
+
+            led_on(2);
+
+            switch (data)
+            {
+
+                case 0xf5:
+                {
+                    write_track_mark++;
+
+                    byte_at_head = WD_SECTOR_MARK;
+                    step_state = WD_STEP_WRITE_BYTE;
+                    control |= WD_DRQ;
+                    break;
+                }
+
+                case 0xf7:
+                {
+                    write_track_mark = 0;
+
+                    byte_at_head = 0;
+                    step_state = WD_STEP_WRITE_BYTE;
+                    state = WD_WRITE_TRACK_CRC;
+                    break;
+                }
+
+                default:
+                {
+                    if (write_track_mark == 3 && data == 0xfe)
+                    {
+                        write_track_mark = 0b100000000;
+                    }
+                    else if (write_track_mark == 3 && data == 0xfb)
+                    {
+                        if (write_track_sector >= 1 && write_track_sector <= 16)
+                        {
+                            WD_disks[selected_disk_index]->index = WD_SECTOR_DATA_POSITION[write_track_sector - 1] + 41;
+                        }
+                    }
+                    else if (write_track_mark & 0b100000000)
+                    {
+                        write_track_mark++;
+                        if (write_track_mark == 0b100000001)
+                        {
+                            if (track == 0 && side == 1)
+                            {
+                                WD_disks[selected_disk_index]->track_0_side_1_data = data;
+                            }
+                        }
+                        else
+                        {
+                            if (write_track_mark == 0b100000011)
+                            {
+                                write_track_sector = data;
+                                write_track_mark = 0;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        write_track_mark = 0;
+                    }
+
+                    byte_at_head = data;
+                    step_state = WD_STEP_WRITE_BYTE;
+                    control |= WD_DRQ;
+                    break;
+                }
+            }
+
+            return;
+        }
+
+        case WD_WRITE_TRACK_CRC:
+        {
+            byte_at_head = 0x0;
+            step_state = WD_STEP_WRITE_BYTE;
+            state = WD_WRITE_TRACK;
+            control |= WD_DRQ;
+            return;
+        }
+
+        case WD_READ_TRACK_START:
+        {
+            step_state = WD_STEP_READ_BYTE;
+            state = WD_READ_TRACK_DATA;
+            retries = 1;
+            return;
+        }
+
+        case WD_READ_TRACK_DATA:
+        {
+            if (!retries)
+            {
+                end_process();
+                return;
+            }
+
+            led_on(1);
+
+            if (control & WD_DRQ)
+            {
+                status |= WD_STATUS_LOST_DATA;
+            }
+
+            control |= WD_DRQ;
+            data = byte_at_head;
+            return;
+        }
+    }
+}
+
+static void catch_up_idle_steps(void)
+{
+    uint32_t steps = skipped_steps;
+    skipped_steps = 0;
+
+    if (steps == 0 || WD_disks[selected_disk_index] == NULL ||
+        step_state != WD_STEP_IDLE || (control & (WD_HLD | WD_HLT)) != 0)
+    {
+        return;
+    }
+
+    while (steps--)
+    {
+        disk_step_read();
+    }
+
+    previous_disk_index = WD_disks[selected_disk_index]->signal;
+}
+
+static void count_revolution(uint8_t disk_index, uint8_t signal)
+{
+    if (retries && (disk_index & WD_DISK_OUT_INDEX) && (signal & WD_DISK_OUT_INDEX))
+    {
+        if (!--retries)
+        {
+            process();
+        }
+    }
+}
+
+static void write_step(uint8_t disk_index, uint8_t signal)
+{
+    count_revolution(disk_index, signal);
+
+    byte_to_write = byte_at_head;
+    process();
+}
+
+void WD_io_write(uint16_t port, uint8_t value)
+{
+    switch (port & 0x00ff)
+    {
+
+        case 0x1f:
+
+            if ((value & 0xf0) == 0xd0)
+            {
+                if (status & WD_STATUS_BUSY)
+                {
+                    status &= ~WD_STATUS_BUSY;
+                    state = WD_NONE;
+                    step_state = WD_STEP_IDLE;
+                    control &= ~(WD_WRITING | WD_DRQ);
+                    retries = 15;
+                }
+                else
+                {
+                    status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP;
+                }
+
+                if ((value & 0xf) == 0x0)
+                {
+                    control &= ~(WD_INTRQ | WD_FINTRQ);
+                }
+                else
+                {
+                    if (value & 0x8)
+                    {
+                        control |= WD_FINTRQ;
+                    }
+                    else
+                    {
+                        control = (control & 0xffff) | ((value & 0xf) << 16); // Set conditions
+                    }
+                }
+
+                return;
+            }
+
+            if (!(status & WD_STATUS_BUSY))
+            {
+                control &= ~(WD_INTRQ | WD_FINTRQ);
+
+                command = value;
+
+                if (WD_disks[selected_disk_index] && (control & (WD_POWER_0 << selected_disk_index)))
+                {
+                    if (command & WD_TYPE_I)
+                    {
+                        if ((command & 0xc0) == 0x80 || (command & 0xfb) == 0xc0 || (command & 0xfb) == 0xf0 || (command & 0xfb) == 0xe0)
+                        {
+                            state = WD_TYPE_II_SET_HEAD;
+                            status = WD_STATUS_BUSY;
+
+                            if (command & WD_VERIFY_BIT)
+                            {
+                                step_state = WD_STEP_WAITING;
+                                counter = 937;
+                            }
+                            else
+                            {
+                                process();
+                            }
+                        }
+                        else
+                        {
+                            control |= WD_INTRQ;
+                        }
+                    }
+                    else
+                    {
+                        status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP | WD_STATUS_BUSY;
+                        state = WD_TYPE_I_0;
+                        process();
+                    }
+                }
+                else
+                {
+                    status = WD_STATUS_NOT_READY;
+                    control |= WD_INTRQ;
+                }
+            }
+
+            break;
+
+        case 0x3f:
+            track = value;
+            break;
+
+        case 0x5f:
+            sector = value;
+            break;
+
+        case 0x7f:
+            data = value;
+            control &= ~WD_DRQ;
+            break;
+
+        case 0x00ff:
+            if (!(value & 0x4))
+            {
+                WD_reset();
+            }
+
+            if (selected_disk_index != (value & 0x3))
+            {
+                selected_disk_index = value & 0x3;
+                if (WD_disks[selected_disk_index] != NULL && side && WD_disks[selected_disk_index]->side_count == 1)
+                {
+                    side = 0;
+                }
+                scl_converted = false;
+            }
+
+            if (value & 0x8)
+            {
+                control |= WD_TEST;
+            }
+            else
+            {
+                control &= ~WD_TEST;
+            }
+
+            if (value & 0x10)
+            {
+                side = 0;
+            }
+            else
+            {
+                if (WD_disks[selected_disk_index] != NULL)
+                {
+                    side = WD_disks[selected_disk_index]->side_count == 1 ? 0 : 1;
+                }
+                else
+                {
+                    side = 1;
+                }
+            }
+
+            if (value & 0x40)
+            {
+                control |= WD_DDEN;
+            }
+            else
+            {
+                control &= ~WD_DDEN;
+            }
+
+            break;
+    }
+}
+
+uint8_t WD_io_read(uint16_t port)
+{
+    uint8_t r;
+
+    switch (port & 0x00ff)
+    {
+
+        case 0x1f:
+            control &= ~WD_INTRQ;
+
+            catch_up_idle_steps();
+
+            r = (uint8_t)(status & 0xff);
+
+            if (WD_disks[selected_disk_index])
+            {
+                if (status & WD_STATUS_SET_WP)
+                {
+                    if (WD_disks[selected_disk_index]->write_protect)
+                    {
+                        r |= WD_STATUS_PROTECTED;
+                    }
+                    else
+                    {
+                        r &= ~WD_STATUS_PROTECTED;
+                    }
+                }
+
+                if ((status & WD_STATUS_SET_TRACK_0) && (WD_disks[selected_disk_index]->signal & WD_DISK_OUT_TRACK_0))
+                {
+                    r |= WD_STATUS_TRACK_0;
+                }
+
+                if ((status & WD_STATUS_SET_INDEX) && (WD_disks[selected_disk_index]->signal & WD_DISK_OUT_INDEX))
+                {
+                    r |= WD_STATUS_INDEX;
+                }
+                else
+                {
+                    if (control & WD_DRQ)
+                    {
+                        r |= WD_STATUS_DATA_REQUEST;
+                    }
+                }
+
+                if (status & WD_STATUS_SET_HEAD)
+                {
+                    r |= WD_STATUS_HEAD_LOADED;
+                }
+            }
+            else
+            {
+                r |= WD_STATUS_NOT_READY;
+            }
+
+            return r;
+
+        case 0x3f:
+            return track;
+
+        case 0x5f:
+            return sector;
+
+        case 0x7f:
+            control &= ~WD_DRQ;
+            return data;
+
+        case 0x00ff:
+        {
+            uint8_t v = 0;
+            if (control & WD_DRQ)
+            {
+                v |= 0x40;
+            }
+            if (control & (WD_INTRQ | WD_FINTRQ))
+            {
+                v |= 0x80;
+            }
+            return v;
+        }
+
+    }
+
+    return 0;
+}
+
+void WD_tact(void)
+{
+    if (ULA_tacts % WD_STEP_TACTS)
+    {
+        return;
+    }
+
+    if (step_state == WD_STEP_IDLE && (control & (WD_HLD | WD_HLT)) == 0)
+    {
+        if (skipped_steps < WD_IDLE_CATCH_UP_MAX)
+        {
+            skipped_steps++;
+        }
+
+        return;
+    }
+
+    skipped_steps = 0;
+
+    uint8_t disk_mark = 0x00;
+    uint8_t signal = 0x00;
+
+    if (WD_disks[selected_disk_index])
+    {
+        if ((control & WD_WRITING) && !WD_disks[selected_disk_index]->write_protect)
+        {
+            disk_step_write(byte_to_write);
+            disk_mark = 0;
+        }
+        else
+        {
+            disk_step_read();
+            disk_mark = WD_disks[selected_disk_index]->byte_at_head;
+        }
+
+        signal = WD_disks[selected_disk_index]->signal;
+    }
+
+    uint8_t disk_index = signal ^ previous_disk_index;
+    previous_disk_index = signal;
+
+    switch (step_state)
+    {
+
+        case WD_STEP_IDLE:
+        {
+            if (retries && (disk_index & WD_DISK_OUT_INDEX) && (signal & WD_DISK_OUT_INDEX))
+            {
+                if (!--retries)
+                {
+                    control &= ~(WD_HLD | WD_HLT);
+                    return;
+                }
+            }
+
+            if (led_off_count)
+            {
+                led_off_count--;
+            }
+            else
+            {
+                WD_led = 0;
+            }
+            break;
+        }
+
+        case WD_STEP_WAITING:
+        {
+            if (!--counter)
+            {
+                process();
+            }
+
+            break;
+        }
+
+        case WD_STEP_WAITING_MARK:
+        {
+            count_revolution(disk_index, signal);
+
+            if ((mark_at_head & 0xff) == disk_mark)
+            {
+                mark_at_head >>= 8;
+                if (!mark_at_head)
+                {
+                    process();
+
+                    if (control & WD_WRITING)
+                    {
+                        write_step(disk_index, signal);
+                    }
+                }
+            }
+            else
+            {
+                mark_at_head = WD_MARK;
+            }
+
+            break;
+        }
+
+        case WD_STEP_READ_BYTE:
+        {
+            count_revolution(disk_index, signal);
+
+            byte_at_head = disk_mark;
+            process();
+            byte_at_head = 0;
+
+            break;
+        }
+
+        case WD_STEP_WRITE_BYTE:
+        case WD_STEP_WRITE_RAW:
+            write_step(disk_index, signal);
+            break;
+
+        case WD_STEP_LAST_WRITE_BYTE:
+            process();
+            break;
+
+        case WD_STEP_WAIT_INDEX:
+        {
+            if ((disk_index & WD_DISK_OUT_INDEX) && (signal & WD_DISK_OUT_INDEX))
+            {
+                retries = 1;
+                process();
+            }
+            break;
+        }
+
+    }
+}
+
+void WD_reset(void)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        WD_led = 0;
+        WD_track = 0;
+    }
+
+    WD_enabled = Settings_current.devices.beta_disk;
+    state = WD_NONE;
+    step_state = WD_STEP_IDLE;
+    next_state = WD_NONE;
+    counter = 0;
+    control &= 0xf000;
+    command = sector = data = data_seek_register = 0x0;
+    status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP;
+    track = 0xff;
+    write_track_mark = 0;
+    header_index = 0;
+    retries = 0;
+    skipped_steps = 0;
+    side = 0;
+    selected_disk_index = 0;
+    scl_converted = false;
+}
+
+void WD_clean_up(void)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        if (WD_disks[i] != NULL)
+        {
+            free(WD_disks[i]->file_name);
+            free(WD_disks[i]->data);
+            free(WD_disks[i]);
+            WD_disks[i] = NULL;
+        }
+    }
+}
+
+bool WD_insert_disk(int unit, const char* file_name)
+{
+    if (unit >= 4)
+    {
+        return false;
+    }
+
+    WD_eject_disk(unit);
+
+    FILE* file = fopen(file_name, "rb");
+    if (file == NULL)
+    {
+        return false;
+    }
+
+    if (fseek(file, 0, SEEK_END) != 0)
+    {
+        fclose(file);
+        return false;
+    }
+
+    const int64_t file_size = ftell(file);
+    if (file_size <= 0 || (uint64_t)file_size > UINT32_MAX)
+    {
+        fclose(file);
+        return false;
+    }
+
+    if (fseek(file, 0, SEEK_SET) != 0)
+    {
+        fclose(file);
+        return false;
+    }
+
+    WD_Disk* disk = calloc(1, sizeof(WD_Disk));
+    if (disk == NULL)
+    {
+        fclose(file);
+        return false;
+    }
+
+    disk->data_length = (uint32_t)file_size;
+    disk->data = (uint8_t*)calloc(disk->data_length, 1);
+    if (disk->data == NULL)
+    {
+        free(disk);
+        fclose(file);
+        return false;
+    }
+
+    size_t read_bytes = fread(disk->data, 1, disk->data_length, file);
+    fclose(file);
+
+    if (read_bytes != (size_t)disk->data_length)
+    {
+        goto fail;
+    }
+
+    disk->file_name = string_copy(Paths_get_file_name(file_name));
+
+    uint8_t disk_type;
+
+    static const uint8_t signature[8] = { 'S', 'I', 'N', 'C', 'L', 'A', 'I', 'R' };
+
+    if (disk->data_length >= (int)sizeof(signature) && memcmp(disk->data, signature, sizeof(signature)) == 0)
+    {
+        if (disk->data_length < 9 || disk->data[8] > 128 || disk->data_length < 9 + disk->data[8] * 14)
+        {
+            goto fail;
+        }
+
+        disk->scl = true;
+        disk->write_protect = true;
+        disk_type = 0x16;
+    }
+    else
+    {
+        if (disk->data_length <= 2048 + 227)
+        {
+            goto fail;
+        }
+
+        disk->scl = false;
+        disk->write_protect = false;
+        disk->scl_data_offset = 0;
+        disk_type = disk->data[2048 + 227];
+    }
+
+    switch (disk_type)
+    {
+        case 0x16:
+            disk->track_count = 79;
+            disk->side_count = 2;
+            break;
+        case 0x17:
+            disk->track_count = 39;
+            disk->side_count = 2;
+            break;
+        case 0x18:
+            disk->track_count = 79;
+            disk->side_count = 1;
+            break;
+        case 0x19:
+            disk->track_count = 39;
+            disk->side_count = 1;
+            break;
+        default:
+            goto fail;
+    }
+
+    if (!disk->scl)
+    {
+        const uint32_t bytes_per_track = (uint32_t)disk->side_count * 16 * 256;
+        const uint32_t tracks_needed = (disk->data_length + bytes_per_track - 1) / bytes_per_track;
+
+        if (tracks_needed > (uint32_t)disk->track_count + 1 && tracks_needed <= 83)
+        {
+            disk->track_count = (uint16_t)(tracks_needed - 1);
+        }
+    }
+
+    disk->data_index = 0;
+
+    disk->track_0_side_1_data = 0;
+    disk->sector_buffer_index = 0xff;
+
+    WD_disks[unit] = disk;
+
+    control |= WD_POWER_0 << unit;
+
+    return true;
+
+fail:
+    free(disk->data);
+    free(disk);
+    return false;
+}
+
+void WD_eject_disk(int unit)
+{
+    if (WD_disks[unit] != NULL)
+    {
+        free(WD_disks[unit]->file_name);
+        free(WD_disks[unit]->data);
+        free(WD_disks[unit]);
+        WD_disks[unit] = NULL;
+
+        if (selected_disk_index == unit)
+        {
+            end_process();
+
+            side = 0;
+
+            scl_converted = false;
+        }
+
+        control &= ~(WD_POWER_0 << unit);
+    }
+}

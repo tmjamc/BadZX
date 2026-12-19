@@ -1,0 +1,43 @@
+#ifndef MEMORY_H
+#define MEMORY_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+// Memory map used by the inline accessors below, one pointer per 16K bank.
+// The pointers are pre-biased by the start address of their bank, so a bank is indexed with the whole
+// 16 bit address (no masking). Writes to ROM are redirected to a scratch page, so they need no check.
+typedef struct __declspec(align(64))
+{
+    uint8_t* read[4];
+    uint8_t* write[4];
+} Memory_Map;
+
+extern Memory_Map Memory_map;
+
+extern uint8_t* Memory_screen;
+extern int Memory_active_rom_page;
+extern int Memory_active_ram_page;
+extern bool Memory_beta_disk_rom_enabled;
+extern bool Memory_contended_bank[4];
+
+void Memory_init(void);
+void Memory_clean_up(void);
+void Memory_set_paging_7ffd(uint8_t data);
+void Memory_set_paging_1ffd(uint8_t data);
+uint8_t Memory_get_paging_7ffd(void);
+uint8_t Memory_get_paging_1ffd(void);
+const uint8_t* Memory_get_ram_page(int page);
+void Memory_set_beta_disk_rom(bool enable);
+
+static __forceinline uint8_t Memory_read(uint16_t addr)
+{
+    return Memory_map.read[addr >> 14][addr];
+}
+
+static __forceinline void Memory_write(uint16_t addr, uint8_t data)
+{
+    Memory_map.write[addr >> 14][addr] = data;
+}
+
+#endif

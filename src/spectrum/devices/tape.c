@@ -1,0 +1,590 @@
+#include "tape.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+#include "str.h"
+#include "tape_player.h"
+#include "bytes.h"
+#include "ui_text.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define MAX_FILE_SIZE               (16 * 1024 * 1024)
+
+#define TZX_SIGNATURE               "ZXTape!\x1a"
+#define TZX_SIGNATURE_SIZE          8
+#define TZX_HEADER_SIZE             10
+#define TZX_MAJOR_VERSION           1
+
+#define ROM_PILOT_PULSE             2168
+#define ROM_PILOT_COUNT_HEADER      8063
+#define ROM_PILOT_COUNT_DATA        3223
+#define ROM_SYNC1_PULSE             667
+#define ROM_SYNC2_PULSE             735
+#define ROM_ZERO_PULSE              855
+#define ROM_ONE_PULSE               1710
+#define ROM_PAUSE_MS                1000
+
+#define FLAG_DATA                   0x80
+
+#define ROM_HEADER_LENGTH           19
+#define ROM_HEADER_NAME_OFFSET      2
+#define ROM_HEADER_NAME_SIZE        10
+
+#define FIRST_BLOCK_CAPACITY        64
+
+#define INDENTATION                 4
+
+static const char* const ROM_HEADER_TYPES[4] = { "Program", "Number array", "Character array", "Bytes" };
+
+typedef struct
+{
+    Tape_Block* blocks;
+    int count;
+    int capacity;
+} BlockList;
+
+Tape_Block* Tape_blocks = NULL;
+int Tape_block_count = 0;
+uint8_t* Tape_data = NULL;
+char* Tape_file_name = NULL;
+
+static void set_text(char* text_buffer, const uint8_t* text, size_t length)
+{
+    if (length > TAPE_DESCRIPTION_SIZE - 1)
+    {
+        length = TAPE_DESCRIPTION_SIZE - 1;
+    }
+
+    size_t j = 0;
+    for (size_t i = 0; i < length && text[i] != 0x00; i++)
+    {
+        if (text[i] >= 0x20 && text[i] < 0x7f)
+        {
+            text_buffer[j++] = (char)text[i];
+        }
+        else if (text[i] == '\r' || text[i] == '\n' || text[i] == '\t')
+        {
+            text_buffer[j++] = ' ';
+        }
+    }
+
+    text_buffer[j] = '\0';
+}
+
+// Sets a block's description: indentation spaces, then the formatted text, cut to fit.
+static void describe(Tape_Block* block, int indentation, const char* format, ...)
+{
+    const int spaces = indentation < TAPE_DESCRIPTION_SIZE - 1 ? indentation : TAPE_DESCRIPTION_SIZE - 1;
+    memset(block->description, ' ', spaces);
+
+    va_list args;
+    va_start(args, format);
+    vsnprintf(block->description + spaces, TAPE_DESCRIPTION_SIZE - spaces, format, args);
+    va_end(args);
+
+    // if (block->type != TAPE_BLOCK_PAUSE && block->pause_ms)
+    // {
+    //     char pause_suffix[64];
+    //     snprintf(pause_suffix, 63, UI_TEXT_FONT_SMALL UI_TEXT_DIM " (pause %d ms)", block->pause_ms);
+    //     strcat_s(block->description, TAPE_DESCRIPTION_SIZE, pause_suffix);
+    // }
+}
+
+static bool holds_rom_header(const Tape_Block* block)
+{
+    return (block->data_length == ROM_HEADER_LENGTH || block->data_length == ROM_HEADER_LENGTH + 1) && block->data[0] < FLAG_DATA && block->data[1] < 4;
+}
+
+// A data block's description: the ROM header it holds ("Bytes: name"), or fallback.
+static void describe_data(Tape_Block* block, const char* fallback, int indentation)
+{
+    const uint8_t* data = block->data;
+
+    if (holds_rom_header(block))
+    {
+        char name[TAPE_DESCRIPTION_SIZE];
+        set_text(name, data + ROM_HEADER_NAME_OFFSET, ROM_HEADER_NAME_SIZE);
+        describe(block, indentation, "%s: %s", ROM_HEADER_TYPES[data[1]], name);
+    }
+    else
+    {
+        describe(block, indentation, "%s", fallback);
+    }
+}
+
+static uint8_t get_bits_mask(uint8_t bits)
+{
+    return (uint8_t)0x80 >> bits;
+}
+
+static void set_rom_timings(Tape_Block* block)
+{
+    block->pilot_pulse = ROM_PILOT_PULSE;
+    block->pilot_count = (block->data_length > 0 && block->data[0] < FLAG_DATA) ? ROM_PILOT_COUNT_HEADER : ROM_PILOT_COUNT_DATA;
+    block->sync1_pulse = ROM_SYNC1_PULSE;
+    block->sync2_pulse = ROM_SYNC2_PULSE;
+    block->zero_pulse = ROM_ZERO_PULSE;
+    block->one_pulse = ROM_ONE_PULSE;
+    block->used_bits_mask = get_bits_mask(8);
+}
+
+static Tape_Block* add_block(BlockList* list)
+{
+    if (list->count == list->capacity)
+    {
+        const int capacity = list->capacity ? list->capacity * 2 : FIRST_BLOCK_CAPACITY;
+        Tape_Block* blocks = realloc(list->blocks, capacity * sizeof(Tape_Block));
+        if (blocks == NULL)
+        {
+            return NULL;
+        }
+        list->blocks = blocks;
+        list->capacity = capacity;
+    }
+
+    Tape_Block* block = &list->blocks[list->count++];
+    memset(block, 0, sizeof(Tape_Block));
+    return block;
+}
+
+static Tape_LoadResult read_file(const char* file_name, uint8_t** buffer, size_t* length)
+{
+    FILE* file = fopen(file_name, "rb");
+    if (file == NULL)
+    {
+        return TAPE_LOAD_ERR_OPEN;
+    }
+
+    Tape_LoadResult result = TAPE_LOAD_OK;
+    int64_t file_length = 0;
+
+    if (fseek(file, 0, SEEK_END) != 0 || (file_length = ftell(file)) < 0 || fseek(file, 0, SEEK_SET) != 0)
+    {
+        result = TAPE_LOAD_ERR_READ;
+    }
+    else if (file_length == 0)
+    {
+        result = TAPE_LOAD_ERR_EMPTY;
+    }
+    else if (file_length > MAX_FILE_SIZE)
+    {
+        result = TAPE_LOAD_ERR_TOO_BIG;
+    }
+    else if ((*buffer = malloc((size_t)file_length)) == NULL)
+    {
+        result = TAPE_LOAD_ERR_NO_MEMORY;
+    }
+    else if (fread(*buffer, 1, (size_t)file_length, file) != (size_t)file_length)
+    {
+        free(*buffer);
+        *buffer = NULL;
+        result = TAPE_LOAD_ERR_READ;
+    }
+
+    *length = (size_t)file_length;
+
+    fclose(file);
+    return result;
+}
+
+static Tape_LoadResult parse_tap(const uint8_t* buffer, size_t length, BlockList* list)
+{
+    size_t index = 0;
+
+    while (index < length)
+    {
+        if (length - index < 2)
+        {
+            return TAPE_LOAD_ERR_TRUNCATED;
+        }
+
+        const uint32_t block_length = bytes_read16(buffer + index);
+        index += 2;
+
+        if (length - index < block_length)
+        {
+            return TAPE_LOAD_ERR_TRUNCATED;
+        }
+
+        Tape_Block* block = add_block(list);
+        if (block == NULL)
+        {
+            return TAPE_LOAD_ERR_NO_MEMORY;
+        }
+
+        block->type = TAPE_BLOCK_STANDARD;
+        block->data = buffer + index;
+        block->data_length = block_length;
+        block->pause_ms = ROM_PAUSE_MS;
+        set_rom_timings(block);
+        describe_data(block, "Standard Speed Data Block", 0);
+
+        index += block_length;
+    }
+
+    return TAPE_LOAD_OK;
+}
+
+static bool tzx_block_size(uint8_t id, const uint8_t* p, size_t available, size_t* fixed, size_t* variable)
+{
+    *variable = 0;
+
+    switch (id)
+    {
+        case TAPE_BLOCK_STANDARD:           *fixed = 4;  break;
+        case TAPE_BLOCK_TURBO:              *fixed = 18; break;
+        case TAPE_BLOCK_PURE_TONE:          *fixed = 4;  break;
+        case TAPE_BLOCK_PULSE_SEQUENCE:     *fixed = 1;  break;
+        case TAPE_BLOCK_PURE_DATA:          *fixed = 10; break;
+        case TAPE_BLOCK_DIRECT_RECORDING:   *fixed = 8;  break;
+        case TAPE_BLOCK_PAUSE:              *fixed = 2;  break;
+        case TAPE_BLOCK_GROUP_START:        *fixed = 1;  break;
+        case TAPE_BLOCK_GROUP_END:          *fixed = 0;  break;
+        case TAPE_BLOCK_JUMP:               *fixed = 2;  break;
+        case TAPE_BLOCK_LOOP_START:         *fixed = 2;  break;
+        case TAPE_BLOCK_LOOP_END:           *fixed = 0;  break;
+        case TAPE_BLOCK_CALL_SEQUENCE:      *fixed = 2;  break;
+        case TAPE_BLOCK_RETURN:             *fixed = 0;  break;
+        case TAPE_BLOCK_SELECT:             *fixed = 2;  break;
+        case TAPE_BLOCK_TEXT:               *fixed = 1;  break;
+        case TAPE_BLOCK_MESSAGE:            *fixed = 2;  break;
+        case TAPE_BLOCK_ARCHIVE_INFO:       *fixed = 2;  break;
+        case TAPE_BLOCK_HARDWARE_TYPE:      *fixed = 1;  break;
+        case TAPE_BLOCK_EMULATION_INFO:     *fixed = 8;  break;
+        case TAPE_BLOCK_CUSTOM_INFO:        *fixed = 20; break;
+        case TAPE_BLOCK_SNAPSHOT:           *fixed = 4;  break;
+        case TAPE_BLOCK_GLUE:               *fixed = 9;  break;
+        default:                            *fixed = 4;  break;
+    }
+
+    if (available < *fixed)
+    {
+        return false;
+    }
+
+    switch (id)
+    {
+        case TAPE_BLOCK_STANDARD:           *variable = bytes_read16(p + 2);   break;
+        case TAPE_BLOCK_TURBO:              *variable = bytes_read24(p + 15);  break;
+        case TAPE_BLOCK_PULSE_SEQUENCE:     *variable = p[0] * 2u;             break;
+        case TAPE_BLOCK_PURE_DATA:          *variable = bytes_read24(p + 7);   break;
+        case TAPE_BLOCK_DIRECT_RECORDING:   *variable = bytes_read24(p + 5);   break;
+        case TAPE_BLOCK_GROUP_START:        *variable = p[0];                  break;
+        case TAPE_BLOCK_CALL_SEQUENCE:      *variable = bytes_read16(p) * 2u;  break;
+        case TAPE_BLOCK_SELECT:             *variable = bytes_read16(p);       break;
+        case TAPE_BLOCK_TEXT:               *variable = p[0];                  break;
+        case TAPE_BLOCK_MESSAGE:            *variable = p[1];                  break;
+        case TAPE_BLOCK_ARCHIVE_INFO:       *variable = bytes_read16(p);       break;
+        case TAPE_BLOCK_HARDWARE_TYPE:      *variable = p[0] * 3u;             break;
+        case TAPE_BLOCK_CUSTOM_INFO:        *variable = bytes_read32(p + 16);  break;
+        case TAPE_BLOCK_SNAPSHOT:           *variable = bytes_read24(p + 1);   break;
+        case TAPE_BLOCK_PURE_TONE:
+        case TAPE_BLOCK_PAUSE:
+        case TAPE_BLOCK_GROUP_END:
+        case TAPE_BLOCK_JUMP:
+        case TAPE_BLOCK_LOOP_START:
+        case TAPE_BLOCK_LOOP_END:
+        case TAPE_BLOCK_RETURN:
+        case TAPE_BLOCK_EMULATION_INFO:
+        case TAPE_BLOCK_GLUE:                                                  break;
+        default:                            *variable = bytes_read32(p);       break;
+    }
+
+    return true;
+}
+
+static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, const uint8_t* v, uint32_t variable, int indentation)
+{
+    char text[TAPE_DESCRIPTION_SIZE];
+
+    block->type = (Tape_BlockType)id;
+
+    switch (id)
+    {
+        case TAPE_BLOCK_STANDARD:
+            block->pause_ms = (uint16_t)bytes_read16(p);
+            block->data = v;
+            block->data_length = variable;
+            set_rom_timings(block);
+            describe_data(block, "Standard Speed Data Block", indentation);
+            break;
+
+        case TAPE_BLOCK_TURBO:
+            block->pilot_pulse = (uint16_t)bytes_read16(p);
+            block->sync1_pulse = (uint16_t)bytes_read16(p + 2);
+            block->sync2_pulse = (uint16_t)bytes_read16(p + 4);
+            block->zero_pulse = (uint16_t)bytes_read16(p + 6);
+            block->one_pulse = (uint16_t)bytes_read16(p + 8);
+            block->pilot_count = (uint16_t)bytes_read16(p + 10);
+            block->used_bits_mask = get_bits_mask(p[12]);
+            block->pause_ms = (uint16_t)bytes_read16(p + 13);
+            block->data = v;
+            block->data_length = variable;
+            describe_data(block, "Turbo Speed Data Block", indentation);
+            break;
+
+        case TAPE_BLOCK_PURE_TONE:
+            block->pilot_pulse = (uint16_t)bytes_read16(p);
+            block->pilot_count = (uint16_t)bytes_read16(p + 2);
+            describe(block, indentation, "Pure tone: %u pulses", block->pilot_count);
+            break;
+
+        case TAPE_BLOCK_PULSE_SEQUENCE:
+            block->value = p[0];
+            block->data = v;
+            block->data_length = variable;
+            describe(block, indentation, "Pulse sequence: %d pulses", block->value);
+            break;
+
+        case TAPE_BLOCK_PURE_DATA:
+            block->zero_pulse = (uint16_t)bytes_read16(p);
+            block->one_pulse = (uint16_t)bytes_read16(p + 2);
+            block->used_bits_mask = get_bits_mask(p[4]);
+            block->pause_ms = (uint16_t)bytes_read16(p + 5);
+            block->data = v;
+            block->data_length = variable;
+            describe_data(block, "Pure Data Block", indentation);
+            break;
+
+        case TAPE_BLOCK_DIRECT_RECORDING:
+            block->value = (int)bytes_read16(p);
+            block->pause_ms = (uint16_t)bytes_read16(p + 2);
+            block->used_bits_mask = get_bits_mask(p[4]);
+            block->data = v;
+            block->data_length = variable;
+            describe(block, indentation, "Direct recording");
+            break;
+
+        case TAPE_BLOCK_CSW_RECORDING:
+        case TAPE_BLOCK_GENERALIZED_DATA:
+            block->pause_ms = variable >= 2 ? (uint16_t)bytes_read16(v) : 0;
+            block->data = v;
+            block->data_length = variable;
+            describe(block, indentation, id == TAPE_BLOCK_CSW_RECORDING ? "CSW recording" : "Generalized data");
+            break;
+
+        case TAPE_BLOCK_PAUSE:
+            block->pause_ms = (uint16_t)bytes_read16(p);
+            if (block->pause_ms)
+            {
+                describe(block, indentation, "Pause: %u ms", block->pause_ms);
+            }
+            else
+            {
+                describe(block, indentation, "Stop the tape");
+            }
+            break;
+
+        case TAPE_BLOCK_GROUP_START:
+            set_text(text, v, variable);
+            describe(block, indentation, "%s", text[0] ? text : "Group");
+            break;
+
+        case TAPE_BLOCK_JUMP:
+            block->value = (int16_t)bytes_read16(p);
+            describe(block, indentation, "Jump: %+d blocks", block->value);
+            break;
+
+        case TAPE_BLOCK_LOOP_START:
+            block->value = (int)bytes_read16(p);
+            describe(block, indentation, "Loop: %d times", block->value);
+            break;
+
+        case TAPE_BLOCK_CALL_SEQUENCE:
+            block->value = (int)bytes_read16(p);
+            block->data = v;
+            block->data_length = variable;
+            describe(block, indentation, "Call sequence: %d calls", block->value);
+            break;
+
+        case TAPE_BLOCK_SELECT:
+        case TAPE_BLOCK_ARCHIVE_INFO:
+        case TAPE_BLOCK_HARDWARE_TYPE:
+        case TAPE_BLOCK_CUSTOM_INFO:
+            block->data = v;
+            block->data_length = variable;
+            describe(block, indentation, id == TAPE_BLOCK_SELECT ? "Select block" : id == TAPE_BLOCK_ARCHIVE_INFO ? "Archive info" : id == TAPE_BLOCK_HARDWARE_TYPE ? "Hardware type" : "Custom info");
+            break;
+
+        case TAPE_BLOCK_SET_LEVEL:
+            block->value = variable >= 1 ? v[0] : 0;
+            describe(block, indentation, "Set signal level: %s", block->value ? "high" : "low");
+            break;
+
+        case TAPE_BLOCK_TEXT:
+            set_text(text, v, variable);
+            describe(block, indentation, "%s", text);
+            break;
+
+        case TAPE_BLOCK_MESSAGE:
+            block->value = p[0];
+            set_text(text, v, variable);
+            describe(block, indentation, "%s", text);
+            break;
+
+        case TAPE_BLOCK_GROUP_END:  describe(block, indentation, "Group end");           break;
+        case TAPE_BLOCK_LOOP_END:   describe(block, indentation, "Loop end");            break;
+        case TAPE_BLOCK_RETURN:     describe(block, indentation, "Return");              break;
+        case TAPE_BLOCK_STOP_48K:   describe(block, indentation, "Stop the tape (48K)"); break;
+        case TAPE_BLOCK_GLUE:       describe(block, indentation, "Glue");                break;
+
+        default:
+            describe(block, indentation, "Unsupported block 0x%02x", id);
+            break;
+    }
+}
+
+static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList* list)
+{
+    if (length < TZX_HEADER_SIZE || buffer[TZX_SIGNATURE_SIZE] != TZX_MAJOR_VERSION)
+    {
+        return TAPE_LOAD_ERR_BAD_HEADER;
+    }
+
+    int indentation = 0;
+    size_t index = TZX_HEADER_SIZE;
+    while (index < length)
+    {
+        const uint8_t id = buffer[index++];
+        const uint8_t* p = buffer + index;
+
+        size_t fixed;
+        size_t variable;
+        
+        if (!tzx_block_size(id, p, length - index, &fixed, &variable) || length - index - fixed < variable)
+        {
+            return TAPE_LOAD_ERR_TRUNCATED;
+        }
+
+        Tape_Block* block = add_block(list);
+        if (block == NULL)
+        {
+            return TAPE_LOAD_ERR_NO_MEMORY;
+        }
+
+        if ((id == TAPE_BLOCK_GROUP_END || id == TAPE_BLOCK_LOOP_END) && indentation >= INDENTATION)
+        {
+            indentation -= INDENTATION;
+        }
+
+        fill_tzx_block(block, id, p, p + fixed, (uint32_t)variable, indentation);
+
+        if (id == TAPE_BLOCK_GROUP_START || id == TAPE_BLOCK_LOOP_START)
+        {
+            indentation += INDENTATION;
+        }
+
+        index += fixed + variable;
+    }
+
+    return TAPE_LOAD_OK;
+}
+
+Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
+{
+    uint8_t* buffer = NULL;
+    size_t length = 0;
+
+    *result = read_file(file_name, &buffer, &length);
+    if (*result != TAPE_LOAD_OK)
+    {
+        return NULL;
+    }
+
+    BlockList list = { NULL, 0, 0 };
+
+    if (length >= TZX_SIGNATURE_SIZE && memcmp(buffer, TZX_SIGNATURE, TZX_SIGNATURE_SIZE) == 0)
+    {
+        *result = parse_tzx(buffer, length, &list);
+    }
+    else
+    {
+        *result = parse_tap(buffer, length, &list);
+    }
+
+    if (*result == TAPE_LOAD_OK && list.count == 0)
+    {
+        *result = TAPE_LOAD_ERR_EMPTY;
+    }
+
+    // The image keeps its own copy of the file name
+    Tape_Image* image = *result == TAPE_LOAD_OK ? malloc(sizeof(Tape_Image)) : NULL;
+    char* name = image != NULL ? string_copy(file_name) : NULL;
+    if (*result == TAPE_LOAD_OK && name == NULL)
+    {
+        *result = TAPE_LOAD_ERR_NO_MEMORY;
+    }
+
+    if (*result != TAPE_LOAD_OK)
+    {
+        free(image);
+        free(list.blocks);
+        free(buffer);
+        return NULL;
+    }
+
+    image->blocks = list.blocks;
+    image->block_count = list.count;
+    image->data = buffer;
+    image->file_name = name;
+    return image;
+}
+
+void Tape_free_image(Tape_Image* image)
+{
+    if (image != NULL)
+    {
+        free(image->blocks);
+        free(image->data);
+        free(image->file_name);
+        free(image);
+    }
+}
+
+void Tape_insert(Tape_Image* image)
+{
+    Tape_eject();
+
+    Tape_blocks = image->blocks;
+    Tape_block_count = image->block_count;
+    Tape_data = image->data;
+    Tape_file_name = image->file_name;
+    free(image);
+
+    Tape_player_build_block_list();
+}
+
+void Tape_eject(void)
+{
+    free(Tape_blocks);
+    free(Tape_data);
+    free(Tape_file_name);
+    Tape_blocks = NULL;
+    Tape_block_count = 0;
+    Tape_data = NULL;
+    Tape_file_name = NULL;
+    Tape_player_clean_up();
+}
+
+void Tape_clean_up(void)
+{
+    Tape_eject();
+}
+
+bool Tape_block_is_rom_loader_header(const Tape_Block* block)
+{
+    return (block->type == TAPE_BLOCK_STANDARD || block->type == TAPE_BLOCK_TURBO) && holds_rom_header(block);
+}
+
+bool Tape_block_is_rom_loader_data(const Tape_Block* block)
+{
+    return (block->type == TAPE_BLOCK_STANDARD || block->type == TAPE_BLOCK_TURBO) && block->data_length >= 2 && block->data[0] >= FLAG_DATA;
+}
+
+bool Tape_block_loads_bytes(const Tape_Block* block)
+{
+    return (block->type == TAPE_BLOCK_STANDARD || block->type == TAPE_BLOCK_TURBO) || block->type == TAPE_BLOCK_PURE_DATA;
+}

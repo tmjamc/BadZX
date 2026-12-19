@@ -1,0 +1,48 @@
+#include "resources.h"
+
+IDR_TEXTURE                          PNG    "images/texture.png"
+
+IDR_SHADER_TEXT_VERT                 SHADER "shaders/text.vert"
+IDR_SHADER_TEXT_FRAG                 SHADER "shaders/text.frag"
+
+IDR_SHADER_DARKEN_VERT               SHADER "shaders/darken.vert"
+IDR_SHADER_DARKEN_FRAG               SHADER "shaders/darken.frag"
+
+IDR_SHADER_RECT_VERT                 SHADER "shaders/rect.vert"
+IDR_SHADER_RECT_FRAG                 SHADER "shaders/rect.frag"
+
+IDR_SHADER_LINE_VERT                 SHADER "shaders/line.vert"
+IDR_SHADER_LINE_FRAG                 SHADER "shaders/line.frag"
+
+IDR_SHADER_SHARP_VERT                SHADER "shaders/sharp.vert"
+IDR_SHADER_SHARP_FRAG                SHADER "shaders/sharp.frag"
+
+IDR_SHADER_BILINEAR_VERT             SHADER "shaders/bilinear.vert"
+IDR_SHADER_BILINEAR_FRAG             SHADER "shaders/bilinear.frag"
+
+IDR_SHADER_CRT_MONITOR_RGB_VERT      SHADER "shaders/crt_monitor_rgb.vert"
+IDR_SHADER_CRT_MONITOR_RGB_FRAG      SHADER "shaders/crt_monitor_rgb.frag"
+
+IDR_SHADER_CRT_MONITOR_S_VIDEO_VERT  SHADER "shaders/crt_monitor_s_video.vert"
+IDR_SHADER_CRT_MONITOR_S_VIDEO_FRAG  SHADER "shaders/crt_monitor_s_video.frag"
+
+IDR_SHADER_CRT_TV_COMPOSITE_VERT     SHADER "shaders/crt_tv_composite.vert"
+IDR_SHADER_CRT_TV_COMPOSITE_FRAG     SHADER "shaders/crt_tv_composite.frag"
+
+IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/crt_tv_rf.vert"
+IDR_SHADER_CRT_TV_RF_FRAG            SHADER "shaders/crt_tv_rf.frag"
+
+IDR_SNAPSHOT_48K_LOAD                SNAPSHOT "snapshots/48k_load.z80"
+IDR_SNAPSHOT_48K_LOAD_CODE           SNAPSHOT "snapshots/48k_load_code.z80"
+IDR_SNAPSHOT_128K_LOAD               SNAPSHOT "snapshots/128k_load.z80"
+IDR_SNAPSHOT_128K_LOAD_CODE          SNAPSHOT "snapshots/128k_load_code.z80"
+IDR_SNAPSHOT_128K_P2_LOAD            SNAPSHOT "snapshots/128k_p2_load.z80"
+IDR_SNAPSHOT_128K_P2_LOAD_CODE       SNAPSHOT "snapshots/128k_p2_load_code.z80"
+IDR_SNAPSHOT_128K_P2A_LOAD           SNAPSHOT "snapshots/128k_p2a_load.z80"
+IDR_SNAPSHOT_128K_P2A_LOAD_CODE      SNAPSHOT "snapshots/128k_p2a_load_code.z80"
+IDR_SNAPSHOT_128K_PENTAGON_LOAD      SNAPSHOT "snapshots/128k_pentagon_load.z80"
+IDR_SNAPSHOT_128K_PENTAGON_LOAD_CODE SNAPSHOT "snapshots/128k_pentagon_load_code.z80"
+IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN   SNAPSHOT "snapshots/128k_pentagon_trd_run.z80"
+IDR_SNAPSHOT_128K_P3_LOAD            SNAPSHOT "snapshots/128k_p3_load.z80"
+IDR_SNAPSHOT_128K_P3_LOAD_CODE       SNAPSHOT "snapshots/128k_p3_load_code.z80"
+IDR_SNAPSHOT_128K_P3_LOAD_DSK        SNAPSHOT "snapshots/128k_p3_load_dsk.z80"

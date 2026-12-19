@@ -1,0 +1,110 @@
+#ifndef SETTINGS_H
+#define SETTINGS_H
+
+#include <stdbool.h>
+#include "models.h"
+#include "display.h"
+#include "joystick.h"
+
+#define SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE 48
+#define SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE   40
+#define SETTINGS_DEFAULT_DISPLAY_SHADER_ID              DISPLAY_SHADER_ID_CRT_TV_COMPOSITE
+#define SETTINGS_DEFAULT_DISPLAY_JAILBARS               true
+#define SETTINGS_DEFAULT_DISPLAY_GIGASCREEN             SETTINGS_GIGASCREEN_LOW
+#define SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN            true
+#define SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE     1
+#define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
+
+#define SETTINGS_PATH_SIZE                              261
+#define SETTINGS_DEVICE_PATH_SIZE                       1024
+#define SETTINGS_MONITOR_SIZE                           64
+
+typedef enum
+{
+    SETTINGS_GIGASCREEN_OFF = 0,
+    SETTINGS_GIGASCREEN_LOW = 1,
+    SETTINGS_GIGASCREEN_HIGH = 2
+} Settings_Gigascreen;
+
+typedef struct
+{
+    bool ui_detached;
+    char main_monitor[SETTINGS_MONITOR_SIZE + 1];
+    int main_status;
+    int main_left;
+    int main_top;
+    int main_width;
+    int main_height;
+    char ui_monitor[SETTINGS_MONITOR_SIZE + 1];
+    int ui_status;
+    int ui_left;
+    int ui_top;
+    int ui_width;
+    int ui_height;
+    bool top_menu_pinned;
+    bool tape_manager_open;
+    bool tape_manager_pinned;
+    int tape_manager_left;
+    int tape_manager_top;
+    int tape_manager_width;
+    int tape_manager_height;
+    bool disk_manager_open;
+    bool disk_manager_pinned;
+    int disk_manager_left;
+    int disk_manager_top;
+    int disk_manager_width;
+    int disk_manager_height;
+    int open_file_left;
+    int open_file_top;
+    int open_file_width;
+    int open_file_height;
+    char open_file_path[SETTINGS_PATH_SIZE + 1];
+    char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][SETTINGS_PATH_SIZE + 1];
+} Settings_Windows;
+
+typedef struct
+{
+    int horizontal_border_size;
+    int vertical_border_size;
+    Display_ShaderId shader_id;
+    bool jailbars;
+    Settings_Gigascreen gigascreen;
+    bool full_screen;
+    bool check_refresh_rate;
+} Settings_Display;
+
+typedef struct
+{
+    Model_Id model_id;
+} Settings_Hardware;
+
+typedef struct
+{
+    bool ay_3_8912;
+    bool beta_disk;
+    bool tape_auto_start_stop;
+    bool tape_fast_loading;
+    bool tape_instant_loading;
+    bool tape_expand_blocks;
+    bool auto_load_media;
+    Joystick_Type joystick_1_type;
+    Joystick_Type joystick_2_type;
+    char joystick_1_path[SETTINGS_DEVICE_PATH_SIZE + 1];
+    char joystick_2_path[SETTINGS_DEVICE_PATH_SIZE + 1];
+} Settings_Devices;
+
+typedef struct
+{
+    Settings_Windows windows;
+    Settings_Display display;
+    Settings_Hardware hardware;
+    Settings_Devices devices;
+} Settings;
+
+extern Settings Settings_current;
+
+void Settings_reset_to_defaults(void);
+void Settings_init(void);
+void Settings_save(void);
+
+#endif

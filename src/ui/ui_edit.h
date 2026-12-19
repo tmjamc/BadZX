@@ -1,0 +1,42 @@
+#ifndef U_UI_EDIT_H
+#define U_UI_EDIT_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "ui_window.h"
+
+#define UI_EDIT_DISABLED    0x0001
+#define UI_EDIT_READ_ONLY   0x0002
+
+#define UI_EDIT_MAX_LENGTH  260
+
+typedef struct
+{
+    char* text;
+    float width;
+    float height;
+    uint16_t flags;
+    int caret_position;
+    int caret_start;
+    float offset_x;
+    float clicked_x;
+    bool has_undo;
+    uint8_t last_edit;
+    int last_edit_caret;
+    int undo_caret_position;
+    int undo_caret_start;
+    char undo_text[UI_EDIT_MAX_LENGTH + 1];
+} UI_Edit;
+
+bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, float* y);
+void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, bool ctrl, bool alt);
+void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ctrl, bool alt);
+bool UI_edit_has_selection(const UI_Edit* edit);
+void UI_edit_select_all(UI_Edit* edit);
+void UI_edit_copy(UI_Edit* edit);
+void UI_edit_cut(UI_Edit* edit);
+void UI_edit_paste(UI_Edit* edit);
+void UI_edit_undo(UI_Edit* edit);
+bool UI_edit_can_undo(const UI_Edit* edit);
+
+#endif

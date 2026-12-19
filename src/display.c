@@ -1,0 +1,441 @@
+#include "display.h"
+
+#include <stddef.h>
+#include "win_app.h"
+#include "shaders.h"
+#include "glad/wgl.h"
+#include "settings.h"
+#include "ula.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define ATTRIB_POSITION     0
+#define ATTRIB_UV           1
+#define INDEX_COUNT         6
+#define FRAMES_PER_SECOND   50.0f
+#define TEXTURE_WIDTH       ((float)ULA_FRAME_WIDTH)
+#define TEXTURE_HEIGHT      ((float)ULA_FRAME_HEIGHT)
+
+enum
+{
+    CONTEXT_MAIN,
+    CONTEXT_UI
+};
+
+enum
+{
+    BOTTOM_LEFT,
+    TOP_LEFT,
+    BOTTOM_RIGHT,
+    TOP_RIGHT,
+    VERTEX_COUNT
+};
+
+typedef struct
+{
+    float x;
+    float y;
+    float u;
+    float v;
+} Vertex;
+
+float Display_viewport_width;
+float Display_viewport_height;
+
+static HDC main_dc = NULL;
+static HDC ui_dc = NULL;
+static HGLRC tmp_ctx = NULL;
+static HGLRC gl_ctx = NULL;
+static int current_context = CONTEXT_MAIN;
+static GLuint texture;
+static GLuint VAO;
+static GLuint VBO;
+static GLuint EBO;
+static GLuint shader_id;
+static int shader_resource_id;
+static bool viewport_changed = false;
+static bool shader_changed = false;
+static bool full_screen_changed = false;
+static int u_time = -1;
+static WINDOWPLACEMENT wp;
+
+static Vertex vertices[VERTEX_COUNT] =
+{
+    { -1.0f, -1.0f, 0.0f, 1.0f },
+    { -1.0f,  1.0f, 0.0f, 0.0f },
+    {  1.0f, -1.0f, 1.0f, 1.0f },
+    {  1.0f,  1.0f, 1.0f, 0.0f },
+};
+
+static const uint32_t indices[INDEX_COUNT] =
+{
+    0u, 1u, 3u,
+    3u, 2u, 0u
+};
+static float screen_x;
+static float screen_y;
+static int u_output_size;
+
+static bool show_error_message(const char* message)
+{
+    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+
+    Display_clean_up();
+
+    return false;
+}
+
+static void make_context_current(int context, HDC dc)
+{
+    if (current_context == context)
+    {
+        return;
+    }
+
+    wglMakeCurrent(dc, gl_ctx);
+    current_context = context;
+}
+
+static void enter_full_screen(void)
+{
+    wp.length = sizeof(wp);
+    GetWindowPlacement(WinApp_main_window, &wp);
+
+    Settings_current.windows.main_left = wp.rcNormalPosition.left;
+    Settings_current.windows.main_top = wp.rcNormalPosition.top;
+    Settings_current.windows.main_width = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
+    Settings_current.windows.main_height = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfo(MonitorFromWindow(WinApp_main_window, MONITOR_DEFAULTTOPRIMARY), &mi);
+
+    LONG_PTR style = GetWindowLongPtr(WinApp_main_window, GWL_STYLE);
+    style &= ~WS_OVERLAPPEDWINDOW;
+    SetWindowLongPtr(WinApp_main_window, GWL_STYLE, style);
+
+    SetWindowPos(WinApp_main_window, HWND_TOP,
+                 mi.rcMonitor.left, mi.rcMonitor.top,
+                 mi.rcMonitor.right - mi.rcMonitor.left,
+                 mi.rcMonitor.bottom - mi.rcMonitor.top,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+static void leave_full_screen(void)
+{
+    SetWindowLongPtr(WinApp_main_window, GWL_STYLE, WS_OVERLAPPEDWINDOW);
+
+    wp.flags &= ~WPF_RESTORETOMAXIMIZED;
+    wp.showCmd = SW_SHOWNORMAL;
+    SetWindowPlacement(WinApp_main_window, &wp);
+}
+
+static void update_full_screen(void)
+{
+    if (Settings_current.display.full_screen)
+    {
+        enter_full_screen();
+    }
+    else
+    {
+        leave_full_screen();
+    }
+
+    RECT rect;
+    GetClientRect(WinApp_main_window, &rect);
+    Display_set_viewport((float)(rect.right - rect.left), (float)(rect.bottom - rect.top));
+}
+
+static void update_shader(void)
+{
+    if (shader_id != 0)
+    {
+        glDeleteProgram(shader_id);
+    }
+
+    shader_id = Shader_compile(shader_resource_id, shader_resource_id + 1);
+
+    glUseProgram(shader_id);
+    glUniform2f(glGetUniformLocation(shader_id, "texture_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
+    glUniform2f(glGetUniformLocation(shader_id, "input_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
+    u_output_size = glGetUniformLocation(shader_id, "output_size");
+    u_time = glGetUniformLocation(shader_id, "u_time");
+
+    viewport_changed = true;
+}
+
+static void update_screen_quad(void)
+{
+    const float clip_width = (float)(ULA_FRAME_BORDER - Settings_current.display.horizontal_border_size) / TEXTURE_WIDTH;
+    const float clip_height = (float)(ULA_FRAME_BORDER - Settings_current.display.vertical_border_size) / TEXTURE_HEIGHT;
+
+    const float visible_width = TEXTURE_WIDTH - TEXTURE_WIDTH * clip_width * 2.0f;
+    const float visible_height = TEXTURE_HEIGHT - TEXTURE_HEIGHT * clip_height * 2.0f;
+
+    float calc_width;
+    float calc_height;
+
+    if (Display_viewport_width / visible_width > Display_viewport_height / visible_height)
+    {
+        calc_height = Display_viewport_height;
+        calc_width = (Display_viewport_height * visible_width) / visible_height;
+        screen_x = (Display_viewport_width - calc_width) / 2.0f;
+        screen_y = 0.0f;
+    }
+    else
+    {
+        calc_height = (Display_viewport_width * visible_height) / visible_width;
+        calc_width = Display_viewport_width;
+        screen_y = (Display_viewport_height - calc_height) / 2.0f;
+        screen_x = 0.0f;
+    }
+
+    const float x_left = screen_x * 2.0f / Display_viewport_width - 1.0f;
+    const float x_right = (screen_x + calc_width) * 2.0f / Display_viewport_width - 1.0f;
+    const float y_bottom = screen_y * 2.0f / Display_viewport_height - 1.0f;
+    const float y_top = (screen_y + calc_height) * 2.0f / Display_viewport_height - 1.0f;
+
+    const float u_left = clip_width;
+    const float u_right = 1.0f - clip_width;
+    const float v_bottom = 1.0f - clip_height;
+    const float v_top = clip_height;
+
+    vertices[BOTTOM_LEFT] = (Vertex){ x_left, y_bottom, u_left, v_bottom };
+    vertices[TOP_LEFT] = (Vertex){ x_left, y_top, u_left, v_top };
+    vertices[BOTTOM_RIGHT] = (Vertex){ x_right, y_bottom, u_right, v_bottom };
+    vertices[TOP_RIGHT] = (Vertex){ x_right, y_top, u_right, v_top };
+}
+
+bool Display_init(void)
+{
+    main_dc = GetDC(WinApp_main_window);
+    if (main_dc == NULL)
+    {
+        return show_error_message("Error getting main window device context");
+    }
+
+    ui_dc = GetDC(WinApp_ui_window);
+    if (ui_dc == NULL)
+    {
+        return show_error_message("Error getting ui window device context");
+    }
+
+    PIXELFORMATDESCRIPTOR pfd = { 0 };
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_SUPPORT_OPENGL | PFD_DEPTH_DONTCARE | PFD_DOUBLEBUFFER_DONTCARE;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.iLayerType = PFD_MAIN_PLANE;
+
+    const int format = ChoosePixelFormat(main_dc, &pfd);
+    if (format == 0 || SetPixelFormat(main_dc, format, &pfd) == FALSE || SetPixelFormat(ui_dc, format, &pfd) == FALSE)
+    {
+        return show_error_message("Error setting pixel format");
+    }
+
+    tmp_ctx = wglCreateContext(main_dc);
+    if (tmp_ctx == NULL)
+    {
+        return show_error_message("Error creating temporary OpenGL context");
+    }
+
+    if (wglMakeCurrent(main_dc, tmp_ctx) == FALSE)
+    {
+        return show_error_message("Error activating temporary OpenGL context");
+    }
+
+    if (!gladLoaderLoadWGL(main_dc) || wglCreateContextAttribsARB == NULL)
+    {
+        return show_error_message("Error loading required WGL extensions");
+    }
+
+    const int attributes[] =
+    {
+        WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+        WGL_CONTEXT_MINOR_VERSION_ARB, 3,
+        WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
+        0
+    };
+
+    gl_ctx = wglCreateContextAttribsARB(main_dc, NULL, attributes);
+    if (gl_ctx == NULL)
+    {
+        return show_error_message("Error creating OpenGL 3.3 context");
+    }
+
+    wglMakeCurrent(main_dc, NULL);
+    wglDeleteContext(tmp_ctx);
+    tmp_ctx = NULL;
+
+    if (wglMakeCurrent(main_dc, gl_ctx) == FALSE)
+    {
+        return show_error_message("Error activating OpenGL context");
+    }
+
+    if (!gladLoaderLoadGL())
+    {
+        return show_error_message("GLAD loader failed");
+    }
+
+    wglMakeCurrent(main_dc, NULL);
+
+    return true;
+}
+
+void Display_clean_up(void)
+{
+    if (gl_ctx != NULL)
+    {
+        wglDeleteContext(gl_ctx);
+    }
+
+    if (tmp_ctx != NULL)
+    {
+        wglDeleteContext(tmp_ctx);
+    }
+
+    if (main_dc != NULL)
+    {
+        wglMakeCurrent(main_dc, NULL);
+        ReleaseDC(WinApp_main_window, main_dc);
+    }
+
+    if (ui_dc != NULL)
+    {
+        wglMakeCurrent(ui_dc, NULL);
+        ReleaseDC(WinApp_ui_window, ui_dc);
+    }
+}
+
+void Display_in_thread_init(void)
+{
+    wglMakeCurrent(main_dc, gl_ctx);
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glGenBuffers(1, &EBO);
+
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+
+    glVertexAttribPointer(ATTRIB_POSITION, 2, GL_FLOAT, GL_FALSE, (int)sizeof(vertices[0]), (const void*)offsetof(Vertex, x));
+    glEnableVertexAttribArray(ATTRIB_POSITION);
+
+    glVertexAttribPointer(ATTRIB_UV, 2, GL_FLOAT, GL_FALSE, (int)sizeof(vertices[0]), (const void*)offsetof(Vertex, u));
+    glEnableVertexAttribArray(ATTRIB_UV);
+
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glFlush();
+
+    viewport_changed = true;
+
+    Display_set_shader(Settings_current.display.shader_id);
+}
+
+void Display_in_thread_render(void)
+{
+    if (full_screen_changed)
+    {
+        update_full_screen();
+        full_screen_changed = false;
+    }
+
+    if (shader_changed)
+    {
+        update_shader();
+        shader_changed = false;
+    }
+
+    bool update_screen_parameters = false;
+
+    if (viewport_changed || Settings_current.windows.ui_detached)
+    {
+        viewport_changed = false;
+
+        glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
+        glUniform2f(u_output_size, Display_viewport_width, Display_viewport_height);
+
+        update_screen_parameters = true;
+    }
+
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, ULA_frame);
+
+    if (update_screen_parameters)
+    {
+        update_screen_quad();
+    }
+
+    glUseProgram(shader_id);
+
+    if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_RF)
+    {
+        glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
+    }
+
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+    glDrawElements(GL_TRIANGLES, INDEX_COUNT, GL_UNSIGNED_INT, NULL);
+}
+
+void Display_in_thread_clean_up(void)
+{
+    glDeleteTextures(1, &texture);
+    glDeleteBuffers(1, &EBO);
+    glDeleteBuffers(1, &VBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteProgram(shader_id);
+    wglMakeCurrent(main_dc, NULL);
+}
+
+void Display_set_viewport(float width, float height)
+{
+    Display_viewport_width = width;
+    Display_viewport_height = height;
+    viewport_changed = true;
+}
+
+void Display_set_shader(int resource_id)
+{
+    shader_resource_id = resource_id;
+    shader_changed = true;
+}
+
+void Display_set_full_screen(bool full_screen)
+{
+    Settings_current.display.full_screen = full_screen;
+    full_screen_changed = true;
+}
+
+void Display_set_main_gl_context(void)
+{
+    make_context_current(CONTEXT_MAIN, main_dc);
+}
+
+void Display_set_ui_gl_context(void)
+{
+    make_context_current(CONTEXT_UI, ui_dc);
+}

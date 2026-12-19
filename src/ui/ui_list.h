@@ -1,0 +1,27 @@
+#ifndef UI_LIST_H
+#define UI_LIST_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "ui_window.h"
+
+#define UI_LIST_AUTO_HEIGHT    0x0001
+#define UI_LIST_DISABLED       0x0002
+#define UI_LIST_SHOW_SELECTION 0x0004
+
+typedef struct
+{
+    char* title;
+    float width;
+    float height;
+    uint16_t flags;
+    int count;
+    const char* const* options;
+    int selected_index;
+    void(*click)(void);
+    int hover_index;
+} UI_List;
+
+bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, float* y);
+
+#endif

@@ -1,0 +1,197 @@
+#include "io.h"
+#include "ula.h"
+#include "models.h"
+#include "ay_3_8912.h"
+#include "memory.h"
+#include "beeper.h"
+#include "settings.h"
+#include "wd_1793.h"
+#include "u_pd_765_a.h"
+#include "game_controller.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define ULA_PORT_MASK               0x0001
+#define PAGING_PORT_MASK            0x8002
+#define PLUS2A_PORT_7FFD_MASK       0xc002
+#define PLUS2A_PORT_7FFD            0x4000
+#define PLUS2A_PORT_1FFD_MASK       0xf002
+#define PLUS2A_PORT_1FFD            0x1000
+#define AY_PORT_MASK                0xc007
+#define AY_PORT_SELECT              0xc005
+#define AY_PORT_WRITE               0x8005
+#define BETA_DISK_PORT_MASK         0x00ff
+#define BETA_DISK_PORT_STATUS       0x001f
+#define BETA_DISK_PORT_TRACK        0x003f
+#define BETA_DISK_PORT_SECTOR       0x005f
+#define BETA_DISK_PORT_DATA         0x007f
+#define BETA_DISK_PORT_SYSTEM       0x00ff
+#define PLUS3_DOS_PORT_MASK         0xf002
+#define PLUS3_DOS_PORT_STATUS       0x3000
+#define PLUS3_DOS_PORT_DATA         0x2000
+#define PLUS3_DOS_PORT_MOTOR        0x1000
+#define KEMPSTON_PORT_MASK          0x0020
+#define KEMPSTON_PORT               0x0000
+#define FULLER_PORT_MASK            0x00ff
+#define FULLER_PORT                 0x007f
+
+static inline bool is_beta_disk_port(uint16_t addr)
+{
+    switch (addr & BETA_DISK_PORT_MASK)
+    {
+        case BETA_DISK_PORT_STATUS:
+        case BETA_DISK_PORT_TRACK:
+        case BETA_DISK_PORT_SECTOR:
+        case BETA_DISK_PORT_DATA:
+        case BETA_DISK_PORT_SYSTEM:
+            return true;
+    }
+
+    return false;
+}
+
+static inline bool is_plus3_dos_disk_port(uint16_t addr)
+{
+    switch (addr & PLUS3_DOS_PORT_MASK)
+    {
+        case PLUS3_DOS_PORT_STATUS:
+        case PLUS3_DOS_PORT_DATA:
+        case PLUS3_DOS_PORT_MOTOR:
+            return true;
+    }
+
+    return false;
+}
+
+static uint8_t device_io_read(uint16_t addr)
+{
+    if (!(addr & ULA_PORT_MASK))
+    {
+        return ULA_io_read(addr);
+    }
+
+    if (Settings_current.devices.ay_3_8912 && (addr & AY_PORT_MASK) == AY_PORT_SELECT)
+    {
+        return AY_get_register_value();
+    }
+
+    if ((addr & KEMPSTON_PORT_MASK) == KEMPSTON_PORT && !Memory_beta_disk_rom_enabled)
+    {
+        return Joystick_kempston_data;
+    }
+
+    if ((addr & FULLER_PORT_MASK) == FULLER_PORT && !Memory_beta_disk_rom_enabled)
+    {
+        return Joystick_fuller_data;
+    }
+
+    if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))
+    {
+        return WD_io_read(addr);
+    }
+
+    if (Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID && is_plus3_dos_disk_port(addr))
+    {
+        return UPD_io_read(addr);
+    }
+
+    if (ULA_ulaplus_enabled && addr == ULAPLUS_PORT_DATA)
+    {
+        return ULA_ulaplus_data_read();
+    }
+
+    return ULA_read_bus();
+}
+
+static void device_io_write(uint16_t addr, uint8_t data)
+{
+    if (Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID && is_plus3_dos_disk_port(addr))
+    {
+        UPD_io_write(addr, data);
+    }
+
+    if (Model_current->has_port_1ffd)
+    {
+        if ((addr & PLUS2A_PORT_7FFD_MASK) == PLUS2A_PORT_7FFD)
+        {
+            Memory_set_paging_7ffd(data);
+            return;
+        }
+        if ((addr & PLUS2A_PORT_1FFD_MASK) == PLUS2A_PORT_1FFD)
+        {
+            Memory_set_paging_1ffd(data);
+            return;
+        }
+    }
+    else if (Model_current->paging_enabled && !(addr & PAGING_PORT_MASK))
+    {
+        Memory_set_paging_7ffd(data);
+        return;
+    }
+
+    if (!(addr & ULA_PORT_MASK))
+    {
+        Beeper_update_port();
+        ULA_port_write(data);
+        return;
+    }
+
+    if (Settings_current.devices.ay_3_8912)
+    {
+        if ((addr & AY_PORT_MASK) == AY_PORT_SELECT)
+        {
+            AY_select_register(data);
+            return;
+        }
+        if ((addr & AY_PORT_MASK) == AY_PORT_WRITE)
+        {
+            AY_set_register_value(data);
+            return;
+        }
+    }
+
+    if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))
+    {
+        WD_io_write(addr, data);
+        return;
+    }
+    
+    if (ULA_ulaplus_enabled)
+    {
+        if (addr == ULAPLUS_PORT_REGISTER)
+        {
+            ULA_ulaplus_register_write(data);
+            return;
+        }
+
+        if (addr == ULAPLUS_PORT_DATA)
+        {
+            ULA_ulaplus_data_write(data);
+            return;
+        }
+    }
+}
+
+uint8_t IO_read(uint16_t addr)
+{
+    ULA_io_pre_tacts(addr);
+    ULA_io_post_tacts(addr);
+
+    const uint8_t data = device_io_read(addr);
+
+    ULA_tact();
+
+    return data;
+}
+
+void IO_write(uint16_t addr, uint8_t data)
+{
+    ULA_io_pre_tacts(addr);
+
+    device_io_write(addr, data);
+
+    ULA_io_post_tacts(addr);
+    ULA_tact();
+}

@@ -1,0 +1,140 @@
+﻿cmake_minimum_required(VERSION 4.3)
+
+project("BadZX" C)
+
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+# Release: raise inlining from /Ob2 to /Ob3 (avoids the D9025 "overriding" warning)
+string(REPLACE "/Ob2" "/Ob3" CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}")
+
+# Whole-program optimization (/GL at compile time, /LTCG at link time) for Release
+include(CheckIPOSupported)
+check_ipo_supported(RESULT ipo_ok OUTPUT ipo_msg LANGUAGES C)
+if(ipo_ok)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+else()
+    message(WARNING "LTO not supported: ${ipo_msg}")
+endif()
+
+# Optional knobs, driven from CMakePresets.json
+set(BADZX_ARCH "AVX2" CACHE STRING "Optional CPU baseline: AVX, AVX2 or AVX512")
+set(BADZX_PGO "OFF" CACHE STRING "Profile-guided optimization: OFF, GEN or USE")
+set_property(CACHE BADZX_PGO PROPERTY STRINGS OFF GEN USE)
+set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX.pgd / .pgc files")
+
+add_executable(BadZX
+WIN32
+    src/main.c
+    src/paths.c
+    src/settings.c
+    src/win_app.c
+    src/shaders.c
+    src/display.c
+    src/audio.c
+    src/keyboard.c
+    src/jobs.c
+    src/game_controller.c
+    src/libs/hidapi/windows/hid.c
+    src/libs/cJSON/cJSON.c
+    src/libs/glad/src/gl.c
+    src/libs/glad/src/wgl.c
+    src/libs/stb/stb_image.h
+    src/libs/miniaudio/miniaudio.c
+    src/resources/resources.rc
+    src/ui/ui_main.c
+    src/ui/ui_window.c
+    src/ui/ui_rect.c
+    src/ui/ui_text.c
+    src/ui/ui_edit.c
+    src/ui/ui_theme.c
+    src/ui/ui_button.c
+    src/ui/ui_check.c
+    src/ui/ui_scrollbar.c
+    src/ui/ui_table.c
+    src/ui/ui_list.c
+    src/ui/ui_line.c
+    src/ui/ui_actions.c
+    src/ui/ui_window_top_menu.c
+    src/ui/ui_window_select_model.c
+    src/ui/ui_window_display_settings.c
+    src/ui/ui_window_optimal_refresh_rate.c
+    src/ui/ui_window_open_file.c
+    src/ui/ui_window_tape_manager.c
+    src/ui/ui_window_notification.c
+    src/ui/ui_window_joystick_settings.c
+    src/ui/ui_window_context_menu.c
+    src/ui/ui_window_disk_manager.c
+    src/spectrum/spectrum.c
+    src/spectrum/snapshot.c
+    src/spectrum/core/models.c
+    src/spectrum/core/ula.c
+    src/spectrum/core/memory.c
+    src/spectrum/core/io.c
+    src/spectrum/core/z80.c
+    src/spectrum/core/beeper.c
+    src/spectrum/devices/ay_3_8912.c
+    src/spectrum/devices/wd_1793.c
+    src/spectrum/devices/u_pd_765_a.c
+    src/spectrum/devices/tape.c
+    src/spectrum/devices/tape_player.c
+    src/spectrum/devices/joystick.c
+)
+
+target_include_directories(BadZX
+PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/resources
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/hidapi
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/hidapi/windows
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/cJSON
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/glad/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/stb
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniaudio
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
+)
+
+# /W4 for BadZX's own code; the bundled libraries in src/libs keep the compiler default.
+if(MSVC)
+    get_target_property(badzx_sources BadZX SOURCES)
+    list(FILTER badzx_sources INCLUDE REGEX "\\.c$")
+    list(FILTER badzx_sources EXCLUDE REGEX "^src/libs/")
+    set_source_files_properties(${badzx_sources} PROPERTIES COMPILE_OPTIONS "/W4")
+endif()
+
+target_compile_definitions(BadZX
+PRIVATE
+    WIN32_LEAN_AND_MEAN
+    _CRT_SECURE_NO_WARNINGS     # standard C fopen/strcpy on purpose
+    $<$<CONFIG:Debug>:_CRTDBG_MAP_ALLOC>
+)
+
+if(MSVC)
+    target_compile_options(BadZX PRIVATE
+        $<$<CONFIG:Release>:/Gy>   # function-level linking
+        $<$<CONFIG:Release>:/Gw>   # global data optimization
+    )
+
+    if(BADZX_ARCH)
+        target_compile_options(BadZX PRIVATE /arch:${BADZX_ARCH})
+    endif()
+
+    if(BADZX_PGO STREQUAL "GEN")
+        file(MAKE_DIRECTORY "${BADZX_PGO_DIR}")
+        target_link_options(BadZX PRIVATE
+            $<$<CONFIG:Release>:/GENPROFILE:PGD=${BADZX_PGO_DIR}/BadZX.pgd>)
+    elseif(BADZX_PGO STREQUAL "USE")
+        target_link_options(BadZX PRIVATE
+            $<$<CONFIG:Release>:/USEPROFILE:PGD=${BADZX_PGO_DIR}/BadZX.pgd>)
+    endif()
+endif()
+
+target_link_libraries(BadZX
+PRIVATE
+    opengl32
+    XInput
+)

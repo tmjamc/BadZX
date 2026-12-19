@@ -1,0 +1,25 @@
+#ifndef UI_BUTTON_H
+#define UI_BUTTON_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "ui_window.h"
+
+#define UI_TOOL_BUTTON        0x0001
+#define UI_BUTTON_TEXT_CENTER 0x0002
+#define UI_BUTTON_TRANSPARENT 0x0004
+#define UI_BUTTON_DISABLED    0x0008
+#define UI_SMALL_BUTTON       0x0010
+
+typedef struct
+{
+    char* text;
+    float width;
+    float height;
+    uint16_t flags;
+    void(*click)(void);
+} UI_Button;
+
+bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* x, float* y);
+
+#endif

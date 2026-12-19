@@ -1,0 +1,956 @@
+#include "tape_player.h"
+
+#include <stdlib.h>
+#include "ula.h"
+#include "models.h"
+#include "bytes.h"
+#include "settings.h"
+#include "memory.h"
+#include "z80.h"
+#include "ui_text.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define FIRST_BLOCK_CAPACITY   64
+#define MAX_STEPS              (256 * 1024)
+#define MAX_LOOP_DEPTH         8
+#define TAPE_HZ                3500000
+
+#define ADD_TACTS(t)           (next_edge += scaled ? ((int64_t)(t) * cpu_hz) / TAPE_HZ : (int64_t)(t))
+#define ADVANCE_BLOCK()        do { bidx++; if (bidx < count) block = list[bidx].block; } while (0)
+#define SAVE_STATE()           do { next_edge_tact = next_edge; signal = sig; current_step = step; pulses_count = pn; data_index = didx; data_bits_mask = dmask; Tape_player_block_index = bidx; } while (0)
+
+typedef struct
+{
+    Tape_PlayerBlock* blocks;
+    int count;
+    int capacity;
+} BlockList;
+
+typedef struct
+{
+    int body_index;
+    int remaining;
+} Loop;
+
+typedef enum
+{
+    STEP_PREPARE_BLOCK,
+    STEP_PULSES,
+    STEP_SYNC1,
+    STEP_SYNC2,
+    STEP_DATA,
+    STEP_PAUSE_START,
+    STEP_PAUSE_END,
+    STEP_PURE_TONE,
+    STEP_PULSE_SEQUENCE,
+    STEP_STOP
+} Step;
+
+Tape_PlayerBlock* Tape_player_blocks = NULL;
+int Tape_player_block_count = 0;
+int Tape_player_block_index = 0;
+int16_t Tape_player_sample = 0;
+bool Tape_player_ear_bit_tracking = false;
+bool Tape_player_loader_active = false;
+bool Tape_player_is_playing = false;
+bool Tape_player_is_loading = false;
+float* Tape_player_progress_stop_points = NULL;
+int Tape_player_progress_stop_points_count = 0;
+
+static Step current_step;
+int64_t next_edge_tact;
+static bool signal = false;
+static uint16_t pulses[0x100];
+static int pulses_count = 0;
+static uint32_t data_index = 0;
+static uint8_t data_bits_mask = 0;
+static int port_read_count = 0;
+static bool ear_bit_checked = false;
+static int64_t last_ear_bit_checked_tact = 0;
+static uint8_t ear_bit_mask;
+static float progress_total = 0.0f;
+static int auto_stop_counter = 0;
+
+static bool block_type_is_played(Tape_BlockType type)
+{
+    switch (type)
+    {
+        case TAPE_BLOCK_STANDARD:
+        case TAPE_BLOCK_TURBO:
+        case TAPE_BLOCK_PURE_TONE:
+        case TAPE_BLOCK_PULSE_SEQUENCE:
+        case TAPE_BLOCK_PURE_DATA:
+        case TAPE_BLOCK_DIRECT_RECORDING:
+        case TAPE_BLOCK_CSW_RECORDING:
+        case TAPE_BLOCK_GENERALIZED_DATA:
+        case TAPE_BLOCK_PAUSE:
+        case TAPE_BLOCK_STOP_48K:
+        case TAPE_BLOCK_SET_LEVEL:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+static int block_call_offset(const Tape_Block* call, int n)
+{
+    return (int16_t)bytes_read16(call->data + (n << 1));
+}
+
+static inline float get_block_progress_value(const Tape_Block* block)
+{
+    switch (block->type)
+    {
+        case TAPE_BLOCK_STANDARD:
+        case TAPE_BLOCK_TURBO:
+        case TAPE_BLOCK_PURE_TONE:
+        case TAPE_BLOCK_PURE_DATA:
+            return (float)((block->pilot_count >> 3) + block->data_length);
+            
+        case TAPE_BLOCK_PULSE_SEQUENCE:
+            return (float)(block->value >> 3);
+    }
+
+    return 0.0f;
+}
+
+static bool add_block(BlockList* list, const Tape_Block* block, int block_index)
+{
+    if (list->count == list->capacity)
+    {
+        const int capacity = list->capacity ? list->capacity * 2 : FIRST_BLOCK_CAPACITY;
+        Tape_PlayerBlock* blocks = realloc(list->blocks, capacity * sizeof(Tape_PlayerBlock));
+        if (blocks == NULL)
+        {
+            return false;
+        }
+        list->blocks = blocks;
+        list->capacity = capacity;
+    }
+
+    Tape_PlayerBlock* entry = &list->blocks[list->count++];
+    entry->block = block;
+    entry->block_index = block_index;
+
+    progress_total += get_block_progress_value(block);
+
+    if ((block->type == TAPE_BLOCK_PAUSE && block->pause_ms == 0) || block->type == TAPE_BLOCK_STOP_48K)
+    {
+        Tape_player_progress_stop_points_count++;
+        Tape_player_progress_stop_points = realloc(Tape_player_progress_stop_points, sizeof(float) * Tape_player_progress_stop_points_count);
+        Tape_player_progress_stop_points[Tape_player_progress_stop_points_count - 1] = progress_total;
+    }
+
+    return true;
+}
+
+static inline bool next_block_is_stop_or_end(int block_index)
+{
+    const int next_player_block_index = block_index + 1;
+
+    if (next_player_block_index >= Tape_player_block_count ||
+        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[next_player_block_index].block->pause_ms == 0) ||
+        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_STOP_48K && Model_current->id == MODEL_ZX_SPECTRUM_48K_ID))
+    {
+        return true;
+    }
+
+    return false;
+}
+
+static __declspec(noinline) bool process_edges(void)
+{
+    const int64_t now = ULA_tacts;
+    const Tape_PlayerBlock* const list = Tape_player_blocks;
+    const int count = Tape_player_block_count;
+    const int64_t cpu_hz = Model_current->cpu_hz;
+    const bool scaled = cpu_hz != TAPE_HZ;
+
+    int64_t next_edge = next_edge_tact;
+    bool sig = signal;
+    Step step = current_step;
+    int pn = pulses_count;
+    uint32_t didx = data_index;
+    uint8_t dmask = data_bits_mask;
+    int bidx = Tape_player_block_index;
+    const Tape_Block* block = bidx < count ? list[bidx].block : NULL;
+
+    while (now >= next_edge)
+    {
+        if (bidx >= count)
+        {
+            sig = !sig;
+            SAVE_STATE();
+            Tape_player_stop();
+            goto done;
+        }
+
+        Tape_player_is_loading = step != STEP_PREPARE_BLOCK;
+
+        switch (step)
+        {
+            case STEP_PREPARE_BLOCK:
+
+                if (Settings_current.devices.tape_auto_start_stop && !Tape_player_loader_active)
+                {
+                    SAVE_STATE();
+                    Tape_player_stop();
+                    goto done;
+                }
+
+                switch (block->type)
+                {
+                    case TAPE_BLOCK_STANDARD:
+                    case TAPE_BLOCK_TURBO:
+                        pn = sig ? 0 : 1;
+                        step = STEP_PULSES;
+                        break;
+
+                    case TAPE_BLOCK_PURE_TONE:
+                        pn = 0;
+                        step = STEP_PURE_TONE;
+                        break;
+
+                    case TAPE_BLOCK_PULSE_SEQUENCE:
+                        for (int i = 0, j = 0; i < block->value; i++, j += 2)
+                        {
+                            pulses[i] = (uint16_t)bytes_read16(block->data + j);
+                        }
+                        pn = 0;
+                        step = STEP_PULSE_SEQUENCE;
+                        break;
+
+                    case TAPE_BLOCK_PURE_DATA:
+                        pn = 0;
+                        didx = 0;
+                        dmask = 0x80;
+                        step = STEP_DATA;
+                        break;
+
+                    case TAPE_BLOCK_PAUSE:
+                        step = block->pause_ms == 0 ? STEP_STOP : STEP_PAUSE_END;
+                        break;
+
+                    case TAPE_BLOCK_STOP_48K:
+                        if (Model_current->id == MODEL_ZX_SPECTRUM_48K_ID)
+                        {
+                            step = STEP_STOP;
+                        }
+                        else
+                        {
+                            ADVANCE_BLOCK();
+                        }
+                        break;
+
+                    default:
+                        ADVANCE_BLOCK();
+                        break;
+                }
+
+                break;
+
+            case STEP_PULSES:
+                if (pn != block->pilot_count)
+                {
+                    sig = !sig;
+                    ADD_TACTS(block->pilot_pulse);
+                    pn++;
+                    break;
+                }
+
+                pn = 0;
+                step = STEP_SYNC1;
+                // fall through
+
+            case STEP_SYNC1:
+                if (pn != 1)
+                {
+                    sig = !sig;
+                    ADD_TACTS(block->sync1_pulse);
+                    pn++;
+                    break;
+                }
+
+                pn = 0;
+                step = STEP_SYNC2;
+                // fall through
+
+            case STEP_SYNC2:
+                if (pn != 1)
+                {
+                    sig = !sig;
+                    ADD_TACTS(block->sync2_pulse);
+                    pn++;
+                    break;
+                }
+
+                pn = 0;
+                didx = 0;
+                dmask = 0x80;
+                step = STEP_DATA;
+                // fall through
+
+            case STEP_DATA:
+                if (pn == 2)
+                {
+                    pn = 0;
+                    dmask >>= 1;
+                    if (dmask == 0)
+                    {
+                        dmask = 0x80;
+                        didx++;
+                    }
+                    if (didx == block->data_length || (block->used_bits_mask && didx == block->data_length - 1 && (dmask & block->used_bits_mask)))
+                    {
+                        step = STEP_PAUSE_START;
+                    }
+                    if (!Tape_player_loader_active)
+                    {
+                        step = STEP_STOP;
+                    }
+                    if (step != STEP_DATA)
+                    {
+                        break;
+                    }
+                }
+
+                sig = !sig;
+                ADD_TACTS((block->data[didx] & dmask) ? block->one_pulse : block->zero_pulse);
+                pn++;
+                break;
+
+            case STEP_PAUSE_START:
+                if (block->pause_ms == 0)
+                {
+                    ADVANCE_BLOCK();
+                    step = STEP_PREPARE_BLOCK;
+                }
+                else
+                {
+                    if (next_block_is_stop_or_end(bidx))
+                    {
+                        ADVANCE_BLOCK();
+                        step = STEP_STOP;
+                    }
+                    else
+                    {
+                        sig = !sig;
+                        ADD_TACTS(TAPE_HZ / 1000);
+                        step = STEP_PAUSE_END;
+                    }
+                }
+                break;
+
+            case STEP_PAUSE_END:
+                sig = false;
+                ADD_TACTS((int64_t)block->pause_ms * TAPE_HZ / 1000);
+                Tape_player_is_loading = block->pause_ms < 10;
+                ADVANCE_BLOCK();
+                step = STEP_PREPARE_BLOCK;
+                break;
+
+            case STEP_PURE_TONE:
+                if (pn == block->pilot_count)
+                {
+                    ADVANCE_BLOCK();
+                    step = STEP_PREPARE_BLOCK;
+                }
+                else
+                {
+                    sig = !sig;
+                    ADD_TACTS(block->pilot_pulse);
+                    pn++;
+                }
+                break;
+
+            case STEP_PULSE_SEQUENCE:
+                if (pn == block->value)
+                {
+                    ADVANCE_BLOCK();
+                    step = STEP_PREPARE_BLOCK;
+                }
+                else
+                {
+                    sig = !sig;
+                    ADD_TACTS(pulses[pn++]);
+                }
+                break;
+
+            case STEP_STOP:
+                sig = !sig;
+                bidx++;
+                SAVE_STATE();
+                Tape_player_stop();
+                goto done;
+        }
+    }
+
+    SAVE_STATE();
+
+done:
+    Tape_player_sample = (int16_t)(-(int)signal & 3000);
+    return signal;
+}
+
+bool Tape_player_instant_load(void)
+{
+    while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && Model_current->id == MODEL_ZX_SPECTRUM_48K_ID)))
+    {
+        Tape_player_block_index++;
+    }
+
+    if (Tape_player_block_index >= Tape_player_block_count)
+    {
+        return false;
+    }
+
+    const Tape_Block* block = Tape_player_blocks[Tape_player_block_index].block;
+    if ((block->type != TAPE_BLOCK_STANDARD && block->type != TAPE_BLOCK_TURBO) || block->data_length < 2)
+    {
+        return false;
+    }
+
+    Z80_registers.pc.w = 0x05e2;
+
+    const uint8_t* data_ptr = block->data;
+    int length = block->data_length;
+
+    int read = length - 1;
+    if (read > Z80_registers.de.w)
+    {
+        read = Z80_registers.de.w;
+    }
+
+    int processed = 0;
+
+    if (!length)
+    {
+        Z80_registers.hl.b.l = Z80_registers.af_.b.l = 0x01;
+        Z80_registers.af.b.l &= 0xfe;
+        goto done;
+    }
+
+    bool verify = !(Z80_registers.af_.b.l & 0x01);
+    uint8_t requested_flag = Z80_registers.af_.b.h;
+    Z80_registers.af.b.h = 0x00;
+
+    uint8_t parity;
+    Z80_registers.hl.b.l = parity = *data_ptr++;
+
+    if (!Z80_registers.de.w)
+    {
+        Z80_registers.bc.b.h = 0xb0;
+        Z80_registers.af.b.h = parity;
+        Z80_cp_byte(0x01);
+
+        Z80_registers.bc.b.l = 0x01;
+        Z80_registers.hl.b.h = parity;
+        Z80_registers.de.w -= (uint16_t)processed;
+        Z80_registers.ix.w += (uint16_t)processed;
+
+        goto done;
+    }
+
+    Z80_registers.af_.w = 0x0145;
+
+    Z80_registers.af.b.h = requested_flag;
+    Z80_xor_byte(parity);
+    if (Z80_registers.af.b.h)
+    {
+        Z80_registers.af.b.l &= 0xfe;
+        Z80_registers.bc.b.l = 0x01;
+        Z80_registers.hl.b.h = parity;
+        Z80_registers.de.w -= (uint16_t)processed;
+        Z80_registers.ix.w += (uint16_t)processed;
+
+        goto done;
+    }
+
+    if (read)
+    {
+        Z80_registers.hl.b.l = data_ptr[read - 1];
+    }
+
+    if (verify)
+    {
+        for (processed = 0; processed < read; processed++)
+        {
+            parity ^= data_ptr[processed];
+            if (data_ptr[processed] != Memory_read(Z80_registers.ix.w + (uint16_t)processed))
+            {
+                Z80_registers.hl.b.l = data_ptr[processed];
+                Z80_registers.af.b.l &= 0xfe;
+                Z80_registers.bc.b.l = 0x01;
+                Z80_registers.hl.b.h = parity;
+                Z80_registers.de.w -= (uint16_t)processed;
+                Z80_registers.ix.w += (uint16_t)processed;
+
+                goto done;
+            }
+        }
+    }
+    else
+    {
+        for (processed = 0; processed < read; processed++)
+        {
+            parity ^= data_ptr[processed];
+            Memory_write(Z80_registers.ix.w + (uint16_t)processed, data_ptr[processed]);
+        }
+    }
+
+    if (Z80_registers.de.w == processed && read + 1 < length)
+    {
+        parity ^= data_ptr[read];
+        Z80_registers.af.b.h = parity;
+        Z80_cp_byte(0x01);
+        Z80_registers.bc.b.h = 0xb0;
+
+        Z80_registers.bc.b.l = 0x01;
+        Z80_registers.hl.b.h = parity;
+        Z80_registers.de.w -= (uint16_t)processed;
+        Z80_registers.ix.w += (uint16_t)processed;
+    }
+    else
+    {
+        Z80_registers.bc.b.h = 0xff;
+        Z80_registers.hl.b.l = 0x01;
+        Z80_inc_byte_register(&Z80_registers.bc.b.h);
+        Z80_registers.af.b.l &= 0xfe;
+        Z80_registers.bc.b.l = 0x01;
+        Z80_registers.hl.b.h = parity;
+        Z80_registers.de.w -= (uint16_t)processed;
+        Z80_registers.ix.w += (uint16_t)processed;
+    }
+
+    processed += 2;
+    if (!Z80_registers.de.w && processed < length)
+    {
+        data_index = processed;
+        data_bits_mask = 0x80;
+        pulses_count = 0;
+        next_edge_tact = ULA_tacts;
+        Tape_player_loader_active = true;
+        Tape_player_is_playing = true;
+        current_step = STEP_DATA;
+        return true;
+    }
+
+done:
+    Tape_player_stop();
+    Tape_player_block_index++;
+
+    return true;
+}
+
+Tape_PlayerListResult Tape_player_build_block_list(void)
+{
+    progress_total = 0.0f;
+    free(Tape_player_progress_stop_points);
+    Tape_player_progress_stop_points = NULL;
+    Tape_player_progress_stop_points_count = 0;
+
+    Tape_player_stop();
+    
+    BlockList list = { NULL, 0, 0 };
+    Tape_PlayerListResult result = TAPE_PLAYER_LIST_OK;
+
+    Loop loops[MAX_LOOP_DEPTH];
+    int loop_depth = 0;
+    int ignored_loop_depth = 0;
+
+    int call_index = -1;
+    int call_entry = 0;
+
+    int steps = 0;
+    int index = 0;
+
+    while (index >= 0 && index < Tape_block_count)
+    {
+        if (++steps > MAX_STEPS)
+        {
+            result = TAPE_PLAYER_LIST_TRUNCATED;
+            break;
+        }
+
+        const Tape_Block* block = &Tape_blocks[index];
+        int next = index + 1;
+
+        switch (block->type)
+        {
+            case TAPE_BLOCK_JUMP:
+                next = index + block->value;
+                break;
+
+            case TAPE_BLOCK_LOOP_START:
+                if (loop_depth < MAX_LOOP_DEPTH)
+                {
+                    loops[loop_depth].body_index = next;
+                    loops[loop_depth].remaining = block->value > 0 ? block->value : 1;
+                    loop_depth++;
+                }
+                else
+                {
+                    ignored_loop_depth++;
+                }
+                break;
+
+            case TAPE_BLOCK_LOOP_END:
+                if (ignored_loop_depth > 0)
+                {
+                    ignored_loop_depth--;
+                }
+                else if (loop_depth > 0)
+                {
+                    Loop* loop = &loops[loop_depth - 1];
+                    if (--loop->remaining > 0)
+                    {
+                        next = loop->body_index;
+                    }
+                    else
+                    {
+                        loop_depth--;
+                    }
+                }
+                break;
+
+            case TAPE_BLOCK_CALL_SEQUENCE:
+                if (call_index < 0 && block->value > 0)
+                {
+                    call_index = index;
+                    call_entry = 0;
+                    next = index + block_call_offset(block, 0);
+                }
+                break;
+
+            case TAPE_BLOCK_RETURN:
+                if (call_index >= 0)
+                {
+                    const Tape_Block* call = &Tape_blocks[call_index];
+                    if (++call_entry < call->value)
+                    {
+                        next = call_index + block_call_offset(call, call_entry);
+                    }
+                    else
+                    {
+                        next = call_index + 1;
+                        call_index = -1;
+                    }
+                }
+                break;
+
+            default:
+                if (block_type_is_played(block->type) && !add_block(&list, block, index))
+                {
+                    free(list.blocks);
+                    return TAPE_PLAYER_LIST_ERR_NO_MEMORY;
+                }
+                break;
+        }
+
+        index = next;
+    }
+
+    free(Tape_player_blocks);
+    Tape_player_blocks = list.blocks;
+    Tape_player_block_count = list.count;
+    Tape_player_block_index = 0;
+
+    for (int i = 0; i < Tape_player_progress_stop_points_count; i++)
+    {
+        Tape_player_progress_stop_points[i] /= progress_total;
+    }
+
+    return result;
+}
+
+void Tape_player_set_index(int block_index)
+{
+    for (int i = 0; i < Tape_player_block_count; i++)
+    {
+        if (Tape_player_blocks[i].block_index < block_index)
+        {
+            continue;
+        }
+
+        Tape_player_block_index = i;
+        break;
+    }
+}
+
+void Tape_player_play(bool delayed)
+{
+    current_step = STEP_PREPARE_BLOCK;
+    next_edge_tact = ULA_tacts + (delayed ? (Model_current->tacts_per_frame - ULA_current_tact) : 1);
+    Tape_player_is_playing = true;
+}
+
+void Tape_player_stop(void)
+{
+    Tape_player_is_playing = false;
+    Tape_player_loader_active = false;
+    Tape_player_is_loading = false;
+
+    current_step = STEP_PREPARE_BLOCK;
+    data_index = 0;
+    pulses_count = 0;
+    
+    Tape_player_ear_bit_tracking = false;
+    port_read_count = 0;
+    ear_bit_checked = false;
+    ear_bit_mask = 0x00;
+}
+
+bool Tape_player_get_signal(bool from_ula)
+{
+    if (Tape_player_loader_active && !from_ula && current_step == STEP_PREPARE_BLOCK && ++auto_stop_counter >= 100)
+    {
+        Tape_player_loader_active = false;
+    }
+
+    if (Tape_player_is_playing && ULA_tacts >= next_edge_tact)
+    {
+        return process_edges();
+    }
+
+    Tape_player_sample = (int16_t)(-(int)signal & 3000);
+    return signal;
+}
+
+void Tape_player_clean_up(void)
+{
+    free(Tape_player_progress_stop_points);
+    Tape_player_progress_stop_points = NULL;
+    Tape_player_progress_stop_points_count = 0;
+    free(Tape_player_blocks);
+    Tape_player_blocks = NULL;
+    Tape_player_block_count = 0;
+}
+
+void Tape_player_detect_loader(void)
+{
+    if (Tape_player_block_count == 0 || Tape_player_block_index >= Tape_player_block_count)
+    {
+        return;
+    }
+
+    if (ear_bit_checked)
+    {
+        if (!Tape_player_loader_active && (port_read_count == 0 || (int)(ULA_tacts - last_ear_bit_checked_tact) < 100))
+        {
+            if (port_read_count == 10)
+            {
+                Tape_player_loader_active = true;
+                if (Settings_current.devices.tape_auto_start_stop)
+                {
+                    if (!Tape_player_is_playing)
+                    {
+                        Tape_player_play(false);
+                    }
+                    else if (ULA_tacts < next_edge_tact && current_step == STEP_PREPARE_BLOCK)
+                    {
+                        next_edge_tact = ULA_tacts;
+                    }                    
+                }
+            }
+            else
+            {
+                port_read_count++;
+            }
+        }
+        last_ear_bit_checked_tact = ULA_tacts;
+        auto_stop_counter = 0;
+    }
+    else if (++auto_stop_counter >= 2 && next_block_is_stop_or_end(Tape_player_block_index))
+    {
+        auto_stop_counter = 0;
+        port_read_count = 0;
+        Tape_player_loader_active = false;
+    }        
+
+    Tape_player_ear_bit_tracking = true;
+    ear_bit_checked = false;
+    ear_bit_mask = 0x40;
+}
+
+// Track if bit 6 of A register is eventually checked by an AND before the next port read
+void Tape_player_track_ear_bit(void)
+{
+    switch (Memory_read(Z80_registers.pc.w))
+    {
+        // case 0x0f: // RRCA
+        //     ear_bit_mask >>= 1;
+        //     if (ear_bit_mask == 0)
+        //     {
+        //         ear_bit_mask = 0x80;
+        //     }
+        //     break;
+
+        case 0x1f: // RRA
+            ear_bit_mask >>= 1;
+            if (ear_bit_mask == 0)
+            {
+                ear_bit_checked = false;
+                Tape_player_ear_bit_tracking = false;
+            }
+            break;
+
+        // case 0x07: // RLCA
+        //     ear_bit_mask <<= 1;
+        //     if (ear_bit_mask == 0)
+        //     {
+        //         ear_bit_mask = 0x01;
+        //     }
+        //     break;
+
+        // case 0x17: // RLA
+        //     ear_bit_mask <<= 1;
+        //     if (ear_bit_mask == 0)
+        //     {
+        //         ear_bit_checked = false;
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        //     break;
+
+        case 0xe6: // AND nn
+            ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.pc.w + 1));
+            Tape_player_ear_bit_tracking = false;
+            break;
+
+        // case 0xa0: // AND A,B
+        //     ear_bit_checked = (ear_bit_mask == Z80_registers.bc.b.h);
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        // case 0xa1: // AND A,C
+        //     ear_bit_checked = (ear_bit_mask == Z80_registers.bc.b.l);
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        // case 0xa2: // AND A,D
+        //     ear_bit_checked = (ear_bit_mask == Z80_registers.de.b.h);
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        // case 0xa3: // AND A,E
+        //     ear_bit_checked = (ear_bit_mask == Z80_registers.de.b.l);
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        case 0xa4: // AND A,H
+            ear_bit_checked = (ear_bit_mask == Z80_registers.hl.b.h);
+            Tape_player_ear_bit_tracking = false;
+            break;
+
+        // case 0xa5: // AND A,L
+        //     ear_bit_checked = (ear_bit_mask == Z80_registers.hl.b.l);
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        // case 0xa6: // AND (HL)
+        //     ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.hl.w));
+        //     Tape_player_ear_bit_tracking = false;
+        //     break;
+
+        // case 0xdd:
+        // {
+        //     const uint8_t opcode = Memory_read(Z80_registers.pc.w + 1);
+        //     if (opcode == 0xa4) // AND A,IXH
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Z80_registers.ix.b.h);
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        //     else if (opcode == 0xa5) // AND A,IXL
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Z80_registers.ix.b.l);
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        //     else if (opcode == 0xa6) // AND A,(IX+dd)
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.ix.w + (int8_t)Memory_read(Z80_registers.pc.w + 2)));
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        // }
+
+        // case 0xfd:
+        // {
+        //     const uint8_t opcode = Memory_read(Z80_registers.pc.w + 1);
+        //     if (opcode == 0xa4) // AND A,IYH
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Z80_registers.iy.b.h);
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        //     else if (opcode == 0xa5) // AND A,IYL
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Z80_registers.iy.b.l);
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        //     else if (opcode == 0xa6) // AND A,(IY+dd)
+        //     {
+        //         ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.iy.w + (int8_t)Memory_read(Z80_registers.pc.w + 2)));
+        //         Tape_player_ear_bit_tracking = false;
+        //     }
+        // }
+    }
+}
+
+float Tape_player_get_progress(void)
+{
+    if (Tape_player_block_count == 0)
+    {
+        return 0.0f;
+    }
+
+    if (Tape_player_block_index >= Tape_player_block_count)
+    {
+        return 1.0f;
+    }
+
+    float progress = 0.0f;
+
+    for (int i = 0; i < Tape_player_block_index; i++)
+    {
+        progress += get_block_progress_value(Tape_player_blocks[i].block);
+    }
+
+    const Tape_Block* block = Tape_player_blocks[Tape_player_block_index].block;
+
+    switch (block->type)
+    {
+        case TAPE_BLOCK_STANDARD:
+        case TAPE_BLOCK_TURBO:
+        case TAPE_BLOCK_PURE_DATA:
+        case TAPE_BLOCK_PURE_TONE:
+        case TAPE_BLOCK_PULSE_SEQUENCE:
+            if (current_step == STEP_PULSES || current_step == STEP_PURE_TONE || current_step == STEP_PULSE_SEQUENCE)
+            {
+                progress += (float)(pulses_count >> 3);
+            }
+            else if (current_step == STEP_DATA)
+            {
+                progress += (float)(block->pilot_count >> 3);
+                progress += (float)data_index;
+            }
+            break;
+    }
+
+    return progress / progress_total;
+}
+
+const char* Tape_player_get_status(void)
+{
+    if (Tape_player_is_playing)
+    {
+        // if (current_step == STEP_PREPARE_BLOCK && Tape_player_block_index > 0 && Tape_player_blocks[Tape_player_block_index - 1].block->pause_ms > 1000)
+        // {
+        //     return UI_TEXT_ICON_PAUSE " Tape paused (%.1f s)";
+        // }
+
+        return UI_TEXT_ICON_PLAY " Tape playing block (%d/%d)";
+    }
+
+    return UI_TEXT_ICON_STOP " Tape stopped";
+}

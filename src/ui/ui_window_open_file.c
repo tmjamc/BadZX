@@ -1,0 +1,802 @@
+#include "ui_window_open_file.h"
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include <shlobj.h>
+#include <math.h>
+#include "settings.h"
+#include "paths.h"
+#include "str.h"
+#include "jobs.h"
+#include "ui_text.h"
+#include "ui_edit.h"
+#include "ui_list.h"
+#include "ui_theme.h"
+#include "ui_table.h"
+#include "ui_button.h"
+#include "ui_main.h"
+#include "ui_check.h"
+#include "ui_window_select_model.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define FILES_COLUMN_COUNT  3
+#define COLUMN_NAME         0
+#define COLUMN_SIZE         1
+#define COLUMN_DATE         2
+#define NAME_COLUMN_PADDING 40.0f
+#define SIZE_COLUMN_PADDING 20.0f
+#define DATE_COLUMN_PADDING 8.0f
+#define SIZE_COLUMN_WIDTH   60.0f
+#define DATE_COLUMN_WIDTH   107.0f
+#define MAX_VOLUMES         26
+
+#define SIZE_UNIT_COUNT     5
+#define SIZE_UNIT_SIZE      1024.0
+#define VOLUME_ICON_COUNT   7
+
+typedef struct
+{
+    int id;
+    char path[MAX_PATH];
+    bool show_hidden;
+    uint16_t filter;
+    const char* selected_file;
+    UI_TableRow* rows;
+    int count;
+} Listing;
+
+typedef struct
+{
+    int count;
+    char* descriptions[MAX_VOLUMES];
+    char* paths[MAX_VOLUMES];
+} Volumes;
+
+static char* volumes_paths[MAX_VOLUMES];
+static char* volumes_descriptions[MAX_VOLUMES];
+static const char* const SIZE_UNITS[SIZE_UNIT_COUNT] = { "B", "KB", "MB", "GB", "TB" };
+static const char* const volumes_icons[VOLUME_ICON_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
+static char* user_folders_paths[7];
+static const char* const user_folders_descriptions[7] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
+static char current_path[MAX_PATH] = "";
+static int listing_id = 0;
+static bool listing_pending = false;
+static float min_column_name_width = 0.0f;
+static float min_column_size_width = 0.0f;
+static float min_column_date_width = 0.0f;
+static bool show_hidden_files = false;
+static uint16_t file_filter;
+static int model_id_index = 0;
+static UI_Window_open_file_mode mode = OPEN;
+
+static UI_List volumes_list =
+{
+    "Volumes", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 0, (const char* const*)volumes_descriptions
+};
+
+static UI_List user_folders_list =
+{
+    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 7, user_folders_descriptions
+};
+
+static UI_TableColumn files_columns[FILES_COLUMN_COUNT] =
+{
+    {"Name", 400.0f, 0 },
+    {"Size", SIZE_COLUMN_WIDTH, UI_TABLE_COLUMN_ALIGN_RIGHT },
+    {"Date modified", DATE_COLUMN_WIDTH, UI_TABLE_COLUMN_NO_TRIM}
+};
+
+static UI_Table files_table =
+{
+    0.0f, 0.0f, 0, FILES_COLUMN_COUNT, files_columns
+};
+
+static UI_TableColumn recent_folders_columns[1] =
+{
+    {"Recent", 0.0f, UI_TABLE_COLUMN_AUTO_WIDTH }
+};
+
+static UI_Table recent_folders_table =
+{
+    200.0f, 0.0f, 0, 1, recent_folders_columns
+};
+
+static UI_Edit edit_file_name =
+{
+    UI_window_open_file_name, 0.0f, 0.0f, 0, -1
+};
+
+static void(*on_select_file)(char*);
+
+static void free_rows(UI_TableRow* rows, int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        if (rows[i].column_values != NULL)
+        {
+            for (int j = 0; j < FILES_COLUMN_COUNT; j++)
+            {
+                free(rows[i].column_values[j]);
+            }
+            free(rows[i].column_values);
+        }
+    }
+    free(rows);
+}
+
+static char* file_icon(const WIN32_FIND_DATAA* fd, uint16_t filter)
+{
+    if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+    {
+        return UI_TEXT_ICON_CLOSED_FOLDER;
+    }
+
+    const char* ext = Paths_get_file_extension(fd->cFileName);
+    if (ext == NULL)
+    {
+        return 0;
+    }
+    if ((filter & UI_FILE_FILTER_TAPE) && (_strcmpi(ext, "tzx") == 0 || _strcmpi(ext, "tap") == 0))
+    {
+        return UI_TEXT_ICON_TAPE;
+    }
+    if ((filter & UI_FILE_FILTER_FLOPPY_BETA) && (_strcmpi(ext, "trd") == 0 || _strcmpi(ext, "scl") == 0))
+    {
+        return UI_TEXT_ICON_FLOPPY;
+    }
+    if ((filter & UI_FILE_FILTER_FLOPPY_P3DOS) && _strcmpi(ext, "dsk") == 0)
+    {
+        return UI_TEXT_ICON_FLOPPY_3_INCH;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT) && _strcmpi(ext, "z80") == 0)
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    return 0;
+}
+
+static char* format_size(uint64_t size)
+{
+    double value = (double)size;
+    int unit = 0;
+    while (value >= SIZE_UNIT_SIZE && unit < SIZE_UNIT_COUNT - 1)
+    {
+        value /= SIZE_UNIT_SIZE;
+        unit++;
+    }
+
+    if (unit == 0)
+    {
+        return string_format("%u %s", (unsigned)size, SIZE_UNITS[0]);
+    }
+    return string_format(value < 10.0 ? "%.1f %s" : "%.0f %s", value, SIZE_UNITS[unit]);
+}
+
+static char* format_date(const FILETIME* time)
+{
+    SYSTEMTIME utc;
+    SYSTEMTIME local;
+    if (!FileTimeToSystemTime(time, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local))
+    {
+        return string_copy("");
+    }
+
+    char date[64];
+    char clock[64];
+    if (!GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, date, sizeof(date)))
+    {
+        date[0] = '\0';
+    }
+    if (!GetTimeFormatA(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, clock, sizeof(clock)))
+    {
+        clock[0] = '\0';
+    }
+    return string_format("%s %s", date, clock);
+}
+
+static float column_width(const UI_TableRow* rows, int count, int column, float padding)
+{
+    float width = 0.0f;
+    for (int i = 0; i < count; i++)
+    {
+        const char* text = rows[i].column_values != NULL ? rows[i].column_values[column] : NULL;
+        const float text_width = text != NULL ? UI_text_length(text) : 0.0f;
+        if (width < text_width)
+        {
+            width = text_width;
+        }
+    }
+    return width + padding;
+}
+
+static void listing_work(void* data)
+{
+    Listing* listing = data;
+
+    char pattern[MAX_PATH];
+    snprintf(pattern, MAX_PATH, "%s\\*", listing->path);
+
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        return;
+    }
+
+    int folder_count = 0;
+    do
+    {
+        const bool hidden = (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..") || (!listing->show_hidden && hidden))
+        {
+            continue;
+        }
+
+        const char* icon = file_icon(&fd, listing->filter);
+        if (icon == NULL || icon[0] == '\x00')
+        {
+            continue;
+        }
+
+        UI_TableRow* rows = realloc(listing->rows, (listing->count + 1) * sizeof(UI_TableRow));
+        if (rows == NULL)
+        {
+            break;
+        }
+        listing->rows = rows;
+
+        const bool folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        const int first = folder ? 0 : folder_count;
+        int i = folder ? folder_count : listing->count;
+        while (i > first && _strcmpi(rows[i - 1].column_values[0] + 2, fd.cFileName) > 0)
+        {
+            i--;
+        }
+        memmove(&rows[i + 1], &rows[i], (listing->count - i) * sizeof(UI_TableRow));
+
+        rows[i].dimmed = hidden;
+        rows[i].column_values = calloc(FILES_COLUMN_COUNT, sizeof(char*));
+        if (rows[i].column_values != NULL)
+        {
+            rows[i].column_values[COLUMN_NAME] = string_format("%s %s", icon, fd.cFileName);
+            rows[i].column_values[COLUMN_SIZE] = folder ? string_copy("") : format_size(((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow);
+            rows[i].column_values[COLUMN_DATE] = format_date(&fd.ftLastWriteTime);
+        }
+
+        listing->count++;
+        folder_count += folder;
+    }
+    while (FindNextFileA(h, &fd));
+
+    FindClose(h);
+
+    for (int i = 0; i < listing->count; i++)
+    {
+        listing->rows[i].id = i;
+    }
+}
+
+static void listing_done(void* data, bool completed)
+{
+    Listing* listing = data;
+
+    if (completed && listing->id == listing_id)
+    {
+        min_column_name_width = column_width(listing->rows, listing->count, COLUMN_NAME, NAME_COLUMN_PADDING);
+        min_column_size_width = column_width(listing->rows, listing->count, COLUMN_SIZE, SIZE_COLUMN_PADDING);
+        min_column_date_width = column_width(listing->rows, listing->count, COLUMN_DATE, DATE_COLUMN_PADDING);
+
+        int selected_row_index = -1;
+        if (listing->selected_file != NULL && listing->selected_file[0])
+        {
+            for (int i = 0; i < listing->count; i++)
+            {
+                if (_strcmpi(listing->rows[i].column_values[0], listing->selected_file) == 0)
+                {
+                    selected_row_index = i;
+                    break;
+                }
+            }
+        }
+
+        UI_table_clean_up(&files_table);
+        files_table.rows = listing->rows;
+        files_table.row_count = listing->count;
+        UI_table_select_row(&files_table, selected_row_index);
+        
+        listing_pending = false;
+    }
+    else
+    {
+        free_rows(listing->rows, listing->count);
+    }
+
+    free(listing);
+}
+
+static void get_files(const char* path, const char* selected_file)
+{
+    if (_stricmp(current_path, path) == 0)
+    {
+        return;
+    }
+
+    Listing* listing = calloc(1, sizeof(Listing));
+    if (listing == NULL)
+    {
+        return;
+    }
+
+    strncpy(current_path, path, MAX_PATH - 1);
+    current_path[MAX_PATH - 1] = '\0';
+    // UI_table_clean_up(&files_table);
+    min_column_name_width = 0.0f;
+    min_column_size_width = 0.0f;
+    min_column_date_width = 0.0f;
+
+    listing->id = ++listing_id;
+    strcpy(listing->path, current_path);
+    listing->show_hidden = show_hidden_files;
+    listing->filter = file_filter;
+    listing->selected_file = selected_file;
+    listing_pending = true;
+
+    Jobs_run(listing_work, listing_done, listing);
+}
+
+static void volumes_work(void* data)
+{
+    Volumes* volumes = data;
+
+    char drives[512];
+    const DWORD length = GetLogicalDriveStringsA(sizeof(drives), drives);
+    if (length == 0 || length > sizeof(drives))
+    {
+        return;
+    }
+
+    const UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
+
+    for (const char* p = drives; *p && volumes->count < MAX_VOLUMES; p += strlen(p) + 1)
+    {
+        char label[MAX_PATH] = "";
+        GetVolumeInformationA(p, label, MAX_PATH, NULL, NULL, NULL, NULL, 0);
+
+        const UINT type = GetDriveTypeA(p);
+        volumes->descriptions[volumes->count] = string_format("%s %s (%c%c)", volumes_icons[type < VOLUME_ICON_COUNT ? type : 0], label[0] ? label : "Local Disk", p[0], p[1]);
+        volumes->paths[volumes->count] = string_copy(p);
+        volumes->count++;
+    }
+
+    SetErrorMode(old_mode);
+}
+
+static void volumes_clean_up(void)
+{
+    for (int i = 0; i < volumes_list.count; i++)
+    {
+        free(volumes_descriptions[i]);
+        free(volumes_paths[i]);
+    }
+
+    volumes_list.count = 0;
+}
+
+static void volumes_done(void* data, bool completed)
+{
+    Volumes* volumes = data;
+
+    if (completed)
+    {
+        volumes_clean_up();
+        for (int i = 0; i < volumes->count; i++)
+        {
+            volumes_descriptions[i] = volumes->descriptions[i];
+            volumes_paths[i] = volumes->paths[i];
+        }
+        volumes_list.count = (uint16_t)volumes->count;
+    }
+    else
+    {
+        for (int i = 0; i < volumes->count; i++)
+        {
+            free(volumes->descriptions[i]);
+            free(volumes->paths[i]);
+        }
+    }
+
+    free(volumes);
+}
+
+static void volumes_list_click(void)
+{
+    if (volumes_list.selected_index >= 0 && volumes_list.selected_index < volumes_list.count)
+    {
+        get_files(volumes_paths[volumes_list.selected_index], NULL);
+    }
+}
+
+static void home_folders_list_click(void)
+{
+    get_files(user_folders_paths[user_folders_list.selected_index], NULL);
+}
+
+static void button_parent_click(void)
+{
+    char buffer[MAX_PATH + 1];
+    strcpy(buffer, current_path);
+
+    for (int i = (int)strlen(buffer) - 1; i > 0; i--)
+    {
+        if (buffer[i] == '\\')
+        {
+            buffer[i == 2 ? 3 : i] = '\0';
+            get_files(buffer, NULL);
+            break;
+        }
+    }
+}
+
+static void button_refresh_click(void)
+{
+    const char* selected_file = files_table.selected_row_id >= 0 && files_table.selected_row_id < files_table.row_count ? files_table.rows[files_table.selected_row_id].column_values[0] : NULL;
+
+    char buffer[MAX_PATH + 1];
+    strcpy(buffer, current_path);
+    current_path[0] = '\0';
+    get_files(buffer, selected_file);
+}
+
+static void show_hidden_files_click(void)
+{
+    show_hidden_files = !show_hidden_files;
+    button_refresh_click();
+}
+
+static void auto_load_media_click(void)
+{
+    Settings_current.devices.auto_load_media = !Settings_current.devices.auto_load_media;
+}
+
+static void button_ok_click(void)
+{
+    UI_Window_open_file_mode result_mode = mode;
+
+    const int row = files_table.selected_row_id;
+    if (mode == SAVE && row >= 0 && files_table.rows[row].column_values[0][1] == UI_TEXT_ICON_CLOSED_FOLDER[1])
+    {
+        result_mode = OPEN;
+    }
+
+    if (result_mode == OPEN && (row < 0 || row >= files_table.row_count || files_table.rows[row].column_values == NULL || files_table.rows[row].column_values[0] == NULL))
+    {
+        return;
+    }
+
+    if (result_mode == SAVE && (edit_file_name.text == NULL || !edit_file_name.text[0]))
+    {
+        return;
+    }
+
+    const char* name = (result_mode == OPEN) ? files_table.rows[row].column_values[0] : edit_file_name.text;
+    char buffer[MAX_PATH + 1];
+    snprintf(buffer, MAX_PATH, current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == OPEN ? 4 : 0));
+    if (result_mode == OPEN && name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1])
+    {
+        get_files(buffer, NULL);
+    }
+    else
+    {
+        int i;
+        for (i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
+        {
+            if (_strcmpi(current_path, Settings_current.windows.open_file_recent_paths[i]) == 0)
+            {
+                break;
+            }
+        }
+
+        if (i == SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES)
+        {
+            i--;
+        }
+
+        for (int j = i; j > 0; j--)
+        {
+            strcpy(Settings_current.windows.open_file_recent_paths[j], Settings_current.windows.open_file_recent_paths[j - 1]);
+        }
+
+        strcpy(Settings_current.windows.open_file_recent_paths[0], current_path);
+
+        UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
+        on_select_file(buffer);
+        UI_window_close(&UI_window_open_file, true);
+    }
+    // }
+    // else
+    // {
+    //     if (edit_file_name.text == NULL || !edit_file_name.text[0])
+    //     {
+    //         return;
+    //     }
+
+    //     on_select_file(edit_file_name.text);
+    // }
+}
+
+static void button_cancel_click(void)
+{
+    UI_window_close(&UI_window_open_file, true);
+}
+
+static void button_model_dec_click(void)
+{
+    if (--model_id_index < 0)
+    {
+        model_id_index = MODEL_COUNT - 1;
+    }
+}
+
+static void button_model_inc_click(void)
+{
+    if (++model_id_index >= MODEL_COUNT)
+    {
+        model_id_index = 0;
+    }
+}
+
+static void render(UI_Window* window)
+{
+    if (!UI_window_render(window))
+    {
+        return;
+    }
+
+    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    float top_y = y;
+
+    UI_list_render(window, &volumes_list, &x, &y);
+
+    y += UI_theme_current->CONTROLS_MARGIN;
+    UI_list_render(window, &user_folders_list, &x, &y);
+
+    float left_x = x + volumes_list.width + UI_theme_current->CONTROLS_MARGIN;
+   
+    if (recent_folders_table.row_clicked_count)
+    {
+        get_files(Settings_current.windows.open_file_recent_paths[recent_folders_table.selected_row_id], NULL);
+    }
+    recent_folders_table.selected_row_id = -1;
+    recent_folders_table.row_clicked_count = 0;
+
+    y += UI_theme_current->CONTROLS_MARGIN;
+    recent_folders_table.height = window->height + window->y - y - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->BUTTON_HEIGHT;
+    UI_table_render(window, &recent_folders_table, &x, &y);
+
+    x = left_x;
+    y = top_y + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
+    files_table.width = window->width - volumes_list.width - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
+    files_table.height = window->height - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - UI_theme_current->CONTROLS_MARGIN * 2.0f - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->BUTTON_HEIGHT;
+    files_table.columns[COLUMN_SIZE].width = min_column_size_width > SIZE_COLUMN_WIDTH ? min_column_size_width : SIZE_COLUMN_WIDTH;
+    files_table.columns[COLUMN_DATE].width = min_column_date_width > DATE_COLUMN_WIDTH ? min_column_date_width : DATE_COLUMN_WIDTH;
+    files_table.columns[COLUMN_NAME].width = files_table.width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f - 2.0f - files_table.columns[COLUMN_SIZE].width - files_table.columns[COLUMN_DATE].width;
+    if (files_table.columns[COLUMN_NAME].width < min_column_name_width)
+    {
+        files_table.columns[COLUMN_NAME].width = min_column_name_width;
+    }
+    files_table.loading = listing_pending;
+    UI_table_render(window, &files_table, &x, &y);
+
+    x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    y = top_y + UI_theme_current->CONTROLS_MARGIN * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE + files_table.height + 2.0f;
+    UI_check_render(window, &(UI_Check){"Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click}, &x, &y);
+    
+    if (mode == OPEN)
+    {
+        x = left_x;
+        const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
+        UI_check_render(window, &(UI_Check){"Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click}, &x, &y);
+
+        x += 120.0f;
+        UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, Settings_current.devices.auto_load_media ? 0 : UI_BUTTON_DISABLED, button_model_dec_click}, &x, &y);
+        
+        char buffer[64];
+        snprintf(buffer, 63, UI_TEXT_FONT_SMALL " %s", Model_models[model_id_index]->name);
+        
+        x += 4.0f;
+        UI_text_render(buffer, x +roundf((104.0f - UI_text_length(buffer)) / 2.0f), y, Settings_current.devices.auto_load_media ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    
+        x += 112.0f;
+        UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, Settings_current.devices.auto_load_media ? 0 : UI_BUTTON_DISABLED, button_model_inc_click}, &x, &y);
+    }
+    else
+    {
+        x = left_x;
+        y -= 2.0f;
+        edit_file_name.width = window->width - 456.0f;
+        edit_file_name.height = UI_theme_current->BUTTON_HEIGHT;
+        UI_edit_render(window, &edit_file_name, &x, &y);
+        y += 2.0f;
+    }
+
+    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
+    y -= 2.0f;
+    UI_button_render(window, &(UI_Button){mode == OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click}, &x, &y);
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_button_render(window, &(UI_Button){"Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click}, &x, &y);
+
+    x = left_x;
+    y = top_y;
+    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_ENTER_UP, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_parent_click}, &x, &y))
+    {
+        UI_set_tooltip("Go to parent folder");
+    }
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_REFRESH, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_refresh_click}, &x, &y))
+    {
+        UI_set_tooltip("Refresh");
+    }
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, files_table.width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->TOOL_BUTTON_SIZE * 2.0f);
+
+    if (mode == SAVE && files_table.row_clicked_count == 1)
+    {
+        files_table.row_clicked_count = 0;
+        const char* name = files_table.rows[files_table.selected_row_id].column_values[0];
+        if (name[1] != UI_TEXT_ICON_CLOSED_FOLDER[1])
+        {
+            strcpy_s(edit_file_name.text, MAX_PATH, files_table.rows[files_table.selected_row_id].column_values[0] + 4);
+            edit_file_name.offset_x = 0.0f;
+            edit_file_name.caret_position = (int)strlen(edit_file_name.text);
+        }
+    }
+
+    if (files_table.row_clicked_count == 2)
+    {
+        files_table.row_clicked_count = 0;
+        button_ok_click();
+    }
+}
+
+static void on_close(void)
+{
+    Settings_current.windows.open_file_left = (int16_t)UI_window_open_file.x;
+    Settings_current.windows.open_file_top = (int16_t)UI_window_open_file.y;
+    Settings_current.windows.open_file_width = (int16_t)UI_window_open_file.width;
+    Settings_current.windows.open_file_height = (int16_t)UI_window_open_file.height;
+    strcpy(Settings_current.windows.open_file_path, current_path);
+}
+
+static void user_folders_clean_up(void)
+{
+    for (int i = 0; i < 7; i++)
+    {
+        free(user_folders_paths[i]);
+        user_folders_paths[i] = NULL;
+    }
+}
+
+Model_Id UI_window_open_file_selected_model_id;
+char UI_window_open_file_name[MAX_PATH + 1] = "";
+
+UI_Window UI_window_open_file =
+{
+    NULL, 0.0f, 0.0f, 0.0f, 0.0f,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED,
+    render, on_close,
+    800.0f, 560.0f, 0.0f, 0.0f
+};
+
+void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(char*))
+{
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (file_mode == OPEN)
+    {
+        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : "Open media";
+    }
+    else
+    {
+        UI_window_open_file.title = "Save snapshot";
+    }
+
+    mode = file_mode;
+
+    for (int i = 0; i < MODEL_COUNT; i++)
+    {
+        if (Model_models[i]->id == Model_current->id)
+        {
+            model_id_index = i;
+            break;
+        }
+    }
+
+    on_select_file = callback;
+    const bool filter_changed = (file_filter != filter && current_path[0]);
+    file_filter = filter;
+    if (filter_changed)
+    {
+        button_refresh_click();
+    }
+
+    UI_window_open_file.x = (float)Settings_current.windows.open_file_left;
+    UI_window_open_file.y = (float)Settings_current.windows.open_file_top;
+    UI_window_open_file.width = (float)Settings_current.windows.open_file_width;
+    UI_window_open_file.height = (float)Settings_current.windows.open_file_height;
+
+    if (UI_window_open_file.x == 0.0f && UI_window_open_file.y == 0.0f && UI_window_open_file.width == 0.0f && UI_window_open_file.height == 0.0f)
+    {
+        UI_window_open_file.x = UI_viewport_width * 0.2f;
+        UI_window_open_file.y = UI_viewport_height * 0.1f;
+        UI_window_open_file.width = UI_viewport_width * 0.6f;
+        UI_window_open_file.height = UI_viewport_height * 0.8f;
+    }
+
+    Volumes* volumes = calloc(1, sizeof(Volumes));
+    if (volumes != NULL)
+    {
+        Jobs_run(volumes_work, volumes_done, volumes);
+    }
+
+    user_folders_clean_up();
+    user_folders_paths[0] = Paths_get_known_folder(&FOLDERID_Profile);
+    user_folders_paths[1] = Paths_get_known_folder(&FOLDERID_Desktop);
+    user_folders_paths[2] = Paths_get_known_folder(&FOLDERID_Documents);
+    user_folders_paths[3] = Paths_get_known_folder(&FOLDERID_Downloads);
+    user_folders_paths[4] = Paths_get_known_folder(&FOLDERID_Pictures);
+    user_folders_paths[5] = Paths_get_known_folder(&FOLDERID_Music);
+    user_folders_paths[6] = Paths_get_known_folder(&FOLDERID_Videos);
+
+    UI_table_clean_up(&recent_folders_table);
+
+    recent_folders_table.row_count = 0;
+    while (recent_folders_table.row_count < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES && Settings_current.windows.open_file_recent_paths[recent_folders_table.row_count][0])
+    {
+        recent_folders_table.row_count++;
+    }
+
+    if (recent_folders_table.row_count)
+    {
+        recent_folders_table.rows = malloc(recent_folders_table.row_count * sizeof(UI_TableRow));
+
+        for (int i = 0; i < (int)recent_folders_table.row_count; i++)
+        {
+            recent_folders_table.rows[i].id = i;
+            recent_folders_table.rows[i].dimmed = false;
+
+            const char* file_name = Paths_get_file_name(Settings_current.windows.open_file_recent_paths[i]);
+            recent_folders_table.rows[i].column_values = malloc(sizeof(char*));
+            recent_folders_table.rows[i].column_values[0] = string_copy(file_name);
+        }
+    }
+
+    if (!current_path[0])
+    {
+        get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : user_folders_paths[0], NULL);
+    }
+
+    volumes_list.click = volumes_list_click;
+    user_folders_list.click = home_folders_list_click;
+
+    UI_window_open(&UI_window_open_file);
+}
+
+void UI_window_open_file_clean_up(void)
+{
+    volumes_clean_up();
+    user_folders_clean_up();
+    UI_table_clean_up(&files_table);
+    UI_table_clean_up(&recent_folders_table);
+}

@@ -74,10 +74,10 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){"      Floppy disk manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_disk_manager}, &x, &y);
     y += 2.0f;
     
-    // x = left_x;
-    // y += UI_theme_current->BUTTON_HEIGHT;
-    // UI_button_render(window, &(UI_Button){"      Audio manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, NULL}, &x, &y);
-    // y += 2.0f;
+    x = left_x;
+    y += UI_theme_current->BUTTON_HEIGHT;
+    UI_button_render(window, &(UI_Button){"      Sound manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_sound_manager}, &x, &y);
+    y += 2.0f;
     
     x = left_x;
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;

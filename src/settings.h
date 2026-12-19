@@ -53,7 +53,11 @@ typedef struct
     int disk_manager_left;
     int disk_manager_top;
     int disk_manager_width;
-    int disk_manager_height;
+    bool sound_manager_open;
+    bool sound_manager_pinned;
+    int sound_manager_left;
+    int sound_manager_top;
+    int sound_manager_width;
     int open_file_left;
     int open_file_top;
     int open_file_width;

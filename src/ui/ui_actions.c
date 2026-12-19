@@ -17,6 +17,7 @@
 #include "ui_window_select_model.h"
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
+#include "ui_window_sound_manager.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -138,6 +139,25 @@ void UI_action_disk_manager(void)
     else
     {
         UI_window_close(&UI_window_disk_manager, true);
+    }
+}
+
+void UI_action_sound_manager(void)
+{
+    close_context();
+
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (UI_window_find_index(&UI_window_sound_manager) == -1 || (!Settings_current.windows.sound_manager_pinned && UI_visibility_factor < 1.0f))
+    {
+        UI_window_sound_manager_open();
+    }
+    else
+    {
+        UI_window_close(&UI_window_sound_manager, true);
     }
 }
 

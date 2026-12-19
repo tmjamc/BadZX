@@ -7,6 +7,7 @@ void UI_action_reset(void);
 void UI_action_select_model(void);
 void UI_action_tape_manager(void);
 void UI_action_disk_manager(void);
+void UI_action_sound_manager(void);
 void UI_action_toggle_full_screen(void);
 void UI_action_toggle_detach_ui(void);
 void UI_action_change_giga_screen(void);

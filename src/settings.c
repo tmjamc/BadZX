@@ -38,7 +38,11 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.disk_manager_left = 0;
     Settings_current.windows.disk_manager_top = 0;
     Settings_current.windows.disk_manager_width = 0;
-    Settings_current.windows.disk_manager_height = 0;
+    Settings_current.windows.sound_manager_open = false;
+    Settings_current.windows.sound_manager_pinned = false;
+    Settings_current.windows.sound_manager_left = 0;
+    Settings_current.windows.sound_manager_top = 0;
+    Settings_current.windows.sound_manager_width = 0;
     Settings_current.windows.open_file_left = 0;
     Settings_current.windows.open_file_top = 0;
     Settings_current.windows.open_file_width = 0;
@@ -201,6 +205,7 @@ void Settings_init(void)
             {
                 Settings_current.windows.tape_manager_height = tape_manager_height->valueint;
             }
+            
             cJSON* disk_manager_open = cJSON_GetObjectItemCaseSensitive(windows, "diskManagerOpen");
             if (cJSON_IsBool(disk_manager_open))
             {
@@ -226,10 +231,30 @@ void Settings_init(void)
             {
                 Settings_current.windows.disk_manager_width = disk_manager_width->valueint;
             }
-            cJSON* disk_manager_height = cJSON_GetObjectItemCaseSensitive(windows, "diskManagerHeight");
-            if (cJSON_IsNumber(disk_manager_height))
+            cJSON* sound_manager_open = cJSON_GetObjectItemCaseSensitive(windows, "soundManagerOpen");
+            if (cJSON_IsBool(sound_manager_open))
             {
-                Settings_current.windows.disk_manager_height = disk_manager_height->valueint;
+                Settings_current.windows.sound_manager_open = cJSON_IsTrue(sound_manager_open);
+            }
+            cJSON* sound_manager_pinned = cJSON_GetObjectItemCaseSensitive(windows, "soundManagerPinned");
+            if (cJSON_IsBool(sound_manager_pinned))
+            {
+                Settings_current.windows.sound_manager_pinned = cJSON_IsTrue(sound_manager_pinned);
+            }
+            cJSON* sound_manager_left = cJSON_GetObjectItemCaseSensitive(windows, "soundManagerLeft");
+            if (cJSON_IsNumber(sound_manager_left))
+            {
+                Settings_current.windows.sound_manager_left = sound_manager_left->valueint;
+            }
+            cJSON* sound_manager_top = cJSON_GetObjectItemCaseSensitive(windows, "soundManagerTop");
+            if (cJSON_IsNumber(sound_manager_top))
+            {
+                Settings_current.windows.sound_manager_top = sound_manager_top->valueint;
+            }
+            cJSON* sound_manager_width = cJSON_GetObjectItemCaseSensitive(windows, "soundManagerWidth");
+            if (cJSON_IsNumber(sound_manager_width))
+            {
+                Settings_current.windows.sound_manager_width = sound_manager_width->valueint;
             }
             cJSON* open_file_left = cJSON_GetObjectItemCaseSensitive(windows, "openFileLeft");
             if (cJSON_IsNumber(open_file_left))
@@ -421,7 +446,11 @@ void Settings_save(void)
     cJSON_AddNumberToObject(windows, "diskManagerLeft", Settings_current.windows.disk_manager_left);
     cJSON_AddNumberToObject(windows, "diskManagerTop", Settings_current.windows.disk_manager_top);
     cJSON_AddNumberToObject(windows, "diskManagerWidth", Settings_current.windows.disk_manager_width);
-    cJSON_AddNumberToObject(windows, "diskManagerHeight", Settings_current.windows.disk_manager_height);
+    cJSON_AddBoolToObject(windows, "soundManagerOpen", Settings_current.windows.sound_manager_open);
+    cJSON_AddBoolToObject(windows, "soundManagerPinned", Settings_current.windows.sound_manager_pinned);
+    cJSON_AddNumberToObject(windows, "soundManagerLeft", Settings_current.windows.sound_manager_left);
+    cJSON_AddNumberToObject(windows, "soundManagerTop", Settings_current.windows.sound_manager_top);
+    cJSON_AddNumberToObject(windows, "soundManagerWidth", Settings_current.windows.sound_manager_width);
     cJSON_AddNumberToObject(windows, "openFileLeft", Settings_current.windows.open_file_left);
     cJSON_AddNumberToObject(windows, "openFileTop", Settings_current.windows.open_file_top);
     cJSON_AddNumberToObject(windows, "openFileWidth", Settings_current.windows.open_file_width);

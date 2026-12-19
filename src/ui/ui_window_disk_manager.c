@@ -231,7 +231,6 @@ static void on_close(void)
     Settings_current.windows.disk_manager_left = (int)UI_window_disk_manager.x;
     Settings_current.windows.disk_manager_top = (int)UI_window_disk_manager.y;
     Settings_current.windows.disk_manager_width = (int)UI_window_disk_manager.width;
-    Settings_current.windows.disk_manager_height = (int)UI_window_disk_manager.height;
 }
 
 UI_Window UI_window_disk_manager =
@@ -249,7 +248,7 @@ void UI_window_disk_manager_open(void)
     UI_window_disk_manager.flags |= (Settings_current.windows.disk_manager_pinned ? UI_WINDOW_PINNED : 0);
     UI_window_disk_manager.x = (float)Settings_current.windows.disk_manager_left;
     UI_window_disk_manager.y = (float)Settings_current.windows.disk_manager_top;
-    UI_window_disk_manager.width = (float)Settings_current.windows.disk_manager_width;
+    UI_window_disk_manager.width = max(UI_window_disk_manager.min_width, (float)Settings_current.windows.disk_manager_width);
     UI_window_disk_manager.height = UI_window_disk_manager.min_height;
 
     if (UI_window_disk_manager.x == 0.0f && UI_window_disk_manager.y == 0.0f)

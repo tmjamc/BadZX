@@ -95,25 +95,15 @@ The following projects and references were consulted for ideas and compatibility
 
 ## The philosophy behind BadZX
 
-The ZX Spectrum was a product of engineering compromises.
+The ZX Spectrum was born from engineering compromises. Designed to make home computing affordable, it relied on clever hardware integration and shared resources, resulting in some unusual limitations: no hardware sprites or scrolling, a simple one-bit sound output, and a video system that competed with the CPU for memory access.
 
-Designed to make home computing affordable, it achieved its price through clever hardware integration, shared resources and some rather unusual architectural decisions. There was no dedicated sprite hardware, no hardware scrolling, very limited colour resolution, a simple one-bit sound output and a video system that competed with the CPU for memory access.
+These limitations helped shape a generation of resourceful programmers, graphics designers and musicians. They learned to deal with 8×8 pixel blocks that shared just two colours, count processor cycles, manage every byte, optimize assembly code and find creative solutions that pushed the hardware beyond its apparent capabilities.
 
-But these limitations had an unexpected consequence: they helped create an extraordinary generation of programmers.
+**The Spectrum didn't always make programming easy. It made programmers think.**
 
-To write sophisticated software for the Spectrum, developers had to understand the machine at a very low level. They learned to count processor cycles, manage every byte of memory, manipulate individual bits, optimize assembly routines, synchronize graphics with the video signal and find creative solutions to problems that other computers solved in hardware.
+BadZX embraces this philosophy. Its goal is to reproduce the machine as faithfully as possible, including the quirks, limitations and unexpected behaviours that made it so interesting.
 
-The Spectrum didn't always make programming easy. It made programmers think.
-
-Many of the techniques developed to overcome its limitations became remarkable demonstrations of ingenuity, some of which still impress programmers decades later.
-
-**BadZX embraces this philosophy.**
-
-Its purpose is not to improve the original hardware, hide its imperfections or make it behave like a modern computer. It is to reproduce the machine as faithfully as possible, including the quirks, limitations and unexpected behaviours that made it so interesting.
-
-Because sometimes, the limitations are what make a machine special.
-
-*BadZX is a work in progress. There are a lot of features, functionalities and optional ideas planned to implement.*
+**Because sometimes, the limitations are what make a machine special.**
 
 ## Building from source
 
@@ -223,3 +213,6 @@ cmake --build build/x64-release-pgo-use --parallel
 ```
 
 The PGO configuration uses the `pgo` directory in the repository by default. The profile-use build depends on profile data having been generated first; it is not a standalone alternative to the normal Release build.
+
+
+*BadZX is a work in progress. There are a lot of features, functionalities and optional ideas planned to implement.*

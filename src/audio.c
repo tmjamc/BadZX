@@ -3,11 +3,12 @@
 #include <stdint.h>
 #include <windows.h>
 #include <string.h>
-#include "miniaudio.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
 #include "ula.h"
 #include "tape_player.h"
+#include "settings.h"
+#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -30,7 +31,7 @@ static ma_context context;
 static ma_resampler resampler;
 
 static volatile bool next_frame_requested = false;
-static volatile bool paused = false;
+static volatile bool muted = false;
 
 static void data_callback(ma_device* device_ptr, void* output, const void* input, uint32_t frame_count)
 {
@@ -39,7 +40,7 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
 
     next_frame_requested = true;
 
-    if (paused)
+    if (muted)
     {
         return;
     }
@@ -53,6 +54,9 @@ static bool show_error_message(const char* message)
     return false;
 }
 
+ma_device_info* Audio_playback_devices_infos = NULL;
+int Audio_playback_devices_count = 0;
+
 bool Audio_init(void)
 {
     if (ma_context_init(NULL, 0, NULL, &context) != MA_SUCCESS)
@@ -63,6 +67,29 @@ bool Audio_init(void)
     context.threadPriority = ma_thread_priority_realtime;
 
     ma_device_config device_config = ma_device_config_init(ma_device_type_playback);
+
+    Audio_update_playback_devices();
+
+    if (Settings_current.devices.audio_device_id[0])
+    {
+        bool found = false;
+        for (int i = 0; i < Audio_playback_devices_count; i++)
+        {
+            char* audio_device_id = string_wchar_to_cp1252(Audio_playback_devices_infos[i].id.wasapi);
+            if (strcmp(Settings_current.devices.audio_device_id, audio_device_id) == 0)
+            {
+                device_config.playback.pDeviceID = &Audio_playback_devices_infos[i].id;
+                found = true;
+            }
+            free(audio_device_id);
+
+            if (found)
+            {
+                break;
+            }
+        }
+    }
+
     device_config.playback.format = ma_format_s16;
     device_config.playback.channels = CHANNEL_COUNT;
     device_config.sampleRate = OUTPUT_HZ;
@@ -100,9 +127,9 @@ void Audio_clean_up(void)
     ma_context_uninit(&context);
 }
 
-void Audio_set_paused(bool value)
+void Audio_set_muted(bool value)
 {
-    paused = value;
+    muted = value;
 }
 
 bool Audio_take_next_frame_request(void)
@@ -151,4 +178,16 @@ void Audio_clear_buffers(void)
 {
     memset(in_buffer, 0, IN_BUFFER_SIZE * 2);
     memset(out_buffer, 0, SAMPLES_PER_FRAME * CHANNEL_COUNT * 2);
+}
+
+void Audio_update_playback_devices(void)
+{
+    ma_device_info* capture_infos;
+    ma_uint32 capture_count;
+
+    if (ma_context_get_devices(&context, &Audio_playback_devices_infos, (ma_uint32*)&Audio_playback_devices_count, &capture_infos, &capture_count) != MA_SUCCESS)
+    {
+        Audio_playback_devices_infos = NULL;
+        Audio_playback_devices_count = 0;
+    }
 }

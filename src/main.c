@@ -23,6 +23,7 @@
 #include <crtdbg.h>
 #endif
 
+#define FRAME_DURATION_MILLISECONDS   20
 #define FRAME_START_SPIN_MILLISECONDS 18
 
 typedef struct
@@ -34,11 +35,13 @@ typedef struct
 
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
+volatile bool Main_frame_audio_sync_active = true;
 
 static HANDLE thread_handle = NULL;
 static bool thread_running = false;
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
+static int64_t ticks_per_millisecond;
 
 static bool show_error_message(const char* message)
 {
@@ -155,26 +158,47 @@ static inline void render_frame(void)
     glFlush();
 }
 
-static inline void wait_for_next_frame(HANDLE timer, int64_t spin_start_tick)
+static inline void wait_for_next_frame(HANDLE timer, int64_t frame_start_tick)
 {
-    // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
-    LARGE_INTEGER due_time = { .QuadPart = -1 };
-
-    while (thread_running)
+    if (Main_frame_audio_sync_active)
     {
-        if (Audio_take_next_frame_request())
-        {
-            break;
-        }
+        const int64_t frame_start_spin_tick = frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS;
 
-        if (get_tick() < spin_start_tick)
+        while (thread_running)
         {
+            if (Audio_take_next_frame_request())
+            {
+                break;
+            }
+
+            if (get_tick() < frame_start_spin_tick)
+            {
+                // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
+                LARGE_INTEGER due_time = { .QuadPart = -1 };
+                SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
+                WaitForSingleObject(timer, INFINITE);
+            }
+            else
+            {
+                YieldProcessor();
+            }
+        }
+    }
+    else
+    {
+        const int64_t frame_end = frame_start_tick + ticks_per_millisecond * FRAME_DURATION_MILLISECONDS;
+
+        while (thread_running)
+        {
+            if (get_tick() >= frame_end)
+            {
+                break;
+            }
+
+            // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
+            LARGE_INTEGER due_time = { .QuadPart = -1 };
             SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
             WaitForSingleObject(timer, INFINITE);
-        }
-        else
-        {
-            YieldProcessor();
         }
     }
 }
@@ -185,7 +209,7 @@ static DWORD WINAPI thread_run(void* param)
 
     LARGE_INTEGER ticks_per_second;
     QueryPerformanceFrequency(&ticks_per_second);
-    const int64_t ticks_per_millisecond = ticks_per_second.QuadPart / 1000;
+    ticks_per_millisecond = ticks_per_second.QuadPart / 1000;
 
     HANDLE timer = CreateWaitableTimerEx(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 
@@ -196,7 +220,6 @@ static DWORD WINAPI thread_run(void* param)
     while (thread_running)
     {
         const int64_t frame_start_tick = get_tick();
-        const int64_t frame_start_spin_tick = frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS;
 
         // Spectrum_set_throttle(UI_key_pressed[VK_F1]);
         Spectrum_set_throttle(UI_key_pressed[VK_F1] || (Settings_current.devices.tape_fast_loading && (Tape_player_loader_active || Tape_player_is_loading)));
@@ -234,7 +257,7 @@ static DWORD WINAPI thread_run(void* param)
             continue;
         }
 
-        wait_for_next_frame(timer, frame_start_spin_tick);
+        wait_for_next_frame(timer, frame_start_tick);
     }
 
     UI_clean_up();
@@ -331,5 +354,5 @@ void Main_stop(void)
 void Main_set_paused(bool paused)
 {
     Main_paused = paused;
-    Audio_set_paused(paused);
+    Audio_set_muted(paused);
 }

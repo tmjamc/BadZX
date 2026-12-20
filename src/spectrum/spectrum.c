@@ -12,6 +12,7 @@
 #include "tape_player.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
+#include "main.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -123,7 +124,10 @@ void Spectrum_emulate_frame(void)
         }
     }
 
-    Audio_end_frame();
+    if (Main_frame_audio_sync_active)
+    {
+        Audio_end_frame();
+    }
 }
 
 void Spectrum_tact(void)

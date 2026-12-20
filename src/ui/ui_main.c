@@ -658,7 +658,7 @@ void UI_render(void)
         UI_theme_set_alpha(0.75f);
         UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 2.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
         char str_buffer[1024];
-        snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nAudio sync: %s", Main_frame_time, Main_frame_audio_sync_active ? "true" : "false");
+        snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nAudio sync: %s", Main_frame_time, _InterlockedCompareExchange(&Main_frame_audio_sync_active, 0, 0) == true ? "true" : "false");
         // snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nJoy 1: %c%c%c%c%c\nJoy 2: %c%c%c%c%c", Main_frame_time,
         //     Game_controller_joystick_data[0].fire ? 'F' : '-',
         //     Game_controller_joystick_data[0].left ? 'L' : '-',

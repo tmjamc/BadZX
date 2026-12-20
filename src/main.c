@@ -11,13 +11,13 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_window_notification.h"
+#include "ui_window_sound_manager.h"
 #include "glad/gl.h"
 #include "str.h"
 #include "jobs.h"
 #include "settings.h"
 #include "tape_player.h"
 #include "u_pd_765_a.h"
-#include "game_controller.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -35,7 +35,7 @@ typedef struct
 
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
-volatile bool Main_frame_audio_sync_active = true;
+volatile long Main_frame_audio_sync_active = true;
 
 static HANDLE thread_handle = NULL;
 static bool thread_running = false;
@@ -158,47 +158,55 @@ static inline void render_frame(void)
     glFlush();
 }
 
+static inline void wait(HANDLE timer)
+{
+    // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
+    LARGE_INTEGER due_time = { .QuadPart = -1 };
+    SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
+    WaitForSingleObject(timer, INFINITE);
+}
+
 static inline void wait_for_next_frame(HANDLE timer, int64_t frame_start_tick)
 {
-    if (Main_frame_audio_sync_active)
+    while (thread_running)
     {
-        const int64_t frame_start_spin_tick = frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS;
-
-        while (thread_running)
+        if (_InterlockedCompareExchange(&Main_frame_audio_sync_active, 0, 0) == true)
         {
-            if (Audio_take_next_frame_request())
+            if (_InterlockedCompareExchange(&Audio_changed, 0, 0) == true)
             {
+                _InterlockedExchange(&Audio_changed, false);
+                UI_window_sound_manager_update_devices();
                 break;
             }
 
-            if (get_tick() < frame_start_spin_tick)
+            if (Audio_take_next_frame_request())
             {
-                // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
-                LARGE_INTEGER due_time = { .QuadPart = -1 };
-                SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
-                WaitForSingleObject(timer, INFINITE);
+                float test = (float)(get_tick() - frame_start_tick) / (float)ticks_per_millisecond;
+                if (test > 30.0f)
+                {
+                    printf("%f", test);
+                }
+                break;
+            }
+
+            if (get_tick() < frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS)
+            {
+                wait(timer);
             }
             else
             {
+                // Spinlock
                 YieldProcessor();
             }
         }
-    }
-    else
-    {
-        const int64_t frame_end = frame_start_tick + ticks_per_millisecond * FRAME_DURATION_MILLISECONDS;
-
-        while (thread_running)
+        else
         {
-            if (get_tick() >= frame_end)
+            if (get_tick() >= frame_start_tick + ticks_per_millisecond * FRAME_DURATION_MILLISECONDS)
             {
                 break;
             }
 
-            // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
-            LARGE_INTEGER due_time = { .QuadPart = -1 };
-            SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
-            WaitForSingleObject(timer, INFINITE);
+            wait(timer);
         }
     }
 }
@@ -245,8 +253,6 @@ static DWORD WINAPI thread_run(void* param)
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_TAPE, NULL);
             }
         }
-
-        Game_controller_frame();
         
         render_frame();
 
@@ -275,8 +281,6 @@ bool Main_init(void)
         return false;
     }
 
-    Game_controller_init();
-
     Spectrum_init();
 
     return true;
@@ -285,8 +289,6 @@ bool Main_init(void)
 void Main_clean_up(void)
 {
     Spectrum_clean_up();
-
-    Game_controller_clean_up();
     
     Audio_clean_up();
     Display_clean_up();

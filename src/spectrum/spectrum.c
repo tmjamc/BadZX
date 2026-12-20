@@ -12,7 +12,7 @@
 #include "tape_player.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
-#include "main.h"
+#include "game_controller.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -76,10 +76,12 @@ void Spectrum_init(void)
     WD_reset();
     UPD_reset();
     Tape_player_stop();
+    Game_controller_init();
 }
 
 void Spectrum_clean_up(void)
 {
+    Game_controller_clean_up();
     Tape_clean_up();
     WD_clean_up();
     UPD_clean_up();
@@ -113,6 +115,8 @@ void Spectrum_emulate_frame(void)
 {
     Audio_start_frame();
 
+    Game_controller_frame();
+
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)
     {
@@ -124,10 +128,7 @@ void Spectrum_emulate_frame(void)
         }
     }
 
-    if (Main_frame_audio_sync_active)
-    {
-        Audio_end_frame();
-    }
+    Audio_end_frame();
 }
 
 void Spectrum_tact(void)

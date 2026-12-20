@@ -8,8 +8,8 @@
 #define BEEPER_MAX_AMPLITUDE 7000
 #define TAPE_MAX_AMPLITUDE   4000
 
-extern ma_device_info* Audio_playback_devices_infos;
-extern int Audio_playback_devices_count;
+extern ma_context Audio_context;
+extern volatile long Audio_changed;
 
 bool Audio_init(void);
 void Audio_clean_up(void);

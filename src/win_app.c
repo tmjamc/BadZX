@@ -9,6 +9,7 @@
 #include "display.h"
 #include "ui_main.h"
 #include "game_controller.h"
+#include "audio.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -340,6 +341,7 @@ static LRESULT CALLBACK main_window_proc(HWND hwnd, UINT message, WPARAM w_param
             if (w_param == DBT_DEVICEREMOVECOMPLETE || (w_param == DBT_DEVICEARRIVAL && hdr && hdr->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE))
             {
                 Game_controller_update_devices(true, false);
+                _InterlockedExchange(&Audio_changed, true);
             }
             break;
         }

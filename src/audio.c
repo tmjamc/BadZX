@@ -9,6 +9,8 @@
 #include "tape_player.h"
 #include "settings.h"
 #include "str.h"
+#include "ui_window_sound_manager.h"
+#include "main.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -23,24 +25,26 @@
 
 #define SAMPLE_TACT_MASK        0x0f
 
+ma_context Audio_context;
+volatile long Audio_changed = false;
+
 static int in_buffer_index;
 static int16_t in_buffer[IN_BUFFER_SIZE];
 static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
 static ma_device device;
-static ma_context context;
 static ma_resampler resampler;
 
-static volatile bool next_frame_requested = false;
-static volatile bool muted = false;
+static volatile long next_frame_requested = false;
+static volatile long muted = false;
 
 static void data_callback(ma_device* device_ptr, void* output, const void* input, uint32_t frame_count)
 {
     (void)device_ptr;
     (void)input;
 
-    next_frame_requested = true;
+    _InterlockedExchange(&next_frame_requested, true);
 
-    if (muted)
+    if (_InterlockedCompareExchange(&muted, 0, 0) == true)
     {
         return;
     }
@@ -54,31 +58,28 @@ static bool show_error_message(const char* message)
     return false;
 }
 
-ma_device_info* Audio_playback_devices_infos = NULL;
-int Audio_playback_devices_count = 0;
-
 bool Audio_init(void)
 {
-    if (ma_context_init(NULL, 0, NULL, &context) != MA_SUCCESS)
+    if (ma_context_init(NULL, 0, NULL, &Audio_context) != MA_SUCCESS)
     {
         return show_error_message("Failed to create audio context.");
     }
 
-    context.threadPriority = ma_thread_priority_realtime;
-
-    ma_device_config device_config = ma_device_config_init(ma_device_type_playback);
+    Audio_context.threadPriority = ma_thread_priority_realtime;
 
     Audio_update_playback_devices();
+    
+    ma_device_config device_config = ma_device_config_init(ma_device_type_playback);
 
     if (Settings_current.devices.audio_device_id[0])
     {
         bool found = false;
-        for (int i = 0; i < Audio_playback_devices_count; i++)
+        for (int i = 0; i < (int)Audio_context.playbackDeviceInfoCount; i++)
         {
-            char* audio_device_id = string_wchar_to_cp1252(Audio_playback_devices_infos[i].id.wasapi);
+            char* audio_device_id = string_wchar_to_cp1252(Audio_context.pDeviceInfos[i].id.wasapi);
             if (strcmp(Settings_current.devices.audio_device_id, audio_device_id) == 0)
             {
-                device_config.playback.pDeviceID = &Audio_playback_devices_infos[i].id;
+                device_config.playback.pDeviceID = &Audio_context.pDeviceInfos[i].id;
                 found = true;
             }
             free(audio_device_id);
@@ -97,7 +98,7 @@ bool Audio_init(void)
     device_config.dataCallback = data_callback;
     device_config.pUserData = NULL;
 
-    if (ma_device_init(&context, &device_config, &device) != MA_SUCCESS)
+    if (ma_device_init(&Audio_context, &device_config, &device) != MA_SUCCESS)
     {
         return show_error_message("Failed to open audio device.");
     }
@@ -124,22 +125,27 @@ void Audio_clean_up(void)
 {
     ma_resampler_uninit(&resampler, NULL);
     ma_device_uninit(&device);
-    ma_context_uninit(&context);
+    ma_context_uninit(&Audio_context);
 }
 
 void Audio_set_muted(bool value)
 {
-    muted = value;
+    _InterlockedExchange(&next_frame_requested, value);
 }
 
 bool Audio_take_next_frame_request(void)
 {
-    if (!next_frame_requested)
+    // if (_InterlockedCompareExchange(&Main_frame_audio_sync_active, 0, 0) == false)
+    // {
+    //     return true;
+    // }
+
+    if (_InterlockedCompareExchange(&next_frame_requested, 0, 0) == false)
     {
         return false;
     }
 
-    next_frame_requested = false;
+    _InterlockedExchange(&next_frame_requested, false);
     return true;
 }
 
@@ -167,6 +173,11 @@ void Audio_tact(void)
 
 void Audio_end_frame(void)
 {
+    if (_InterlockedCompareExchange(&Main_frame_audio_sync_active, 0, 0) == false)
+    {
+        return;
+    }
+
     ma_uint64 frames_in = in_buffer_index / CHANNEL_COUNT;
     ma_uint64 frames_out = SAMPLES_PER_FRAME;
 
@@ -182,12 +193,5 @@ void Audio_clear_buffers(void)
 
 void Audio_update_playback_devices(void)
 {
-    ma_device_info* capture_infos;
-    ma_uint32 capture_count;
-
-    if (ma_context_get_devices(&context, &Audio_playback_devices_infos, (ma_uint32*)&Audio_playback_devices_count, &capture_infos, &capture_count) != MA_SUCCESS)
-    {
-        Audio_playback_devices_infos = NULL;
-        Audio_playback_devices_count = 0;
-    }
+    ma_context_get_devices(&Audio_context, NULL, NULL, NULL, NULL);
 }

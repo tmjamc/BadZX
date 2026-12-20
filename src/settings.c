@@ -70,6 +70,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_instant_loading = true;
     Settings_current.devices.tape_expand_blocks = false;
     Settings_current.devices.auto_load_media = true;
+    Settings_current.devices.audio_device_id[0] = '\0';
     Settings_current.devices.joystick_1_type = JOYSTICK_TYPE_NONE;
     Settings_current.devices.joystick_2_type = JOYSTICK_TYPE_NONE;
     Settings_current.devices.joystick_1_path[0] = '\0';
@@ -384,6 +385,11 @@ void Settings_init(void)
             {
                 Settings_current.devices.auto_load_media = cJSON_IsTrue(auto_load_media);
             }
+            cJSON* audio_device_id = cJSON_GetObjectItemCaseSensitive(devices, "audioDeviceId");
+            if (cJSON_IsString(audio_device_id))
+            {
+                strcpy_s(Settings_current.devices.audio_device_id, SETTINGS_AUDIO_DEVICE_ID_SIZE, audio_device_id->valuestring);
+            }
             cJSON* joystick_1_type = cJSON_GetObjectItemCaseSensitive(devices, "joystick1Type");
             if (cJSON_IsNumber(joystick_1_type))
             {
@@ -483,6 +489,7 @@ void Settings_save(void)
     cJSON_AddBoolToObject(devices, "tapeInstantLoading", Settings_current.devices.tape_instant_loading);
     cJSON_AddBoolToObject(devices, "tapeExpandBlocks", Settings_current.devices.tape_expand_blocks);
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
+    cJSON_AddStringToObject(devices, "audioDeviceId", Settings_current.devices.audio_device_id);
     cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joystick_1_type);
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joystick_2_type);
     cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joystick_1_path);

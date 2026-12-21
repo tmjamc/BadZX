@@ -174,6 +174,15 @@ static void add_input(InputEvent event)
     ReleaseSRWLockExclusive(&input_lock);
 }
 
+static void accept_modal_window(void)
+{
+    const UI_Window* window = window_list[window_count - 1];
+    if (window->flags & UI_WINDOW_MODAL && window->on_accept != NULL)
+    {
+        window->on_accept();
+    }
+}
+
 static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, bool alt)
 {
     (void)shift;
@@ -390,7 +399,11 @@ static void process_input(void)
                 break;
 
             case INPUT_KEY:
-                if (UI_active_editor == NULL)
+                if (UI_modal_count && event->pressed && event->code == VK_RETURN)
+                {
+                    accept_modal_window();
+                }
+                else if (UI_active_editor == NULL)
                 {
                     process_keyboard(event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
@@ -727,7 +740,20 @@ void UI_process_input_character(uint8_t c, bool pressed)
 
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
 {
+    // RETURN accepts the modal windows, so the Spectrum must not see it when they close, and holding it must not accept twice
+    const bool return_pressed = key == VK_RETURN && pressed;
+    if (return_pressed && repeat)
+    {
+        return;
+    }
+
     add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .shift = UI_key_pressed[VK_SHIFT], .ctrl = UI_key_pressed[VK_CONTROL], .alt = UI_key_pressed[VK_MENU] });
+
+    if (return_pressed && UI_modal_count)
+    {
+        return;
+    }
+
     UI_key_pressed[key] = pressed;
 
     if (repeat && pressed || UI_active_editor != NULL)
@@ -857,6 +883,7 @@ void UI_window_close(UI_Window* window, bool force)
         if (window->flags & UI_WINDOW_MODAL)
         {
             UI_modal_count--;
+            UI_active_editor = NULL;
         }
     }
 }

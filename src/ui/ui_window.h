@@ -31,6 +31,7 @@ typedef struct UI_Window
     float min_height;
     float max_width;
     float max_height;
+    void(*on_accept)(void); // Action of the RETURN key in modal windows
 } UI_Window;
 
 bool UI_window_render(UI_Window* window);

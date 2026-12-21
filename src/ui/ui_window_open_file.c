@@ -665,7 +665,8 @@ static void button_ok_click(void)
         result_mode = OPEN;
     }
 
-    if (result_mode == OPEN && (row < 0 || row >= files_table.row_count || files_table.rows[row].column_values == NULL || files_table.rows[row].column_values[0] == NULL))
+    // While a folder is being listed, the rows are still those of the previous one
+    if (result_mode == OPEN && (listing_pending || row < 0 || row >= files_table.row_count || files_table.rows[row].column_values == NULL || files_table.rows[row].column_values[0] == NULL))
     {
         return;
     }
@@ -871,7 +872,8 @@ UI_Window UI_window_open_file =
     NULL, 0.0f, 0.0f, 0.0f, 0.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED,
     render, on_close,
-    800.0f, 560.0f, 0.0f, 0.0f
+    800.0f, 560.0f, 0.0f, 0.0f,
+    button_ok_click
 };
 
 void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))

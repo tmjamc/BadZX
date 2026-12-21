@@ -127,7 +127,8 @@ UI_Window UI_window_optimal_refresh_rate =
 {
     "Change refresh rate", 0.0f, 0.0f, 500.0f, 0.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
-    render
+    render,
+    .on_accept = button_ok_click
 };
 
 void UI_window_optimal_refresh_rate_check(void)

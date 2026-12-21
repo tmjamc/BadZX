@@ -56,19 +56,26 @@ static void on_select_file(const char* file_name)
     }
 }
 
-static void on_save_snapshot_file(char* file_name)
+static void on_save_snapshot_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
     {
         return;
     }
 
-    if (!Paths_set_file_extension(file_name, "z80"))
+    char path[MAX_PATH + 1];
+    if (strlen(file_name) >= sizeof(path))
     {
         return;
     }
 
-    Main_save_snapshot(file_name);
+    strcpy(path, file_name);
+    if (!Paths_set_file_extension(path, "z80"))
+    {
+        return;
+    }
+
+    Main_save_snapshot(path);
 }
 
 static inline void close_context(void)

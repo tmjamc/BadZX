@@ -110,7 +110,7 @@ static UI_Edit edit_file_name =
     UI_window_open_file_name, 0.0f, 0.0f, 0, -1
 };
 
-static void(*on_select_file)(char*);
+static void(*on_select_file)(const char*);
 
 static void free_rows(UI_TableRow* rows, int count)
 {
@@ -700,7 +700,7 @@ UI_Window UI_window_open_file =
     800.0f, 560.0f, 0.0f, 0.0f
 };
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(char*))
+void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))
 {
     if (UI_modal_count)
     {

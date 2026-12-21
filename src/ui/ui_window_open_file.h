@@ -18,7 +18,7 @@ extern Model_Id UI_window_open_file_selected_model_id;
 extern char UI_window_open_file_name[MAX_PATH + 1];
 extern UI_Window UI_window_open_file;
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(char*));
+void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
 
 #endif

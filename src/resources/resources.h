@@ -46,6 +46,8 @@
 #define IDR_SNAPSHOT_128K_P3_LOAD_DSK        2013
 #define IDR_SNAPSHOT_16K_LOAD                2014
 #define IDR_SNAPSHOT_16K_LOAD_CODE           2015
+#define IDR_SNAPSHOT_INVES_LOAD              2016
+#define IDR_SNAPSHOT_INVES_LOAD_CODE         2017
 
 #define IDR_ROM_48K                          3000
 #define IDR_ROM_128K_0                       3010
@@ -59,3 +61,4 @@
 #define IDR_ROM_PENTAGON_0                   3040
 #define IDR_ROM_PENTAGON_1                   3041
 #define IDR_ROM_TRDOS                        3050
+#define IDR_ROM_INVES                        3060

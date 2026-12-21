@@ -7,6 +7,7 @@
 // Memory map used by the inline accessors below, one pointer per 16K bank.
 // The pointers are pre-biased by the start address of their bank, so a bank is indexed with the whole
 // 16 bit address (no masking). Writes to ROM or to a bank without memory are redirected to a scratch page, so they need no check.
+// In the Inves, writes to ROM go to the RAM under it.
 typedef struct __declspec(align(64))
 {
     uint8_t* read[4];
@@ -39,6 +40,12 @@ static __forceinline uint8_t Memory_read(uint16_t addr)
 static __forceinline void Memory_write(uint16_t addr, uint8_t data)
 {
     Memory_map.write[addr >> 14][addr] = data;
+}
+
+// RAM at any address in the Inves, also under the ROM
+static __forceinline uint8_t Memory_read_inves_ram(uint16_t addr)
+{
+    return Memory_map.write[addr >> 14][addr];
 }
 
 #endif

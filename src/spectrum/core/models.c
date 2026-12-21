@@ -11,6 +11,7 @@ static const uint8_t MODEL_16K_DEFAULT_BANK_PAGES[4] = { 0, 0, MODEL_NO_PAGE, MO
 
 static const uint8_t MODEL_48K_DEFAULT_BANK_PAGES[4] = { 0, 0, 1, 2 };
 static const int MODEL_48K_ROM_IDS[1] = { IDR_ROM_48K };
+static const int MODEL_INVES_ROM_IDS[1] = { IDR_ROM_INVES };
 
 static const uint8_t MODEL_128K_DEFAULT_BANK_PAGES[4] = { 0, 5, 2, 0 };
 static const int MODEL_128K_ROM_IDS[2] = { IDR_ROM_128K_0, IDR_ROM_128K_1 };
@@ -30,6 +31,7 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .tacts_per_frame = 69888,
     .tacts_per_line = 224,
     .tacts_to_first_screen_byte = 14340,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 32,
     .cpu_hz = 3500000,
     .hires_border = false,
@@ -48,6 +50,7 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
+    .inves_ula = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -59,6 +62,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .tacts_per_frame = 69888,
     .tacts_per_line = 224,
     .tacts_to_first_screen_byte = 14340,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 32,
     .cpu_hz = 3500000,
     .hires_border = false,
@@ -77,6 +81,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
+    .inves_ula = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -88,6 +93,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .tacts_per_frame = 70908,
     .tacts_per_line = 228,
     .tacts_to_first_screen_byte = 14366,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 36,
     .cpu_hz = 3546900,
     .hires_border = false,
@@ -106,6 +112,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .rom_resource_ids = MODEL_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
+    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -117,6 +124,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .tacts_per_frame = 70908,
     .tacts_per_line = 228,
     .tacts_to_first_screen_byte = 14366,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 36,
     .cpu_hz = 3546900,
     .hires_border = false,
@@ -135,6 +143,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .rom_resource_ids = MODEL_128K_PLUS2_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
+    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -146,6 +155,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .tacts_per_frame = 70908,
     .tacts_per_line = 228,
     .tacts_to_first_screen_byte = 14366,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 32,
     .cpu_hz = 3546900,
     .hires_border = false,
@@ -164,6 +174,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -175,6 +186,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .tacts_per_frame = 70908,
     .tacts_per_line = 228,
     .tacts_to_first_screen_byte = 14366,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 32,
     .cpu_hz = 3546900,
     .hires_border = false,
@@ -193,7 +205,48 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .inves_ula = false,
     .ay_3_8912 = true,
+    .beta_disk = false
+};
+
+// Measurements and hardware description: http://www.zxprojects.com/inves/
+// - The ULA (TAHC10) shares the RAM with the CPU without contention, and unused ports always return 0xff.
+// - The interrupt starts 216 T-states before the first pixel of the screen, not in the vertical retrace. The frame still starts
+//   with the top border, like in the other models, and interrupt_tact is the position of the interrupt in it.
+// - There are 64K of RAM. Writes to the ROM go to the 16K under it, which can't be read by the CPU.
+// - inves_ula enables the design errors of the ULA:
+//   - The data written to port 0xfe is combined (AND) with the RAM at the address of the port.
+//   - The speaker is EAR xor MIC, so using both bits is silent.
+//   - The refresh cycle of the interrupt acknowledge writes 0xff to the RAM at the address IR.
+const Model_Info MODEL_INVES_SPECTRUM_PLUS =
+{
+    .id = MODEL_INVES_SPECTRUM_PLUS_ID,
+    .name = "Inves Spectrum+",
+    .tacts_per_frame = 70908,
+    .tacts_per_line = 228,
+    .tacts_to_first_screen_byte = 14366,
+    .interrupt_tact = 14366 - 216,
+    .interrupt_signal_tacts = 32,
+    .cpu_hz = 3546900,
+    .hires_border = false,
+    .contended_memory = false,
+    .contended_pages = 0x00,
+    .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contends_mreq_only = false,
+    .floating_bus = false,
+    .banks_count = 4,
+    .ram_pages_count = 4,
+    .rom_pages_count = 1,
+    .paging_enabled = false,
+    .has_port_1ffd = false,
+    .default_bank_pages = MODEL_48K_DEFAULT_BANK_PAGES,
+    .active_screen_page = 0,
+    .rom_resource_ids = MODEL_INVES_ROM_IDS,
+    .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
+    .has_snow = false,
+    .inves_ula = true,
+    .ay_3_8912 = false,
     .beta_disk = false
 };
 
@@ -204,6 +257,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .tacts_per_frame = 71680,
     .tacts_per_line = 224,
     .tacts_to_first_screen_byte = 17987,
+    .interrupt_tact = 0,
     .interrupt_signal_tacts = 32,
     .cpu_hz = 3500000,
     .hires_border = true,
@@ -222,6 +276,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .rom_resource_ids = MODEL_PENTAGON_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = true
 };
@@ -234,6 +289,7 @@ const Model_Info* Model_models[MODEL_COUNT] =
     &MODEL_ZX_SPECTRUM_128K_PLUS2,
     &MODEL_ZX_SPECTRUM_128K_PLUS2A,
     &MODEL_ZX_SPECTRUM_128K_PLUS3,
+    &MODEL_INVES_SPECTRUM_PLUS,
     &MODEL_PENTAGON_128K
 };
 
@@ -243,6 +299,7 @@ const Model_Info* Model_get_info(Model_Id id)
     {
         case MODEL_ZX_SPECTRUM_16K_ID:         return &MODEL_ZX_SPECTRUM_16K;
         case MODEL_ZX_SPECTRUM_128K_ID:        return &MODEL_ZX_SPECTRUM_128K;
+        case MODEL_INVES_SPECTRUM_PLUS_ID:     return &MODEL_INVES_SPECTRUM_PLUS;
         case MODEL_PENTAGON_128K_ID:           return &MODEL_PENTAGON_128K;
         case MODEL_ZX_SPECTRUM_128K_PLUS2_ID:  return &MODEL_ZX_SPECTRUM_128K_PLUS2;
         case MODEL_ZX_SPECTRUM_128K_PLUS2A_ID: return &MODEL_ZX_SPECTRUM_128K_PLUS2A;

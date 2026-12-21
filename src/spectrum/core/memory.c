@@ -37,6 +37,8 @@
 #define PAGED_BANK_1_PAGE   5
 #define PAGED_BANK_2_PAGE   2
 
+#define INVES_UNDER_ROM_PAGE 3
+
 static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
 {
     { 0, 1, 2, 3 },
@@ -122,7 +124,7 @@ static void set_empty_bank(int bank)
 static void set_rom_bank(int page)
 {
     map_read(0, rom + page * PAGE_SIZE);
-    Memory_map.write[0] = biased(write_sink, 0);
+    Memory_map.write[0] = biased(Model_current->inves_ula ? ram + INVES_UNDER_ROM_PAGE * PAGE_SIZE : write_sink, 0);
     bank_ram_pages[0] = READ_ONLY_PAGE;
 }
 
@@ -169,7 +171,15 @@ void Memory_init(void)
 
     for (int addr = 0; addr < ram_count; addr++)
     {
-        ram[addr] = (uint8_t)(((rand() % 5) == 0) ? rand() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
+        if (Model_current->inves_ula)
+        {
+            // The border and the speaker only work because the even addresses start with 0xff
+            ram[addr] = (addr & 1) ? 0x00 : 0xff;
+        }
+        else
+        {
+            ram[addr] = (uint8_t)(((rand() % 5) == 0) ? rand() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
+        }
     }
 
     rom_count = Model_current->rom_pages_count * PAGE_SIZE;

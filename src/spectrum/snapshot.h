@@ -32,7 +32,7 @@ typedef struct
     uint8_t port_1ffd_value;
     uint8_t ay_selected_register;
     uint8_t ay_registers_values[SNAPSHOT_AY_REGISTER_COUNT];
-    int ula_tact;
+    int ula_tact; // Since the start of the interrupt
     uint8_t ram[SNAPSHOT_BANKS_MAX * SNAPSHOT_BANK_SIZE];
 } Snapshot_Z80;
 

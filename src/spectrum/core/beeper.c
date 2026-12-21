@@ -1,11 +1,14 @@
 #include "beeper.h"
+#include <stdbool.h>
 #include "audio.h"
 #include "ula.h"
+#include "models.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
+#define PORT_FE_MIC         0x08
 #define PORT_FE_SPEAKER     0x10
 #define SAMPLE_TACT_SHIFT   4
 
@@ -13,6 +16,13 @@ int16_t Beeper_sample;
 
 static int64_t sample_start_tact;
 static int high_tacts;
+
+static inline bool is_speaker_high(void)
+{
+    const bool speaker = (ULA_port_data & PORT_FE_SPEAKER) != 0;
+    const bool mic = (ULA_port_data & PORT_FE_MIC) != 0;
+    return Model_current->inves_ula ? speaker != mic : speaker;
+}
 
 void Beeper_init(void)
 {
@@ -23,7 +33,7 @@ void Beeper_init(void)
 
 void Beeper_update_port(void)
 {
-    if (ULA_port_data & PORT_FE_SPEAKER)
+    if (is_speaker_high())
     {
         high_tacts += (int)(ULA_tacts - sample_start_tact);
     }
@@ -34,7 +44,7 @@ void Beeper_update_port(void)
 void Beeper_update_sample(void)
 {
     const int64_t sample_end_tact = ULA_tacts + 1;
-    const int high = high_tacts + ((ULA_port_data & PORT_FE_SPEAKER) ? (int)(sample_end_tact - sample_start_tact) : 0);
+    const int high = high_tacts + (is_speaker_high() ? (int)(sample_end_tact - sample_start_tact) : 0);
 
     Beeper_sample = (int16_t)((high * BEEPER_MAX_AMPLITUDE) >> SAMPLE_TACT_SHIFT);
     high_tacts = 0;

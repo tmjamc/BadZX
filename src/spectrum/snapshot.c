@@ -812,12 +812,18 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 
     Tape_player_stop();
 
-    ULA_set_current_tact(snapshot->ula_tact);
+    ULA_set_current_tact((snapshot->ula_tact + Model_current->interrupt_tact) % Model_current->tacts_per_frame);
 }
 
 void Snapshot_z80_free(Snapshot_Z80* snapshot)
 {
     free(snapshot);
+}
+
+// The format has no code for the Inves, so it's saved as a 48K
+static const Model_Info* file_model(const Model_Info* model)
+{
+    return model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? &MODEL_ZX_SPECTRUM_48K : model;
 }
 
 Snapshot_Z80* Snapshot_z80_capture(void)
@@ -828,10 +834,10 @@ Snapshot_Z80* Snapshot_z80_capture(void)
         return NULL;
     }
 
-    s->model = Model_current;
+    s->model = file_model(Model_current);
     s->registers = Z80_registers;
     s->border = ULA_port_data & BORDER_MASK;
-    s->ula_tact = ULA_current_tact;
+    s->ula_tact = (ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame;
 
     if (s->model->paging_enabled)
     {

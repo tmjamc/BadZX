@@ -43,6 +43,12 @@ static inline void update_beta_disk_rom(void)
     }
 }
 
+static inline bool is_interrupt_signal_active(void)
+{
+    const int tact = ULA_current_tact - Model_current->interrupt_tact;
+    return tact >= 0 && tact < Model_current->interrupt_signal_tacts;
+}
+
 static inline void step(void)
 {
     if (Settings_current.devices.beta_disk)
@@ -123,7 +129,7 @@ void Spectrum_emulate_frame(void)
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)
     {
-        const bool interrupt_requested = ULA_current_tact < Model_current->interrupt_signal_tacts && Z80_request_interrupt();
+        const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
 
         if (!interrupt_requested)
         {

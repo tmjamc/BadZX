@@ -321,6 +321,10 @@ static void auto_load(void)
             resource_id = code ? IDR_SNAPSHOT_128K_P3_LOAD_CODE : IDR_SNAPSHOT_128K_P3_LOAD;
             break;
 
+        case MODEL_INVES_SPECTRUM_PLUS_ID:
+            resource_id = code ? IDR_SNAPSHOT_INVES_LOAD_CODE : IDR_SNAPSHOT_INVES_LOAD;
+            break;
+
         case MODEL_PENTAGON_128K_ID:
             resource_id = code ? IDR_SNAPSHOT_128K_PENTAGON_LOAD_CODE : IDR_SNAPSHOT_128K_PENTAGON_LOAD;
             break;
@@ -335,6 +339,9 @@ static void auto_load(void)
     {
         return;
     }
+
+    // The snapshots of the Inves are saved as 48K because the format has no code for it
+    snapshot->model = Model_get_info(UI_window_open_file_selected_model_id);
 
     Snapshot_z80_apply(snapshot);
     Snapshot_z80_free(snapshot);

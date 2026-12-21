@@ -1202,6 +1202,11 @@ bool Z80_request_interrupt(void)
 
     IFF1 = IFF2 = false;
 
+    if (Model_current->inves_ula)
+    {
+        Memory_write(IR, 0xff);
+    }
+
     ++R;
 
     ULA_internal_tacts(0, 7);

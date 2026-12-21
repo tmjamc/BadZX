@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MODEL_COUNT 7
+#define MODEL_COUNT 8
 
 #define MODEL_NO_PAGE 0xff // Bank without memory in default_bank_pages
 
@@ -16,6 +16,7 @@ typedef enum
     MODEL_ZX_SPECTRUM_128K_PLUS2_ID = 0x11,
     MODEL_ZX_SPECTRUM_128K_PLUS2A_ID = 0x12,
     MODEL_ZX_SPECTRUM_128K_PLUS3_ID = 0x13,
+    MODEL_INVES_SPECTRUM_PLUS_ID = 0x20,
     MODEL_PENTAGON_128K_ID = 0x30
 } Model_Id;
 
@@ -33,6 +34,7 @@ typedef struct
     int tacts_per_frame;
     int tacts_per_line;
     int tacts_to_first_screen_byte;
+    int interrupt_tact;
     int interrupt_signal_tacts;
     int cpu_hz;
     bool hires_border;
@@ -51,6 +53,7 @@ typedef struct
     const int* rom_resource_ids;
     Model_JailbarsMode jailbars_mode;
     bool has_snow;
+    bool inves_ula; // See MODEL_INVES_SPECTRUM_PLUS
     bool ay_3_8912;
     bool beta_disk;
 } Model_Info;
@@ -63,6 +66,7 @@ extern const Model_Info MODEL_ZX_SPECTRUM_128K;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3;
+extern const Model_Info MODEL_INVES_SPECTRUM_PLUS;
 extern const Model_Info MODEL_PENTAGON_128K;
 
 extern const Model_Info* Model_models[MODEL_COUNT];

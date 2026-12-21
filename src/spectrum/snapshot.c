@@ -236,7 +236,7 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
 {
     if (hardware == HARDWARE_48K)
     {
-        return modified ? MODEL_ZX_SPECTRUM_16K_ID : MODEL_ZX_SPECTRUM_48K_ID;
+        return modified ? MODEL_ZX_SPECTRUM_16K_ID : (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID);
     }
 
     if ((version == 2 && hardware == HARDWARE_128K_VERSION_2) || (version == 3 && hardware == HARDWARE_128K_VERSION_3))
@@ -318,7 +318,8 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
 
     size_t index = SNAP_HEADER_EXTENDED_SIZE + extended_header_length;
     uint8_t found_chunks = 0;
-    const uint8_t required_chunks = (uint8_t)((1 << s->model->ram_pages_count) - 1);
+    const int ram_pages_count = s->model->ram_pages_count == 4 ? 3 : s->model->ram_pages_count;
+    const uint8_t required_chunks = (uint8_t)((1 << ram_pages_count) - 1);
 
     while (length - index >= SNAP_BLOCK_HEADER_SIZE)
     {

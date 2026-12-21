@@ -12,6 +12,7 @@ The following features are implemented in the current version.
 
 ### Emulated machines
 
+- Sinclair ZX Spectrum 16K
 - Sinclair ZX Spectrum 48K
 - Sinclair ZX Spectrum 128K
 - Sinclair ZX Spectrum +2

@@ -154,7 +154,7 @@ static inline bool next_block_is_stop_or_end(int block_index)
 
     if (next_player_block_index >= Tape_player_block_count ||
         (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[next_player_block_index].block->pause_ms == 0) ||
-        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_STOP_48K && Model_current->id == MODEL_ZX_SPECTRUM_48K_ID))
+        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled))
     {
         return true;
     }
@@ -236,7 +236,7 @@ static __declspec(noinline) bool process_edges(void)
                         break;
 
                     case TAPE_BLOCK_STOP_48K:
-                        if (Model_current->id == MODEL_ZX_SPECTRUM_48K_ID)
+                        if (!Model_current->paging_enabled)
                         {
                             step = STEP_STOP;
                         }
@@ -398,7 +398,7 @@ done:
 
 bool Tape_player_instant_load(void)
 {
-    while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && Model_current->id == MODEL_ZX_SPECTRUM_48K_ID)))
+    while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled)))
     {
         Tape_player_block_index++;
     }

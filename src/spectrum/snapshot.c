@@ -60,6 +60,7 @@
 #define EXTENDED_LENGTH_VERSION_3  54
 #define EXTENDED_LENGTH_VERSION_3B 55
 
+#define HARDWARE_MODIFIED          0x80 // 48K -> 16K, 128K -> +2, +3 -> +2A
 #define HARDWARE_48K               0
 #define HARDWARE_128K_VERSION_2    3
 #define HARDWARE_128K_VERSION_3    4
@@ -235,7 +236,7 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
 {
     if (hardware == HARDWARE_48K)
     {
-        return MODEL_ZX_SPECTRUM_48K_ID;
+        return modified ? MODEL_ZX_SPECTRUM_16K_ID : MODEL_ZX_SPECTRUM_48K_ID;
     }
 
     if ((version == 2 && hardware == HARDWARE_128K_VERSION_2) || (version == 3 && hardware == HARDWARE_128K_VERSION_3))
@@ -296,7 +297,7 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
     s->registers.pc.w = (uint16_t)bytes_read16(buffer + OFFSET_PC);
 
     const uint8_t hardware = buffer[OFFSET_HARDWARE_MODE];
-    const bool hardware_modified = (buffer[OFFSET_HARDWARE_MODIFIED] & 0x80);
+    const bool hardware_modified = (buffer[OFFSET_HARDWARE_MODIFIED] & HARDWARE_MODIFIED);
 
     const int model_id = model_for_hardware(version, hardware, hardware_modified);
     if (model_id == MODEL_NOT_SUPPORTED)
@@ -317,7 +318,7 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
 
     size_t index = SNAP_HEADER_EXTENDED_SIZE + extended_header_length;
     uint8_t found_chunks = 0;
-    const uint8_t required_chunks = (s->model->paging_enabled ? 0xff : 0x07);
+    const uint8_t required_chunks = (uint8_t)((1 << s->model->ram_pages_count) - 1);
 
     while (length - index >= SNAP_BLOCK_HEADER_SIZE)
     {
@@ -615,6 +616,7 @@ static size_t build_header(const Snapshot_Z80* s, uint8_t* buffer)
     buffer[OFFSET_PC] = r->pc.b.l;
     buffer[OFFSET_PC + 1] = r->pc.b.h;
     buffer[OFFSET_HARDWARE_MODE] = hardware_mode(s->model->id);
+    buffer[OFFSET_HARDWARE_MODIFIED] = s->model->id == MODEL_ZX_SPECTRUM_16K_ID ? HARDWARE_MODIFIED : 0;
     buffer[OFFSET_PORT_7FFD] = s->model->paging_enabled ? s->port_7ffd_value : 0;
     buffer[OFFSET_AY_SELECTED] = s->ay_selected_register;
     memcpy(buffer + OFFSET_AY_REGISTERS, s->ay_registers_values, SNAPSHOT_AY_REGISTER_COUNT);
@@ -661,8 +663,7 @@ static size_t build(const Snapshot_Z80* s, uint8_t* buffer)
 
     size_t length = build_header(s, buffer);
 
-    const int chunk_count = s->model->paging_enabled ? SNAPSHOT_BANKS_MAX : 3;
-    for (int chunk = 0; chunk < chunk_count; chunk++)
+    for (int chunk = 0; chunk < s->model->ram_pages_count; chunk++)
     {
         const uint8_t page = s->model->paging_enabled ? (uint8_t)(PAGE_128K_FIRST + chunk) : PAGES_48K[chunk];
         length += build_block(s->ram + (size_t)(chunk * SNAPSHOT_BANK_SIZE), page, buffer + length);

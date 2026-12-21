@@ -37,7 +37,7 @@ static inline void update_beta_disk_rom(void)
             Memory_set_beta_disk_rom(false);
         }
     }
-    else if ((Model_current->id == MODEL_ZX_SPECTRUM_48K_ID || Memory_active_rom_page == ROM_PAGE_48K_BASIC) && Z80_registers.pc.b.h == BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE)
+    else if ((!Model_current->paging_enabled || Memory_active_rom_page == ROM_PAGE_48K_BASIC) && Z80_registers.pc.b.h == BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE)
     {
         Memory_set_beta_disk_rom(true);
     }

@@ -297,6 +297,10 @@ static void auto_load(void)
 
     switch (UI_window_open_file_selected_model_id)
     {
+        case MODEL_ZX_SPECTRUM_16K_ID:
+            resource_id = code ? IDR_SNAPSHOT_16K_LOAD_CODE : IDR_SNAPSHOT_16K_LOAD;
+            break;
+
         case MODEL_ZX_SPECTRUM_48K_ID:
             resource_id = code ? IDR_SNAPSHOT_48K_LOAD_CODE : IDR_SNAPSHOT_48K_LOAD;
             break;

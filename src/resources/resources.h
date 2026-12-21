@@ -44,6 +44,8 @@
 #define IDR_SNAPSHOT_128K_P3_LOAD            2011
 #define IDR_SNAPSHOT_128K_P3_LOAD_CODE       2012
 #define IDR_SNAPSHOT_128K_P3_LOAD_DSK        2013
+#define IDR_SNAPSHOT_16K_LOAD                2014
+#define IDR_SNAPSHOT_16K_LOAD_CODE           2015
 
 #define IDR_ROM_48K                          3000
 #define IDR_ROM_128K_0                       3010

@@ -4,11 +4,14 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MODEL_COUNT 6
+#define MODEL_COUNT 7
+
+#define MODEL_NO_PAGE 0xff // Bank without memory in default_bank_pages
 
 typedef enum
 {
     MODEL_ZX_SPECTRUM_48K_ID = 0x01,
+    MODEL_ZX_SPECTRUM_16K_ID = 0x02,
     MODEL_ZX_SPECTRUM_128K_ID = 0x10,
     MODEL_ZX_SPECTRUM_128K_PLUS2_ID = 0x11,
     MODEL_ZX_SPECTRUM_128K_PLUS2A_ID = 0x12,
@@ -54,6 +57,7 @@ typedef struct
 
 extern const Model_Info* Model_current;
 
+extern const Model_Info MODEL_ZX_SPECTRUM_16K;
 extern const Model_Info MODEL_ZX_SPECTRUM_48K;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2;

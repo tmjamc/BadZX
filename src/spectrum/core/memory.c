@@ -58,7 +58,8 @@ static uint8_t port_1ffd;
 Memory_Map Memory_map;
 
 static int bank_ram_pages[BANK_COUNT];
-static uint8_t rom_write_sink[PAGE_SIZE];
+static uint8_t write_sink[PAGE_SIZE];
+static uint8_t no_memory_page[PAGE_SIZE];
 
 static uint8_t* rom;
 static int rom_count = 0;
@@ -110,10 +111,18 @@ static void set_ram_bank(int bank, int page)
     bank_ram_pages[bank] = page;
 }
 
+// Bank without memory (16K model): reads return 0xff and writes are ignored
+static void set_empty_bank(int bank)
+{
+    map_read(bank, no_memory_page);
+    Memory_map.write[bank] = biased(write_sink, bank);
+    bank_ram_pages[bank] = READ_ONLY_PAGE;
+}
+
 static void set_rom_bank(int page)
 {
     map_read(0, rom + page * PAGE_SIZE);
-    Memory_map.write[0] = biased(rom_write_sink, 0);
+    Memory_map.write[0] = biased(write_sink, 0);
     bank_ram_pages[0] = READ_ONLY_PAGE;
 }
 
@@ -153,6 +162,8 @@ static void update_banks(void)
 
 void Memory_init(void)
 {
+    memset(no_memory_page, 0xff, PAGE_SIZE);
+
     ram_count = Model_current->ram_pages_count * PAGE_SIZE;
     ram = malloc(ram_count);
 
@@ -195,7 +206,15 @@ void Memory_init(void)
         set_rom_bank(Memory_active_rom_page);
         for (int bank = 1; bank < BANK_COUNT; bank++)
         {
-            set_ram_bank(bank, Model_current->default_bank_pages[bank]);
+            const int page = Model_current->default_bank_pages[bank];
+            if (page == MODEL_NO_PAGE)
+            {
+                set_empty_bank(bank);
+            }
+            else
+            {
+                set_ram_bank(bank, page);
+            }
         }
         Memory_active_ram_page = Model_current->default_bank_pages[3];
         Memory_screen = ram + Model_current->active_screen_page * PAGE_SIZE;

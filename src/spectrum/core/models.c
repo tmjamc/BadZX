@@ -7,6 +7,8 @@
 #include <crtdbg.h>
 #endif
 
+static const uint8_t MODEL_16K_DEFAULT_BANK_PAGES[4] = { 0, 0, MODEL_NO_PAGE, MODEL_NO_PAGE };
+
 static const uint8_t MODEL_48K_DEFAULT_BANK_PAGES[4] = { 0, 0, 1, 2 };
 static const int MODEL_48K_ROM_IDS[1] = { IDR_ROM_48K };
 
@@ -20,6 +22,35 @@ static const uint8_t ULA_CONTENTION_PATTERN[8] = { 6, 5, 4, 3, 2, 1, 0, 0 };
 static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2 };
 
 const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
+
+const Model_Info MODEL_ZX_SPECTRUM_16K =
+{
+    .id = MODEL_ZX_SPECTRUM_16K_ID,
+    .name = "ZX Spectrum 16k",
+    .tacts_per_frame = 69888,
+    .tacts_per_line = 224,
+    .tacts_to_first_screen_byte = 14340,
+    .interrupt_signal_tacts = 32,
+    .cpu_hz = 3500000,
+    .hires_border = false,
+    .contended_memory = true,
+    .contended_pages = 0x01,
+    .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contends_mreq_only = false,
+    .floating_bus = true,
+    .banks_count = 4,
+    .ram_pages_count = 1,
+    .rom_pages_count = 1,
+    .paging_enabled = false,
+    .has_port_1ffd = false,
+    .default_bank_pages = MODEL_16K_DEFAULT_BANK_PAGES,
+    .active_screen_page = 0,
+    .rom_resource_ids = MODEL_48K_ROM_IDS,
+    .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
+    .has_snow = true,
+    .ay_3_8912 = false,
+    .beta_disk = false
+};
 
 const Model_Info MODEL_ZX_SPECTRUM_48K =
 {
@@ -197,6 +228,7 @@ const Model_Info MODEL_PENTAGON_128K =
 
 const Model_Info* Model_models[MODEL_COUNT] =
 {
+    &MODEL_ZX_SPECTRUM_16K,
     &MODEL_ZX_SPECTRUM_48K,
     &MODEL_ZX_SPECTRUM_128K,
     &MODEL_ZX_SPECTRUM_128K_PLUS2,
@@ -209,6 +241,7 @@ const Model_Info* Model_get_info(Model_Id id)
 {
     switch (id)
     {
+        case MODEL_ZX_SPECTRUM_16K_ID:         return &MODEL_ZX_SPECTRUM_16K;
         case MODEL_ZX_SPECTRUM_128K_ID:        return &MODEL_ZX_SPECTRUM_128K;
         case MODEL_PENTAGON_128K_ID:           return &MODEL_PENTAGON_128K;
         case MODEL_ZX_SPECTRUM_128K_PLUS2_ID:  return &MODEL_ZX_SPECTRUM_128K_PLUS2;

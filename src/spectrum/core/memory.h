@@ -6,7 +6,7 @@
 
 // Memory map used by the inline accessors below, one pointer per 16K bank.
 // The pointers are pre-biased by the start address of their bank, so a bank is indexed with the whole
-// 16 bit address (no masking). Writes to ROM are redirected to a scratch page, so they need no check.
+// 16 bit address (no masking). Writes to ROM or to a bank without memory are redirected to a scratch page, so they need no check.
 typedef struct __declspec(align(64))
 {
     uint8_t* read[4];

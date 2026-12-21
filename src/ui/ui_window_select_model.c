@@ -54,7 +54,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_select_model =
 {
-    "Select model", 0.0f, 0.0f, 280.0f, 274.0f,
+    "Select model", 0.0f, 0.0f, 280.0f, 302.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
     render
 };

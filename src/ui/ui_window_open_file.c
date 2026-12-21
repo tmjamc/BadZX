@@ -164,7 +164,6 @@ static char* file_icon(const char* name, uint16_t filter)
     return NULL;
 }
 
-// Zips are shown with a folder icon because they are opened like folders
 static char* disk_file_icon(const WIN32_FIND_DATAA* fd, const Listing* listing)
 {
     if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
@@ -175,13 +174,19 @@ static char* disk_file_icon(const WIN32_FIND_DATAA* fd, const Listing* listing)
     const char* ext = Paths_get_file_extension(fd->cFileName);
     if (ext != NULL && _stricmp(ext, "zip") == 0)
     {
-        return listing->show_archives ? UI_TEXT_ICON_CLOSED_FOLDER : NULL;
+        return listing->show_archives ? UI_TEXT_ICON_FOLDER_ZIP : NULL;
     }
     if (ext != NULL && _stricmp(ext, "gz") == 0 && !listing->show_archives)
     {
         return NULL;
     }
     return file_icon(fd->cFileName, listing->filter);
+}
+
+// Zips are opened like folders
+static bool is_folder(const char* row_name)
+{
+    return row_name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1] || row_name[1] == UI_TEXT_ICON_FOLDER_ZIP[1];
 }
 
 static char* format_size(uint64_t size)
@@ -655,7 +660,7 @@ static void button_ok_click(void)
     UI_Window_open_file_mode result_mode = mode;
 
     const int row = files_table.selected_row_id;
-    if (mode == SAVE && row >= 0 && files_table.rows[row].column_values[0][1] == UI_TEXT_ICON_CLOSED_FOLDER[1])
+    if (mode == SAVE && row >= 0 && is_folder(files_table.rows[row].column_values[0]))
     {
         result_mode = OPEN;
     }
@@ -677,7 +682,7 @@ static void button_ok_click(void)
         return;
     }
 
-    if (result_mode == OPEN && name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1])
+    if (result_mode == OPEN && is_folder(name))
     {
         get_files(path, NULL);
         open_single_file = mode == OPEN;
@@ -824,7 +829,7 @@ static void render(UI_Window* window)
     {
         files_table.row_clicked_count = 0;
         const char* name = files_table.rows[files_table.selected_row_id].column_values[0];
-        if (name[1] != UI_TEXT_ICON_CLOSED_FOLDER[1])
+        if (!is_folder(name))
         {
             strcpy_s(edit_file_name.text, MAX_PATH, files_table.rows[files_table.selected_row_id].column_values[0] + 4);
             edit_file_name.offset_x = 0.0f;

@@ -861,6 +861,40 @@ static void on_key(uint8_t key)
     {
         button_parent_click();
     }
+
+    // The model for the auto load, like its buttons
+    if (mode == OPEN && Settings_current.devices.auto_load_media)
+    {
+        if (key == VK_LEFT)
+        {
+            button_model_dec_click();
+        }
+        else if (key == VK_RIGHT)
+        {
+            button_model_inc_click();
+        }
+    }
+}
+
+// The functions of the C library only change the case of the ASCII letters
+static char lower_case(char c)
+{
+    CharLowerBuffA(&c, 1);
+    return c;
+}
+
+// The text must be in lower case
+static bool starts_with(const char* name, const char* text, int length)
+{
+    for (int i = 0; i < length; i++)
+    {
+        if (lower_case(name[i]) != text[i])
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 // Goes to the next file or folder that starts with the typed text, like the Windows Explorer
@@ -878,13 +912,13 @@ static void search_file(char c)
         return;
     }
 
-    search_text[search_length++] = c;
+    search_text[search_length++] = lower_case(c);
 
     // Repeating a character goes through all the names that start with it
     bool repeated = true;
     for (int i = 1; i < search_length; i++)
     {
-        repeated = repeated && _strnicmp(&search_text[i], search_text, 1) == 0;
+        repeated = repeated && search_text[i] == search_text[0];
     }
 
     const int length = repeated ? 1 : search_length;
@@ -893,7 +927,7 @@ static void search_file(char c)
     for (int i = 0; i < files_table.row_count; i++)
     {
         const int row = (max(first_row, 0) + i) % files_table.row_count;
-        if (_strnicmp(files_table.rows[row].column_values[COLUMN_NAME] + ICON_LENGTH, search_text, length) == 0)
+        if (starts_with(files_table.rows[row].column_values[COLUMN_NAME] + ICON_LENGTH, search_text, length))
         {
             UI_table_go_to_row(&files_table, row);
             return;

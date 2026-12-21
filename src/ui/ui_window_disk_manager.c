@@ -14,10 +14,14 @@
 #include "main.h"
 #include "memory.h"
 #include "ui_window_open_file.h"
+#include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define MESSAGE_BETA_NOT_LOADED  UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable TR-DOS disk."
+#define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable +3 disk."
 
 static void button_beta_open_click(void);
 static void button_beta_eject_click(void);
@@ -268,6 +272,7 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 {
     if (!WD_insert_disk(drive, file_name))
     {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_BETA_NOT_LOADED);
         return;
     }
 
@@ -326,6 +331,7 @@ void UI_window_disk_manager_p3dos_insert(int drive, const char *file_name)
 {
     if (!UPD_insert_disk(drive, file_name))
     {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_P3DOS_NOT_LOADED);
         return;
     }
 

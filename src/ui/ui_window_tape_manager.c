@@ -17,6 +17,7 @@
 #include "ui_list.h"
 #include "ui_table.h"
 #include "ui_window_open_file.h"
+#include "ui_window_notification.h"
 #include "models.h"
 #include "snapshot.h"
 #include "resources.h"
@@ -30,6 +31,9 @@
 #define SPEED_COUNT           3
 #define ROM_HEADER_TYPE_BYTES 3
 
+#define MESSAGE_TAPE_NOT_LOADED UI_TEXT_ICON_WARNING " Tape not loaded."
+#define MESSAGE_DETAIL          "\n" UI_TEXT_DIM
+
 enum
 {
     SPEED_NORMAL = 0,
@@ -41,6 +45,7 @@ typedef struct
 {
     char* file_name;
     Tape_Image* image;
+    Tape_LoadResult result;
 } TapeJob;
 
 static const char* const speed_options[SPEED_COUNT] = { "Normal" , "Fast", "Fastest" };
@@ -264,8 +269,7 @@ static void button_beta_eject_click(void)
 static void tape_work(void* data)
 {
     TapeJob* job = data;
-    Tape_LoadResult result;
-    job->image = Tape_read_file(job->file_name, &result);
+    job->image = Tape_read_file(job->file_name, &job->result);
 }
 
 static void auto_load(void)
@@ -334,6 +338,22 @@ static void auto_load(void)
     Main_set_paused(false);
 }
 
+// Returned strings are literals: the notification window keeps the pointer, not a copy
+static const char* tape_result_message(Tape_LoadResult result)
+{
+    switch (result)
+    {
+        case TAPE_LOAD_ERR_OPEN:       return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file could not be opened.";
+        case TAPE_LOAD_ERR_READ:       return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file could not be read.";
+        case TAPE_LOAD_ERR_NO_MEMORY:  return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "Not enough memory.";
+        case TAPE_LOAD_ERR_TOO_BIG:    return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is too big.";
+        case TAPE_LOAD_ERR_EMPTY:      return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is empty.";
+        case TAPE_LOAD_ERR_BAD_HEADER: return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The header is not valid.";
+        case TAPE_LOAD_ERR_TRUNCATED:  return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is truncated or corrupted.";
+        default:                       return MESSAGE_TAPE_NOT_LOADED;
+    }
+}
+
 static void tape_done(void* data, bool completed)
 {
     TapeJob* job = data;
@@ -351,6 +371,11 @@ static void tape_done(void* data, bool completed)
     else
     {
         Tape_free_image(job->image);
+
+        if (completed)
+        {
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, tape_result_message(job->result));
+        }
     }
 
     free(job->file_name);

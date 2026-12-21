@@ -33,7 +33,6 @@ void UI_line_init(void)
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 4 * sizeof(float), NULL, GL_DYNAMIC_DRAW);
 
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
@@ -51,6 +50,16 @@ void UI_line_clean_up(void)
 
 void UI_line_render(float x1, float y1, float x2, float y2, const float* color_rgba)
 {
+    UI_line_render_batch((const float[]){ x1, y1, x2, y2 }, 1, color_rgba);
+}
+
+void UI_line_render_batch(const float* lines, int line_count, const float* color_rgba)
+{
+    if (line_count <= 0)
+    {
+        return;
+    }
+
     glUseProgram(shader_id);
 
     const float screen_width = UI_viewport_width;
@@ -69,10 +78,8 @@ void UI_line_render(float x1, float y1, float x2, float y2, const float* color_r
         memcpy(cached_color, color, sizeof(cached_color));
     }
 
-    const float vertices[4] = { x1, y1, x2, y2 };
-
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
-    glDrawArrays(GL_LINES, 0, 2);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)line_count * 4 * sizeof(float), lines, GL_STREAM_DRAW);
+    glDrawArrays(GL_LINES, 0, line_count * 2);
 }

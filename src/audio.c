@@ -19,9 +19,12 @@
 #define CHANNEL_COUNT           2
 #define SAMPLES_PER_FRAME       (OUTPUT_HZ / FRAMES_PER_SECOND)
 #define BYTES_PER_SAMPLE_FRAME  (CHANNEL_COUNT * sizeof(int16_t))
-#define IN_BUFFER_SIZE          0x4000
+#define IN_BUFFER_SIZE          (AUDIO_WAVE_SIZE * CHANNEL_COUNT)
 
 #define SAMPLE_TACT_MASK        0x0f
+
+int16_t Audio_waves[AUDIO_WAVE_COUNT][AUDIO_WAVE_SIZE];
+int Audio_wave_sample_count = 0;
 
 static int in_buffer_index;
 static int16_t in_buffer[IN_BUFFER_SIZE];
@@ -140,10 +143,18 @@ void Audio_tact(void)
     Tape_player_get_signal(false);
 
     const Settings_Sound* sound = &Settings_current.sound;
-    const int common = apply_volume(Tape_player_sample, sound->tape_volume) + apply_volume(Beeper_sample, sound->beeper_volume);
-    const int ay_a = apply_volume(AY_channel_a_sample, sound->ay_volume);
-    const int ay_b = apply_volume(AY_channel_b_sample, sound->ay_volume);
-    const int ay_c = apply_volume(AY_channel_c_sample, sound->ay_volume);
+    const int16_t beeper = apply_volume(Beeper_sample, sound->beeper_volume);
+    const int16_t tape = apply_volume(Tape_player_sample, sound->tape_volume);
+    const int16_t ay_a = apply_volume(AY_channel_a_sample, sound->ay_volume);
+    const int16_t ay_b = apply_volume(AY_channel_b_sample, sound->ay_volume);
+    const int16_t ay_c = apply_volume(AY_channel_c_sample, sound->ay_volume);
+
+    const int wave_index = in_buffer_index / CHANNEL_COUNT;
+    Audio_waves[AUDIO_WAVE_BEEPER][wave_index] = beeper;
+    Audio_waves[AUDIO_WAVE_AY_A][wave_index] = ay_a;
+    Audio_waves[AUDIO_WAVE_AY_B][wave_index] = ay_b;
+    Audio_waves[AUDIO_WAVE_AY_C][wave_index] = ay_c;
+    Audio_waves[AUDIO_WAVE_TAPE][wave_index] = tape;
 
     int ay_left;
     int ay_right;
@@ -167,13 +178,15 @@ void Audio_tact(void)
             break;
     }
 
-    in_buffer[in_buffer_index++] = (int16_t)(common + ay_left);
-    in_buffer[in_buffer_index++] = (int16_t)(common + ay_right);
+    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + ay_left);
+    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + ay_right);
 }
 
 void Audio_end_frame(void)
 {
-    ma_uint64 frames_in = in_buffer_index / CHANNEL_COUNT;
+    Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
+
+    ma_uint64 frames_in = Audio_wave_sample_count;
     ma_uint64 frames_out = SAMPLES_PER_FRAME;
 
     ma_resampler_set_rate_ratio(&resampler, (float)frames_in / (float)frames_out);
@@ -184,4 +197,5 @@ void Audio_clear_buffers(void)
 {
     memset(in_buffer, 0, IN_BUFFER_SIZE * 2);
     memset(out_buffer, 0, SAMPLES_PER_FRAME * CHANNEL_COUNT * 2);
+    memset(Audio_waves, 0, sizeof(Audio_waves));
 }

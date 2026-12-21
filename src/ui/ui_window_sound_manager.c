@@ -2,7 +2,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <math.h>
+#include "glad/gl.h"
 #include "settings.h"
 #include "ui_main.h"
 #include "ui_theme.h"
@@ -10,6 +12,9 @@
 #include "ui_text.h"
 #include "ui_slider.h"
 #include "ui_button.h"
+#include "ui_rect.h"
+#include "ui_line.h"
+#include "audio.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -17,6 +22,13 @@
 
 #define LABEL_WIDTH        90.0f
 #define VOLUME_VALUE_WIDTH 48.0f
+#define WAVE_PADDING       4.0f
+#define WAVE_MAX_COLUMNS   4096
+#define WAVE_SMOOTH_PASSES 3
+#define WAVE_SMOOTH_RADIUS 8
+
+static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:", "Tape:" };
+static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, TAPE_MAX_AMPLITUDE };
 
 static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider ay_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
@@ -77,6 +89,88 @@ static int render_volume(const UI_Window* window, const char* label, UI_Slider* 
     return volume;
 }
 
+// Low-pass filter that rounds the square waves and turns the noise into a readable wave. Three passes of a moving average
+// are close to a gaussian filter. The samples outside the frame are taken as equal to the first and last ones.
+static void smooth_wave(const int16_t* samples, float* output, int count)
+{
+    static float input[AUDIO_WAVE_SIZE];
+
+    for (int i = 0; i < count; i++)
+    {
+        output[i] = samples[i];
+    }
+
+    for (int pass = 0; pass < WAVE_SMOOTH_PASSES; pass++)
+    {
+        memcpy(input, output, count * sizeof(float));
+
+        float sum = input[0] * WAVE_SMOOTH_RADIUS;
+        for (int i = 0; i <= WAVE_SMOOTH_RADIUS; i++)
+        {
+            sum += input[min(i, count - 1)];
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            output[i] = sum / (WAVE_SMOOTH_RADIUS * 2 + 1);
+            sum += input[min(i + WAVE_SMOOTH_RADIUS + 1, count - 1)] - input[max(i - WAVE_SMOOTH_RADIUS, 0)];
+        }
+    }
+}
+
+// Draws the wave like an oscilloscope: it shows half a frame starting at a rising edge, so steady tones don't jump around.
+static void render_wave(const int16_t* samples, int max_amplitude, float x, float y, int width, int height)
+{
+    static float wave[AUDIO_WAVE_SIZE];
+    static float lines[WAVE_MAX_COLUMNS][4];
+
+    const int visible_count = Audio_wave_sample_count / 2;
+    const int columns = min(width, WAVE_MAX_COLUMNS);
+    if (visible_count == 0 || columns < 2 || height <= 0)
+    {
+        return;
+    }
+
+    smooth_wave(samples, wave, visible_count * 2);
+
+    float low = wave[0];
+    float high = wave[0];
+    for (int i = 1; i < visible_count * 2; i++)
+    {
+        low = min(low, wave[i]);
+        high = max(high, wave[i]);
+    }
+
+    const float trigger_level = (low + high) / 2.0f;
+    int start = 0;
+    for (int i = 1; i <= visible_count; i++)
+    {
+        if (wave[i - 1] <= trigger_level && wave[i] > trigger_level)
+        {
+            start = i;
+            break;
+        }
+    }
+
+    const float bottom = y + (float)height - 0.5f;
+    const float scale = (float)(height - 1) / (float)max_amplitude;
+    float previous_y = bottom - wave[start] * scale;
+    for (int column = 1; column < columns; column++)
+    {
+        const float column_y = bottom - wave[start + column * (visible_count - 1) / (columns - 1)] * scale;
+        float* line = lines[column - 1];
+        line[0] = x + (float)column - 0.5f;
+        line[1] = previous_y;
+        line[2] = x + (float)column + 0.5f;
+        line[3] = column_y;
+        previous_y = column_y;
+    }
+
+    glEnable(GL_LINE_SMOOTH);
+    UI_line_render_batch(&lines[0][0], columns - 1, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    glDisable(GL_LINE_SMOOTH);
+}
+
 static void render(UI_Window* window)
 {
     if (!UI_window_render(window))
@@ -108,6 +202,21 @@ static void render(UI_Window* window)
     #pragma endregion
 
     #pragma region waves
+    x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+
+    const float wave_x = x + LABEL_WIDTH;
+    const float wave_width = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - wave_x;
+    const float waves_height = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - y;
+    const float wave_height = floorf((waves_height - UI_theme_current->CONTROLS_MARGIN * (AUDIO_WAVE_COUNT - 1)) / AUDIO_WAVE_COUNT);
+
+    for (int i = 0; i < AUDIO_WAVE_COUNT; i++)
+    {
+        UI_text_render(WAVE_LABELS[i], x, y + roundf((wave_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f), UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_rect_render(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+        render_wave(Audio_waves[i], WAVE_MAX_AMPLITUDES[i], wave_x + WAVE_PADDING, y + WAVE_PADDING, (int)(wave_width - WAVE_PADDING * 2.0f), (int)(wave_height - WAVE_PADDING * 2.0f));
+        y += wave_height + UI_theme_current->CONTROLS_MARGIN;
+    }
     #pragma endregion
 }
 

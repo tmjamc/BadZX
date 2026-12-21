@@ -7,6 +7,7 @@
 #include "str.h"
 #include "paths.h"
 #include "file.h"
+#include "bytes.h"
 #include "floppy_sound.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -1726,7 +1727,7 @@ static bool parse_track(UPD_Track* tr, const uint8_t* b, size_t avail, bool exte
         s->st2 = si[5];
         s->size = sector_bytes(s->n);
 
-        const uint32_t actual = extended ? (uint32_t)(si[6] | (si[7] << 8)) : sector_bytes(tr->sector_size_n);
+        const uint32_t actual = extended ? bytes_read16(si + 6) : sector_bytes(tr->sector_size_n);
         const uint32_t alloc = actual > s->size ? actual : s->size;
 
         s->data = (uint8_t*)calloc(alloc, 1);
@@ -1781,7 +1782,7 @@ static bool parse_dsk(UPD_Disk* disk, const uint8_t* buf, size_t len)
         return false;
     }
 
-    const uint32_t standard_size = (uint32_t)(buf[0x32] | (buf[0x33] << 8));
+    const uint32_t standard_size = bytes_read16(buf + 0x32);
 
     if (!extended && standard_size < 0x100)
     {
@@ -2099,8 +2100,7 @@ bool UPD_save_disk(uint8_t unit, const char* file_name)
     if (standard)
     {
         memcpy(header, "MV - CPCEMU Disk-File\r\nDisk-Info\r\n", 34);
-        header[0x32] = (uint8_t)(standard_size & 0xff);
-        header[0x33] = (uint8_t)(standard_size >> 8);
+        bytes_write16(header + 0x32, standard_size);
     }
     else
     {
@@ -2155,8 +2155,7 @@ bool UPD_save_disk(uint8_t unit, const char* file_name)
                 si[3] = sec->n;
                 si[4] = sec->st1;
                 si[5] = sec->st2;
-                si[6] = (uint8_t)(sec->data_length & 0xff);
-                si[7] = (uint8_t)(sec->data_length >> 8);
+                bytes_write16(si + 6, sec->data_length);
                 total += sec->data_length;
             }
 

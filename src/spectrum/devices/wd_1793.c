@@ -7,6 +7,7 @@
 #include "str.h"
 #include "paths.h"
 #include "file.h"
+#include "bytes.h"
 #include "floppy_sound.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -344,9 +345,7 @@ static void scl_to_trd(WD_Disk* disk, uint8_t* trd_track_0)
     trd_track_0[2275] = 22;
     trd_track_0[2276] = (uint8_t)entries;
     const int free_count = 2560 - (start_track << 4) - start_sector;
-    uint16_t free_sectors = (uint16_t)(free_count > 0 ? free_count : 0);
-    trd_track_0[2277] = (uint8_t)(free_sectors & 0x00ff);
-    trd_track_0[2278] = (uint8_t)(free_sectors >> 8);
+    bytes_write16(trd_track_0 + 2277, (uint32_t)(free_count > 0 ? free_count : 0));
     trd_track_0[2279] = 0x10;
 
     for (int i = 0; i < 9; i++)

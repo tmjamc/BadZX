@@ -618,8 +618,7 @@ static size_t build_header(const Snapshot_Z80* s, uint8_t* buffer)
     buffer[29] = r->im & IM_MASK;
 
     const int extended_length = s->model->has_port_1ffd ? EXTENDED_LENGTH_VERSION_3B : EXTENDED_LENGTH_VERSION_3;
-    buffer[OFFSET_EXTENDED_LENGTH] = (uint8_t)extended_length;
-    buffer[OFFSET_EXTENDED_LENGTH + 1] = 0;
+    bytes_write16(buffer + OFFSET_EXTENDED_LENGTH, (uint32_t)extended_length);
     buffer[OFFSET_PC] = r->pc.b.l;
     buffer[OFFSET_PC + 1] = r->pc.b.h;
     buffer[OFFSET_HARDWARE_MODE] = hardware_mode(s->model->id);
@@ -631,8 +630,7 @@ static size_t build_header(const Snapshot_Z80* s, uint8_t* buffer)
     const int quarter_tacts = s->model->tacts_per_frame >> 2;
     const int tact = (s->ula_tact >= 0 && s->ula_tact < 4 * quarter_tacts) ? s->ula_tact : 0;
     const int low = quarter_tacts - (tact % quarter_tacts) - 1;
-    buffer[OFFSET_LOW_TACT_COUNTER] = (uint8_t)low;
-    buffer[OFFSET_LOW_TACT_COUNTER + 1] = (uint8_t)(low >> 8);
+    bytes_write16(buffer + OFFSET_LOW_TACT_COUNTER, (uint32_t)low);
     buffer[OFFSET_HIGH_TACT_COUNTER] = (uint8_t)((tact / quarter_tacts + 3) % 4);
 
     buffer[OFFSET_LOW_ROM_PAGED] = LOW_ROM_PAGED;
@@ -658,8 +656,7 @@ static size_t build_block(const uint8_t* page_data, uint8_t page, uint8_t* buffe
         block_length = SNAP_BLOCK_RAW;
     }
 
-    buffer[0] = (uint8_t)block_length;
-    buffer[1] = (uint8_t)(block_length >> 8);
+    bytes_write16(buffer, block_length);
     buffer[2] = page;
     return SNAP_BLOCK_HEADER_SIZE + length;
 }

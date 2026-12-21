@@ -77,6 +77,15 @@
 #define ADDRESS_RAM_48K            0x4000
 #define ADDRESS_PAGED_BANK         0xc000
 
+#define SNA_HEADER_SIZE            27
+#define SNA_48K_SIZE               (SNA_HEADER_SIZE + SNAP_RAM_48K_SIZE)
+#define SNA_128K_EXTRA_HEADER_SIZE 4
+#define SNA_128K_MIN_SIZE          (SNA_48K_SIZE + SNA_128K_EXTRA_HEADER_SIZE)
+#define SNA_IFF2_BIT               0x04
+#define SNA_128K_SCREEN_BANK       5
+#define SNA_128K_FIXED_BANK        2
+#define PORT_7FFD_RAM_PAGE         0x07
+
 static bool decompress(const uint8_t* src, size_t src_size, uint8_t* dst, size_t dst_size, bool has_end_marker)
 {
     size_t si = 0;
@@ -413,6 +422,130 @@ static Snapshot_Z80Result parse(const uint8_t* buffer, size_t length, Snapshot_Z
     return parse_version_2_3(buffer, length, s);
 }
 
+static Snapshot_Z80Result parse_sna_header(const uint8_t* buffer, Snapshot_Z80* s)
+{
+    Z80_Registers* r = &s->registers;
+    r->i = buffer[0];
+    r->hl_.b.l = buffer[1];
+    r->hl_.b.h = buffer[2];
+    r->de_.b.l = buffer[3];
+    r->de_.b.h = buffer[4];
+    r->bc_.b.l = buffer[5];
+    r->bc_.b.h = buffer[6];
+    r->af_.b.l = buffer[7];
+    r->af_.b.h = buffer[8];
+    r->hl.b.l = buffer[9];
+    r->hl.b.h = buffer[10];
+    r->de.b.l = buffer[11];
+    r->de.b.h = buffer[12];
+    r->bc.b.l = buffer[13];
+    r->bc.b.h = buffer[14];
+    r->iy.b.l = buffer[15];
+    r->iy.b.h = buffer[16];
+    r->ix.b.l = buffer[17];
+    r->ix.b.h = buffer[18];
+    r->iff1 = r->iff2 = (buffer[19] & SNA_IFF2_BIT) != 0;
+    r->r = buffer[20] & 0x7f;
+    r->r7 = buffer[20] & 0x80;
+    r->af.b.l = buffer[21];
+    r->af.b.h = buffer[22];
+    r->sp.b.l = buffer[23];
+    r->sp.b.h = buffer[24];
+    r->im = buffer[25];
+
+    s->border = buffer[26] & BORDER_MASK;
+
+    return r->im > 2 ? SNAPSHOT_Z80_ERR_BAD_HEADER : SNAPSHOT_Z80_OK;
+}
+
+// 48K .sna: PC is on the stack, as the snapshot was taken inside an interrupt routine that ends with RETN
+static Snapshot_Z80Result parse_sna_48k(const uint8_t* buffer, Snapshot_Z80* s)
+{
+    s->model = Model_get_info(MODEL_ZX_SPECTRUM_48K_ID);
+    memcpy(s->ram, buffer + SNA_HEADER_SIZE, SNAP_RAM_48K_SIZE);
+
+    Z80_Registers* r = &s->registers;
+    if (r->sp.w < ADDRESS_RAM_48K || r->sp.w == 0xffff)
+    {
+        return SNAPSHOT_Z80_ERR_BAD_DATA;
+    }
+
+    const size_t offset = (size_t)(r->sp.w - ADDRESS_RAM_48K);
+    r->pc.b.l = s->ram[offset];
+    r->pc.b.h = s->ram[offset + 1];
+    r->sp.w += 2;
+
+    return SNAPSHOT_Z80_OK;
+}
+
+// 128K .sna: banks 5, 2 and the paged one, then PC, port 7ffd, TR-DOS flag and the remaining banks in ascending order
+static Snapshot_Z80Result parse_sna_128k(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
+{
+    const uint8_t* extra = buffer + SNA_48K_SIZE;
+    const bool trdos_paged = extra[3] != 0;
+
+    s->registers.pc.b.l = extra[0];
+    s->registers.pc.b.h = extra[1];
+    s->port_7ffd_value = extra[2];
+
+    if (trdos_paged)
+    {
+        s->model = Model_get_info(MODEL_PENTAGON_128K_ID);
+    }
+    else if (Model_current->paging_enabled && !Model_current->has_port_1ffd)
+    {
+        s->model = Model_current;
+    }
+    else
+    {
+        s->model = Model_get_info(MODEL_ZX_SPECTRUM_128K_ID);
+    }
+
+    const int paged_bank = s->port_7ffd_value & PORT_7FFD_RAM_PAGE;
+    const uint8_t* src = buffer + SNA_HEADER_SIZE;
+
+    memcpy(s->ram + (size_t)(SNA_128K_SCREEN_BANK * SNAPSHOT_BANK_SIZE), src, SNAPSHOT_BANK_SIZE);
+    memcpy(s->ram + (size_t)(SNA_128K_FIXED_BANK * SNAPSHOT_BANK_SIZE), src + SNAPSHOT_BANK_SIZE, SNAPSHOT_BANK_SIZE);
+    memcpy(s->ram + (size_t)(paged_bank * SNAPSHOT_BANK_SIZE), src + 2 * SNAPSHOT_BANK_SIZE, SNAPSHOT_BANK_SIZE);
+
+    src = buffer + SNA_128K_MIN_SIZE;
+    const uint8_t* end = buffer + length;
+
+    for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+    {
+        if (bank == SNA_128K_SCREEN_BANK || bank == SNA_128K_FIXED_BANK || bank == paged_bank)
+        {
+            continue;
+        }
+
+        if (end - src < SNAPSHOT_BANK_SIZE)
+        {
+            return SNAPSHOT_Z80_ERR_TRUNCATED;
+        }
+
+        memcpy(s->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE), src, SNAPSHOT_BANK_SIZE);
+        src += SNAPSHOT_BANK_SIZE;
+    }
+
+    return SNAPSHOT_Z80_OK;
+}
+
+static Snapshot_Z80Result parse_sna(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
+{
+    if (length < SNA_48K_SIZE || (length > SNA_48K_SIZE && length < SNA_128K_MIN_SIZE))
+    {
+        return SNAPSHOT_Z80_ERR_TRUNCATED;
+    }
+
+    const Snapshot_Z80Result result = parse_sna_header(buffer, s);
+    if (result != SNAPSHOT_Z80_OK)
+    {
+        return result;
+    }
+
+    return length == SNA_48K_SIZE ? parse_sna_48k(buffer, s) : parse_sna_128k(buffer, length, s);
+}
+
 static size_t compress(const uint8_t* src, size_t size, uint8_t* dst)
 {
     size_t si = 0;
@@ -565,7 +698,7 @@ static size_t build(const Snapshot_Z80* s, uint8_t* buffer)
     return length;
 }
 
-static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Snapshot_Z80Result* result)
+static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, bool sna, Snapshot_Z80Result* result)
 {
     Snapshot_Z80* s = calloc(1, sizeof(Snapshot_Z80));
     if (s == NULL)
@@ -574,7 +707,7 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Snap
         return NULL;
     }
 
-    *result = parse(buffer, length, s);
+    *result = sna ? parse_sna(buffer, length, s) : parse(buffer, length, s);
 
     if (*result != SNAPSHOT_Z80_OK)
     {
@@ -584,7 +717,7 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Snap
     return s;
 }
 
-Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+static Snapshot_Z80* load_from_file(const char* file_name, bool sna, Snapshot_Z80Result* result)
 {
     uint8_t* buffer = NULL;
     size_t length = 0;
@@ -595,10 +728,20 @@ Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Res
         return NULL;
     }
 
-    Snapshot_Z80* s = load_from_buffer(buffer, length, result);
+    Snapshot_Z80* s = load_from_buffer(buffer, length, sna, result);
     free(buffer);
 
     return s;
+}
+
+Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+{
+    return load_from_file(file_name, false, result);
+}
+
+Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+{
+    return load_from_file(file_name, true, result);
 }
 
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result)
@@ -620,7 +763,7 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
         return NULL;
     }
 
-    return load_from_buffer(data, (size_t)SizeofResource(module, resource), result);
+    return load_from_buffer(data, (size_t)SizeofResource(module, resource), false, result);
 }
 
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)

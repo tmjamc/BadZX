@@ -15,6 +15,7 @@ extern HWND WinApp_main_window;
 extern HWND WinApp_ui_window;
 extern bool WinApp_cursor_outside_client;
 
+int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show);
 void WinApp_toggle_detach_ui(void);
 
 #endif

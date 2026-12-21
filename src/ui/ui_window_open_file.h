@@ -9,7 +9,8 @@
 #define UI_FILE_FILTER_TAPE         0x0001
 #define UI_FILE_FILTER_FLOPPY_BETA  0x0002
 #define UI_FILE_FILTER_FLOPPY_P3DOS 0x0004
-#define UI_FILE_FILTER_SNAPSHOT     0x0008
+#define UI_FILE_FILTER_SNAPSHOT_Z80 0x0008
+#define UI_FILE_FILTER_SNAPSHOT_SNA 0x0010
 
 typedef enum { OPEN, SAVE } UI_Window_open_file_mode;
 
@@ -17,7 +18,7 @@ extern Model_Id UI_window_open_file_selected_model_id;
 extern char UI_window_open_file_name[MAX_PATH + 1];
 extern UI_Window UI_window_open_file;
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(char*));
+void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
 
 #endif

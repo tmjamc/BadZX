@@ -16,6 +16,7 @@
 #define SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME            100
 #define SETTINGS_DEFAULT_SOUND_AY_VOLUME                100
 #define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
+#define SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME        100
 #define SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE           SETTINGS_AY_STEREO_MODE_ACB
 #define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
@@ -121,6 +122,7 @@ typedef struct
     int beeper_volume; // Volumes in percent, 0 to 100
     int ay_volume;
     int tape_volume;
+    int disk_drive_volume;
     Settings_AyStereoMode ay_stereo_mode;
     Settings_Speaker speaker;
 } Settings_Sound;

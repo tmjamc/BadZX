@@ -35,6 +35,7 @@ static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE,
 static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider ay_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider tape_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
+static UI_Slider disk_drive_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 
 static void on_close(void)
 {
@@ -230,6 +231,7 @@ static void render(UI_Window* window)
     Settings_current.sound.beeper_volume = render_volume(window, "Beeper:", &beeper_slider, x, &y);
     Settings_current.sound.ay_volume = render_volume(window, "AY-3-8912:", &ay_slider, x, &y);
     Settings_current.sound.tape_volume = render_volume(window, "Tape:", &tape_slider, x, &y);
+    Settings_current.sound.disk_drive_volume = render_volume(window, "Disk drive:", &disk_drive_slider, x, &y);
     #pragma endregion
 
     #pragma region ay stereo mode
@@ -262,7 +264,7 @@ UI_Window UI_window_sound_manager =
     "Sound manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    360.0f, 600.0f, 0.0f, 600.0f
+    360.0f, 632.0f, 0.0f, 632.0f
 };
 
 void UI_window_sound_manager_open(void)
@@ -287,6 +289,7 @@ void UI_window_sound_manager_open(void)
     beeper_slider.value = (float)Settings_current.sound.beeper_volume;
     ay_slider.value = (float)Settings_current.sound.ay_volume;
     tape_slider.value = (float)Settings_current.sound.tape_volume;
+    disk_drive_slider.value = (float)Settings_current.sound.disk_drive_volume;
 
     UI_window_open(&UI_window_sound_manager);
 }

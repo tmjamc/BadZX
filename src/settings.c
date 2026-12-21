@@ -78,6 +78,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
     Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
     Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
+    Settings_current.sound.disk_drive_volume = SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME;
     Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
     Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
 }
@@ -430,6 +431,11 @@ void Settings_init(void)
             {
                 Settings_current.sound.tape_volume = min(max(tape_volume->valueint, 0), 100);
             }
+            cJSON* disk_drive_volume = cJSON_GetObjectItemCaseSensitive(sound, "diskDriveVolume");
+            if (cJSON_IsNumber(disk_drive_volume))
+            {
+                Settings_current.sound.disk_drive_volume = min(max(disk_drive_volume->valueint, 0), 100);
+            }
             cJSON* ay_stereo_mode = cJSON_GetObjectItemCaseSensitive(sound, "ayStereoMode");
             if (cJSON_IsNumber(ay_stereo_mode))
             {
@@ -527,6 +533,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(sound, "beeperVolume", Settings_current.sound.beeper_volume);
     cJSON_AddNumberToObject(sound, "ayVolume", Settings_current.sound.ay_volume);
     cJSON_AddNumberToObject(sound, "tapeVolume", Settings_current.sound.tape_volume);
+    cJSON_AddNumberToObject(sound, "diskDriveVolume", Settings_current.sound.disk_drive_volume);
     cJSON_AddNumberToObject(sound, "ayStereoMode", Settings_current.sound.ay_stereo_mode);
     cJSON_AddNumberToObject(sound, "speaker", Settings_current.sound.speaker);
 

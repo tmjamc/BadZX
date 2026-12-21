@@ -7,6 +7,7 @@
 #include "resources.h"
 #include "bytes.h"
 #include "models.h"
+#include "settings.h"
 #include "spectrum.h"
 #include "ula.h"
 #include "wd_1793.h"
@@ -351,6 +352,9 @@ void Floppy_sound_mix(int16_t* output, int frame_count)
 
     update_motor(drive_samples, WD_is_motor_on() || (plus3 && UPD_motor), loaded);
 
+    // Squared like the other volumes in the mixer, for a more even response of the slider
+    const int volume = Settings_current.sound.disk_drive_volume * Settings_current.sound.disk_drive_volume;
+
     int step = 0;
 
     for (int i = 0; i < frame_count; i++)
@@ -369,6 +373,8 @@ void Floppy_sound_mix(int16_t* output, int frame_count)
         {
             spin_voice.sample = motor_was_on ? &drive_samples[loaded ? SAMPLE_SPIN_LOADED : SAMPLE_SPIN_EMPTY] : NULL;
         }
+
+        value = value * volume / (100 * 100);
 
         output[i * 2] = saturate(output[i * 2] + value);
         output[i * 2 + 1] = saturate(output[i * 2 + 1] + value);

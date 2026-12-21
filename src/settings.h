@@ -17,6 +17,7 @@
 #define SETTINGS_DEFAULT_SOUND_AY_VOLUME                100
 #define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
 #define SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE           SETTINGS_AY_STEREO_MODE_ACB
+#define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_PATH_SIZE                              261
@@ -37,6 +38,12 @@ typedef enum
     SETTINGS_AY_STEREO_MODE_ABC = 1,
     SETTINGS_AY_STEREO_MODE_MONO = 2
 } Settings_AyStereoMode;
+
+typedef enum
+{
+    SETTINGS_SPEAKER_OFF = 0,
+    SETTINGS_SPEAKER_TV = 1
+} Settings_Speaker;
 
 typedef struct
 {
@@ -115,6 +122,7 @@ typedef struct
     int ay_volume;
     int tape_volume;
     Settings_AyStereoMode ay_stereo_mode;
+    Settings_Speaker speaker;
 } Settings_Sound;
 
 typedef struct

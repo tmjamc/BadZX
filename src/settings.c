@@ -79,6 +79,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
     Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
     Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
+    Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
 }
 
 void Settings_init(void)
@@ -434,6 +435,11 @@ void Settings_init(void)
             {
                 Settings_current.sound.ay_stereo_mode = min(max(ay_stereo_mode->valueint, SETTINGS_AY_STEREO_MODE_ACB), SETTINGS_AY_STEREO_MODE_MONO);
             }
+            cJSON* speaker = cJSON_GetObjectItemCaseSensitive(sound, "speaker");
+            if (cJSON_IsNumber(speaker))
+            {
+                Settings_current.sound.speaker = min(max(speaker->valueint, SETTINGS_SPEAKER_OFF), SETTINGS_SPEAKER_TV);
+            }
         }
     }
 
@@ -522,6 +528,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(sound, "ayVolume", Settings_current.sound.ay_volume);
     cJSON_AddNumberToObject(sound, "tapeVolume", Settings_current.sound.tape_volume);
     cJSON_AddNumberToObject(sound, "ayStereoMode", Settings_current.sound.ay_stereo_mode);
+    cJSON_AddNumberToObject(sound, "speaker", Settings_current.sound.speaker);
 
     char* json_string = cJSON_Print(root);
 

@@ -68,6 +68,27 @@ static void button_ay_stereo_mode_inc_click(void)
     }
 }
 
+static void button_speaker_click(void)
+{
+    Settings_current.sound.speaker = Settings_current.sound.speaker == SETTINGS_SPEAKER_OFF ? SETTINGS_SPEAKER_TV : SETTINGS_SPEAKER_OFF;
+}
+
+// Renders a label and an option with left/right arrow buttons to change it
+static void render_option(const UI_Window* window, const char* label, const char* text, void(*dec_click)(void), void(*inc_click)(void), float x, float* y)
+{
+    UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += LABEL_WIDTH;
+    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, dec_click}, &x, y);
+
+    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), *y, UI_theme_current->CONTROLS_TEXT_COLOR);
+
+    x += 54.0f;
+    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, inc_click}, &x, y);
+
+    *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+}
+
 // Renders a label, a slider that fills the window width and its value. Returns the volume in percent.
 static int render_volume(const UI_Window* window, const char* label, UI_Slider* slider, float x, float* y)
 {
@@ -212,23 +233,15 @@ static void render(UI_Window* window)
     #pragma endregion
 
     #pragma region ay stereo mode
-    UI_text_render("AY stereo:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += LABEL_WIDTH;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_ay_stereo_mode_dec_click}, &x, &y);
-
     const Settings_AyStereoMode mode = Settings_current.sound.ay_stereo_mode;
-    const char* text = mode == SETTINGS_AY_STEREO_MODE_ACB ? "ACB" : (mode == SETTINGS_AY_STEREO_MODE_ABC ? "ABC" : "mono");
-    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    render_option(window, "AY stereo:", mode == SETTINGS_AY_STEREO_MODE_ACB ? "ACB" : (mode == SETTINGS_AY_STEREO_MODE_ABC ? "ABC" : "mono"), button_ay_stereo_mode_dec_click, button_ay_stereo_mode_inc_click, x, &y);
+    #pragma endregion
 
-    x += 54.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_ay_stereo_mode_inc_click}, &x, &y);
+    #pragma region speaker
+    render_option(window, "Speaker:", Settings_current.sound.speaker == SETTINGS_SPEAKER_TV ? "TV" : "off", button_speaker_click, button_speaker_click, x, &y);
     #pragma endregion
 
     #pragma region waves
-    x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-
     const float wave_x = x + LABEL_WIDTH;
     const float wave_width = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - wave_x;
     const float waves_height = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - y;

@@ -23,6 +23,10 @@
 
 #define SAMPLE_TACT_MASK        0x0f
 
+// Low-pass filter that imitates the small speaker of a TV
+#define TV_SPEAKER_CUTOFF_HZ    4000
+#define TV_SPEAKER_FILTER_ORDER 2
+
 int16_t Audio_waves[AUDIO_WAVE_COUNT][AUDIO_WAVE_SIZE];
 int Audio_wave_sample_count = 0;
 
@@ -32,6 +36,7 @@ static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
 static ma_device device;
 static ma_context context;
 static ma_resampler resampler;
+static ma_lpf tv_speaker_filter;
 
 static volatile bool next_frame_requested = false;
 static volatile bool paused = false;
@@ -88,6 +93,14 @@ bool Audio_init(void)
         return show_error_message("Failed to start resampler.");
     }
 
+    const ma_lpf_config filter_config = ma_lpf_config_init(ma_format_s16, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_CUTOFF_HZ, TV_SPEAKER_FILTER_ORDER);
+
+    if (ma_lpf_init(&filter_config, NULL, &tv_speaker_filter) != MA_SUCCESS)
+    {
+        Audio_clean_up();
+        return show_error_message("Failed to create speaker filter.");
+    }
+
     if (ma_device_start(&device) != MA_SUCCESS)
     {
         Audio_clean_up();
@@ -99,6 +112,7 @@ bool Audio_init(void)
 
 void Audio_clean_up(void)
 {
+    ma_lpf_uninit(&tv_speaker_filter, NULL);
     ma_resampler_uninit(&resampler, NULL);
     ma_device_uninit(&device);
     ma_context_uninit(&context);
@@ -191,6 +205,11 @@ void Audio_end_frame(void)
 
     ma_resampler_set_rate_ratio(&resampler, (float)frames_in / (float)frames_out);
     ma_resampler_process_pcm_frames(&resampler, in_buffer, &frames_in, out_buffer, &frames_out);
+
+    if (Settings_current.sound.speaker == SETTINGS_SPEAKER_TV)
+    {
+        ma_lpf_process_pcm_frames(&tv_speaker_filter, out_buffer, out_buffer, frames_out);
+    }
 }
 
 void Audio_clear_buffers(void)
@@ -198,4 +217,5 @@ void Audio_clear_buffers(void)
     memset(in_buffer, 0, IN_BUFFER_SIZE * 2);
     memset(out_buffer, 0, SAMPLES_PER_FRAME * CHANNEL_COUNT * 2);
     memset(Audio_waves, 0, sizeof(Audio_waves));
+    ma_lpf_clear_cache(&tv_speaker_filter);
 }

@@ -1,0 +1,20 @@
+#ifndef FILE_H
+#define FILE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum
+{
+    FILE_READ_OK,
+    FILE_READ_ERR_OPEN,
+    FILE_READ_ERR_READ,
+    FILE_READ_ERR_EMPTY,
+    FILE_READ_ERR_TOO_BIG,
+    FILE_READ_ERR_NO_MEMORY
+} File_ReadResult;
+
+// Reads a whole file into a new buffer, which the caller must free. The buffer is NULL if the result isn't FILE_READ_OK.
+File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length);
+
+#endif

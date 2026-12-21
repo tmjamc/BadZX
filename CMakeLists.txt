@@ -28,6 +28,7 @@ WIN32
     src/entry.c
     src/main.c
     src/paths.c
+    src/file.c
     src/settings.c
     src/win_app.c
     src/shaders.c

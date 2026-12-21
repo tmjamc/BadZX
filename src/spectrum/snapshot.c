@@ -16,6 +16,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "bytes.h"
+#include "file.h"
 #include "audio.h"
 
 #define SNAP_HEADER_SIZE           30
@@ -133,42 +134,14 @@ static bool decompress(const uint8_t* src, size_t src_size, uint8_t* dst, size_t
 
 static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
 {
-    FILE* file = fopen(file_name, "rb");
-    if (file == NULL)
+    switch (File_read(file_name, SNAP_MAX_FILE_SIZE, buffer, length))
     {
-        return SNAPSHOT_Z80_ERR_OPEN;
+        case FILE_READ_OK:            return SNAPSHOT_Z80_OK;
+        case FILE_READ_ERR_OPEN:      return SNAPSHOT_Z80_ERR_OPEN;
+        case FILE_READ_ERR_TOO_BIG:   return SNAPSHOT_Z80_ERR_TOO_BIG;
+        case FILE_READ_ERR_NO_MEMORY: return SNAPSHOT_Z80_ERR_NO_MEMORY;
+        default:                      return SNAPSHOT_Z80_ERR_READ;
     }
-
-    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    int64_t file_length = 0;
-
-    if (fseek(file, 0, SEEK_END) != 0)
-    {
-        result = SNAPSHOT_Z80_ERR_READ;
-    }
-    else if ((file_length = ftell(file)) <= 0 || fseek(file, 0, SEEK_SET) != 0)
-    {
-        result = SNAPSHOT_Z80_ERR_READ;
-    }
-    else if (file_length > SNAP_MAX_FILE_SIZE)
-    {
-        result = SNAPSHOT_Z80_ERR_TOO_BIG;
-    }
-    else if ((*buffer = malloc((size_t)file_length)) == NULL)
-    {
-        result = SNAPSHOT_Z80_ERR_NO_MEMORY;
-    }
-    else if (fread(*buffer, 1, (size_t)file_length, file) != (size_t)file_length)
-    {
-        free(*buffer);
-        *buffer = NULL;
-        result = SNAPSHOT_Z80_ERR_READ;
-    }
-
-    *length = (size_t)file_length;
-
-    fclose(file);
-    return result;
 }
 
 static Snapshot_Z80Result parse_header(const uint8_t* buffer, Snapshot_Z80* s, uint8_t* flags)

@@ -3,9 +3,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include <windows.h>
 #include "resources.h"
 #include "bytes.h"
+#include "file.h"
 #include "models.h"
 #include "settings.h"
 #include "spectrum.h"
@@ -123,17 +123,15 @@ static Sample load_sample(int resource_id)
 {
     Sample sample = { NULL, 0 };
 
-    const HMODULE module = GetModuleHandleA(NULL);
-    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), SOUND_RESOURCE_TYPE);
-    const HGLOBAL loaded = resource != NULL ? LoadResource(module, resource) : NULL;
-    const uint8_t* wav = loaded != NULL ? LockResource(loaded) : NULL;
+    size_t wav_size;
+    const uint8_t* wav = File_get_resource(resource_id, SOUND_RESOURCE_TYPE, &wav_size);
 
     if (wav == NULL)
     {
         return sample;
     }
 
-    const uint32_t size = SizeofResource(module, resource);
+    const uint32_t size = (uint32_t)wav_size;
     uint32_t offset = RIFF_HEADER_SIZE;
 
     while (offset + RIFF_CHUNK_HEADER <= size)

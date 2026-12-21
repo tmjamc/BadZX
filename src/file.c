@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 #include "archive.h"
 #include "paths.h"
 
@@ -53,6 +54,23 @@ static File_ReadResult read_file(const char* file_name, size_t max_length, uint8
 
     fclose(file);
     return result;
+}
+
+const uint8_t* File_get_resource(int resource_id, const char* type, size_t* size)
+{
+    *size = 0;
+
+    const HMODULE module = GetModuleHandleA(NULL);
+    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), type);
+    const HGLOBAL loaded = resource != NULL ? LoadResource(module, resource) : NULL;
+    const uint8_t* data = loaded != NULL ? LockResource(loaded) : NULL;
+
+    if (data != NULL)
+    {
+        *size = SizeofResource(module, resource);
+    }
+
+    return data;
 }
 
 File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)

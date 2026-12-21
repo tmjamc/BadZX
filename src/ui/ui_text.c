@@ -1,6 +1,5 @@
 #include "ui_text.h"
 
-#include <windows.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -11,6 +10,7 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "settings.h"
+#include "file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -1743,17 +1743,14 @@ static void flush_glyphs(size_t glyph_count)
 
 void UI_text_init(void)
 {
-    HMODULE module = GetModuleHandle(NULL);
-    HRSRC resource = FindResource(module, MAKEINTRESOURCE(IDR_TEXTURE), TEXT("PNG"));
-    HGLOBAL resource_data = LoadResource(module, resource);
-    LPVOID resource_bytes = LockResource(resource_data);
-    DWORD size = SizeofResource(module, resource);
+    size_t size;
+    const uint8_t* resource_bytes = File_get_resource(IDR_TEXTURE, "PNG", &size);
 
     int width = 0;
     int height = 0;
     int channels;
 
-    stbi_uc* texture_image_data = stbi_load_from_memory((const stbi_uc*)resource_bytes, size, &width, &height, &channels, 4);
+    stbi_uc* texture_image_data = resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, &width, &height, &channels, 4) : NULL;
 
     texture_width = (float)width;
     texture_height = (float)height;

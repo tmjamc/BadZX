@@ -1,7 +1,6 @@
 #include "snapshot.h"
 
 #include <stdlib.h>
-#include <windows.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -728,24 +727,15 @@ Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Res
 
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result)
 {
-    const HMODULE module = GetModuleHandleA(NULL);
-
-    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), SNAP_RESOURCE_TYPE);
-    if (resource == NULL)
+    size_t size;
+    const uint8_t* data = File_get_resource(resource_id, SNAP_RESOURCE_TYPE, &size);
+    if (data == NULL)
     {
         *result = SNAPSHOT_Z80_ERR_OPEN;
         return NULL;
     }
 
-    const HGLOBAL loaded = LoadResource(module, resource);
-    const uint8_t* data = loaded != NULL ? LockResource(loaded) : NULL;
-    if (data == NULL)
-    {
-        *result = SNAPSHOT_Z80_ERR_READ;
-        return NULL;
-    }
-
-    return load_from_buffer(data, (size_t)SizeofResource(module, resource), false, result);
+    return load_from_buffer(data, size, false, result);
 }
 
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)

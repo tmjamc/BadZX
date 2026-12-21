@@ -1,6 +1,5 @@
 #include "memory.h"
 
-#include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
@@ -8,6 +7,7 @@
 #include "settings.h"
 #include "ula.h"
 #include "resources.h"
+#include "file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -77,12 +77,10 @@ static void load_rom_page(int page, int resource_id)
 {
     uint8_t* page_ptr = rom + page * PAGE_SIZE;
 
-    const HMODULE module = GetModuleHandleA(NULL);
-    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), ROM_RESOURCE_TYPE);
-    const HGLOBAL loaded = resource != NULL ? LoadResource(module, resource) : NULL;
-    const uint8_t* data = loaded != NULL ? LockResource(loaded) : NULL;
+    size_t size;
+    const uint8_t* data = File_get_resource(resource_id, ROM_RESOURCE_TYPE, &size);
 
-    if (data != NULL && SizeofResource(module, resource) == PAGE_SIZE)
+    if (data != NULL && size == PAGE_SIZE)
     {
         memcpy(page_ptr, data, PAGE_SIZE);
     }

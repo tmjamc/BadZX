@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include "file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -13,26 +14,21 @@ static void get_shader_source_from_resource(const int resource_id, char** buffer
 {
     (*buffer) = NULL;
 
-    HMODULE hModule = GetModuleHandle(NULL);
-
-    HRSRC hRes = FindResource(hModule, MAKEINTRESOURCE(resource_id), TEXT("SHADER"));
-    if (hRes == NULL)
-    {
-        MessageBoxA(NULL, "Failed to find resource", NULL, MB_OK | MB_ICONERROR);
-        return;
-    }
-
-    HGLOBAL hGlob = LoadResource(hModule, hRes);
-    if (hGlob == NULL)
+    size_t size;
+    const uint8_t* data = File_get_resource(resource_id, "SHADER", &size);
+    if (data == NULL)
     {
         MessageBoxA(NULL, "Failed to load resource", NULL, MB_OK | MB_ICONERROR);
         return;
     }
 
-    DWORD size = SizeofResource(hModule, hRes);
-
     (*buffer) = malloc(size + 1);
-    memcpy((*buffer), (char*)(LockResource(hGlob)), size);
+    if ((*buffer) == NULL)
+    {
+        return;
+    }
+
+    memcpy((*buffer), data, size);
     (*buffer)[size] = '\0';
 }
 

@@ -18,4 +18,8 @@ typedef enum
 // Files inside a zip (see archive.h) and .gz files are unpacked. max_length also limits the unpacked size.
 File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length);
 
+// Returns the data of a resource embedded in the executable (see resources.rc), or NULL if it can't be found. The data is
+// read-only and stays valid while the program runs, so it must not be freed.
+const uint8_t* File_get_resource(int resource_id, const char* type, size_t* size);
+
 #endif

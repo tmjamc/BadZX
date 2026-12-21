@@ -20,12 +20,14 @@
 #include <crtdbg.h>
 #endif
 
-#define LABEL_WIDTH        90.0f
-#define VOLUME_VALUE_WIDTH 48.0f
-#define WAVE_PADDING       4.0f
-#define WAVE_MAX_COLUMNS   4096
-#define WAVE_SMOOTH_PASSES 3
-#define WAVE_SMOOTH_RADIUS 12
+#define LABEL_WIDTH            90.0f
+#define VOLUME_VALUE_WIDTH     48.0f
+#define WAVE_PADDING           4.0f
+#define WAVE_MAX_COLUMNS       4096
+#define WAVE_SAMPLES_PER_POINT 4
+#define WAVE_MAX_POINTS        (AUDIO_WAVE_SIZE / WAVE_SAMPLES_PER_POINT)
+#define WAVE_SMOOTH_PASSES     1
+#define WAVE_SMOOTH_RADIUS     3
 
 static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:", "Tape:" };
 static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, TAPE_MAX_AMPLITUDE };
@@ -89,15 +91,27 @@ static int render_volume(const UI_Window* window, const char* label, UI_Slider* 
     return volume;
 }
 
-// Low-pass filter that rounds the square waves and turns the noise into a readable wave. Three passes of a moving average
-// are close to a gaussian filter. The samples outside the frame are taken as equal to the first and last ones.
-static void smooth_wave(const int16_t* samples, float* output, int count)
+// Low-pass filter that rounds the square waves and turns the noise into a readable wave. The samples are averaged in groups
+// first, as there are more than the window can show. Then three passes of a moving average are close to a gaussian filter.
+// The points outside the frame are taken as equal to the first and last ones. Returns the number of points in the output.
+static int smooth_wave(const int16_t* samples, int sample_count, float* output)
 {
-    static float input[AUDIO_WAVE_SIZE];
+    static float input[WAVE_MAX_POINTS];
+
+    const int count = sample_count / WAVE_SAMPLES_PER_POINT;
+    if (count == 0)
+    {
+        return 0;
+    }
 
     for (int i = 0; i < count; i++)
     {
-        output[i] = samples[i];
+        int sum = 0;
+        for (int j = 0; j < WAVE_SAMPLES_PER_POINT; j++)
+        {
+            sum += samples[i * WAVE_SAMPLES_PER_POINT + j];
+        }
+        output[i] = (float)sum / WAVE_SAMPLES_PER_POINT;
     }
 
     for (int pass = 0; pass < WAVE_SMOOTH_PASSES; pass++)
@@ -116,54 +130,63 @@ static void smooth_wave(const int16_t* samples, float* output, int count)
             sum += input[min(i + WAVE_SMOOTH_RADIUS + 1, count - 1)] - input[max(i - WAVE_SMOOTH_RADIUS, 0)];
         }
     }
+
+    return count;
 }
 
 // Draws the wave like an oscilloscope: it shows half a frame starting at a rising edge, so steady tones don't jump around.
 // The wave is centered between its lowest and highest levels, so silence (or any constant level) is a line through the middle.
 static void render_wave(const int16_t* samples, int max_amplitude, float x, float y, int width, int height)
 {
-    static float wave[AUDIO_WAVE_SIZE];
+    static float wave[WAVE_MAX_POINTS];
     static float lines[WAVE_MAX_COLUMNS][4];
 
-    const int visible_count = Audio_wave_sample_count / 2;
+    const int count = smooth_wave(samples, Audio_wave_sample_count, wave);
+    const int visible_count = count / 2;
     const int columns = min(width, WAVE_MAX_COLUMNS);
     if (visible_count == 0 || columns < 2 || height <= 0)
     {
         return;
     }
 
-    smooth_wave(samples, wave, visible_count * 2);
-
     float low = wave[0];
     float high = wave[0];
-    for (int i = 1; i < visible_count * 2; i++)
+    for (int i = 1; i < count; i++)
     {
         low = min(low, wave[i]);
         high = max(high, wave[i]);
     }
 
+    // The exact crossing is between two points
     const float middle_level = (low + high) / 2.0f;
-    int start = 0;
+    float start = 0.0f;
     for (int i = 1; i <= visible_count; i++)
     {
         if (wave[i - 1] <= middle_level && wave[i] > middle_level)
         {
-            start = i;
+            start = (float)(i - 1) + (middle_level - wave[i - 1]) / (wave[i] - wave[i - 1]);
             break;
         }
     }
 
     const float middle_y = y + floorf((float)height / 2.0f) + 0.5f;
     const float scale = (float)(height - 1) / (float)max_amplitude;
-    float previous_y = middle_y - (wave[start] - middle_level) * scale;
-    for (int column = 1; column < columns; column++)
+    const float step = (float)(visible_count - 1) / (float)(columns - 1);
+    float previous_y = 0.0f;
+    for (int column = 0; column < columns; column++)
     {
-        const float column_y = middle_y - (wave[start + column * (visible_count - 1) / (columns - 1)] - middle_level) * scale;
-        float* line = lines[column - 1];
-        line[0] = x + (float)column - 0.5f;
-        line[1] = previous_y;
-        line[2] = x + (float)column + 0.5f;
-        line[3] = column_y;
+        const float position = start + (float)column * step;
+        const int index = min((int)position, count - 1);
+        const float level = wave[index] + (wave[min(index + 1, count - 1)] - wave[index]) * (position - (float)index);
+        const float column_y = middle_y - (level - middle_level) * scale;
+        if (column > 0)
+        {
+            float* line = lines[column - 1];
+            line[0] = x + (float)column - 0.5f;
+            line[1] = previous_y;
+            line[2] = x + (float)column + 0.5f;
+            line[3] = column_y;
+        }
         previous_y = column_y;
     }
 

@@ -444,7 +444,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     HMONITOR hmon = MonitorFromRect(&rc, MONITOR_DEFAULTTONULL);
 
     // Default size and position
-    if (hmon == NULL)
+    if (hmon == NULL || (rc.left == 0 && rc.top == 0 && rc.right == 0 && rc.bottom == 0))
     {
         Settings_current.windows.main_left = (GetSystemMetrics(SM_CXSCREEN) - MAIN_WINDOW_DEFAULT_WIDTH) / 2;
         Settings_current.windows.main_top = (GetSystemMetrics(SM_CYSCREEN) - MAIN_WINDOW_DEFAULT_HEIGHT) / 2;
@@ -460,7 +460,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     hmon = MonitorFromRect(&rc, MONITOR_DEFAULTTONULL);
 
     // Default size and position
-    if (hmon == NULL)
+    if (hmon == NULL || (rc.left == 0 && rc.top == 0 && rc.right == 0 && rc.bottom == 0))
     {
         Settings_current.windows.ui_left = CW_USEDEFAULT;
         Settings_current.windows.ui_top = CW_USEDEFAULT;

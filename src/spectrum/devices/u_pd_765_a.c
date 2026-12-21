@@ -13,7 +13,8 @@
 #include <crtdbg.h>
 #endif
 
-#define UPD_BYTE_TACTS             96
+// A byte takes 32 us
+#define UPD_BYTE_TACTS             114
 #define UPD_TRACK_BYTES            6250
 #define UPD_REVOLUTION_TICKS       6250
 #define UPD_TIMEOUT_TICKS          (2 * UPD_REVOLUTION_TICKS)
@@ -25,6 +26,10 @@
 #define UPD_UNIT_MASK              1
 #define UPD_MAX_JUMP_TACTS         (10 * 3547000LL)
 #define UPD_MAX_FILE_SIZE          (64 * 1024 * 1024)
+
+// Parameters of the SPECIFY command sent by the +3 ROM: step rate of 12 ms, head unload 480 ms, head load 4 ms, no DMA
+#define UPD_PLUS3_SPECIFY_1        0xaf
+#define UPD_PLUS3_SPECIFY_2        0x03
 
 #define UPD_LOAD_FACT              2
 #define UPD_HEAD_FACT              16
@@ -150,10 +155,10 @@ static bool drq;
 static uint8_t data_reg;
 static bool int_result;
 
-static int stp_ms = 16;
-static int hut_ms = 240;
-static int hld_ms = 254;
-static bool non_dma = true;
+static int stp_ms;
+static int hut_ms;
+static int hld_ms;
+static bool non_dma;
 
 static bool head_loaded;
 static uint32_t head_unload_counter;
@@ -295,11 +300,16 @@ static inline uint32_t step_ticks(void)
     return ms_to_ticks(stp_ms);
 }
 
-static void update_timings(int srt, int hut, int hld)
+// The times are doubled because the controller of the +3 runs at 4 MHz: the ones in the datasheet are for 8 MHz
+static void specify(uint8_t parameter_1, uint8_t parameter_2)
 {
-    stp_ms = (16 - srt);
-    hut_ms = (hut ? hut << 4 : 128);
-    hld_ms = (hld & 0xfe ? hld & 0xfe : 256);
+    const int hut = parameter_1 & 0x0f;
+    const int hld = parameter_2 & 0xfe;
+
+    stp_ms = (16 - (parameter_1 >> 4)) * 2;
+    hut_ms = (hut ? hut << 4 : 128) * 2;
+    hld_ms = (hld ? hld : 256) * 2;
+    non_dma = (parameter_2 & 1) != 0;
 }
 
 static void led_sector(const UPD_Track* track, const UPD_Sector* sector)
@@ -1493,8 +1503,7 @@ static void execute_command(void)
         }
 
         case CMD_SPECIFY:
-            update_timings(cmd[1] >> 4, cmd[1] & 0x0f, cmd[2]);
-            non_dma = (cmd[2] & 1) != 0;
+            specify(cmd[1], cmd[2]);
             phase = PH_IDLE;
             break;
 
@@ -1923,10 +1932,11 @@ void UPD_reset(void)
     int_result = false;
     cmd_index = cmd_length = 0;
     result_index = result_length = 0;
-    stp_ms = 16;
-    hut_ms = 240;
-    hld_ms = 254;
-    non_dma = true;
+
+    // The ROM sends this command only once, when it starts. A snapshot doesn't store it, so without these values the
+    // head would move slower than what the software expects.
+    specify(UPD_PLUS3_SPECIFY_1, UPD_PLUS3_SPECIFY_2);
+
     head_loaded = false;
     head_unload_counter = 0;
     last_sector_read = 0;

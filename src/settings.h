@@ -13,6 +13,9 @@
 #define SETTINGS_DEFAULT_DISPLAY_GIGASCREEN             SETTINGS_GIGASCREEN_LOW
 #define SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN            true
 #define SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE     1
+#define SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME            100
+#define SETTINGS_DEFAULT_SOUND_AY_VOLUME                100
+#define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_PATH_SIZE                              261
@@ -99,10 +102,18 @@ typedef struct
 
 typedef struct
 {
+    int beeper_volume; // Volumes in percent, 0 to 100
+    int ay_volume;
+    int tape_volume;
+} Settings_Sound;
+
+typedef struct
+{
     Settings_Windows windows;
     Settings_Display display;
     Settings_Hardware hardware;
     Settings_Devices devices;
+    Settings_Sound sound;
 } Settings;
 
 extern Settings Settings_current;

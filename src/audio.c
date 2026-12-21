@@ -8,6 +8,7 @@
 #include "ay_3_8912.h"
 #include "ula.h"
 #include "tape_player.h"
+#include "settings.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -121,6 +122,11 @@ void Audio_start_frame(void)
     in_buffer_index = 0;
 }
 
+static inline int16_t apply_volume(int16_t sample, int volume)
+{
+    return (int16_t)(sample * volume / 100);
+}
+
 void Audio_tact(void)
 {
     if (ULA_tacts & SAMPLE_TACT_MASK)
@@ -132,10 +138,11 @@ void Audio_tact(void)
 
     Tape_player_get_signal(false);
 
-    const int16_t common = (int16_t)(Tape_player_sample + Beeper_sample + AY_channel_c_sample);
+    const Settings_Sound* sound = &Settings_current.sound;
+    const int16_t common = (int16_t)(apply_volume(Tape_player_sample, sound->tape_volume) + apply_volume(Beeper_sample, sound->beeper_volume) + apply_volume(AY_channel_c_sample, sound->ay_volume));
 
-    in_buffer[in_buffer_index++] = common + AY_channel_a_sample;
-    in_buffer[in_buffer_index++] = common + AY_channel_b_sample;
+    in_buffer[in_buffer_index++] = common + apply_volume(AY_channel_a_sample, sound->ay_volume);
+    in_buffer[in_buffer_index++] = common + apply_volume(AY_channel_b_sample, sound->ay_volume);
 }
 
 void Audio_end_frame(void)

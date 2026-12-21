@@ -93,14 +93,6 @@ static void do_tone(int tone_volume, int16_t* sample, int channel)
     }
 }
 
-static void set_volume(int volume)
-{
-    for (int i = 0; i < LEVEL_COUNT; i++)
-    {
-        tone_levels[i] = (LEVELS[i] * ((volume * AY_MAX_AMPLITUDE) / 100) - 0x8000) / 0xffff;
-    }
-}
-
 static void step_envelope(void)
 {
     if (++env_tick < env_period)
@@ -196,7 +188,10 @@ static void step_noise(void)
 
 void AY_init(void)
 {
-    set_volume(100);
+    for (int i = 0; i < LEVEL_COUNT; i++)
+    {
+        tone_levels[i] = (LEVELS[i] * AY_MAX_AMPLITUDE - 0x8000) / 0xffff;
+    }
 
     AY_channel_a_sample = 0;
     AY_channel_b_sample = 0;

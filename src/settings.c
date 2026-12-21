@@ -74,6 +74,10 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.joystick_2_type = JOYSTICK_TYPE_NONE;
     Settings_current.devices.joystick_1_path[0] = '\0';
     Settings_current.devices.joystick_2_path[0] = '\0';
+
+    Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
+    Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
+    Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
 }
 
 void Settings_init(void)
@@ -406,6 +410,25 @@ void Settings_init(void)
             }
         }
 
+        cJSON* sound = cJSON_GetObjectItemCaseSensitive(root, "sound");
+        if (sound)
+        {
+            cJSON* beeper_volume = cJSON_GetObjectItemCaseSensitive(sound, "beeperVolume");
+            if (cJSON_IsNumber(beeper_volume))
+            {
+                Settings_current.sound.beeper_volume = min(max(beeper_volume->valueint, 0), 100);
+            }
+            cJSON* ay_volume = cJSON_GetObjectItemCaseSensitive(sound, "ayVolume");
+            if (cJSON_IsNumber(ay_volume))
+            {
+                Settings_current.sound.ay_volume = min(max(ay_volume->valueint, 0), 100);
+            }
+            cJSON* tape_volume = cJSON_GetObjectItemCaseSensitive(sound, "tapeVolume");
+            if (cJSON_IsNumber(tape_volume))
+            {
+                Settings_current.sound.tape_volume = min(max(tape_volume->valueint, 0), 100);
+            }
+        }
     }
 
     cJSON_Delete(root);
@@ -487,6 +510,11 @@ void Settings_save(void)
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joystick_2_type);
     cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joystick_1_path);
     cJSON_AddStringToObject(devices, "joystick2Path", Settings_current.devices.joystick_2_path);
+
+    cJSON* sound = cJSON_AddObjectToObject(root, "sound");
+    cJSON_AddNumberToObject(sound, "beeperVolume", Settings_current.sound.beeper_volume);
+    cJSON_AddNumberToObject(sound, "ayVolume", Settings_current.sound.ay_volume);
+    cJSON_AddNumberToObject(sound, "tapeVolume", Settings_current.sound.tape_volume);
 
     char* json_string = cJSON_Print(root);
 

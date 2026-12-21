@@ -91,6 +91,12 @@ The following projects and references were consulted for ideas and compatibility
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
+## License
+
+BadZX is released under the [MIT License](LICENSE). The licenses of the third-party libraries are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+
+The ROM images in `src/resources/roms` are not covered by the MIT License. They belong to their respective copyright owners.
+
 ## The philosophy behind BadZX
 
 The ZX Spectrum was born from engineering compromises. Designed to make home computing affordable, it relied on clever hardware integration and shared resources, resulting in some unusual limitations: no hardware sprites or scrolling, a simple one-bit sound output, and a video system that competed with the CPU for memory access.

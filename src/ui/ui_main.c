@@ -403,7 +403,7 @@ static void process_input(void)
                 {
                     accept_modal_window();
                 }
-                else if (UI_active_editor == NULL)
+                else if (UI_active_editor == NULL || event->code == VK_ESCAPE)
                 {
                     process_keyboard(event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
@@ -756,7 +756,7 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
 
     UI_key_pressed[key] = pressed;
 
-    if (repeat && pressed || UI_active_editor != NULL)
+    if (repeat && pressed)
     {
         return;
     }
@@ -883,7 +883,13 @@ void UI_window_close(UI_Window* window, bool force)
         if (window->flags & UI_WINDOW_MODAL)
         {
             UI_modal_count--;
-            UI_active_editor = NULL;
+
+            if (UI_active_editor != NULL)
+            {
+                // The last typed keys can still be pressed
+                memset(UI_key_pressed, 0, sizeof(UI_key_pressed));
+                UI_active_editor = NULL;
+            }
         }
     }
 }

@@ -35,10 +35,11 @@ static const KeyMapping KEY_MAPPINGS[] =
 void Keyboard_update(void)
 {
     uint8_t rows[KEYBOARD_ROWS] = { 0 };
+    const bool editing = UI_active_editor != NULL; // The keys are for the text being edited, not for the Spectrum
 
     for (size_t i = 0; i < sizeof(KEY_MAPPINGS) / sizeof(KEY_MAPPINGS[0]); i++)
     {
-        if (UI_key_pressed[KEY_MAPPINGS[i].key] || Joystick_key_pressed[KEY_MAPPINGS[i].key])
+        if ((UI_key_pressed[KEY_MAPPINGS[i].key] && !editing) || Joystick_key_pressed[KEY_MAPPINGS[i].key])
         {
             rows[KEY_MAPPINGS[i].row] |= (uint8_t)(1 << KEY_MAPPINGS[i].bit);
         }

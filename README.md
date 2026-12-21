@@ -78,6 +78,7 @@ Third-party libraries currently used:
 - [glad](https://github.com/dav1dde/glad)
 - [HIDAPI](https://github.com/libusb/hidapi)
 - [miniaudio](https://github.com/mackron/miniaudio)
+- [miniz](https://github.com/richgel999/miniz)
 - [stb](https://github.com/nothings/stb)
 
 ## References

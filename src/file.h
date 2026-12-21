@@ -15,6 +15,7 @@ typedef enum
 } File_ReadResult;
 
 // Reads a whole file into a new buffer, which the caller must free. The buffer is NULL if the result isn't FILE_READ_OK.
+// Files inside a zip (see archive.h) and .gz files are unpacked. max_length also limits the unpacked size.
 File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length);
 
 #endif

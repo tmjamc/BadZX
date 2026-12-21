@@ -29,6 +29,7 @@ WIN32
     src/main.c
     src/paths.c
     src/file.c
+    src/archive.c
     src/settings.c
     src/win_app.c
     src/shaders.c
@@ -43,6 +44,7 @@ WIN32
     src/libs/glad/src/wgl.c
     src/libs/stb/stb_image.h
     src/libs/miniaudio/miniaudio.c
+    src/libs/miniz/miniz.c
     src/resources/resources.rc
     src/ui/ui_main.c
     src/ui/ui_window.c
@@ -96,6 +98,7 @@ PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/glad/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/stb
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniaudio
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniz
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
@@ -120,6 +123,8 @@ target_compile_definitions(BadZX
 PRIVATE
     WIN32_LEAN_AND_MEAN
     _CRT_SECURE_NO_WARNINGS     # standard C fopen/strcpy on purpose
+    MINIZ_NO_DEFLATE_APIS       # only unpacking is needed
+    MINIZ_NO_ZLIB_APIS
     $<$<CONFIG:Debug>:_CRTDBG_MAP_ALLOC>
 )
 

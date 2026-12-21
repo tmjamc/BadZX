@@ -2,12 +2,15 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include "archive.h"
+#include "paths.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
+static File_ReadResult read_file(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
 {
     *buffer = NULL;
     *length = 0;
@@ -50,4 +53,26 @@ File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** bu
 
     fclose(file);
     return result;
+}
+
+File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
+{
+    const char* zip_entry = Archive_get_zip_entry(file_name);
+    if (zip_entry != NULL)
+    {
+        return Archive_read_zip_entry(file_name, zip_entry, max_length, buffer, length);
+    }
+
+    const File_ReadResult result = read_file(file_name, max_length, buffer, length);
+    const char* extension = Paths_get_file_extension(file_name);
+    if (result != FILE_READ_OK || extension == NULL || _stricmp(extension, "gz") != 0)
+    {
+        return result;
+    }
+
+    uint8_t* packed = *buffer;
+    const size_t packed_length = *length;
+    const File_ReadResult unpack_result = Archive_unpack_gz(packed, packed_length, max_length, buffer, length);
+    free(packed);
+    return unpack_result;
 }

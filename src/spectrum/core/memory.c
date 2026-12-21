@@ -66,8 +66,6 @@ static int rom_count = 0;
 static uint8_t* ram;
 static int ram_count = 0;
 
-static int active_screen_page;
-
 static int beta_disk_rom_page;
 
 // ROMs are embedded in the executable (see resources.rc). A resource that can't be found leaves the page filled

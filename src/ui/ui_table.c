@@ -81,14 +81,7 @@ static void table_key(uint8_t key)
         return;
     }
 
-    // The row can be selected but out of view
-    UI_table_select_row(table, table->rows[row].id);
-    scroll_to_row(table, row);
-
-    if (row != selected_row)
-    {
-        table->row_clicked_count = 1;
-    }
+    UI_table_go_to_row(table, row);
 }
 
 static void table_wheel(int16_t delta_x, int16_t delta_y)
@@ -268,6 +261,20 @@ void UI_table_clean_up(UI_Table* table)
 
     table->vertical_scrollbar.thumb_position = 0;
     table->vertical_scrollbar.client_position = 0;
+}
+
+// Selects a row with the keyboard, which is the same as clicking it
+void UI_table_go_to_row(UI_Table* table, int row)
+{
+    const int row_id = table->rows[row].id;
+    if (row_id != table->selected_row_id)
+    {
+        UI_table_select_row(table, row_id);
+        table->row_clicked_count = 1;
+    }
+
+    // The row can be selected but out of view
+    scroll_to_row(table, row);
 }
 
 void UI_table_select_row(UI_Table* table, int row_id)

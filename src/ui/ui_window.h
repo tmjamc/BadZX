@@ -33,6 +33,7 @@ typedef struct UI_Window
     float max_height;
     void(*on_accept)(void); // Action of the RETURN key in modal windows
     void(*on_key)(uint8_t key); // Other keys pressed in modal windows, except while editing text
+    void(*on_char)(char c); // Characters typed in modal windows, except while editing text
 } UI_Window;
 
 bool UI_window_render(UI_Window* window);

@@ -415,6 +415,14 @@ static void process_input(void)
                 {
                     UI_edit_char_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
+                else if (UI_modal_count && event->pressed)
+                {
+                    const UI_Window* window = window_list[window_count - 1];
+                    if (window->flags & UI_WINDOW_MODAL && window->on_char != NULL)
+                    {
+                        window->on_char((char)event->code);
+                    }
+                }
                 break;
 
             case INPUT_KEY:

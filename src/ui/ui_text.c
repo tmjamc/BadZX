@@ -2033,5 +2033,5 @@ uint16_t UI_text_length_count(const char* text, uint16_t count, uint16_t length)
 
 bool UI_text_is_valid_char(const char c)
 {
-    return glyphs_large[c].x_advance != 0.0f;
+    return glyphs_large[(uint8_t)c].x_advance != 0.0f;
 }

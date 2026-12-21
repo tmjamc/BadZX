@@ -42,6 +42,8 @@
 #define SIZE_UNIT_SIZE      1024.0
 #define VOLUME_ICON_COUNT   7
 
+#define SEARCH_TIMEOUT_MS   1000 // Characters typed after this time start a new search
+
 typedef struct
 {
     int id;
@@ -83,6 +85,10 @@ static bool show_hidden_files = false;
 static uint16_t file_filter;
 static int model_id_index = 0;
 static UI_Window_open_file_mode mode = OPEN;
+
+static char search_text[MAX_PATH];
+static int search_length = 0;
+static ULONGLONG search_time = 0;
 
 static UI_List volumes_list =
 {
@@ -532,6 +538,7 @@ static void get_files(const char* path, const char* selected_file)
     }
 
     open_single_file = false;
+    search_length = 0;
     strcpy(listing->previous_path, current_path);
     snprintf(listing->selected_file, sizeof(listing->selected_file), "%s", selected_file != NULL ? selected_file : ""); // It can be part of current_path
     strcpy(current_path, new_path);
@@ -856,6 +863,66 @@ static void on_key(uint8_t key)
     }
 }
 
+// Goes to the next file or folder that starts with the typed text, like the Windows Explorer
+static void search_file(char c)
+{
+    const ULONGLONG time = GetTickCount64();
+    if (time - search_time > SEARCH_TIMEOUT_MS)
+    {
+        search_length = 0;
+    }
+    search_time = time;
+
+    if (listing_pending || files_table.row_count == 0 || search_length == sizeof(search_text))
+    {
+        return;
+    }
+
+    search_text[search_length++] = c;
+
+    // Repeating a character goes through all the names that start with it
+    bool repeated = true;
+    for (int i = 1; i < search_length; i++)
+    {
+        repeated = repeated && _strnicmp(&search_text[i], search_text, 1) == 0;
+    }
+
+    const int length = repeated ? 1 : search_length;
+    const int first_row = files_table.selected_row_id + (repeated ? 1 : 0);
+
+    for (int i = 0; i < files_table.row_count; i++)
+    {
+        const int row = (max(first_row, 0) + i) % files_table.row_count;
+        if (_strnicmp(files_table.rows[row].column_values[COLUMN_NAME] + ICON_LENGTH, search_text, length) == 0)
+        {
+            UI_table_go_to_row(&files_table, row);
+            return;
+        }
+    }
+}
+
+static void on_char(char c)
+{
+    // Control characters: RETURN, BACKSPACE, Ctrl + letter...
+    if ((unsigned char)c < ' ' || c == 127)
+    {
+        return;
+    }
+
+    if (mode == OPEN)
+    {
+        search_file(c);
+        return;
+    }
+
+    // The typed text replaces the file name. Without a selected row, RETURN saves the file even if it was a folder
+    files_table.selected_row_id = -1;
+    files_table.row_clicked_count = 0;
+    UI_active_editor = &edit_file_name;
+    UI_edit_select_all(&edit_file_name);
+    UI_edit_char_event(&edit_file_name, c, true, false, false, false);
+}
+
 static void on_close(void)
 {
     open_single_file = false;
@@ -884,7 +951,7 @@ UI_Window UI_window_open_file =
     UI_WINDOW_MODAL | UI_WINDOW_PINNED,
     render, on_close,
     800.0f, 560.0f, 0.0f, 0.0f,
-    button_ok_click, on_key
+    button_ok_click, on_key, on_char
 };
 
 void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))
@@ -904,6 +971,7 @@ void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filte
     }
 
     mode = file_mode;
+    search_length = 0;
 
     for (int i = 0; i < MODEL_COUNT; i++)
     {

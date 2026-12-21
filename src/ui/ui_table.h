@@ -46,5 +46,6 @@ typedef struct
 bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, float* y);
 void UI_table_clean_up(UI_Table* table);
 void UI_table_select_row(UI_Table* table, int row_id);
+void UI_table_go_to_row(UI_Table* table, int row);
 
 #endif

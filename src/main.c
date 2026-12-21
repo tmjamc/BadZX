@@ -11,6 +11,7 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_window_notification.h"
+#include "ui_window_error.h"
 #include "ui_text.h"
 #include "glad/gl.h"
 #include "str.h"
@@ -351,9 +352,10 @@ void Main_save_snapshot(const char* file_name)
 
 bool Main_start(void)
 {
+    // The emulation can go on with the normal priority
     if (!SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS))
     {
-        return WinApp_show_error("Error setting priority class");
+        UI_window_error_show("Error setting priority class");
     }
 
     thread_handle = CreateThread(NULL, 0, thread_run, NULL, 0, NULL);

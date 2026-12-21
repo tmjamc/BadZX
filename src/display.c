@@ -78,15 +78,6 @@ static float screen_x;
 static float screen_y;
 static int u_output_size;
 
-static bool show_error_message(const char* message)
-{
-    WinApp_show_error(message);
-
-    Display_clean_up();
-
-    return false;
-}
-
 static void make_context_current(int context, HDC dc)
 {
     if (current_context == context)
@@ -212,13 +203,13 @@ bool Display_init(void)
     main_dc = GetDC(WinApp_main_window);
     if (main_dc == NULL)
     {
-        return show_error_message("Error getting main window device context");
+        return WinApp_show_error("Error getting main window device context");
     }
 
     ui_dc = GetDC(WinApp_ui_window);
     if (ui_dc == NULL)
     {
-        return show_error_message("Error getting ui window device context");
+        return WinApp_show_error("Error getting ui window device context");
     }
 
     PIXELFORMATDESCRIPTOR pfd = { 0 };
@@ -232,23 +223,23 @@ bool Display_init(void)
     const int format = ChoosePixelFormat(main_dc, &pfd);
     if (format == 0 || SetPixelFormat(main_dc, format, &pfd) == FALSE || SetPixelFormat(ui_dc, format, &pfd) == FALSE)
     {
-        return show_error_message("Error setting pixel format");
+        return WinApp_show_error("Error setting pixel format");
     }
 
     tmp_ctx = wglCreateContext(main_dc);
     if (tmp_ctx == NULL)
     {
-        return show_error_message("Error creating temporary OpenGL context");
+        return WinApp_show_error("Error creating temporary OpenGL context");
     }
 
     if (wglMakeCurrent(main_dc, tmp_ctx) == FALSE)
     {
-        return show_error_message("Error activating temporary OpenGL context");
+        return WinApp_show_error("Error activating temporary OpenGL context");
     }
 
     if (!gladLoaderLoadWGL(main_dc) || wglCreateContextAttribsARB == NULL)
     {
-        return show_error_message("Error loading required WGL extensions");
+        return WinApp_show_error("Error loading required WGL extensions");
     }
 
     const int attributes[] =
@@ -262,7 +253,7 @@ bool Display_init(void)
     gl_ctx = wglCreateContextAttribsARB(main_dc, NULL, attributes);
     if (gl_ctx == NULL)
     {
-        return show_error_message("Error creating OpenGL 3.3 context");
+        return WinApp_show_error("Error creating OpenGL 3.3 context");
     }
 
     wglMakeCurrent(main_dc, NULL);
@@ -271,12 +262,12 @@ bool Display_init(void)
 
     if (wglMakeCurrent(main_dc, gl_ctx) == FALSE)
     {
-        return show_error_message("Error activating OpenGL context");
+        return WinApp_show_error("Error activating OpenGL context");
     }
 
     if (!gladLoaderLoadGL())
     {
-        return show_error_message("GLAD loader failed");
+        return WinApp_show_error("GLAD loader failed");
     }
 
     wglMakeCurrent(main_dc, NULL);
@@ -284,28 +275,33 @@ bool Display_init(void)
     return true;
 }
 
+// Called by Main_clean_up also when Display_init failed
 void Display_clean_up(void)
 {
     if (gl_ctx != NULL)
     {
         wglDeleteContext(gl_ctx);
+        gl_ctx = NULL;
     }
 
     if (tmp_ctx != NULL)
     {
         wglDeleteContext(tmp_ctx);
+        tmp_ctx = NULL;
     }
 
     if (main_dc != NULL)
     {
         wglMakeCurrent(main_dc, NULL);
         ReleaseDC(WinApp_main_window, main_dc);
+        main_dc = NULL;
     }
 
     if (ui_dc != NULL)
     {
         wglMakeCurrent(ui_dc, NULL);
         ReleaseDC(WinApp_ui_window, ui_dc);
+        ui_dc = NULL;
     }
 }
 

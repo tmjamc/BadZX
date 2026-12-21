@@ -36,6 +36,19 @@ int Audio_wave_sample_count = 0;
 static int in_buffer_index;
 static int16_t in_buffer[IN_BUFFER_SIZE];
 static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
+
+// What Audio_init got to create, so that Audio_clean_up only releases that, and only once
+typedef enum
+{
+    INIT_STAGE_NONE,
+    INIT_STAGE_CONTEXT,
+    INIT_STAGE_DEVICE,
+    INIT_STAGE_RESAMPLER,
+    INIT_STAGE_HIGH_PASS,
+    INIT_STAGE_LOW_PASS
+} InitStage;
+
+static InitStage init_stage = INIT_STAGE_NONE;
 static ma_device device;
 static ma_context context;
 static ma_resampler resampler;
@@ -67,6 +80,8 @@ bool Audio_init(void)
         return WinApp_show_error("Failed to create audio context.");
     }
 
+    init_stage = INIT_STAGE_CONTEXT;
+
     context.threadPriority = ma_thread_priority_realtime;
 
     ma_device_config device_config = ma_device_config_init(ma_device_type_playback);
@@ -82,40 +97,72 @@ bool Audio_init(void)
         return WinApp_show_error("Failed to open audio device.");
     }
 
+    init_stage = INIT_STAGE_DEVICE;
+
     ma_resampler_config resampler_config = ma_resampler_config_init(ma_format_s16, CHANNEL_COUNT, OUTPUT_HZ, OUTPUT_HZ, ma_resample_algorithm_linear);
     resampler_config.linear.lpfOrder = MA_MAX_FILTER_ORDER;
 
     if (ma_resampler_init(&resampler_config, NULL, &resampler) != MA_SUCCESS)
     {
-        Audio_clean_up();
         return WinApp_show_error("Failed to start resampler.");
     }
+
+    init_stage = INIT_STAGE_RESAMPLER;
 
     const ma_hpf_config high_pass_config = ma_hpf_config_init(ma_format_f32, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_LOW_HZ, TV_SPEAKER_FILTER_ORDER);
     const ma_lpf_config low_pass_config = ma_lpf_config_init(ma_format_f32, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_HIGH_HZ, TV_SPEAKER_FILTER_ORDER);
 
-    if (ma_hpf_init(&high_pass_config, NULL, &tv_speaker_high_pass) != MA_SUCCESS || ma_lpf_init(&low_pass_config, NULL, &tv_speaker_low_pass) != MA_SUCCESS)
+    if (ma_hpf_init(&high_pass_config, NULL, &tv_speaker_high_pass) != MA_SUCCESS)
     {
-        Audio_clean_up();
         return WinApp_show_error("Failed to create speaker filters.");
     }
 
+    init_stage = INIT_STAGE_HIGH_PASS;
+
+    if (ma_lpf_init(&low_pass_config, NULL, &tv_speaker_low_pass) != MA_SUCCESS)
+    {
+        return WinApp_show_error("Failed to create speaker filters.");
+    }
+
+    init_stage = INIT_STAGE_LOW_PASS;
+
     if (ma_device_start(&device) != MA_SUCCESS)
     {
-        Audio_clean_up();
         return WinApp_show_error("Failed to start playback on audio device.");
     }
 
     return true;
 }
 
+// Called by Main_clean_up also when Audio_init failed
 void Audio_clean_up(void)
 {
-    ma_lpf_uninit(&tv_speaker_low_pass, NULL);
-    ma_hpf_uninit(&tv_speaker_high_pass, NULL);
-    ma_resampler_uninit(&resampler, NULL);
-    ma_device_uninit(&device);
-    ma_context_uninit(&context);
+    if (init_stage >= INIT_STAGE_LOW_PASS)
+    {
+        ma_lpf_uninit(&tv_speaker_low_pass, NULL);
+    }
+
+    if (init_stage >= INIT_STAGE_HIGH_PASS)
+    {
+        ma_hpf_uninit(&tv_speaker_high_pass, NULL);
+    }
+
+    if (init_stage >= INIT_STAGE_RESAMPLER)
+    {
+        ma_resampler_uninit(&resampler, NULL);
+    }
+
+    if (init_stage >= INIT_STAGE_DEVICE)
+    {
+        ma_device_uninit(&device);
+    }
+
+    if (init_stage >= INIT_STAGE_CONTEXT)
+    {
+        ma_context_uninit(&context);
+    }
+
+    init_stage = INIT_STAGE_NONE;
 }
 
 void Audio_set_paused(bool value)

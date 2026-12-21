@@ -19,6 +19,7 @@ int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int
 void WinApp_toggle_detach_ui(void);
 
 // Shows a message box with an error. Always returns false, so a failed initialization can end with return WinApp_show_error(...).
+// For errors after which the application can't go on: they end it. The others use UI_window_error_show.
 bool WinApp_show_error(const char* message);
 
 #endif

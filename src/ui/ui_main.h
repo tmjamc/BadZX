@@ -30,6 +30,8 @@ extern const char* UI_tooltip;
 extern UI_Edit* UI_active_editor;
 extern LARGE_INTEGER UI_ticks_per_second;
 
+extern bool UI_initialized;
+
 void UI_init(void);
 void UI_clean_up(void);
 void UI_render(void);

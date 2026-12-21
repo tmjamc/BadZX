@@ -14,6 +14,7 @@
 #include "ui_window_top_menu.h"
 #include "ui_window_select_model.h"
 #include "ui_window_optimal_refresh_rate.h"
+#include "ui_window_error.h"
 #include "ui_window_open_file.h"
 #include "ui_window_tape_manager.h"
 #include "ui_window_disk_manager.h"
@@ -74,6 +75,7 @@ bool UI_mouse_cursor_hidden = false;
 bool UI_dbl_click = false;
 
 int UI_modal_count = 0;
+bool UI_initialized = false;
 float UI_visibility_factor = 0.0f;
 UI_Window* UI_window_under_mouse = NULL;
 int UI_click_repeat_count = 0;
@@ -526,10 +528,14 @@ void UI_init(void)
 
     QueryPerformanceFrequency(&UI_ticks_per_second);
     QueryPerformanceCounter(&last_tick);
+
+    UI_initialized = true;
 }
 
 void UI_clean_up(void)
 {
+    UI_initialized = false;
+
     Jobs_clean_up();
 
     UI_rect_clean_up();
@@ -548,6 +554,7 @@ void UI_clean_up(void)
     UI_window_close(&UI_window_open_file, true);
     UI_window_close(&UI_window_top_menu, true);
     UI_window_close(&UI_window_notification, true);
+    UI_window_close(&UI_window_error, true);
 
     UI_window_tape_manager_clean_up();
     UI_window_optimal_refresh_rate_clean_up();

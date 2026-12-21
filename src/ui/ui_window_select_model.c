@@ -17,7 +17,8 @@ static const char* model_names[MODEL_COUNT];
 static UI_List model_list =
 {
     NULL, 248.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION,
-    MODEL_COUNT, model_names
+    MODEL_COUNT, model_names,
+    .active = true
 };
 
 static void button_ok_click(void)

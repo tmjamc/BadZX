@@ -103,7 +103,8 @@ static UI_TableColumn files_columns[FILES_COLUMN_COUNT] =
 
 static UI_Table files_table =
 {
-    0.0f, 0.0f, 0, FILES_COLUMN_COUNT, files_columns
+    0.0f, 0.0f, 0, FILES_COLUMN_COUNT, files_columns,
+    .active = true
 };
 
 static UI_TableColumn recent_folders_columns[1] =

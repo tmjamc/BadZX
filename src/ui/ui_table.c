@@ -12,6 +12,31 @@
 #include <crtdbg.h>
 #endif
 
+static void scroll_to_row(UI_Table* table, int row)
+{
+    table->vertical_scrollbar.parent_size = table->height - UI_theme_current->LIST_ROW_HEIGHT + 1.0f;
+    table->vertical_scrollbar.client_size = table->row_count * UI_theme_current->LIST_ROW_HEIGHT + 2.0f;
+    if (!UI_scrollbar_update(&table->vertical_scrollbar))
+    {
+        return;
+    }
+
+    float table_track_gap = table->vertical_scrollbar.client_size - table->vertical_scrollbar.parent_size;
+    float scroll_track_gap = table->vertical_scrollbar.track_size - table->vertical_scrollbar.thumb_size;
+
+    float top_y = row * UI_theme_current->LIST_ROW_HEIGHT;
+    if (top_y < table->vertical_scrollbar.client_position)
+    {
+        table->vertical_scrollbar.thumb_position = (top_y * scroll_track_gap) / table_track_gap;
+    }
+
+    float bottom_y = top_y + UI_theme_current->LIST_ROW_HEIGHT;
+    if (bottom_y > table->vertical_scrollbar.client_position + table->vertical_scrollbar.parent_size)
+    {
+        table->vertical_scrollbar.thumb_position = ((bottom_y - table->vertical_scrollbar.parent_size) * scroll_track_gap) / table_track_gap;
+    }
+}
+
 static void table_click(void)
 {
     UI_Table* table = (UI_Table*)UI_hover_sender;
@@ -27,6 +52,43 @@ static void table_click(void)
     }
 
     table->row_clicked_count = 1 + UI_dbl_click;
+}
+
+static void table_key(uint8_t key)
+{
+    UI_Table* table = (UI_Table*)UI_key_sender;
+
+    if (table->loading)
+    {
+        return;
+    }
+
+    int selected_row = -1;
+    for (int i = 0; i < table->row_count; i++)
+    {
+        if (table->rows[i].id == table->selected_row_id)
+        {
+            selected_row = i;
+            break;
+        }
+    }
+
+    // A page keeps one row of the previous one
+    const int visible_rows = (int)((table->height - UI_theme_current->LIST_ROW_HEIGHT) / UI_theme_current->LIST_ROW_HEIGHT);
+    const int row = UI_get_key_row(key, selected_row, table->row_count, visible_rows > 2 ? visible_rows - 1 : 1);
+    if (row < 0)
+    {
+        return;
+    }
+
+    // The row can be selected but out of view
+    UI_table_select_row(table, table->rows[row].id);
+    scroll_to_row(table, row);
+
+    if (row != selected_row)
+    {
+        table->row_clicked_count = 1;
+    }
 }
 
 static void table_wheel(int16_t delta_x, int16_t delta_y)
@@ -47,6 +109,11 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
     if (hover)
     {
         UI_set_hover_wheel(table, table_wheel);
+    }
+
+    if (table->active)
+    {
+        UI_set_key_action(table, table_key);
     }
 
     UI_rect_render(*x, *y, table->width, table->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BORDER_COLOR, false);
@@ -209,8 +276,6 @@ void UI_table_select_row(UI_Table* table, int row_id)
         return;
     }
 
-    float top_y = 0;
-
     int i;
     for (i = 0; i < table->row_count; i++)
     {
@@ -219,7 +284,6 @@ void UI_table_select_row(UI_Table* table, int row_id)
             break;
         }
         table->selected_row_id = table->rows[i].id;
-        top_y = i * UI_theme_current->LIST_ROW_HEIGHT;
     }
 
     if (table->selected_row_index == i)
@@ -229,24 +293,5 @@ void UI_table_select_row(UI_Table* table, int row_id)
 
     table->selected_row_index = i;
 
-    table->vertical_scrollbar.parent_size = table->height - UI_theme_current->LIST_ROW_HEIGHT + 1.0f;
-    table->vertical_scrollbar.client_size = table->row_count * UI_theme_current->LIST_ROW_HEIGHT + 2.0f;
-    if (!UI_scrollbar_update(&table->vertical_scrollbar))
-    {
-        return;
-    }
-
-    float table_track_gap = table->vertical_scrollbar.client_size - table->vertical_scrollbar.parent_size;
-    float scroll_track_gap = table->vertical_scrollbar.track_size - table->vertical_scrollbar.thumb_size;
-
-    if (top_y < table->vertical_scrollbar.client_position)
-    {
-        table->vertical_scrollbar.thumb_position = (top_y * scroll_track_gap) / table_track_gap;
-    }
-
-    float bottom_y = top_y + UI_theme_current->LIST_ROW_HEIGHT;
-    if (bottom_y > table->vertical_scrollbar.client_position + table->vertical_scrollbar.parent_size)
-    {
-        table->vertical_scrollbar.thumb_position = ((bottom_y - table->vertical_scrollbar.parent_size) * scroll_track_gap) / table_track_gap;
-    }
+    scroll_to_row(table, i > 0 ? i - 1 : 0);
 }

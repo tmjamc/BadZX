@@ -20,6 +20,7 @@ typedef struct
     int selected_index;
     void(*click)(void);
     int hover_index;
+    bool active; // Receives the keystrokes
 } UI_List;
 
 bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, float* y);

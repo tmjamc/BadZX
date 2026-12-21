@@ -22,6 +22,25 @@ static void click(void)
     }
 }
 
+static void key_pressed(uint8_t key)
+{
+    UI_List* list = (UI_List*)UI_key_sender;
+
+    // All the rows are always visible
+    const int row = UI_get_key_row(key, list->selected_index, list->count, list->count);
+    if (row < 0 || row == list->selected_index)
+    {
+        return;
+    }
+
+    list->selected_index = row;
+
+    if (list->click != NULL)
+    {
+        list->click();
+    }
+}
+
 bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, float* y)
 {
     const float title_height = (list->title == NULL || list->title[0] == 0) ? 0.0f : UI_theme_current->LIST_ROW_HEIGHT;
@@ -47,6 +66,11 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     if (parent_window == UI_window_under_mouse && (~list->flags & UI_LIST_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + list->width && UI_mouse_y >= *y && UI_mouse_y <= *y + list->height - title_height)
     {
         list->hover_index = (int)floorf((UI_mouse_y - *y) / UI_theme_current->LIST_ROW_HEIGHT);
+    }
+
+    if (list->active && ~list->flags & UI_LIST_DISABLED)
+    {
+        UI_set_key_action(list, key_pressed);
     }
 
     const float left_x = *x;

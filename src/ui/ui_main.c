@@ -83,6 +83,8 @@ float UI_viewport_height = 0.0f;
 void(*UI_hover_action)(void) = NULL;
 void(*UI_hover_wheel)(int16_t delta_x, int16_t delta_y) = NULL;
 void* UI_hover_sender = NULL;
+void(*UI_key_action)(uint8_t key) = NULL;
+void* UI_key_sender = NULL;
 const char* UI_tooltip = NULL;
 UI_Edit* UI_active_editor = NULL;
 LARGE_INTEGER UI_ticks_per_second;
@@ -246,6 +248,12 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
     {
         UI_action_select_model();
         return;
+    }
+
+    // Without a modal window the keys are for the Spectrum
+    if (pressed && UI_modal_count && UI_key_action != NULL)
+    {
+        UI_key_action(key);
     }
 }
 
@@ -544,6 +552,8 @@ void UI_render(void)
     UI_hover_sender = NULL;
     UI_hover_action = NULL;
     UI_hover_wheel = NULL;
+    UI_key_sender = NULL;
+    UI_key_action = NULL;
     UI_scrollbar_clear_hover();
 
     UI_tooltip = NULL;
@@ -884,12 +894,10 @@ void UI_window_close(UI_Window* window, bool force)
         {
             UI_modal_count--;
 
-            if (UI_active_editor != NULL)
-            {
-                // The last typed keys can still be pressed
-                memset(UI_key_pressed, 0, sizeof(UI_key_pressed));
-                UI_active_editor = NULL;
-            }
+            UI_active_editor = NULL;
+
+            // The keys used in the window can still be pressed, and they are not for the Spectrum
+            memset(UI_key_pressed, 0, sizeof(UI_key_pressed));
         }
     }
 }
@@ -931,6 +939,49 @@ void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delt
 void UI_set_hover_action(void(*action)(void))
 {
     UI_hover_action = action;
+}
+
+void UI_set_key_action(void* sender, void(*action)(uint8_t key))
+{
+    UI_key_sender = sender;
+    UI_key_action = action;
+}
+
+// Row to select when a key is pressed, or -1 if it's not a navigation key
+int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows)
+{
+    switch (key)
+    {
+        case VK_UP:
+            row--;
+            break;
+
+        case VK_DOWN:
+            row++;
+            break;
+
+        case VK_PRIOR:
+            row -= page_rows;
+            break;
+
+        case VK_NEXT:
+            row += page_rows;
+            break;
+
+        case VK_HOME:
+            row = 0;
+            break;
+
+        case VK_END:
+            row = row_count - 1;
+            break;
+
+        default:
+            return -1;
+    }
+
+    // With no rows the result is -1
+    return min(max(row, 0), row_count - 1);
 }
 
 void UI_set_tooltip(const char* tooltip)

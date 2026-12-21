@@ -40,10 +40,7 @@ static UI_Slider disk_drive_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 
 static void on_close(void)
 {
-    Settings_current.windows.sound_manager_pinned = (UI_window_sound_manager.flags & UI_WINDOW_PINNED) != 0;
-    Settings_current.windows.sound_manager_left = (int)UI_window_sound_manager.x;
-    Settings_current.windows.sound_manager_top = (int)UI_window_sound_manager.y;
-    Settings_current.windows.sound_manager_width = (int)UI_window_sound_manager.width;
+    UI_window_save_layout(&UI_window_sound_manager, &Settings_current.windows.sound_manager);
 }
 
 static void button_ay_stereo_mode_dec_click(void)
@@ -265,21 +262,10 @@ UI_Window UI_window_sound_manager =
 
 void UI_window_sound_manager_open(void)
 {
-    UI_window_sound_manager.flags |= (Settings_current.windows.sound_manager_pinned ? UI_WINDOW_PINNED : 0);
-    UI_window_sound_manager.x = (float)Settings_current.windows.sound_manager_left;
-    UI_window_sound_manager.y = (float)Settings_current.windows.sound_manager_top;
-    UI_window_sound_manager.width = max(UI_window_sound_manager.min_width, (float)Settings_current.windows.sound_manager_width);
-    UI_window_sound_manager.height = UI_window_sound_manager.min_height;
-
-    if (UI_window_sound_manager.x == 0.0f && UI_window_sound_manager.y == 0.0f)
+    if (!UI_window_restore_layout(&UI_window_sound_manager, &Settings_current.windows.sound_manager))
     {
         UI_window_sound_manager.x = UI_viewport_width - UI_window_sound_manager.width - 10.0f;
         UI_window_sound_manager.y = 10.0f;
-    }
-
-    if (UI_window_sound_manager.width == 0.0f)
-    {
-        UI_window_sound_manager.width = 400.0f;
     }
 
     beeper_slider.value = (float)Settings_current.sound.beeper_volume;

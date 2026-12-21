@@ -116,3 +116,30 @@ bool UI_window_render(UI_Window* window)
 
     return true;
 }
+
+bool UI_window_restore_layout(UI_Window* window, const Settings_WindowLayout* layout)
+{
+    if (layout->pinned)
+    {
+        window->flags |= UI_WINDOW_PINNED;
+    }
+    window->x = (float)layout->left;
+    window->y = (float)layout->top;
+    window->width = max(window->min_width, (float)layout->width);
+    window->height = max(window->min_height, (float)layout->height);
+    if (window->max_height > 0.0f)
+    {
+        window->height = min(window->max_height, window->height);
+    }
+
+    return layout->left != 0 || layout->top != 0 || layout->width != 0 || layout->height != 0;
+}
+
+void UI_window_save_layout(const UI_Window* window, Settings_WindowLayout* layout)
+{
+    layout->pinned = (window->flags & UI_WINDOW_PINNED) != 0;
+    layout->left = (int)window->x;
+    layout->top = (int)window->y;
+    layout->width = (int)window->width;
+    layout->height = (int)window->height;
+}

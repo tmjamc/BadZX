@@ -509,17 +509,17 @@ void UI_init(void)
     UI_window_top_menu_open();
     UI_window_notification_open();
 
-    if (Settings_current.windows.tape_manager_open)
+    if (Settings_current.windows.tape_manager.open)
     {
         UI_window_tape_manager_open();
     }
 
-    if (Settings_current.windows.disk_manager_open)
+    if (Settings_current.windows.disk_manager.open)
     {
         UI_window_disk_manager_open();
     }
 
-    if (Settings_current.windows.sound_manager_open)
+    if (Settings_current.windows.sound_manager.open)
     {
         UI_window_sound_manager_open();
     }
@@ -542,13 +542,13 @@ void UI_clean_up(void)
     UI_text_clean_up();
     UI_line_clean_up();
 
-    Settings_current.windows.tape_manager_open = UI_window_find_index(&UI_window_tape_manager) != -1;
+    Settings_current.windows.tape_manager.open = UI_window_find_index(&UI_window_tape_manager) != -1;
     UI_window_close(&UI_window_tape_manager, true);
     
-    Settings_current.windows.disk_manager_open = UI_window_find_index(&UI_window_disk_manager) != -1;
+    Settings_current.windows.disk_manager.open = UI_window_find_index(&UI_window_disk_manager) != -1;
     UI_window_close(&UI_window_disk_manager, true);
     
-    Settings_current.windows.sound_manager_open = UI_window_find_index(&UI_window_sound_manager) != -1;
+    Settings_current.windows.sound_manager.open = UI_window_find_index(&UI_window_sound_manager) != -1;
     UI_window_close(&UI_window_sound_manager, true);
 
     UI_window_close(&UI_window_open_file, true);

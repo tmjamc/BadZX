@@ -476,11 +476,7 @@ static void render(UI_Window* window)
 
 static void on_close(void)
 {
-    Settings_current.windows.tape_manager_pinned = (UI_window_tape_manager.flags & UI_WINDOW_PINNED) != 0;
-    Settings_current.windows.tape_manager_left = (int)UI_window_tape_manager.x;
-    Settings_current.windows.tape_manager_top = (int)UI_window_tape_manager.y;
-    Settings_current.windows.tape_manager_width = (int)UI_window_tape_manager.width;
-    Settings_current.windows.tape_manager_height = (int)UI_window_tape_manager.height;
+    UI_window_save_layout(&UI_window_tape_manager, &Settings_current.windows.tape_manager);
 }
 
 UI_Window UI_window_tape_manager =
@@ -493,13 +489,7 @@ UI_Window UI_window_tape_manager =
 
 void UI_window_tape_manager_open(void)
 {
-    UI_window_tape_manager.flags |= (Settings_current.windows.tape_manager_pinned ? UI_WINDOW_PINNED : 0);
-    UI_window_tape_manager.x = (float)Settings_current.windows.tape_manager_left;
-    UI_window_tape_manager.y = (float)Settings_current.windows.tape_manager_top;
-    UI_window_tape_manager.width = (float)Settings_current.windows.tape_manager_width;
-    UI_window_tape_manager.height = (float)Settings_current.windows.tape_manager_height;
-
-    if (UI_window_tape_manager.x == 0.0f && UI_window_tape_manager.y == 0.0f && UI_window_tape_manager.width == 0.0f && UI_window_tape_manager.height == 0.0f)
+    if (!UI_window_restore_layout(&UI_window_tape_manager, &Settings_current.windows.tape_manager))
     {
         UI_window_tape_manager.x = 10.0f;
         UI_window_tape_manager.y = 10.0f;

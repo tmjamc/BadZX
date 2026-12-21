@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "settings.h"
 
 #define UI_WINDOW_NO_TITLE_BAR         0x0001
 #define UI_WINDOW_FIXED_SIZE           0x0002
@@ -37,5 +38,10 @@ typedef struct UI_Window
 } UI_Window;
 
 bool UI_window_render(UI_Window* window);
+
+// Sets the saved position, size and pin of a window, keeping the size within its limits. Returns false if nothing was saved
+// (all zero), so the caller can set its default position.
+bool UI_window_restore_layout(UI_Window* window, const Settings_WindowLayout* layout);
+void UI_window_save_layout(const UI_Window* window, Settings_WindowLayout* layout);
 
 #endif

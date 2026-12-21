@@ -46,6 +46,17 @@ typedef enum
     SETTINGS_SPEAKER_TV = 1
 } Settings_Speaker;
 
+// Position and size of a UI window. open and pinned are only saved for the managers, the height only if it can change.
+typedef struct
+{
+    bool open;
+    bool pinned;
+    int left;
+    int top;
+    int width;
+    int height;
+} Settings_WindowLayout;
+
 typedef struct
 {
     bool ui_detached;
@@ -62,26 +73,10 @@ typedef struct
     int ui_width;
     int ui_height;
     bool top_menu_pinned;
-    bool tape_manager_open;
-    bool tape_manager_pinned;
-    int tape_manager_left;
-    int tape_manager_top;
-    int tape_manager_width;
-    int tape_manager_height;
-    bool disk_manager_open;
-    bool disk_manager_pinned;
-    int disk_manager_left;
-    int disk_manager_top;
-    int disk_manager_width;
-    bool sound_manager_open;
-    bool sound_manager_pinned;
-    int sound_manager_left;
-    int sound_manager_top;
-    int sound_manager_width;
-    int open_file_left;
-    int open_file_top;
-    int open_file_width;
-    int open_file_height;
+    Settings_WindowLayout tape_manager;
+    Settings_WindowLayout disk_manager;
+    Settings_WindowLayout sound_manager;
+    Settings_WindowLayout open_file;
     char open_file_path[SETTINGS_PATH_SIZE + 1];
     char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][SETTINGS_PATH_SIZE + 1];
 } Settings_Windows;

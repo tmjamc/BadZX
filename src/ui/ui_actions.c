@@ -114,7 +114,7 @@ void UI_action_tape_manager(void)
         return;
     }
 
-    if (UI_window_find_index(&UI_window_tape_manager) == -1 || (!Settings_current.windows.tape_manager_pinned && UI_visibility_factor < 1.0f))
+    if (UI_window_find_index(&UI_window_tape_manager) == -1 || (!Settings_current.windows.tape_manager.pinned && UI_visibility_factor < 1.0f))
     {
         UI_window_tape_manager_open();
     }
@@ -133,7 +133,7 @@ void UI_action_disk_manager(void)
         return;
     }
 
-    if (UI_window_find_index(&UI_window_disk_manager) == -1 || (!Settings_current.windows.disk_manager_pinned && UI_visibility_factor < 1.0f))
+    if (UI_window_find_index(&UI_window_disk_manager) == -1 || (!Settings_current.windows.disk_manager.pinned && UI_visibility_factor < 1.0f))
     {
         UI_window_disk_manager_open();
     }
@@ -152,7 +152,7 @@ void UI_action_sound_manager(void)
         return;
     }
 
-    if (UI_window_find_index(&UI_window_sound_manager) == -1 || (!Settings_current.windows.sound_manager_pinned && UI_visibility_factor < 1.0f))
+    if (UI_window_find_index(&UI_window_sound_manager) == -1 || (!Settings_current.windows.sound_manager.pinned && UI_visibility_factor < 1.0f))
     {
         UI_window_sound_manager_open();
     }

@@ -12,6 +12,9 @@
 #endif
 
 #define MAX_FILE_SIZE (1024 * 1024)
+#define LAYOUT_STATE  0x01 // open and pinned
+#define LAYOUT_HEIGHT 0x02
+#define KEY_SIZE      64
 
 Settings Settings_current;
 
@@ -31,26 +34,10 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.ui_width = 0;
     Settings_current.windows.ui_height = 0;
     Settings_current.windows.top_menu_pinned = false;
-    Settings_current.windows.tape_manager_open = false;
-    Settings_current.windows.tape_manager_pinned = false;
-    Settings_current.windows.tape_manager_left = 0;
-    Settings_current.windows.tape_manager_top = 0;
-    Settings_current.windows.tape_manager_width = 0;
-    Settings_current.windows.tape_manager_height = 0;
-    Settings_current.windows.disk_manager_open = false;
-    Settings_current.windows.disk_manager_pinned = false;
-    Settings_current.windows.disk_manager_left = 0;
-    Settings_current.windows.disk_manager_top = 0;
-    Settings_current.windows.disk_manager_width = 0;
-    Settings_current.windows.sound_manager_open = false;
-    Settings_current.windows.sound_manager_pinned = false;
-    Settings_current.windows.sound_manager_left = 0;
-    Settings_current.windows.sound_manager_top = 0;
-    Settings_current.windows.sound_manager_width = 0;
-    Settings_current.windows.open_file_left = 0;
-    Settings_current.windows.open_file_top = 0;
-    Settings_current.windows.open_file_width = 0;
-    Settings_current.windows.open_file_height = 0;
+    Settings_current.windows.tape_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.disk_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file_path[0] = '\0';
     for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
     {
@@ -116,6 +103,53 @@ static void read_string(const cJSON* item, char* buffer, size_t size)
     }
 }
 
+// The keys of a window layout are its name followed by Open, Pinned, Left, Top, Width and Height
+static void read_layout(const cJSON* object, const char* name, Settings_WindowLayout* layout, int fields)
+{
+    char key[KEY_SIZE];
+    if (fields & LAYOUT_STATE)
+    {
+        snprintf(key, sizeof(key), "%sOpen", name);
+        read_bool(object, key, &layout->open);
+        snprintf(key, sizeof(key), "%sPinned", name);
+        read_bool(object, key, &layout->pinned);
+    }
+    snprintf(key, sizeof(key), "%sLeft", name);
+    read_int(object, key, &layout->left, INT_MIN, INT_MAX);
+    snprintf(key, sizeof(key), "%sTop", name);
+    read_int(object, key, &layout->top, INT_MIN, INT_MAX);
+    snprintf(key, sizeof(key), "%sWidth", name);
+    read_int(object, key, &layout->width, INT_MIN, INT_MAX);
+    if (fields & LAYOUT_HEIGHT)
+    {
+        snprintf(key, sizeof(key), "%sHeight", name);
+        read_int(object, key, &layout->height, INT_MIN, INT_MAX);
+    }
+}
+
+static void write_layout(cJSON* object, const char* name, const Settings_WindowLayout* layout, int fields)
+{
+    char key[KEY_SIZE];
+    if (fields & LAYOUT_STATE)
+    {
+        snprintf(key, sizeof(key), "%sOpen", name);
+        cJSON_AddBoolToObject(object, key, layout->open);
+        snprintf(key, sizeof(key), "%sPinned", name);
+        cJSON_AddBoolToObject(object, key, layout->pinned);
+    }
+    snprintf(key, sizeof(key), "%sLeft", name);
+    cJSON_AddNumberToObject(object, key, layout->left);
+    snprintf(key, sizeof(key), "%sTop", name);
+    cJSON_AddNumberToObject(object, key, layout->top);
+    snprintf(key, sizeof(key), "%sWidth", name);
+    cJSON_AddNumberToObject(object, key, layout->width);
+    if (fields & LAYOUT_HEIGHT)
+    {
+        snprintf(key, sizeof(key), "%sHeight", name);
+        cJSON_AddNumberToObject(object, key, layout->height);
+    }
+}
+
 void Settings_init(void)
 {
     Settings_reset_to_defaults();
@@ -149,29 +183,10 @@ void Settings_init(void)
             read_int(windows, "uiHeight", &w->ui_height, INT_MIN, INT_MAX);
             read_bool(windows, "topMenuPinned", &w->top_menu_pinned);
 
-            read_bool(windows, "tapeManagerOpen", &w->tape_manager_open);
-            read_bool(windows, "tapeManagerPinned", &w->tape_manager_pinned);
-            read_int(windows, "tapeManagerLeft", &w->tape_manager_left, INT_MIN, INT_MAX);
-            read_int(windows, "tapeManagerTop", &w->tape_manager_top, INT_MIN, INT_MAX);
-            read_int(windows, "tapeManagerWidth", &w->tape_manager_width, INT_MIN, INT_MAX);
-            read_int(windows, "tapeManagerHeight", &w->tape_manager_height, INT_MIN, INT_MAX);
-
-            read_bool(windows, "diskManagerOpen", &w->disk_manager_open);
-            read_bool(windows, "diskManagerPinned", &w->disk_manager_pinned);
-            read_int(windows, "diskManagerLeft", &w->disk_manager_left, INT_MIN, INT_MAX);
-            read_int(windows, "diskManagerTop", &w->disk_manager_top, INT_MIN, INT_MAX);
-            read_int(windows, "diskManagerWidth", &w->disk_manager_width, INT_MIN, INT_MAX);
-
-            read_bool(windows, "soundManagerOpen", &w->sound_manager_open);
-            read_bool(windows, "soundManagerPinned", &w->sound_manager_pinned);
-            read_int(windows, "soundManagerLeft", &w->sound_manager_left, INT_MIN, INT_MAX);
-            read_int(windows, "soundManagerTop", &w->sound_manager_top, INT_MIN, INT_MAX);
-            read_int(windows, "soundManagerWidth", &w->sound_manager_width, INT_MIN, INT_MAX);
-
-            read_int(windows, "openFileLeft", &w->open_file_left, INT_MIN, INT_MAX);
-            read_int(windows, "openFileTop", &w->open_file_top, INT_MIN, INT_MAX);
-            read_int(windows, "openFileWidth", &w->open_file_width, INT_MIN, INT_MAX);
-            read_int(windows, "openFileHeight", &w->open_file_height, INT_MIN, INT_MAX);
+            read_layout(windows, "tapeManager", &w->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
+            read_layout(windows, "diskManager", &w->disk_manager, LAYOUT_STATE);
+            read_layout(windows, "soundManager", &w->sound_manager, LAYOUT_STATE);
+            read_layout(windows, "openFile", &w->open_file, LAYOUT_HEIGHT);
             read_string(cJSON_GetObjectItemCaseSensitive(windows, "openFilePath"), w->open_file_path, sizeof(w->open_file_path));
 
             int i = 0;
@@ -262,26 +277,10 @@ void Settings_save(void)
     cJSON_AddNumberToObject(windows, "uiWidth", Settings_current.windows.ui_width);
     cJSON_AddNumberToObject(windows, "uiHeight", Settings_current.windows.ui_height);
     cJSON_AddBoolToObject(windows, "topMenuPinned", Settings_current.windows.top_menu_pinned);
-    cJSON_AddBoolToObject(windows, "tapeManagerOpen", Settings_current.windows.tape_manager_open);
-    cJSON_AddBoolToObject(windows, "tapeManagerPinned", Settings_current.windows.tape_manager_pinned);
-    cJSON_AddNumberToObject(windows, "tapeManagerLeft", Settings_current.windows.tape_manager_left);
-    cJSON_AddNumberToObject(windows, "tapeManagerTop", Settings_current.windows.tape_manager_top);
-    cJSON_AddNumberToObject(windows, "tapeManagerWidth", Settings_current.windows.tape_manager_width);
-    cJSON_AddNumberToObject(windows, "tapeManagerHeight", Settings_current.windows.tape_manager_height);
-    cJSON_AddBoolToObject(windows, "diskManagerOpen", Settings_current.windows.disk_manager_open);
-    cJSON_AddBoolToObject(windows, "diskManagerPinned", Settings_current.windows.disk_manager_pinned);
-    cJSON_AddNumberToObject(windows, "diskManagerLeft", Settings_current.windows.disk_manager_left);
-    cJSON_AddNumberToObject(windows, "diskManagerTop", Settings_current.windows.disk_manager_top);
-    cJSON_AddNumberToObject(windows, "diskManagerWidth", Settings_current.windows.disk_manager_width);
-    cJSON_AddBoolToObject(windows, "soundManagerOpen", Settings_current.windows.sound_manager_open);
-    cJSON_AddBoolToObject(windows, "soundManagerPinned", Settings_current.windows.sound_manager_pinned);
-    cJSON_AddNumberToObject(windows, "soundManagerLeft", Settings_current.windows.sound_manager_left);
-    cJSON_AddNumberToObject(windows, "soundManagerTop", Settings_current.windows.sound_manager_top);
-    cJSON_AddNumberToObject(windows, "soundManagerWidth", Settings_current.windows.sound_manager_width);
-    cJSON_AddNumberToObject(windows, "openFileLeft", Settings_current.windows.open_file_left);
-    cJSON_AddNumberToObject(windows, "openFileTop", Settings_current.windows.open_file_top);
-    cJSON_AddNumberToObject(windows, "openFileWidth", Settings_current.windows.open_file_width);
-    cJSON_AddNumberToObject(windows, "openFileHeight", Settings_current.windows.open_file_height);
+    write_layout(windows, "tapeManager", &Settings_current.windows.tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(windows, "diskManager", &Settings_current.windows.disk_manager, LAYOUT_STATE);
+    write_layout(windows, "soundManager", &Settings_current.windows.sound_manager, LAYOUT_STATE);
+    write_layout(windows, "openFile", &Settings_current.windows.open_file, LAYOUT_HEIGHT);
     cJSON_AddStringToObject(windows, "openFilePath", Settings_current.windows.open_file_path);
 
     cJSON* open_file_recent_paths = cJSON_AddArrayToObject(windows, "openFileRecentPaths");

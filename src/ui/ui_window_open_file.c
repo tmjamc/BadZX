@@ -955,10 +955,7 @@ static void on_char(char c)
 static void on_close(void)
 {
     open_single_file = false;
-    Settings_current.windows.open_file_left = (int16_t)UI_window_open_file.x;
-    Settings_current.windows.open_file_top = (int16_t)UI_window_open_file.y;
-    Settings_current.windows.open_file_width = (int16_t)UI_window_open_file.width;
-    Settings_current.windows.open_file_height = (int16_t)UI_window_open_file.height;
+    UI_window_save_layout(&UI_window_open_file, &Settings_current.windows.open_file);
     strcpy(Settings_current.windows.open_file_path, current_path);
 }
 
@@ -1014,12 +1011,7 @@ void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filte
     on_select_file = callback;
     file_filter = filter;
 
-    UI_window_open_file.x = (float)Settings_current.windows.open_file_left;
-    UI_window_open_file.y = (float)Settings_current.windows.open_file_top;
-    UI_window_open_file.width = (float)Settings_current.windows.open_file_width;
-    UI_window_open_file.height = (float)Settings_current.windows.open_file_height;
-
-    if (UI_window_open_file.x == 0.0f && UI_window_open_file.y == 0.0f && UI_window_open_file.width == 0.0f && UI_window_open_file.height == 0.0f)
+    if (!UI_window_restore_layout(&UI_window_open_file, &Settings_current.windows.open_file))
     {
         UI_window_open_file.x = UI_viewport_width * 0.2f;
         UI_window_open_file.y = UI_viewport_height * 0.1f;

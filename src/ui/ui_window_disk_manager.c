@@ -199,10 +199,7 @@ static void render(UI_Window* window)
 
 static void on_close(void)
 {
-    Settings_current.windows.disk_manager_pinned = (UI_window_disk_manager.flags & UI_WINDOW_PINNED) != 0;
-    Settings_current.windows.disk_manager_left = (int)UI_window_disk_manager.x;
-    Settings_current.windows.disk_manager_top = (int)UI_window_disk_manager.y;
-    Settings_current.windows.disk_manager_width = (int)UI_window_disk_manager.width;
+    UI_window_save_layout(&UI_window_disk_manager, &Settings_current.windows.disk_manager);
 }
 
 UI_Window UI_window_disk_manager =
@@ -217,21 +214,10 @@ int UI_window_disk_manager_drive = -1;
 
 void UI_window_disk_manager_open(void)
 {
-    UI_window_disk_manager.flags |= (Settings_current.windows.disk_manager_pinned ? UI_WINDOW_PINNED : 0);
-    UI_window_disk_manager.x = (float)Settings_current.windows.disk_manager_left;
-    UI_window_disk_manager.y = (float)Settings_current.windows.disk_manager_top;
-    UI_window_disk_manager.width = max(UI_window_disk_manager.min_width, (float)Settings_current.windows.disk_manager_width);
-    UI_window_disk_manager.height = UI_window_disk_manager.min_height;
-
-    if (UI_window_disk_manager.x == 0.0f && UI_window_disk_manager.y == 0.0f)
+    if (!UI_window_restore_layout(&UI_window_disk_manager, &Settings_current.windows.disk_manager))
     {
         UI_window_disk_manager.x = UI_viewport_width - UI_window_disk_manager.width - 10.0f;
         UI_window_disk_manager.y = 10.0f;
-    }
-
-    if (UI_window_disk_manager.width == 0.0f)
-    {
-        UI_window_disk_manager.width = 400.0f;
     }
 
     UI_window_open(&UI_window_disk_manager);

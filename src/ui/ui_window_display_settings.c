@@ -233,17 +233,14 @@ void UI_window_display_settings_open(void)
 
     set_shader_list_index(Settings_current.display.shader_id);
     jailbars = Settings_current.display.jailbars;
-    horizontal_border_size = Settings_current.display.horizontal_border_size;
-    vertical_border_size = Settings_current.display.vertical_border_size;
+    horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
+    vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = Settings_current.display.gigascreen;
     full_screen = Settings_current.display.full_screen;
     check_refresh_rate = Settings_current.display.check_refresh_rate;
 
     horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-    horizontal_border_slider.value = (float)horizontal_border_size;
-
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-    vertical_border_slider.value = (float)vertical_border_size;
 
     UI_window_display_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
 

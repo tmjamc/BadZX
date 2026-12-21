@@ -11,6 +11,7 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_window_notification.h"
+#include "ui_text.h"
 #include "glad/gl.h"
 #include "str.h"
 #include "jobs.h"
@@ -24,6 +25,10 @@
 #endif
 
 #define FRAME_START_SPIN_MILLISECONDS 18
+
+#define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
+#define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
+#define MESSAGE_DETAIL                "\n" UI_TEXT_DIM
 
 typedef struct
 {
@@ -39,6 +44,35 @@ static HANDLE thread_handle = NULL;
 static bool thread_running = false;
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
+
+// Returned strings are literals: the notification window keeps the pointer, not a copy
+static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
+{
+    if (load)
+    {
+        switch (result)
+        {
+            case SNAPSHOT_Z80_ERR_OPEN:                return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file could not be opened.";
+            case SNAPSHOT_Z80_ERR_READ:                return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file could not be read.";
+            case SNAPSHOT_Z80_ERR_NO_MEMORY:           return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "Not enough memory.";
+            case SNAPSHOT_Z80_ERR_TOO_BIG:             return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file is too big.";
+            case SNAPSHOT_Z80_ERR_TRUNCATED:           return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file is truncated.";
+            case SNAPSHOT_Z80_ERR_BAD_HEADER:          return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The header is not valid.";
+            case SNAPSHOT_Z80_ERR_BAD_DATA:            return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The memory data is corrupted.";
+            case SNAPSHOT_Z80_ERR_MISSING_PAGE:        return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "A memory page is missing.";
+            case SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE: return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The machine is not supported.";
+            default:                                   return MESSAGE_SNAPSHOT_NOT_LOADED;
+        }
+    }
+
+    switch (result)
+    {
+        case SNAPSHOT_Z80_ERR_OPEN:      return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "The file could not be created.";
+        case SNAPSHOT_Z80_ERR_WRITE:     return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "The file could not be written.";
+        case SNAPSHOT_Z80_ERR_NO_MEMORY: return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "Not enough memory.";
+        default:                         return MESSAGE_SNAPSHOT_NOT_SAVED;
+    }
+}
 
 static bool show_error_message(const char* message)
 {
@@ -56,8 +90,7 @@ static inline int64_t get_tick(void)
 static void snapshot_load_work(void* data)
 {
     SnapshotJob* job = data;
-    Snapshot_Z80Result result;
-    job->snapshot = Snapshot_z80_read_from_file(job->file_name, &result);
+    job->snapshot = Snapshot_z80_read_from_file(job->file_name, &job->result);
 }
 
 static void snapshot_load_done(void* data, bool completed)
@@ -72,6 +105,11 @@ static void snapshot_load_done(void* data, bool completed)
     else
     {
         Snapshot_z80_free(job->snapshot);
+
+        if (completed)
+        {
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(true, job->result));
+        }
     }
 
     free(job->file_name);
@@ -86,9 +124,13 @@ static void snapshot_save_work(void* data)
 
 static void snapshot_save_done(void* data, bool completed)
 {
-    (void)completed;
-
     SnapshotJob* job = data;
+
+    if (completed && job->result != SNAPSHOT_Z80_OK)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->result));
+    }
+
     Snapshot_z80_free(job->snapshot);
     free(job->file_name);
     free(job);

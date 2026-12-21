@@ -105,7 +105,8 @@ void UI_action_select_model(void)
     UI_window_select_model_open();
 }
 
-void UI_action_tape_manager(void)
+// Opens the manager, shows it if the UI is hidden and it isn't pinned, or closes it
+static void toggle_manager(UI_Window* window, void(*open)(void))
 {
     close_context();
 
@@ -114,52 +115,33 @@ void UI_action_tape_manager(void)
         return;
     }
 
-    if (UI_window_find_index(&UI_window_tape_manager) == -1 || (!Settings_current.windows.tape_manager.pinned && UI_visibility_factor < 1.0f))
+    if (UI_window_find_index(window) == -1)
     {
-        UI_window_tape_manager_open();
+        open();
+    }
+    else if ((~window->flags & UI_WINDOW_PINNED) && UI_visibility_factor < 1.0f)
+    {
+        UI_window_open(window);
     }
     else
     {
-        UI_window_close(&UI_window_tape_manager, true);
+        UI_window_close(window, true);
     }
+}
+
+void UI_action_tape_manager(void)
+{
+    toggle_manager(&UI_window_tape_manager, UI_window_tape_manager_open);
 }
 
 void UI_action_disk_manager(void)
 {
-    close_context();
-
-    if (UI_modal_count)
-    {
-        return;
-    }
-
-    if (UI_window_find_index(&UI_window_disk_manager) == -1 || (!Settings_current.windows.disk_manager.pinned && UI_visibility_factor < 1.0f))
-    {
-        UI_window_disk_manager_open();
-    }
-    else
-    {
-        UI_window_close(&UI_window_disk_manager, true);
-    }
+    toggle_manager(&UI_window_disk_manager, UI_window_disk_manager_open);
 }
 
 void UI_action_sound_manager(void)
 {
-    close_context();
-
-    if (UI_modal_count)
-    {
-        return;
-    }
-
-    if (UI_window_find_index(&UI_window_sound_manager) == -1 || (!Settings_current.windows.sound_manager.pinned && UI_visibility_factor < 1.0f))
-    {
-        UI_window_sound_manager_open();
-    }
-    else
-    {
-        UI_window_close(&UI_window_sound_manager, true);
-    }
+    toggle_manager(&UI_window_sound_manager, UI_window_sound_manager_open);
 }
 
 void UI_action_toggle_full_screen(void)

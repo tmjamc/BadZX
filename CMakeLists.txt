@@ -56,6 +56,7 @@ WIN32
     src/ui/ui_list.c
     src/ui/ui_line.c
     src/ui/ui_actions.c
+    src/ui/ui_slider.c
     src/ui/ui_window_top_menu.c
     src/ui/ui_window_select_model.c
     src/ui/ui_window_display_settings.c

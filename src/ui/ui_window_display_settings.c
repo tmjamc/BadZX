@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <math.h>
 #include "ui_theme.h"
 #include "ui_button.h"
 #include "ui_text.h"
@@ -10,6 +11,7 @@
 #include "ui_main.h"
 #include "ui_check.h"
 #include "ui_list.h"
+#include "ui_slider.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -18,9 +20,6 @@
 #define SHADER_COUNT 6
 
 static bool jailbars;
-static int horizontal_border_size;
-static int vertical_border_size;
-static int vertical_border_size;
 static int gigascreen;
 static bool full_screen;
 static bool check_refresh_rate;
@@ -32,6 +31,9 @@ static UI_List shader_list =
 {
     "Screen filter (shader)", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SHADER_COUNT, shader_options
 };
+
+static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
+static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
 
 static void check_jailbars_click(void)
 {
@@ -54,8 +56,8 @@ static void button_defaults_click(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
     jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
-    horizontal_border_size = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
-    vertical_border_size = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
+    horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
+    vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
     full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
@@ -70,6 +72,9 @@ static void button_ok_click(void)
     }
 
     Settings_current.display.jailbars = jailbars;
+
+    int horizontal_border_size = (int)roundf(horizontal_border_slider.value);
+    int vertical_border_size = (int)roundf(vertical_border_slider.value);
 
     if (Settings_current.display.horizontal_border_size != horizontal_border_size || Settings_current.display.vertical_border_size != vertical_border_size)
     {
@@ -96,45 +101,9 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_display_settings, true);
 }
 
-static void button_horizontal_border_dec_click(void)
-{
-    if (--horizontal_border_size > 48)
-    {
-        horizontal_border_size = 0;
-    }
-    UI_start_click_repeat();
-}
-
-static void button_horizontal_border_inc_click(void)
-{
-    if (++horizontal_border_size > 48)
-    {
-        horizontal_border_size = 48;
-    }
-    UI_start_click_repeat();
-}
-
-static void button_vertical_border_dec_click(void)
-{
-    if (--vertical_border_size > 48)
-    {
-        vertical_border_size = 0;
-    }
-    UI_start_click_repeat();
-}
-
-static void button_vertical_border_inc_click(void)
-{
-    if (++vertical_border_size > 48)
-    {
-        vertical_border_size = 48;
-    }
-    UI_start_click_repeat();
-}
-
 static void button_gigascreen_dec_click(void)
 {
-    if (--gigascreen > 2)
+    if (--gigascreen < 0)
     {
         gigascreen = 2;
     }
@@ -168,20 +137,19 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    #pragma region Horizontal border size
     float left_x = x;
     float top_y = y;
+
+    char buffer[3];
+
+    #pragma region Horizontal border size
     UI_text_render("Horizontal border size:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += 162.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_horizontal_border_dec_click}, &x, &y);
+    UI_slider_render(window, &horizontal_border_slider, &x, &y);
 
-    char buffer[3];
-    sprintf(buffer, "%d", horizontal_border_size);
-    UI_text_render(buffer, x + 41.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    x += 54.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_horizontal_border_inc_click}, &x, &y);
+    sprintf(buffer, "%0.0f", roundf(horizontal_border_slider.value));
+    UI_text_render(buffer, x + 22.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
     #pragma endregion
 
     #pragma region Vertical border size
@@ -190,13 +158,10 @@ static void render(UI_Window* window)
     UI_text_render("Vertical border size:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += 162.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_vertical_border_dec_click}, &x, &y);
+    UI_slider_render(window, &vertical_border_slider, &x, &y);
 
-    sprintf(buffer, "%d", vertical_border_size);
-    UI_text_render(buffer, x + 41.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    x += 54.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_vertical_border_inc_click}, &x, &y);
+    sprintf(buffer, "%0.0f", roundf(vertical_border_slider.value));
+    UI_text_render(buffer, x + 22.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
     #pragma endregion
 
     #pragma region Gigascreen
@@ -273,6 +238,12 @@ void UI_window_display_settings_open(void)
     gigascreen = Settings_current.display.gigascreen;
     full_screen = Settings_current.display.full_screen;
     check_refresh_rate = Settings_current.display.check_refresh_rate;
+
+    horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+    horizontal_border_slider.value = (float)horizontal_border_size;
+
+    vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+    vertical_border_slider.value = (float)vertical_border_size;
 
     UI_window_display_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
 

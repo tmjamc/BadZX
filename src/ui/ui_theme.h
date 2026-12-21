@@ -49,6 +49,9 @@ typedef struct
     const float  SCROLLBAR_MIN_THUMB_SIZE;
     const float* SCROLLBAR_COLOR;
     const float* SCROLLBAR_HOVER_COLOR;
+    const float  SLIDER_TRACK_HEIGHT;
+    const float  SLIDER_THUMB_WIDTH;
+    const float  SLIDER_THUMB_HEIGHT;
     const float* TABLE_ROW_SELECTED_BACKGROUND_COLOR;
     const float* TABLE_ROW_SELECTED_TEXT_COLOR;
     const float* PROGRESS_BAR_COLOR;

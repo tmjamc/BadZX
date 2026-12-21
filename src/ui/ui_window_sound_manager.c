@@ -25,7 +25,7 @@
 #define WAVE_PADDING       4.0f
 #define WAVE_MAX_COLUMNS   4096
 #define WAVE_SMOOTH_PASSES 3
-#define WAVE_SMOOTH_RADIUS 8
+#define WAVE_SMOOTH_RADIUS 12
 
 static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:", "Tape:" };
 static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, TAPE_MAX_AMPLITUDE };
@@ -119,6 +119,7 @@ static void smooth_wave(const int16_t* samples, float* output, int count)
 }
 
 // Draws the wave like an oscilloscope: it shows half a frame starting at a rising edge, so steady tones don't jump around.
+// The wave is centered between its lowest and highest levels, so silence (or any constant level) is a line through the middle.
 static void render_wave(const int16_t* samples, int max_amplitude, float x, float y, int width, int height)
 {
     static float wave[AUDIO_WAVE_SIZE];
@@ -141,23 +142,23 @@ static void render_wave(const int16_t* samples, int max_amplitude, float x, floa
         high = max(high, wave[i]);
     }
 
-    const float trigger_level = (low + high) / 2.0f;
+    const float middle_level = (low + high) / 2.0f;
     int start = 0;
     for (int i = 1; i <= visible_count; i++)
     {
-        if (wave[i - 1] <= trigger_level && wave[i] > trigger_level)
+        if (wave[i - 1] <= middle_level && wave[i] > middle_level)
         {
             start = i;
             break;
         }
     }
 
-    const float bottom = y + (float)height - 0.5f;
+    const float middle_y = y + floorf((float)height / 2.0f) + 0.5f;
     const float scale = (float)(height - 1) / (float)max_amplitude;
-    float previous_y = bottom - wave[start] * scale;
+    float previous_y = middle_y - (wave[start] - middle_level) * scale;
     for (int column = 1; column < columns; column++)
     {
-        const float column_y = bottom - wave[start + column * (visible_count - 1) / (columns - 1)] * scale;
+        const float column_y = middle_y - (wave[start + column * (visible_count - 1) / (columns - 1)] - middle_level) * scale;
         float* line = lines[column - 1];
         line[0] = x + (float)column - 0.5f;
         line[1] = previous_y;

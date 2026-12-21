@@ -38,6 +38,7 @@ typedef struct
 
 Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result);
+Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
 Snapshot_Z80* Snapshot_z80_capture(void);

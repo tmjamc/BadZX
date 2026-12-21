@@ -19,6 +19,7 @@
 #include "tape_player.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
+#include "paths.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -90,7 +91,16 @@ static inline int64_t get_tick(void)
 static void snapshot_load_work(void* data)
 {
     SnapshotJob* job = data;
-    job->snapshot = Snapshot_z80_read_from_file(job->file_name, &job->result);
+
+    const char* ext = Paths_get_file_extension(job->file_name);
+    if (ext != NULL && _strcmpi(ext, "sna") == 0)
+    {
+        job->snapshot = Snapshot_sna_read_from_file(job->file_name, &job->result);
+    }
+    else
+    {
+        job->snapshot = Snapshot_z80_read_from_file(job->file_name, &job->result);
+    }
 }
 
 static void snapshot_load_done(void* data, bool completed)

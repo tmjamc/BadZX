@@ -152,7 +152,11 @@ static char* file_icon(const WIN32_FIND_DATAA* fd, uint16_t filter)
     {
         return UI_TEXT_ICON_FLOPPY_3_INCH;
     }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT) && _strcmpi(ext, "z80") == 0)
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_Z80) && _strcmpi(ext, "z80") == 0)
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_SNA) && _strcmpi(ext, "sna") == 0)
     {
         return UI_TEXT_ICON_MEMORY;
     }

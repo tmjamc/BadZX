@@ -54,7 +54,7 @@ The following features are implemented in the current version.
 | Type | Supported formats |
 | --- | --- |
 | Tape images | `.tap`, `.tzx` |
-| Snapshots | `.z80` |
+| Snapshots | `.z80` (load and save), `.sna` (load) |
 | Disk images | `.trd`, `.scl`, `.dsk` |
 
 ### Controllers
@@ -87,7 +87,7 @@ The following projects and references were consulted for ideas and compatibility
 - [ESPectrum](https://github.com/EremusOne/ESPectrum) — WD1793 emulation.
 - [Unreal Speccy Portable](https://github.com/djdron/unrealspeccyp) — Pentagon 128k timings and demos testing.
 - [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load.
-- [Spectramine](https://fuse-emulator.sourceforge.net/) — Snow effect comparison tests.
+- [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
 ## The philosophy behind BadZX
@@ -110,7 +110,7 @@ BadZX currently targets **64-bit Windows** and is built with **CMake and the Mic
 
 Install the following tools:
 
-- **Windows 10 or Windows 11, x64.**
+- **Windows 10 or Windows 11, x64**, on a CPU with AVX2 (see [CPU requirements](#cpu-requirements)).
 - **Visual Studio or Visual Studio Build Tools**, with the **Desktop development with C++** workload. Make sure the MSVC x64/x86 build tools and a Windows SDK are selected. The workload provides the compiler and Windows resource tools used by the project.
 - **CMake 4.3 or newer.** This is the minimum version declared by `CMakeLists.txt`.
 - **Ninja**, available on `PATH`. The supplied CMake presets use Ninja as their generator.
@@ -147,7 +147,6 @@ The repository provides these configure presets:
 | --- | --- | --- |
 | `x64-debug` | Debug | Debug build for 64-bit Windows. |
 | `x64-release` | Release | Optimized release build. |
-| `x64-release-avx2` | Release | Explicit AVX2 target. |
 | `x64-release-pgo-gen` | Release | Instrumented build for collecting profile-guided optimization data. |
 | `x64-release-pgo-use` | Release | Uses previously collected profile-guided optimization data. |
 
@@ -173,25 +172,9 @@ The resulting executable is `build\x64-debug\BadZX.exe` or `build\x64-release\Ba
 
 After changing source files, run the corresponding `cmake --build` command again. CMake and Ninja will rebuild the files that need updating.
 
-### CPU instruction-set target
+### CPU requirements
 
-The CMake project currently sets `BADZX_ARCH` to `AVX2` by default. This applies to the standard Debug and Release presets as well, so binaries built with the default settings require an AVX2-capable CPU.
-
-The supported values in `CMakeLists.txt` are `AVX`, `AVX2`, and `AVX512`. Override the default when configuring if you need a different target. For example, to build for AVX instead of AVX2:
-
-```powershell
-cmake --preset x64-release -DBADZX_ARCH=AVX
-cmake --build build/x64-release --parallel
-```
-
-To omit the explicit `/arch` compiler option and use the normal MSVC x64 baseline, pass an empty value:
-
-```powershell
-cmake --preset x64-release -DBADZX_ARCH=
-cmake --build build/x64-release --parallel
-```
-
-Choose `AVX` or `AVX512` only when the target processor supports that instruction set. If you change the architecture setting in an existing build directory, pass the desired value again when reconfiguring it.
+BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `WinMain` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing.
 
 ### Optional: profile-guided optimization (PGO)
 

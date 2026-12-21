@@ -50,25 +50,32 @@ static void on_select_file(const char* file_name)
         UI_window_disk_manager_beta_insert(0, file_name);
     }
 
-    if (_strcmpi(ext, "z80") == 0 /*|| _strcmpi(ext, "sna") == 0*/)
+    if (_strcmpi(ext, "z80") == 0 || _strcmpi(ext, "sna") == 0)
     {
         Main_load_snapshot(file_name);
     }
 }
 
-static void on_save_snapshot_file(char* file_name)
+static void on_save_snapshot_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
     {
         return;
     }
 
-    if (!Paths_set_file_extension(file_name, "z80"))
+    char path[MAX_PATH + 1];
+    if (strlen(file_name) >= sizeof(path))
     {
         return;
     }
 
-    Main_save_snapshot(file_name);
+    strcpy(path, file_name);
+    if (!Paths_set_file_extension(path, "z80"))
+    {
+        return;
+    }
+
+    Main_save_snapshot(path);
 }
 
 static inline void close_context(void)
@@ -82,13 +89,13 @@ static inline void close_context(void)
 void UI_action_open_media(void)
 {
     close_context();
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT, on_select_file);
+    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_select_file);
 }
 
 void UI_action_save_media(void)
 {
     close_context();
-    UI_window_open_file_open(SAVE, UI_FILE_FILTER_SNAPSHOT, on_save_snapshot_file);
+    UI_window_open_file_open(SAVE, UI_FILE_FILTER_SNAPSHOT_Z80, on_save_snapshot_file);
 }
 
 void UI_action_reset(void)

@@ -76,7 +76,7 @@ void Joystick_update(void)
         if (Game_controller_joystick_data[0].right) Joystick_kempston_data |= 0x01;
     }
 
-    if (Settings_current.devices.joystick_1_type == JOYSTICK_TYPE_KEMPSTON)
+    if (Settings_current.devices.joystick_2_type == JOYSTICK_TYPE_KEMPSTON)
     {
         if (Game_controller_joystick_data[1].fire)  Joystick_kempston_data |= 0x10;
         if (Game_controller_joystick_data[1].up)    Joystick_kempston_data |= 0x08;

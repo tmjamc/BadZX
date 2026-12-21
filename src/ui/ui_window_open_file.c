@@ -110,7 +110,7 @@ static UI_Edit edit_file_name =
     UI_window_open_file_name, 0.0f, 0.0f, 0, -1
 };
 
-static void(*on_select_file)(char*);
+static void(*on_select_file)(const char*);
 
 static void free_rows(UI_TableRow* rows, int count)
 {
@@ -152,7 +152,11 @@ static char* file_icon(const WIN32_FIND_DATAA* fd, uint16_t filter)
     {
         return UI_TEXT_ICON_FLOPPY_3_INCH;
     }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT) && _strcmpi(ext, "z80") == 0)
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_Z80) && _strcmpi(ext, "z80") == 0)
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_SNA) && _strcmpi(ext, "sna") == 0)
     {
         return UI_TEXT_ICON_MEMORY;
     }
@@ -696,7 +700,7 @@ UI_Window UI_window_open_file =
     800.0f, 560.0f, 0.0f, 0.0f
 };
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(char*))
+void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))
 {
     if (UI_modal_count)
     {

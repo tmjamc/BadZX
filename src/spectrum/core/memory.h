@@ -29,6 +29,7 @@ uint8_t Memory_get_paging_7ffd(void);
 uint8_t Memory_get_paging_1ffd(void);
 const uint8_t* Memory_get_ram_page(int page);
 void Memory_set_beta_disk_rom(bool enable);
+bool Memory_is_48k_basic_rom_paged(void);
 
 static __forceinline uint8_t Memory_read(uint16_t addr)
 {

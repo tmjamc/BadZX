@@ -19,13 +19,13 @@ else()
 endif()
 
 # Optional knobs, driven from CMakePresets.json
-set(BADZX_ARCH "AVX2" CACHE STRING "Optional CPU baseline: AVX, AVX2 or AVX512")
 set(BADZX_PGO "OFF" CACHE STRING "Profile-guided optimization: OFF, GEN or USE")
 set_property(CACHE BADZX_PGO PROPERTY STRINGS OFF GEN USE)
 set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX.pgd / .pgc files")
 
 add_executable(BadZX
 WIN32
+    src/entry.c
     src/main.c
     src/paths.c
     src/settings.c
@@ -99,12 +99,19 @@ PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
 )
 
-# /W4 for BadZX's own code; the bundled libraries in src/libs keep the compiler default.
 if(MSVC)
     get_target_property(badzx_sources BadZX SOURCES)
     list(FILTER badzx_sources INCLUDE REGEX "\\.c$")
-    list(FILTER badzx_sources EXCLUDE REGEX "^src/libs/")
-    set_source_files_properties(${badzx_sources} PROPERTIES COMPILE_OPTIONS "/W4")
+
+    # /W4 for BadZX's own code; the bundled libraries in src/libs keep the compiler default.
+    set(badzx_own_sources ${badzx_sources})
+    list(FILTER badzx_own_sources EXCLUDE REGEX "^src/libs/")
+    set_source_files_properties(${badzx_own_sources} PROPERTIES COMPILE_OPTIONS "/W4")
+
+    # AVX2 is the minimum CPU for every file except entry.c: it holds WinMain and checks the CPU at startup,
+    # so it must run on any x64 CPU to show an error message instead of crashing.
+    list(FILTER badzx_sources EXCLUDE REGEX "^src/entry\\.c$")
+    set_property(SOURCE ${badzx_sources} APPEND PROPERTY COMPILE_OPTIONS "/arch:AVX2")
 endif()
 
 target_compile_definitions(BadZX
@@ -119,10 +126,6 @@ if(MSVC)
         $<$<CONFIG:Release>:/Gy>   # function-level linking
         $<$<CONFIG:Release>:/Gw>   # global data optimization
     )
-
-    if(BADZX_ARCH)
-        target_compile_options(BadZX PRIVATE /arch:${BADZX_ARCH})
-    endif()
 
     if(BADZX_PGO STREQUAL "GEN")
         file(MAKE_DIRECTORY "${BADZX_PGO_DIR}")

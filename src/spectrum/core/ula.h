@@ -17,7 +17,6 @@ extern int ULA_current_tact;
 extern int64_t ULA_tacts;
 extern int ULA_current_frame;
 extern uint8_t ULA_port_data;
-extern bool ULA_giga_screen_active;
 extern bool ULA_ulaplus_enabled;
 
 void ULA_init(void);

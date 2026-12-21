@@ -93,10 +93,15 @@ static void render(UI_Window* window)
         UI_text_render(UI_TEXT_ICON_HORIZONTAL_MARK, x - UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN, y + 23.0f, UI_THEME_COLOR_SPECTRUM_GREEN);
     }
 
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_SPEAKER, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_sound_manager}, &x, &y))
+    {
+        UI_set_tooltip("Sound manager");
+    }
+
     x += 4.0f;
     UI_text_render("|", x, y - 2.0f, UI_theme_current->WINDOW_TITLE_BAR_BACKGROUND_COLOR);
     x += 4.0f;
-
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     if (UI_button_render(window, &(UI_Button){Settings_current.display.full_screen ? UI_TEXT_ICON_WINDOWED : UI_TEXT_ICON_FULL_SCREEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_toggle_full_screen}, &x, &y))
@@ -169,7 +174,7 @@ static void on_close(void)
 
 UI_Window UI_window_top_menu =
 {
-    NULL, 0.0f, 0.0f, 420.0f, 42.0f,
+    NULL, 0.0f, 0.0f, 440.0f, 42.0f,
     UI_WINDOW_STAY_ON_TOP | UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_FIXED_POSITION | UI_WINDOW_FIXED_SIZE | UI_WINDOW_FIXED_CENTER_X,
     render, on_close
 };

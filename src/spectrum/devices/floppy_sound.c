@@ -23,12 +23,41 @@
 
 #define SAMPLE_HZ             44100
 #define OUTPUT_HZ             48000
-#define SAMPLE_STEP           ((double)SAMPLE_HZ / OUTPUT_HZ)
+#define SAMPLE_INCREMENT      ((double)SAMPLE_HZ / OUTPUT_HZ)
 
 // The recordings are quiet compared to the other sound sources
 #define GAIN                  2
 
 #define MAX_STEPS_PER_FRAME   32
+
+// Steps that are closer than this are a seek, which has its own sounds
+#define SEEK_MAX_INTERVAL     (OUTPUT_HZ * 25 / 1000)
+#define SEEK_MAX_SPEED        2.0
+
+// Changing the sample of the head leaves a jump in the wave that sounds as a click. It fades out in about 2 ms.
+#define HEAD_JUMP_DECAY       0.97
+
+typedef enum
+{
+    DRIVE_525,
+    DRIVE_35,
+    DRIVE_COUNT
+} Drive;
+
+typedef enum
+{
+    SAMPLE_STEP,
+    SAMPLE_SPIN_START_EMPTY,
+    SAMPLE_SPIN_START_LOADED,
+    SAMPLE_SPIN_EMPTY,
+    SAMPLE_SPIN_LOADED,
+    SAMPLE_SPIN_END,
+    SAMPLE_SEEK_2MS,
+    SAMPLE_SEEK_6MS,
+    SAMPLE_SEEK_12MS,
+    SAMPLE_SEEK_20MS,
+    SAMPLE_COUNT
+} SampleId;
 
 // 16 bit mono, points to the resource
 typedef struct
@@ -41,16 +70,49 @@ typedef struct
 {
     const Sample* sample;
     double position;
+    double speed;
 } Voice;
 
-static Sample step_sample;
-static Sample spin_start_samples[2]; // Without and with a disk
-static Sample spin_samples[2];
-static Sample spin_end_sample;
+static const int RESOURCE_IDS[DRIVE_COUNT][SAMPLE_COUNT] =
+{
+    {
+        IDR_SOUND_FLOPPY_525_STEP,
+        IDR_SOUND_FLOPPY_525_SPIN_START_EMPTY,
+        IDR_SOUND_FLOPPY_525_SPIN_START_LOADED,
+        IDR_SOUND_FLOPPY_525_SPIN_EMPTY,
+        IDR_SOUND_FLOPPY_525_SPIN_LOADED,
+        IDR_SOUND_FLOPPY_525_SPIN_END,
+        IDR_SOUND_FLOPPY_525_SEEK_2MS,
+        IDR_SOUND_FLOPPY_525_SEEK_6MS,
+        IDR_SOUND_FLOPPY_525_SEEK_12MS,
+        IDR_SOUND_FLOPPY_525_SEEK_20MS
+    },
+    {
+        IDR_SOUND_FLOPPY_35_STEP,
+        IDR_SOUND_FLOPPY_35_SPIN_START_EMPTY,
+        IDR_SOUND_FLOPPY_35_SPIN_START_LOADED,
+        IDR_SOUND_FLOPPY_35_SPIN_EMPTY,
+        IDR_SOUND_FLOPPY_35_SPIN_LOADED,
+        IDR_SOUND_FLOPPY_35_SPIN_END,
+        IDR_SOUND_FLOPPY_35_SEEK_2MS,
+        IDR_SOUND_FLOPPY_35_SEEK_6MS,
+        IDR_SOUND_FLOPPY_35_SEEK_12MS,
+        IDR_SOUND_FLOPPY_35_SEEK_20MS
+    }
+};
+
+static Sample samples[DRIVE_COUNT][SAMPLE_COUNT];
 
 static Voice spin_voice;
-static Voice step_voice;
 static bool motor_was_on;
+
+static Voice head_voice;
+static bool head_changed;
+static int head_value;
+static double head_jump;
+static bool seeking;
+static int seek_timeout;
+static int time_since_step = SEEK_MAX_INTERVAL + 1; // In output samples
 
 static int64_t step_tacts[MAX_STEPS_PER_FRAME];
 static int step_count;
@@ -100,6 +162,7 @@ static void play(Voice* voice, const Sample* sample)
 {
     voice->sample = sample->length > 0 ? sample : NULL;
     voice->position = 0.0;
+    voice->speed = 1.0;
 }
 
 // Returns false when the sample has finished. The position keeps the excess, to continue with another sample.
@@ -117,7 +180,7 @@ static bool advance(Voice* voice, int* output)
 
     *output += (int)((sample->data[index] + (sample->data[next] - sample->data[index]) * fraction) * GAIN);
 
-    voice->position += SAMPLE_STEP;
+    voice->position += SAMPLE_INCREMENT * voice->speed;
     if (voice->position < sample->length)
     {
         return true;
@@ -127,13 +190,110 @@ static bool advance(Voice* voice, int* output)
     return false;
 }
 
-static void update_motor(bool on, bool loaded)
+static void update_motor(const Sample* drive_samples, bool on, bool loaded)
 {
     if (on != motor_was_on)
     {
-        play(&spin_voice, on ? &spin_start_samples[loaded] : &spin_end_sample);
+        const SampleId start = loaded ? SAMPLE_SPIN_START_LOADED : SAMPLE_SPIN_START_EMPTY;
+        play(&spin_voice, &drive_samples[on ? start : SAMPLE_SPIN_END]);
         motor_was_on = on;
     }
+}
+
+static void play_head(const Sample* sample)
+{
+    play(&head_voice, sample);
+    head_changed = true;
+}
+
+// Plays the sample of the closest step rate, with the speed adjusted to the real one
+static void play_seek(const Sample* drive_samples, int interval)
+{
+    static const struct
+    {
+        SampleId id;
+        double rate;
+        double max_rate;
+    } SEEKS[] =
+    {
+        { SAMPLE_SEEK_2MS, 2.0, 3.5 },
+        { SAMPLE_SEEK_6MS, 6.0, 8.5 },
+        { SAMPLE_SEEK_12MS, 12.0, 15.5 },
+        { SAMPLE_SEEK_20MS, 20.0, 0.0 }
+    };
+
+    const double rate = interval * 1000.0 / OUTPUT_HZ;
+
+    int index = 0;
+    while (index < (int)(sizeof(SEEKS) / sizeof(SEEKS[0])) - 1 && rate > SEEKS[index].max_rate)
+    {
+        index++;
+    }
+
+    const Sample* sample = &drive_samples[SEEKS[index].id];
+    if (head_voice.sample != sample)
+    {
+        play_head(sample);
+    }
+
+    const double speed = rate > 0.0 ? SEEKS[index].rate / rate : SEEK_MAX_SPEED;
+    head_voice.speed = speed < SEEK_MAX_SPEED ? speed : SEEK_MAX_SPEED;
+
+    seeking = true;
+    seek_timeout = interval * 3 / 2;
+}
+
+static void step_head(const Sample* drive_samples)
+{
+    if (time_since_step <= SEEK_MAX_INTERVAL)
+    {
+        play_seek(drive_samples, time_since_step);
+    }
+    else
+    {
+        seeking = false;
+        play_head(&drive_samples[SAMPLE_STEP]);
+    }
+
+    time_since_step = 0;
+}
+
+static void update_seek(const Sample* drive_samples)
+{
+    if (time_since_step <= SEEK_MAX_INTERVAL * 2)
+    {
+        time_since_step++;
+    }
+
+    // The seek has ended: continue with the rest of the sound of its last step
+    if (seeking && time_since_step > seek_timeout)
+    {
+        seeking = false;
+        play_head(&drive_samples[SAMPLE_STEP]);
+        head_voice.position = time_since_step * SAMPLE_INCREMENT;
+    }
+}
+
+static int get_head_value(void)
+{
+    int value = 0;
+
+    // The seek sounds are loops
+    if (!advance(&head_voice, &value) && !seeking)
+    {
+        head_voice.sample = NULL;
+    }
+
+    if (head_changed)
+    {
+        head_jump = head_value - value;
+        head_changed = false;
+    }
+
+    head_value = value + (int)head_jump;
+    head_jump *= HEAD_JUMP_DECAY;
+
+    return head_value;
 }
 
 static inline int16_t saturate(int value)
@@ -143,12 +303,13 @@ static inline int16_t saturate(int value)
 
 void Floppy_sound_init(void)
 {
-    step_sample = load_sample(IDR_SOUND_FLOPPY_STEP);
-    spin_start_samples[0] = load_sample(IDR_SOUND_FLOPPY_SPIN_START_EMPTY);
-    spin_start_samples[1] = load_sample(IDR_SOUND_FLOPPY_SPIN_START_LOADED);
-    spin_samples[0] = load_sample(IDR_SOUND_FLOPPY_SPIN_EMPTY);
-    spin_samples[1] = load_sample(IDR_SOUND_FLOPPY_SPIN_LOADED);
-    spin_end_sample = load_sample(IDR_SOUND_FLOPPY_SPIN_END);
+    for (int drive = 0; drive < DRIVE_COUNT; drive++)
+    {
+        for (int id = 0; id < SAMPLE_COUNT; id++)
+        {
+            samples[drive][id] = load_sample(RESOURCE_IDS[drive][id]);
+        }
+    }
 }
 
 // Called by the disk controllers every time the head moves to another track
@@ -162,7 +323,7 @@ void Floppy_sound_step(void)
 
 // Adds the sound of the drive to a finished frame of stereo samples. The state of the motor is checked once per frame,
 // but the steps are played at their position in the frame, because their rhythm is noticeable.
-void Floppy_sound_mix(int16_t* samples, int frame_count)
+void Floppy_sound_mix(int16_t* output, int frame_count)
 {
     const int64_t start_tact = frame_start_tact;
     const int64_t frame_tacts = ULA_tacts - start_tact;
@@ -174,14 +335,21 @@ void Floppy_sound_mix(int16_t* samples, int frame_count)
     // The emulation runs too fast to play the sounds of the drive
     if (Spectrum_throttle)
     {
-        step_voice.sample = NULL;
+        head_voice.sample = NULL;
+        head_value = 0;
+        head_jump = 0.0;
+        seeking = false;
+        time_since_step = SEEK_MAX_INTERVAL + 1;
         return;
     }
 
     const bool plus3 = Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID;
     const bool loaded = !plus3 || UPD_disks[0] != NULL || UPD_disks[1] != NULL;
 
-    update_motor(WD_is_motor_on() || (plus3 && UPD_motor), loaded);
+    // There are no recordings of the 3" drive of the +3, a 3.5" one is the closest
+    const Sample* drive_samples = samples[plus3 ? DRIVE_35 : DRIVE_525];
+
+    update_motor(drive_samples, WD_is_motor_on() || (plus3 && UPD_motor), loaded);
 
     int step = 0;
 
@@ -189,23 +357,20 @@ void Floppy_sound_mix(int16_t* samples, int frame_count)
     {
         while (step < steps && (step_tacts[step] - start_tact) * frame_count <= i * frame_tacts)
         {
-            play(&step_voice, &step_sample);
+            step_head(drive_samples);
             step++;
         }
 
-        int output = 0;
+        update_seek(drive_samples);
 
-        if (!advance(&step_voice, &output))
+        int value = get_head_value();
+
+        if (!advance(&spin_voice, &value))
         {
-            step_voice.sample = NULL;
+            spin_voice.sample = motor_was_on ? &drive_samples[loaded ? SAMPLE_SPIN_LOADED : SAMPLE_SPIN_EMPTY] : NULL;
         }
 
-        if (!advance(&spin_voice, &output))
-        {
-            spin_voice.sample = motor_was_on ? &spin_samples[loaded] : NULL;
-        }
-
-        samples[i * 2] = saturate(samples[i * 2] + output);
-        samples[i * 2 + 1] = saturate(samples[i * 2 + 1] + output);
+        output[i * 2] = saturate(output[i * 2] + value);
+        output[i * 2 + 1] = saturate(output[i * 2 + 1] + value);
     }
 }

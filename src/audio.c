@@ -23,8 +23,9 @@
 
 #define SAMPLE_TACT_MASK        0x0f
 
-// Low-pass filter that imitates the small speaker of a TV
-#define TV_SPEAKER_CUTOFF_HZ    4000
+// The small speaker of a TV can't reproduce the lowest and highest frequencies
+#define TV_SPEAKER_LOW_HZ       250
+#define TV_SPEAKER_HIGH_HZ      4000
 #define TV_SPEAKER_FILTER_ORDER 2
 
 int16_t Audio_waves[AUDIO_WAVE_COUNT][AUDIO_WAVE_SIZE];
@@ -36,7 +37,8 @@ static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
 static ma_device device;
 static ma_context context;
 static ma_resampler resampler;
-static ma_lpf tv_speaker_filter;
+static ma_hpf tv_speaker_high_pass;
+static ma_lpf tv_speaker_low_pass;
 
 static volatile bool next_frame_requested = false;
 static volatile bool paused = false;
@@ -93,12 +95,13 @@ bool Audio_init(void)
         return show_error_message("Failed to start resampler.");
     }
 
-    const ma_lpf_config filter_config = ma_lpf_config_init(ma_format_s16, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_CUTOFF_HZ, TV_SPEAKER_FILTER_ORDER);
+    const ma_hpf_config high_pass_config = ma_hpf_config_init(ma_format_f32, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_LOW_HZ, TV_SPEAKER_FILTER_ORDER);
+    const ma_lpf_config low_pass_config = ma_lpf_config_init(ma_format_f32, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_HIGH_HZ, TV_SPEAKER_FILTER_ORDER);
 
-    if (ma_lpf_init(&filter_config, NULL, &tv_speaker_filter) != MA_SUCCESS)
+    if (ma_hpf_init(&high_pass_config, NULL, &tv_speaker_high_pass) != MA_SUCCESS || ma_lpf_init(&low_pass_config, NULL, &tv_speaker_low_pass) != MA_SUCCESS)
     {
         Audio_clean_up();
-        return show_error_message("Failed to create speaker filter.");
+        return show_error_message("Failed to create speaker filters.");
     }
 
     if (ma_device_start(&device) != MA_SUCCESS)
@@ -112,7 +115,8 @@ bool Audio_init(void)
 
 void Audio_clean_up(void)
 {
-    ma_lpf_uninit(&tv_speaker_filter, NULL);
+    ma_lpf_uninit(&tv_speaker_low_pass, NULL);
+    ma_hpf_uninit(&tv_speaker_high_pass, NULL);
     ma_resampler_uninit(&resampler, NULL);
     ma_device_uninit(&device);
     ma_context_uninit(&context);
@@ -196,6 +200,17 @@ void Audio_tact(void)
     in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + ay_right);
 }
 
+// The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.
+static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
+{
+    static float buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
+
+    ma_pcm_s16_to_f32(buffer, samples, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
+    ma_hpf_process_pcm_frames(&tv_speaker_high_pass, buffer, buffer, frame_count);
+    ma_lpf_process_pcm_frames(&tv_speaker_low_pass, buffer, buffer, frame_count);
+    ma_pcm_f32_to_s16(samples, buffer, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
+}
+
 void Audio_end_frame(void)
 {
     Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
@@ -208,7 +223,7 @@ void Audio_end_frame(void)
 
     if (Settings_current.sound.speaker == SETTINGS_SPEAKER_TV)
     {
-        ma_lpf_process_pcm_frames(&tv_speaker_filter, out_buffer, out_buffer, frames_out);
+        apply_tv_speaker(out_buffer, frames_out);
     }
 }
 
@@ -217,5 +232,4 @@ void Audio_clear_buffers(void)
     memset(in_buffer, 0, IN_BUFFER_SIZE * 2);
     memset(out_buffer, 0, SAMPLES_PER_FRAME * CHANNEL_COUNT * 2);
     memset(Audio_waves, 0, sizeof(Audio_waves));
-    ma_lpf_clear_cache(&tv_speaker_filter);
 }

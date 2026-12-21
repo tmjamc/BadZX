@@ -371,6 +371,12 @@ static LRESULT CALLBACK main_window_proc(HWND hwnd, UINT message, WPARAM w_param
     return DefWindowProc(hwnd, message, w_param, l_param);
 }
 
+bool WinApp_show_error(const char* message)
+{
+    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+    return false;
+}
+
 // Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
 // AVX2 code of this function can run before that check.
 __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
@@ -407,7 +413,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
         const DWORD err = GetLastError();
         if (err != ERROR_CLASS_ALREADY_EXISTS)
         {
-            MessageBoxA(NULL, "Error registering main window class", NULL, MB_OK | MB_ICONERROR);
+            WinApp_show_error("Error registering main window class");
             goto exit_2;
         }
     }
@@ -426,7 +432,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
         const DWORD err = GetLastError();
         if (err != ERROR_CLASS_ALREADY_EXISTS)
         {
-            MessageBoxA(NULL, "Error registering ui window class", NULL, MB_OK | MB_ICONERROR);
+            WinApp_show_error("Error registering ui window class");
             goto exit_2;
         }
     }
@@ -488,7 +494,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
 
     if (WinApp_main_window == NULL)
     {
-        MessageBoxA(NULL, "Error creating main window instance", NULL, MB_OK | MB_ICONERROR);
+        WinApp_show_error("Error creating main window instance");
         goto exit_2;
     }
 
@@ -510,7 +516,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
 
     if (WinApp_ui_window == NULL)
     {
-        MessageBoxA(NULL, "Error creating ui window instance", NULL, MB_OK | MB_ICONERROR);
+        WinApp_show_error("Error creating ui window instance");
         goto exit_2;
     }
 

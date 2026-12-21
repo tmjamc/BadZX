@@ -75,12 +75,6 @@ static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
     }
 }
 
-static bool show_error_message(const char* message)
-{
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
-    return false;
-}
-
 static inline int64_t get_tick(void)
 {
     LARGE_INTEGER tick;
@@ -359,13 +353,13 @@ bool Main_start(void)
 {
     if (!SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS))
     {
-        return show_error_message("Error setting priority class");
+        return WinApp_show_error("Error setting priority class");
     }
 
     thread_handle = CreateThread(NULL, 0, thread_run, NULL, 0, NULL);
     if (thread_handle == NULL)
     {
-        return show_error_message("Error starting render thread");
+        return WinApp_show_error("Error starting render thread");
     }
 
     return true;

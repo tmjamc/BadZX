@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "file.h"
+#include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -18,7 +19,7 @@ static void get_shader_source_from_resource(const int resource_id, char** buffer
     const uint8_t* data = File_get_resource(resource_id, "SHADER", &size);
     if (data == NULL)
     {
-        MessageBoxA(NULL, "Failed to load resource", NULL, MB_OK | MB_ICONERROR);
+        WinApp_show_error("Failed to load resource");
         return;
     }
 
@@ -44,7 +45,7 @@ static void check_compile_errors(GLuint shader, const char* type)
         {
             glGetProgramInfoLog(shader, 1024, NULL, info_log);
             snprintf(buffer, sizeof(buffer), "ERROR::PROGRAM_LINKING_ERROR of type: %s\n%s\n -- --------------------------------------------------- -- ", type, info_log);
-            MessageBoxA(NULL, buffer, NULL, MB_OK | MB_ICONERROR);
+            WinApp_show_error(buffer);
         }
     }
     else
@@ -54,7 +55,7 @@ static void check_compile_errors(GLuint shader, const char* type)
         {
             glGetShaderInfoLog(shader, 1024, NULL, info_log);
             snprintf(buffer, sizeof(buffer), "ERROR::SHADER_COMPILATION_ERROR of type: %s\n%s\n -- --------------------------------------------------- -- ", type, info_log);
-            MessageBoxA(NULL, buffer, NULL, MB_OK | MB_ICONERROR);
+            WinApp_show_error(buffer);
         }
     }
 }

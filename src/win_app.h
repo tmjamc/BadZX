@@ -18,4 +18,7 @@ extern bool WinApp_cursor_outside_client;
 int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show);
 void WinApp_toggle_detach_ui(void);
 
+// Shows a message box with an error. Always returns false, so a failed initialization can end with return WinApp_show_error(...).
+bool WinApp_show_error(const char* message);
+
 #endif

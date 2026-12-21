@@ -10,6 +10,7 @@
 #include "tape_player.h"
 #include "floppy_sound.h"
 #include "settings.h"
+#include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -59,17 +60,11 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
     memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
 }
 
-static bool show_error_message(const char* message)
-{
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
-    return false;
-}
-
 bool Audio_init(void)
 {
     if (ma_context_init(NULL, 0, NULL, &context) != MA_SUCCESS)
     {
-        return show_error_message("Failed to create audio context.");
+        return WinApp_show_error("Failed to create audio context.");
     }
 
     context.threadPriority = ma_thread_priority_realtime;
@@ -84,7 +79,7 @@ bool Audio_init(void)
 
     if (ma_device_init(&context, &device_config, &device) != MA_SUCCESS)
     {
-        return show_error_message("Failed to open audio device.");
+        return WinApp_show_error("Failed to open audio device.");
     }
 
     ma_resampler_config resampler_config = ma_resampler_config_init(ma_format_s16, CHANNEL_COUNT, OUTPUT_HZ, OUTPUT_HZ, ma_resample_algorithm_linear);
@@ -93,7 +88,7 @@ bool Audio_init(void)
     if (ma_resampler_init(&resampler_config, NULL, &resampler) != MA_SUCCESS)
     {
         Audio_clean_up();
-        return show_error_message("Failed to start resampler.");
+        return WinApp_show_error("Failed to start resampler.");
     }
 
     const ma_hpf_config high_pass_config = ma_hpf_config_init(ma_format_f32, CHANNEL_COUNT, OUTPUT_HZ, TV_SPEAKER_LOW_HZ, TV_SPEAKER_FILTER_ORDER);
@@ -102,13 +97,13 @@ bool Audio_init(void)
     if (ma_hpf_init(&high_pass_config, NULL, &tv_speaker_high_pass) != MA_SUCCESS || ma_lpf_init(&low_pass_config, NULL, &tv_speaker_low_pass) != MA_SUCCESS)
     {
         Audio_clean_up();
-        return show_error_message("Failed to create speaker filters.");
+        return WinApp_show_error("Failed to create speaker filters.");
     }
 
     if (ma_device_start(&device) != MA_SUCCESS)
     {
         Audio_clean_up();
-        return show_error_message("Failed to start playback on audio device.");
+        return WinApp_show_error("Failed to start playback on audio device.");
     }
 
     return true;

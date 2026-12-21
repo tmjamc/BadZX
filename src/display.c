@@ -80,7 +80,7 @@ static int u_output_size;
 
 static bool show_error_message(const char* message)
 {
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+    WinApp_show_error(message);
 
     Display_clean_up();
 

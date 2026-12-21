@@ -30,28 +30,22 @@ static void on_select_file(const char* file_name)
         return;
     }
 
-    const char* ext = Paths_get_file_extension(file_name);
-    if (ext == NULL)
-    {
-        return;
-    }
-    
-    if (_strcmpi(ext, "tzx") == 0 || _strcmpi(ext, "tap") == 0)
+    if (Paths_has_file_extension(file_name, "tzx") || Paths_has_file_extension(file_name, "tap"))
     {
         UI_window_tape_manager_open_file(file_name);
     }
 
-    if (_strcmpi(ext, "dsk") == 0)
+    if (Paths_has_file_extension(file_name, "dsk"))
     {
         UI_window_disk_manager_p3dos_insert(0, file_name);
     }
 
-    if (_strcmpi(ext, "trd") == 0 || _strcmpi(ext, "scl") == 0)
+    if (Paths_has_file_extension(file_name, "trd") || Paths_has_file_extension(file_name, "scl"))
     {
         UI_window_disk_manager_beta_insert(0, file_name);
     }
 
-    if (_strcmpi(ext, "z80") == 0 || _strcmpi(ext, "sna") == 0)
+    if (Paths_has_file_extension(file_name, "z80") || Paths_has_file_extension(file_name, "sna"))
     {
         Main_load_snapshot(file_name);
     }

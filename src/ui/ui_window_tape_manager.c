@@ -521,13 +521,7 @@ void UI_window_tape_manager_clean_up(void)
 
 void UI_window_tape_manager_open_file(const char* file_name)
 {
-    if (file_name == NULL)
-    {
-        return;
-    }
-
-    const char* ext = Paths_get_file_extension(file_name);
-    if (ext == NULL || (_strcmpi(ext, "tzx") != 0 && _strcmpi(ext, "tap") != 0))
+    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap")))
     {
         return;
     }

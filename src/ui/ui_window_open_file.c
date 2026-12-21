@@ -9,6 +9,7 @@
 #include "paths.h"
 #include "str.h"
 #include "jobs.h"
+#include "archive.h"
 #include "ui_text.h"
 #include "ui_edit.h"
 #include "ui_list.h"
@@ -33,6 +34,9 @@
 #define SIZE_COLUMN_WIDTH   60.0f
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
+#define ICON_LENGTH         4 // Icon and space before the file name
+#define UNIX_EPOCH_FILETIME 116444736000000000ULL
+#define FILETIME_PER_SECOND 10000000ULL
 
 #define SIZE_UNIT_COUNT     5
 #define SIZE_UNIT_SIZE      1024.0
@@ -42,11 +46,17 @@ typedef struct
 {
     int id;
     char path[MAX_PATH];
+    char previous_path[MAX_PATH];
     bool show_hidden;
+    bool show_archives;
     uint16_t filter;
     const char* selected_file;
     UI_TableRow* rows;
     int count;
+    int folder_count;
+    const char* zip_folder; // Folder inside the zip being listed, with a final backslash, or empty
+    char* zip_file;         // First supported file of the zip, in any folder
+    int zip_file_count;
 } Listing;
 
 typedef struct
@@ -65,6 +75,7 @@ static const char* const user_folders_descriptions[7] = { "Home", "Desktop", "Do
 static char current_path[MAX_PATH] = "";
 static int listing_id = 0;
 static bool listing_pending = false;
+static bool open_single_file = false; // Open the file directly if the pending listing is a zip with only one
 static float min_column_name_width = 0.0f;
 static float min_column_size_width = 0.0f;
 static float min_column_date_width = 0.0f;
@@ -128,7 +139,33 @@ static void free_rows(UI_TableRow* rows, int count)
     free(rows);
 }
 
-static char* file_icon(const WIN32_FIND_DATAA* fd, uint16_t filter)
+static char* file_icon(const char* name, uint16_t filter)
+{
+    if ((filter & UI_FILE_FILTER_TAPE) && (Paths_has_file_extension(name, "tzx") || Paths_has_file_extension(name, "tap")))
+    {
+        return UI_TEXT_ICON_TAPE;
+    }
+    if ((filter & UI_FILE_FILTER_FLOPPY_BETA) && (Paths_has_file_extension(name, "trd") || Paths_has_file_extension(name, "scl")))
+    {
+        return UI_TEXT_ICON_FLOPPY;
+    }
+    if ((filter & UI_FILE_FILTER_FLOPPY_P3DOS) && Paths_has_file_extension(name, "dsk"))
+    {
+        return UI_TEXT_ICON_FLOPPY_3_INCH;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_Z80) && Paths_has_file_extension(name, "z80"))
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_SNA) && Paths_has_file_extension(name, "sna"))
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    return NULL;
+}
+
+// Zips are shown with a folder icon because they are opened like folders
+static char* disk_file_icon(const WIN32_FIND_DATAA* fd, const Listing* listing)
 {
     if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
     {
@@ -136,31 +173,15 @@ static char* file_icon(const WIN32_FIND_DATAA* fd, uint16_t filter)
     }
 
     const char* ext = Paths_get_file_extension(fd->cFileName);
-    if (ext == NULL)
+    if (ext != NULL && _stricmp(ext, "zip") == 0)
     {
-        return 0;
+        return listing->show_archives ? UI_TEXT_ICON_CLOSED_FOLDER : NULL;
     }
-    if ((filter & UI_FILE_FILTER_TAPE) && (_strcmpi(ext, "tzx") == 0 || _strcmpi(ext, "tap") == 0))
+    if (ext != NULL && _stricmp(ext, "gz") == 0 && !listing->show_archives)
     {
-        return UI_TEXT_ICON_TAPE;
+        return NULL;
     }
-    if ((filter & UI_FILE_FILTER_FLOPPY_BETA) && (_strcmpi(ext, "trd") == 0 || _strcmpi(ext, "scl") == 0))
-    {
-        return UI_TEXT_ICON_FLOPPY;
-    }
-    if ((filter & UI_FILE_FILTER_FLOPPY_P3DOS) && _strcmpi(ext, "dsk") == 0)
-    {
-        return UI_TEXT_ICON_FLOPPY_3_INCH;
-    }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_Z80) && _strcmpi(ext, "z80") == 0)
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_SNA) && _strcmpi(ext, "sna") == 0)
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    return 0;
+    return file_icon(fd->cFileName, listing->filter);
 }
 
 static char* format_size(uint64_t size)
@@ -217,10 +238,44 @@ static float column_width(const UI_TableRow* rows, int count, int column, float 
     return width + padding;
 }
 
-static void listing_work(void* data)
+// Adds a row sorted by name, folders first. Folders of a zip have no date.
+static bool add_row(Listing* listing, const char* icon, const char* name, bool folder, bool hidden, uint64_t size, const FILETIME* time)
 {
-    Listing* listing = data;
+    char** values = calloc(FILES_COLUMN_COUNT, sizeof(char*));
+    char* text = string_format("%s %s", icon, name);
+    UI_TableRow* rows = realloc(listing->rows, (listing->count + 1) * sizeof(UI_TableRow));
+    if (rows != NULL)
+    {
+        listing->rows = rows;
+    }
+    if (values == NULL || text == NULL || rows == NULL)
+    {
+        free(values);
+        free(text);
+        return false;
+    }
 
+    const int first = folder ? 0 : listing->folder_count;
+    int i = folder ? listing->folder_count : listing->count;
+    while (i > first && _strcmpi(rows[i - 1].column_values[COLUMN_NAME] + ICON_LENGTH, name) > 0)
+    {
+        i--;
+    }
+    memmove(&rows[i + 1], &rows[i], (listing->count - i) * sizeof(UI_TableRow));
+
+    values[COLUMN_NAME] = text;
+    values[COLUMN_SIZE] = folder ? string_copy("") : format_size(size);
+    values[COLUMN_DATE] = time != NULL ? format_date(time) : string_copy("");
+    rows[i].dimmed = hidden;
+    rows[i].column_values = values;
+
+    listing->count++;
+    listing->folder_count += folder;
+    return true;
+}
+
+static void list_folder(Listing* listing)
+{
     char pattern[MAX_PATH];
     snprintf(pattern, MAX_PATH, "%s\\*", listing->path);
 
@@ -231,7 +286,6 @@ static void listing_work(void* data)
         return;
     }
 
-    int folder_count = 0;
     do
     {
         const bool hidden = (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
@@ -240,43 +294,88 @@ static void listing_work(void* data)
             continue;
         }
 
-        const char* icon = file_icon(&fd, listing->filter);
-        if (icon == NULL || icon[0] == '\x00')
+        const char* icon = disk_file_icon(&fd, listing);
+        if (icon == NULL)
         {
             continue;
         }
 
-        UI_TableRow* rows = realloc(listing->rows, (listing->count + 1) * sizeof(UI_TableRow));
-        if (rows == NULL)
+        const bool folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (!add_row(listing, icon, fd.cFileName, folder, hidden, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, &fd.ftLastWriteTime))
         {
             break;
         }
-        listing->rows = rows;
-
-        const bool folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        const int first = folder ? 0 : folder_count;
-        int i = folder ? folder_count : listing->count;
-        while (i > first && _strcmpi(rows[i - 1].column_values[0] + 2, fd.cFileName) > 0)
-        {
-            i--;
-        }
-        memmove(&rows[i + 1], &rows[i], (listing->count - i) * sizeof(UI_TableRow));
-
-        rows[i].dimmed = hidden;
-        rows[i].column_values = calloc(FILES_COLUMN_COUNT, sizeof(char*));
-        if (rows[i].column_values != NULL)
-        {
-            rows[i].column_values[COLUMN_NAME] = string_format("%s %s", icon, fd.cFileName);
-            rows[i].column_values[COLUMN_SIZE] = folder ? string_copy("") : format_size(((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow);
-            rows[i].column_values[COLUMN_DATE] = format_date(&fd.ftLastWriteTime);
-        }
-
-        listing->count++;
-        folder_count += folder;
     }
     while (FindNextFileA(h, &fd));
 
     FindClose(h);
+}
+
+static void add_zip_entry(void* data, const char* name, uint64_t size, time_t time)
+{
+    Listing* listing = data;
+
+    const char* icon = file_icon(name, listing->filter);
+    if (icon == NULL)
+    {
+        return;
+    }
+
+    if (listing->zip_file_count++ == 0)
+    {
+        listing->zip_file = string_copy(name);
+    }
+
+    const size_t folder_length = strlen(listing->zip_folder);
+    if (_strnicmp(name, listing->zip_folder, folder_length) != 0)
+    {
+        return;
+    }
+    name += folder_length;
+
+    const char* separator = strchr(name, '\\');
+    if (separator == NULL)
+    {
+        const uint64_t ticks = (uint64_t)time * FILETIME_PER_SECOND + UNIX_EPOCH_FILETIME;
+        const FILETIME file_time = { (DWORD)ticks, (DWORD)(ticks >> 32) };
+        add_row(listing, icon, name, false, false, size, &file_time);
+        return;
+    }
+
+    // The file is in a subfolder: add the subfolder, only once
+    char* folder = string_copy_n(name, (size_t)(separator - name));
+    bool found = folder == NULL;
+    for (int i = 0; i < listing->folder_count && !found; i++)
+    {
+        found = _stricmp(listing->rows[i].column_values[COLUMN_NAME] + ICON_LENGTH, folder) == 0;
+    }
+    if (!found)
+    {
+        add_row(listing, UI_TEXT_ICON_CLOSED_FOLDER, folder, true, false, 0, NULL);
+    }
+    free(folder);
+}
+
+static void listing_work(void* data)
+{
+    Listing* listing = data;
+
+    // With the final backslash, the zip itself is also a path inside the zip
+    char path[MAX_PATH + 1];
+    snprintf(path, sizeof(path), "%s\\", listing->path);
+
+    const char* zip_folder = Archive_get_zip_entry(path);
+    if (zip_folder != NULL)
+    {
+        listing->zip_folder = zip_folder;
+        path[zip_folder - path - 1] = '\0';
+        Archive_list_zip(path, add_zip_entry, listing);
+        listing->zip_folder = NULL;
+    }
+    else
+    {
+        list_folder(listing);
+    }
 
     for (int i = 0; i < listing->count; i++)
     {
@@ -284,15 +383,65 @@ static void listing_work(void* data)
     }
 }
 
+static void select_file(const char* file_name)
+{
+    int i;
+    for (i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
+    {
+        if (_strcmpi(current_path, Settings_current.windows.open_file_recent_paths[i]) == 0)
+        {
+            break;
+        }
+    }
+
+    if (i == SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES)
+    {
+        i--;
+    }
+
+    for (int j = i; j > 0; j--)
+    {
+        strcpy(Settings_current.windows.open_file_recent_paths[j], Settings_current.windows.open_file_recent_paths[j - 1]);
+    }
+
+    strcpy(Settings_current.windows.open_file_recent_paths[0], current_path);
+
+    UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
+    on_select_file(file_name);
+    UI_window_close(&UI_window_open_file, true);
+}
+
+static void update_column_widths(const UI_TableRow* rows, int count)
+{
+    min_column_name_width = column_width(rows, count, COLUMN_NAME, NAME_COLUMN_PADDING);
+    min_column_size_width = column_width(rows, count, COLUMN_SIZE, SIZE_COLUMN_PADDING);
+    min_column_date_width = column_width(rows, count, COLUMN_DATE, DATE_COLUMN_PADDING);
+}
+
 static void listing_done(void* data, bool completed)
 {
     Listing* listing = data;
 
-    if (completed && listing->id == listing_id)
+    if (completed && listing->id == listing_id && open_single_file && listing->zip_file_count == 1 && listing->zip_file != NULL)
     {
-        min_column_name_width = column_width(listing->rows, listing->count, COLUMN_NAME, NAME_COLUMN_PADDING);
-        min_column_size_width = column_width(listing->rows, listing->count, COLUMN_SIZE, SIZE_COLUMN_PADDING);
-        min_column_date_width = column_width(listing->rows, listing->count, COLUMN_DATE, DATE_COLUMN_PADDING);
+        // Stay in the folder of the zip, whose files are still in the table
+        open_single_file = false;
+        strcpy(current_path, listing->previous_path);
+        update_column_widths(files_table.rows, files_table.row_count);
+        listing_pending = false;
+
+        char* file_name = string_format("%s\\%s", listing->path, listing->zip_file);
+        if (file_name != NULL)
+        {
+            select_file(file_name);
+            free(file_name);
+        }
+        free_rows(listing->rows, listing->count);
+    }
+    else if (completed && listing->id == listing_id)
+    {
+        open_single_file = false;
+        update_column_widths(listing->rows, listing->count);
 
         int selected_row_index = -1;
         if (listing->selected_file != NULL && listing->selected_file[0])
@@ -319,12 +468,48 @@ static void listing_done(void* data, bool completed)
         free_rows(listing->rows, listing->count);
     }
 
+    free(listing->zip_file);
     free(listing);
+}
+
+static void remove_last_folder(char* path)
+{
+    for (int i = (int)strlen(path) - 1; i > 0; i--)
+    {
+        if (path[i] == '\\')
+        {
+            path[i == 2 ? 3 : i] = '\0';
+            break;
+        }
+    }
+}
+
+// If the path is a zip or is inside one, changes it to the folder of the zip
+static void leave_zip(char* path)
+{
+    char buffer[MAX_PATH + 1];
+    snprintf(buffer, sizeof(buffer), "%s\\", path);
+
+    const char* zip_entry = Archive_get_zip_entry(buffer);
+    if (zip_entry != NULL)
+    {
+        path[zip_entry - buffer - 1] = '\0';
+        remove_last_folder(path);
+    }
 }
 
 static void get_files(const char* path, const char* selected_file)
 {
-    if (_stricmp(current_path, path) == 0)
+    char new_path[MAX_PATH];
+    snprintf(new_path, sizeof(new_path), "%s", path);
+
+    // Files can't be saved in a zip, but it can be in the recent folders or the last used one
+    if (mode == SAVE)
+    {
+        leave_zip(new_path);
+    }
+
+    if (_stricmp(current_path, new_path) == 0)
     {
         return;
     }
@@ -335,8 +520,9 @@ static void get_files(const char* path, const char* selected_file)
         return;
     }
 
-    strncpy(current_path, path, MAX_PATH - 1);
-    current_path[MAX_PATH - 1] = '\0';
+    open_single_file = false;
+    strcpy(listing->previous_path, current_path);
+    strcpy(current_path, new_path);
     // UI_table_clean_up(&files_table);
     min_column_name_width = 0.0f;
     min_column_size_width = 0.0f;
@@ -345,6 +531,7 @@ static void get_files(const char* path, const char* selected_file)
     listing->id = ++listing_id;
     strcpy(listing->path, current_path);
     listing->show_hidden = show_hidden_files;
+    listing->show_archives = mode == OPEN;
     listing->filter = file_filter;
     listing->selected_file = selected_file;
     listing_pending = true;
@@ -433,16 +620,8 @@ static void button_parent_click(void)
 {
     char buffer[MAX_PATH + 1];
     strcpy(buffer, current_path);
-
-    for (int i = (int)strlen(buffer) - 1; i > 0; i--)
-    {
-        if (buffer[i] == '\\')
-        {
-            buffer[i == 2 ? 3 : i] = '\0';
-            get_files(buffer, NULL);
-            break;
-        }
-    }
+    remove_last_folder(buffer);
+    get_files(buffer, NULL);
 }
 
 static void button_refresh_click(void)
@@ -487,39 +666,23 @@ static void button_ok_click(void)
     }
 
     const char* name = (result_mode == OPEN) ? files_table.rows[row].column_values[0] : edit_file_name.text;
-    char buffer[MAX_PATH + 1];
-    snprintf(buffer, MAX_PATH, current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == OPEN ? 4 : 0));
+    char* path = string_format(current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == OPEN ? ICON_LENGTH : 0));
+    if (path == NULL)
+    {
+        return;
+    }
+
     if (result_mode == OPEN && name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1])
     {
-        get_files(buffer, NULL);
+        get_files(path, NULL);
+        open_single_file = mode == OPEN;
     }
     else
     {
-        int i;
-        for (i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
-        {
-            if (_strcmpi(current_path, Settings_current.windows.open_file_recent_paths[i]) == 0)
-            {
-                break;
-            }
-        }
-
-        if (i == SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES)
-        {
-            i--;
-        }
-
-        for (int j = i; j > 0; j--)
-        {
-            strcpy(Settings_current.windows.open_file_recent_paths[j], Settings_current.windows.open_file_recent_paths[j - 1]);
-        }
-
-        strcpy(Settings_current.windows.open_file_recent_paths[0], current_path);
-
-        UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
-        on_select_file(buffer);
-        UI_window_close(&UI_window_open_file, true);
+        select_file(path);
     }
+
+    free(path);
     // }
     // else
     // {
@@ -673,6 +836,7 @@ static void render(UI_Window* window)
 
 static void on_close(void)
 {
+    open_single_file = false;
     Settings_current.windows.open_file_left = (int16_t)UI_window_open_file.x;
     Settings_current.windows.open_file_top = (int16_t)UI_window_open_file.y;
     Settings_current.windows.open_file_width = (int16_t)UI_window_open_file.width;

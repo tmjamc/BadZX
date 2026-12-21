@@ -9,6 +9,9 @@
 #include <crtdbg.h>
 #endif
 
+#define GZ_EXTENSION        ".gz"
+#define GZ_EXTENSION_LENGTH 3
+
 char* Paths_roaming_app_data;
 char* Paths_settings;
 char* Paths_app;
@@ -54,6 +57,21 @@ const char *Paths_get_file_extension(const char *file_name)
     }
 
     return NULL;
+}
+
+bool Paths_has_file_extension(const char* file_name, const char* extension)
+{
+    const size_t extension_length = strlen(extension);
+    size_t length = strlen(file_name);
+
+    if (length > GZ_EXTENSION_LENGTH && _stricmp(file_name + length - GZ_EXTENSION_LENGTH, GZ_EXTENSION) == 0)
+    {
+        length -= GZ_EXTENSION_LENGTH;
+    }
+
+    return length > extension_length + 1
+        && file_name[length - extension_length - 1] == '.'
+        && _strnicmp(file_name + length - extension_length, extension, extension_length) == 0;
 }
 
 void Paths_create_folders(const char *path)

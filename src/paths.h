@@ -11,6 +11,7 @@ extern char* Paths_app;
 void Paths_init(void);
 void Paths_clean_up(void);
 const char* Paths_get_file_extension(const char* file_name);
+bool Paths_has_file_extension(const char* file_name, const char* extension); // Ignores a final .gz: game.tap.gz is a "tap"
 void Paths_create_folders(const char* path);
 const char* Paths_get_file_name(const char* file_name);
 char* Paths_get_known_folder(const KNOWNFOLDERID* const id);

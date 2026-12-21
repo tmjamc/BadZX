@@ -1,6 +1,5 @@
 #include "archive.h"
 
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,6 +80,37 @@ static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
     return true;
 }
 
+bool Archive_list_zip(const char* zip_name, Archive_ZipEntryCallback callback, void* data)
+{
+    // The file is opened here because miniz expects UTF-8 names
+    FILE* file = fopen(zip_name, "rb");
+    if (file == NULL)
+    {
+        return false;
+    }
+
+    mz_zip_archive zip = { 0 };
+    const bool ok = mz_zip_reader_init_cfile(&zip, file, 0, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
+    if (ok)
+    {
+        const mz_uint count = mz_zip_reader_get_num_files(&zip);
+        for (mz_uint i = 0; i < count; i++)
+        {
+            mz_zip_archive_file_stat stat;
+            char name[ENTRY_NAME_SIZE];
+
+            if (mz_zip_reader_file_stat(&zip, i, &stat) && !stat.m_is_directory && get_entry_name(&stat, name))
+            {
+                callback(data, name, stat.m_uncomp_size, stat.m_time);
+            }
+        }
+        mz_zip_reader_end(&zip);
+    }
+
+    fclose(file);
+    return ok;
+}
+
 static bool find_entry(mz_zip_archive* zip, const char* entry, mz_zip_archive_file_stat* stat)
 {
     char name[ENTRY_NAME_SIZE];
@@ -151,7 +181,6 @@ File_ReadResult Archive_read_zip_entry(const char* path, const char* entry, size
         return FILE_READ_ERR_NO_MEMORY;
     }
 
-    // The file is opened here because miniz expects UTF-8 names
     FILE* file = fopen(zip_name, "rb");
     free(zip_name);
     if (file == NULL)

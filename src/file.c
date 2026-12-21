@@ -58,12 +58,10 @@ static File_ReadResult read_file(const char* file_name, size_t max_length, uint8
 File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
 {
     const char* zip_entry = Archive_get_zip_entry(file_name);
-    if (zip_entry != NULL)
-    {
-        return Archive_read_zip_entry(file_name, zip_entry, max_length, buffer, length);
-    }
+    const File_ReadResult result = zip_entry != NULL
+        ? Archive_read_zip_entry(file_name, zip_entry, max_length, buffer, length)
+        : read_file(file_name, max_length, buffer, length);
 
-    const File_ReadResult result = read_file(file_name, max_length, buffer, length);
     const char* extension = Paths_get_file_extension(file_name);
     if (result != FILE_READ_OK || extension == NULL || _stricmp(extension, "gz") != 0)
     {

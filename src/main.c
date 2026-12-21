@@ -92,8 +92,7 @@ static void snapshot_load_work(void* data)
 {
     SnapshotJob* job = data;
 
-    const char* ext = Paths_get_file_extension(job->file_name);
-    if (ext != NULL && _strcmpi(ext, "sna") == 0)
+    if (Paths_has_file_extension(job->file_name, "sna"))
     {
         job->snapshot = Snapshot_sna_read_from_file(job->file_name, &job->result);
     }

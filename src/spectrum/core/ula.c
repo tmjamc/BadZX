@@ -32,6 +32,9 @@
 
 #define NO_FLOATING_BUS_ADDRESS         -1
 
+#define BORDER_CELL_TACTS               4
+#define NO_BORDER_SNOW_TACT             (-BORDER_CELL_TACTS)
+
 #define ULAPLUS_PALETTE_SIZE            64
 #define ULAPLUS_GROUP_MASK              0xc0
 #define ULAPLUS_GROUP_PALETTE           0x00
@@ -100,8 +103,8 @@ int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
 int ULA_current_frame = 0;
 uint8_t ULA_port_data = 0xff;
-bool ULA_override_first_border_tact = false;
-uint8_t ULA_override_first_border_tact_data = 0x00;
+int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
+uint8_t ULA_border_snow_data = 0x00;
 
 bool ULA_ulaplus_enabled = true;
 
@@ -236,11 +239,11 @@ static inline void render_tact(void)
             const uint32_t* border = border_color[ULA_port_data];
             memcpy(ptr, border, t->kind == TACT_KIND_BORDER ? 32 : 8);
 
-            // Inves border snow
-            if (ULA_override_first_border_tact && t->kind == TACT_KIND_BORDER)
+            // Inves border snow: the data written to the port is visible for a moment, before it's combined with the RAM.
+            // Only in the cell that follows the write, so the writes outside the visible border don't leave any dot
+            if (t->kind == TACT_KIND_BORDER && ULA_tacts - ULA_border_snow_tact <= BORDER_CELL_TACTS)
             {
-                ULA_override_first_border_tact = false;
-                memcpy(ptr, border_color[ULA_override_first_border_tact_data], 8);
+                memcpy(ptr, border_color[ULA_border_snow_data], 8);
             }
         }
     }
@@ -440,8 +443,8 @@ void ULA_init(void)
     ULA_current_frame = 0;
     disable_render_counter = 0;
     ULA_port_data = 0xff;
-    ULA_override_first_border_tact = false;
-    ULA_override_first_border_tact_data = 0x00;
+    ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
+    ULA_border_snow_data = 0x00;
 }
 
 void ULA_clean_up(void)

@@ -18,8 +18,8 @@ extern int64_t ULA_tacts;
 extern int ULA_current_frame;
 extern uint8_t ULA_port_data;
 extern bool ULA_ulaplus_enabled;
-extern bool ULA_override_first_border_tact;
-extern uint8_t ULA_override_first_border_tact_data;
+extern int64_t ULA_border_snow_tact;
+extern uint8_t ULA_border_snow_data;
 
 void ULA_init(void);
 void ULA_clean_up(void);

@@ -137,8 +137,8 @@ static void device_io_write(uint16_t addr, uint8_t data)
         if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
         {
             ULA_port_write(data & Memory_read_inves_ram(addr));
-            ULA_override_first_border_tact = true;
-            ULA_override_first_border_tact_data = data;
+            ULA_border_snow_tact = ULA_tacts;
+            ULA_border_snow_data = data;
         }
         else
         {

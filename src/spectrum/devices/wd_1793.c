@@ -1,15 +1,18 @@
 #include "wd_1793.h"
 
-#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "ula.h"
 #include "settings.h"
 #include "str.h"
 #include "paths.h"
+#include "file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define WD_MAX_FILE_SIZE           (16 * 1024 * 1024)
 
 #define WD_TRACKHEADER             0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
                                    0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
@@ -1768,55 +1771,22 @@ bool WD_insert_disk(int unit, const char* file_name)
 
     WD_eject_disk(unit);
 
-    FILE* file = fopen(file_name, "rb");
-    if (file == NULL)
+    uint8_t* buffer;
+    size_t length;
+    if (File_read(file_name, WD_MAX_FILE_SIZE, &buffer, &length) != FILE_READ_OK)
     {
-        return false;
-    }
-
-    if (fseek(file, 0, SEEK_END) != 0)
-    {
-        fclose(file);
-        return false;
-    }
-
-    const int64_t file_size = ftell(file);
-    if (file_size <= 0 || (uint64_t)file_size > UINT32_MAX)
-    {
-        fclose(file);
-        return false;
-    }
-
-    if (fseek(file, 0, SEEK_SET) != 0)
-    {
-        fclose(file);
         return false;
     }
 
     WD_Disk* disk = calloc(1, sizeof(WD_Disk));
     if (disk == NULL)
     {
-        fclose(file);
+        free(buffer);
         return false;
     }
 
-    disk->data_length = (uint32_t)file_size;
-    disk->data = (uint8_t*)calloc(disk->data_length, 1);
-    if (disk->data == NULL)
-    {
-        free(disk);
-        fclose(file);
-        return false;
-    }
-
-    size_t read_bytes = fread(disk->data, 1, disk->data_length, file);
-    fclose(file);
-
-    if (read_bytes != (size_t)disk->data_length)
-    {
-        goto fail;
-    }
-
+    disk->data = buffer;
+    disk->data_length = (int)length;
     disk->file_name = string_copy(Paths_get_file_name(file_name));
 
     uint8_t disk_type;
@@ -1892,6 +1862,7 @@ bool WD_insert_disk(int unit, const char* file_name)
     return true;
 
 fail:
+    free(disk->file_name);
     free(disk->data);
     free(disk);
     return false;

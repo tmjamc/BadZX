@@ -5,6 +5,7 @@
 #include "str.h"
 #include "tape_player.h"
 #include "bytes.h"
+#include "file.h"
 #include "ui_text.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -152,42 +153,15 @@ static Tape_Block* add_block(BlockList* list)
 
 static Tape_LoadResult read_file(const char* file_name, uint8_t** buffer, size_t* length)
 {
-    FILE* file = fopen(file_name, "rb");
-    if (file == NULL)
+    switch (File_read(file_name, MAX_FILE_SIZE, buffer, length))
     {
-        return TAPE_LOAD_ERR_OPEN;
+        case FILE_READ_OK:            return TAPE_LOAD_OK;
+        case FILE_READ_ERR_OPEN:      return TAPE_LOAD_ERR_OPEN;
+        case FILE_READ_ERR_EMPTY:     return TAPE_LOAD_ERR_EMPTY;
+        case FILE_READ_ERR_TOO_BIG:   return TAPE_LOAD_ERR_TOO_BIG;
+        case FILE_READ_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
+        default:                      return TAPE_LOAD_ERR_READ;
     }
-
-    Tape_LoadResult result = TAPE_LOAD_OK;
-    int64_t file_length = 0;
-
-    if (fseek(file, 0, SEEK_END) != 0 || (file_length = ftell(file)) < 0 || fseek(file, 0, SEEK_SET) != 0)
-    {
-        result = TAPE_LOAD_ERR_READ;
-    }
-    else if (file_length == 0)
-    {
-        result = TAPE_LOAD_ERR_EMPTY;
-    }
-    else if (file_length > MAX_FILE_SIZE)
-    {
-        result = TAPE_LOAD_ERR_TOO_BIG;
-    }
-    else if ((*buffer = malloc((size_t)file_length)) == NULL)
-    {
-        result = TAPE_LOAD_ERR_NO_MEMORY;
-    }
-    else if (fread(*buffer, 1, (size_t)file_length, file) != (size_t)file_length)
-    {
-        free(*buffer);
-        *buffer = NULL;
-        result = TAPE_LOAD_ERR_READ;
-    }
-
-    *length = (size_t)file_length;
-
-    fclose(file);
-    return result;
 }
 
 static Tape_LoadResult parse_tap(const uint8_t* buffer, size_t length, BlockList* list)

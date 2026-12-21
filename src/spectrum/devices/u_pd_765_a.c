@@ -6,6 +6,7 @@
 #include "ula.h"
 #include "str.h"
 #include "paths.h"
+#include "file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -22,6 +23,7 @@
 #define UPD_UNREADABLE_THRESHOLD   10
 #define UPD_UNIT_MASK              1
 #define UPD_MAX_JUMP_TACTS         (10 * 3547000LL)
+#define UPD_MAX_FILE_SIZE          (64 * 1024 * 1024)
 
 #define UPD_LOAD_FACT              2
 #define UPD_HEAD_FACT              16
@@ -1960,38 +1962,10 @@ bool UPD_insert_disk(int unit, const char* file_name)
 
     UPD_eject_disk(unit);
 
-    FILE* file = fopen(file_name, "rb");
-    if (file == NULL)
+    uint8_t* buffer;
+    size_t length;
+    if (File_read(file_name, UPD_MAX_FILE_SIZE, &buffer, &length) != FILE_READ_OK)
     {
-        return false;
-    }
-
-    if (fseek(file, 0, SEEK_END) != 0)
-    {
-        fclose(file);
-        return false;
-    }
-
-    const long file_size = ftell(file);
-    if (file_size <= 0 || file_size > 64 * 1024 * 1024 || fseek(file, 0, SEEK_SET) != 0)
-    {
-        fclose(file);
-        return false;
-    }
-
-    uint8_t* buffer = (uint8_t*)malloc((size_t)file_size);
-    if (buffer == NULL)
-    {
-        fclose(file);
-        return false;
-    }
-
-    const size_t read_bytes = fread(buffer, 1, (size_t)file_size, file);
-    fclose(file);
-
-    if (read_bytes != (size_t)file_size)
-    {
-        free(buffer);
         return false;
     }
 
@@ -2002,7 +1976,7 @@ bool UPD_insert_disk(int unit, const char* file_name)
         return false;
     }
 
-    const bool ok = parse_dsk(disk, buffer, (size_t)file_size);
+    const bool ok = parse_dsk(disk, buffer, length);
     free(buffer);
 
     if (!ok)

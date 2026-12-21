@@ -18,7 +18,6 @@
 #define SETTINGS_PATH_SIZE                              261
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
 #define SETTINGS_MONITOR_SIZE                           64
-#define SETTINGS_AUDIO_DEVICE_ID_SIZE                   64
 
 typedef enum
 {
@@ -92,7 +91,6 @@ typedef struct
     bool tape_instant_loading;
     bool tape_expand_blocks;
     bool auto_load_media;
-    char audio_device_id[SETTINGS_AUDIO_DEVICE_ID_SIZE + 1];
     Joystick_Type joystick_1_type;
     Joystick_Type joystick_2_type;
     char joystick_1_path[SETTINGS_DEVICE_PATH_SIZE + 1];

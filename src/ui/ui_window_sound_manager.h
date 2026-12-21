@@ -6,6 +6,5 @@
 extern UI_Window UI_window_sound_manager;
 
 void UI_window_sound_manager_open(void);
-void UI_window_sound_manager_update_devices(void);
 
 #endif

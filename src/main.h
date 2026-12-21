@@ -5,7 +5,6 @@
 
 extern bool Main_paused;
 extern float Main_frame_time;
-extern volatile long Main_frame_audio_sync_active;
 
 bool Main_init(void);
 void Main_clean_up(void);

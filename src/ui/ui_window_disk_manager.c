@@ -9,7 +9,6 @@
 #include "ui_button.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
-#include "paths.h"
 #include "snapshot.h"
 #include "resources.h"
 #include "main.h"
@@ -267,7 +266,10 @@ void UI_window_disk_manager_open(void)
 
 void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 {
-    WD_insert_disk(drive, file_name);
+    if (!WD_insert_disk(drive, file_name))
+    {
+        return;
+    }
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
@@ -285,9 +287,7 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
         int entry_start = 0;
         int entry_length = 16;
 
-        const char* ext = Paths_get_file_extension(file_name);
-
-        if (_strcmpi(ext, "scl") == 0)
+        if (WD_disks[0]->scl)
         {
             if (WD_disks[0]->data[8] < 128)
             {
@@ -324,7 +324,10 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 
 void UI_window_disk_manager_p3dos_insert(int drive, const char *file_name)
 {
-    UPD_insert_disk(drive, file_name);
+    if (!UPD_insert_disk(drive, file_name))
+    {
+        return;
+    }
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {

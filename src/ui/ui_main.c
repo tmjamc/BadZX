@@ -251,9 +251,20 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
     }
 
     // Without a modal window the keys are for the Spectrum
-    if (pressed && UI_modal_count && UI_key_action != NULL)
+    if (!pressed || !UI_modal_count)
+    {
+        return;
+    }
+
+    if (UI_key_action != NULL)
     {
         UI_key_action(key);
+    }
+
+    const UI_Window* window = window_list[window_count - 1];
+    if (window->flags & UI_WINDOW_MODAL && window->on_key != NULL)
+    {
+        window->on_key(key);
     }
 }
 

@@ -264,6 +264,7 @@ void UI_table_clean_up(UI_Table* table)
     table->rows = NULL;
     table->row_count = 0;
     table->selected_row_id = -1;
+    table->selected_row_index = 0;
 
     table->vertical_scrollbar.thumb_position = 0;
     table->vertical_scrollbar.client_position = 0;

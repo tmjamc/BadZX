@@ -846,6 +846,14 @@ static void render(UI_Window* window)
     }
 }
 
+static void on_key(uint8_t key)
+{
+    if (key == VK_BACK)
+    {
+        button_parent_click();
+    }
+}
+
 static void on_close(void)
 {
     open_single_file = false;
@@ -874,7 +882,7 @@ UI_Window UI_window_open_file =
     UI_WINDOW_MODAL | UI_WINDOW_PINNED,
     render, on_close,
     800.0f, 560.0f, 0.0f, 0.0f,
-    button_ok_click
+    button_ok_click, on_key
 };
 
 void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))
@@ -905,12 +913,7 @@ void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filte
     }
 
     on_select_file = callback;
-    const bool filter_changed = (file_filter != filter && current_path[0]);
     file_filter = filter;
-    if (filter_changed)
-    {
-        button_refresh_click();
-    }
 
     UI_window_open_file.x = (float)Settings_current.windows.open_file_left;
     UI_window_open_file.y = (float)Settings_current.windows.open_file_top;
@@ -966,6 +969,11 @@ void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filte
     if (!current_path[0])
     {
         get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : user_folders_paths[0], NULL);
+    }
+    else
+    {
+        // The files can have changed since the last time, for example after saving a snapshot
+        button_refresh_click();
     }
 
     volumes_list.click = volumes_list_click;

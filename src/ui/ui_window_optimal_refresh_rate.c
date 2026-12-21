@@ -2,14 +2,13 @@
 
 #include <stdlib.h>
 #include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_text.h"
 #include "ui_check.h"
 #include "ui_button.h"
 #include "settings.h"
+#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -155,14 +154,12 @@ void UI_window_optimal_refresh_rate_check(void)
     {
         if (mode.dmPelsWidth == current_mode.dmPelsWidth && mode.dmPelsHeight == current_mode.dmPelsHeight && mode.dmDisplayFrequency % 50 == 0)
         {
-            if (optimal_modes == NULL)
+            DEVMODE* modes = realloc(optimal_modes, sizeof(DEVMODE) * (optimal_modes_count + 1));
+            if (modes == NULL)
             {
-                optimal_modes = malloc(sizeof(DEVMODE));
+                break;
             }
-            else
-            {
-                optimal_modes = realloc(optimal_modes, sizeof(DEVMODE) * (optimal_modes_count + 1));
-            }
+            optimal_modes = modes;
             optimal_modes[optimal_modes_count] = mode;
             optimal_modes_count++;
         }
@@ -173,14 +170,21 @@ void UI_window_optimal_refresh_rate_check(void)
         return;
     }
 
-    char str_buffer[256];
-    optimal_mode_checks = malloc(sizeof(UI_Check) * optimal_modes_count);
+    // Without memory the window isn't shown: the emulator works the same at any refresh rate
+    optimal_mode_checks = calloc(optimal_modes_count, sizeof(UI_Check));
+    if (optimal_mode_checks == NULL)
+    {
+        UI_window_optimal_refresh_rate_clean_up();
+        return;
+    }
     for (int i = 0; i < optimal_modes_count; i++)
     {
-        snprintf(str_buffer, sizeof(str_buffer), "Change refresh rate to %d Hz", (int)(optimal_modes[i].dmDisplayFrequency));
-        optimal_mode_checks[i] = (UI_Check){NULL, 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == optimal_modes_count - 1, check_change_refresh_rate};
-        optimal_mode_checks[i].text = malloc(strlen(str_buffer) + 1);
-        strcpy(optimal_mode_checks[i].text, str_buffer);
+        optimal_mode_checks[i] = (UI_Check){string_format("Change refresh rate to %d Hz", (int)(optimal_modes[i].dmDisplayFrequency)), 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == optimal_modes_count - 1, check_change_refresh_rate};
+        if (optimal_mode_checks[i].text == NULL)
+        {
+            UI_window_optimal_refresh_rate_clean_up();
+            return;
+        }
     }
 
     UI_window_optimal_refresh_rate.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
@@ -198,17 +202,17 @@ void UI_window_optimal_refresh_rate_change_back(void)
 
 void UI_window_optimal_refresh_rate_clean_up(void)
 {
-        if (optimal_modes != NULL)
-    {
-        free(optimal_modes);
-    }
-
-    if (optimal_mode_checks != NULL && optimal_modes_count)
+    if (optimal_mode_checks != NULL)
     {
         for (int i = 0; i < optimal_modes_count; i++)
         {
             free(optimal_mode_checks[i].text);
         }
         free(optimal_mode_checks);
+        optimal_mode_checks = NULL;
     }
+
+    free(optimal_modes);
+    optimal_modes = NULL;
+    optimal_modes_count = 0;
 }

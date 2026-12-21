@@ -44,3 +44,16 @@
 #define IDR_SNAPSHOT_128K_P3_LOAD            2011
 #define IDR_SNAPSHOT_128K_P3_LOAD_CODE       2012
 #define IDR_SNAPSHOT_128K_P3_LOAD_DSK        2013
+
+#define IDR_ROM_48K                          3000
+#define IDR_ROM_128K_0                       3010
+#define IDR_ROM_128K_1                       3011
+#define IDR_ROM_PLUS2_0                      3020
+#define IDR_ROM_PLUS2_1                      3021
+#define IDR_ROM_PLUS3_0                      3030
+#define IDR_ROM_PLUS3_1                      3031
+#define IDR_ROM_PLUS3_2                      3032
+#define IDR_ROM_PLUS3_3                      3033
+#define IDR_ROM_PENTAGON_0                   3040
+#define IDR_ROM_PENTAGON_1                   3041
+#define IDR_ROM_TRDOS                        3050

@@ -2,12 +2,12 @@
 
 #include <windows.h>
 #include <stdlib.h>
-#include <stdio.h>
+#include <string.h>
 #include <stdbool.h>
 #include "models.h"
-#include "paths.h"
 #include "settings.h"
 #include "ula.h"
+#include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -17,6 +17,8 @@
 #define PAGE_SHIFT          14
 #define PAGE_OFFSET_MASK    0x3fff
 #define BANK_COUNT          4
+
+#define ROM_RESOURCE_TYPE   "ROM"
 
 #define READ_ONLY_PAGE      -1
 
@@ -68,15 +70,24 @@ static int active_screen_page;
 
 static int beta_disk_rom_page;
 
-static void load_rom_page(int page, const char* file_name)
+// ROMs are embedded in the executable (see resources.rc). A resource that can't be found leaves the page filled
+// with 0xff (RST 38h), which can only happen if resources.rc and the model tables are out of step.
+static void load_rom_page(int page, int resource_id)
 {
-    char buffer[MAX_PATH + 1];
-    snprintf(buffer, sizeof(buffer), "%s\\roms\\%s", Paths_app, file_name);
-    FILE* file = fopen(buffer, "rb");
-    if (file != NULL)
+    uint8_t* page_ptr = rom + page * PAGE_SIZE;
+
+    const HMODULE module = GetModuleHandleA(NULL);
+    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), ROM_RESOURCE_TYPE);
+    const HGLOBAL loaded = resource != NULL ? LoadResource(module, resource) : NULL;
+    const uint8_t* data = loaded != NULL ? LockResource(loaded) : NULL;
+
+    if (data != NULL && SizeofResource(module, resource) == PAGE_SIZE)
     {
-        fread(rom + page * PAGE_SIZE, 1, PAGE_SIZE, file);
-        fclose(file);
+        memcpy(page_ptr, data, PAGE_SIZE);
+    }
+    else
+    {
+        memset(page_ptr, 0xff, PAGE_SIZE);
     }
 }
 
@@ -164,12 +175,12 @@ void Memory_init(void)
 
     for (int i = 0; i < Model_current->rom_pages_count; i++)
     {
-        load_rom_page(i, Model_current->rom_file_names[i]);
+        load_rom_page(i, Model_current->rom_resource_ids[i]);
     }
 
     if (Settings_current.devices.beta_disk)
     {
-        load_rom_page(beta_disk_rom_page, "trdos.rom");
+        load_rom_page(beta_disk_rom_page, IDR_ROM_TRDOS);
     }
 
     paging_enabled = Model_current->paging_enabled;

@@ -1,19 +1,20 @@
 #include "models.h"
 
 #include "settings.h"
+#include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
 static const uint8_t MODEL_48K_DEFAULT_BANK_PAGES[4] = { 0, 0, 1, 2 };
-static const char* const MODEL_48K_ROM_NAMES[1] = { "48.rom" };
+static const int MODEL_48K_ROM_IDS[1] = { IDR_ROM_48K };
 
 static const uint8_t MODEL_128K_DEFAULT_BANK_PAGES[4] = { 0, 5, 2, 0 };
-static const char* const MODEL_128K_ROM_NAMES[2] = { "128-0.rom", "128-1.rom" };
-static const char* const MODEL_128K_PLUS2_ROM_NAMES[2] = { "plus2-0.rom", "plus2-1.rom" };
-static const char* const MODEL_128K_PLUS3_ROM_NAMES[4] = { "plus3-0.rom", "plus3-1.rom", "plus3-2.rom", "plus3-3.rom" };
-static const char* const MODEL_PENTAGON_128K_ROM_NAMES[2] = { "128p-0.rom", "128p-1.rom" };
+static const int MODEL_128K_ROM_IDS[2] = { IDR_ROM_128K_0, IDR_ROM_128K_1 };
+static const int MODEL_128K_PLUS2_ROM_IDS[2] = { IDR_ROM_PLUS2_0, IDR_ROM_PLUS2_1 };
+static const int MODEL_128K_PLUS3_ROM_IDS[4] = { IDR_ROM_PLUS3_0, IDR_ROM_PLUS3_1, IDR_ROM_PLUS3_2, IDR_ROM_PLUS3_3 };
+static const int MODEL_PENTAGON_128K_ROM_IDS[2] = { IDR_ROM_PENTAGON_0, IDR_ROM_PENTAGON_1 };
 
 static const uint8_t ULA_CONTENTION_PATTERN[8] = { 6, 5, 4, 3, 2, 1, 0, 0 };
 static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2 };
@@ -42,7 +43,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .has_port_1ffd = false,
     .default_bank_pages = MODEL_48K_DEFAULT_BANK_PAGES,
     .active_screen_page = 0,
-    .rom_file_names = MODEL_48K_ROM_NAMES,
+    .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
     .ay_3_8912 = false,
@@ -71,7 +72,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .has_port_1ffd = false,
     .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
     .active_screen_page = 5,
-    .rom_file_names = MODEL_128K_ROM_NAMES,
+    .rom_resource_ids = MODEL_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
     .ay_3_8912 = true,
@@ -100,7 +101,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .has_port_1ffd = false,
     .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
     .active_screen_page = 5,
-    .rom_file_names = MODEL_128K_PLUS2_ROM_NAMES,
+    .rom_resource_ids = MODEL_128K_PLUS2_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
     .ay_3_8912 = true,
@@ -129,7 +130,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .has_port_1ffd = true,
     .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
     .active_screen_page = 5,
-    .rom_file_names = MODEL_128K_PLUS3_ROM_NAMES,
+    .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
     .ay_3_8912 = true,
@@ -158,7 +159,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .has_port_1ffd = true,
     .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
     .active_screen_page = 5,
-    .rom_file_names = MODEL_128K_PLUS3_ROM_NAMES,
+    .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
     .ay_3_8912 = true,
@@ -187,7 +188,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .has_port_1ffd = false,
     .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
     .active_screen_page = 5,
-    .rom_file_names = MODEL_PENTAGON_128K_ROM_NAMES,
+    .rom_resource_ids = MODEL_PENTAGON_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
     .ay_3_8912 = true,

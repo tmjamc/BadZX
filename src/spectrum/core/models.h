@@ -45,7 +45,7 @@ typedef struct
     bool has_port_1ffd;
     const uint8_t* default_bank_pages;
     int active_screen_page;
-    const char* const* rom_file_names;
+    const int* rom_resource_ids;
     Model_JailbarsMode jailbars_mode;
     bool has_snow;
     bool ay_3_8912;

@@ -383,12 +383,43 @@ static void listing_work(void* data)
     }
 }
 
+static void remove_last_folder(char* path)
+{
+    for (int i = (int)strlen(path) - 1; i > 0; i--)
+    {
+        if (path[i] == '\\')
+        {
+            path[i == 2 ? 3 : i] = '\0';
+            break;
+        }
+    }
+}
+
+// If the path is a zip or is inside one, changes it to the folder of the zip
+static void leave_zip(char* path)
+{
+    char buffer[MAX_PATH + 1];
+    snprintf(buffer, sizeof(buffer), "%s\\", path);
+
+    const char* zip_entry = Archive_get_zip_entry(buffer);
+    if (zip_entry != NULL)
+    {
+        path[zip_entry - buffer - 1] = '\0';
+        remove_last_folder(path);
+    }
+}
+
 static void select_file(const char* file_name)
 {
+    // Zips are not added to the recent folders, only the folder that contains them
+    char folder[MAX_PATH];
+    strcpy(folder, current_path);
+    leave_zip(folder);
+
     int i;
     for (i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
     {
-        if (_strcmpi(current_path, Settings_current.windows.open_file_recent_paths[i]) == 0)
+        if (_strcmpi(folder, Settings_current.windows.open_file_recent_paths[i]) == 0)
         {
             break;
         }
@@ -404,7 +435,7 @@ static void select_file(const char* file_name)
         strcpy(Settings_current.windows.open_file_recent_paths[j], Settings_current.windows.open_file_recent_paths[j - 1]);
     }
 
-    strcpy(Settings_current.windows.open_file_recent_paths[0], current_path);
+    strcpy(Settings_current.windows.open_file_recent_paths[0], folder);
 
     UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
     on_select_file(file_name);
@@ -472,38 +503,12 @@ static void listing_done(void* data, bool completed)
     free(listing);
 }
 
-static void remove_last_folder(char* path)
-{
-    for (int i = (int)strlen(path) - 1; i > 0; i--)
-    {
-        if (path[i] == '\\')
-        {
-            path[i == 2 ? 3 : i] = '\0';
-            break;
-        }
-    }
-}
-
-// If the path is a zip or is inside one, changes it to the folder of the zip
-static void leave_zip(char* path)
-{
-    char buffer[MAX_PATH + 1];
-    snprintf(buffer, sizeof(buffer), "%s\\", path);
-
-    const char* zip_entry = Archive_get_zip_entry(buffer);
-    if (zip_entry != NULL)
-    {
-        path[zip_entry - buffer - 1] = '\0';
-        remove_last_folder(path);
-    }
-}
-
 static void get_files(const char* path, const char* selected_file)
 {
     char new_path[MAX_PATH];
     snprintf(new_path, sizeof(new_path), "%s", path);
 
-    // Files can't be saved in a zip, but it can be in the recent folders or the last used one
+    // Files can't be saved in a zip, but the last used folder can be inside one
     if (mode == SAVE)
     {
         leave_zip(new_path);

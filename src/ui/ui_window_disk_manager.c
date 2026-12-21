@@ -21,6 +21,9 @@
 #endif
 
 #define MESSAGE_BETA_NOT_LOADED  UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable TR-DOS disk."
+#define BETA_DRIVE_COUNT  4
+#define P3DOS_DRIVE_COUNT 2
+
 #define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable +3 disk."
 
 static void button_beta_open_click(void);
@@ -28,7 +31,7 @@ static void button_beta_eject_click(void);
 static void button_p3dos_open_click(void);
 static void button_p3dos_eject_click(void);
 
-static UI_Button buttons_beta_open[4] =
+static UI_Button buttons_beta_open[BETA_DRIVE_COUNT] =
 {
     { .text = UI_TEXT_ICON_FOLDER_OPEN, .click = button_beta_open_click },
     { .text = UI_TEXT_ICON_FOLDER_OPEN, .click = button_beta_open_click },
@@ -36,7 +39,7 @@ static UI_Button buttons_beta_open[4] =
     { .text = UI_TEXT_ICON_FOLDER_OPEN, .click = button_beta_open_click }
 };
 
-static UI_Button buttons_beta_eject[4] =
+static UI_Button buttons_beta_eject[BETA_DRIVE_COUNT] =
 {
     { .text = UI_TEXT_ICON_EJECT, .click = button_beta_eject_click },
     { .text = UI_TEXT_ICON_EJECT, .click = button_beta_eject_click },
@@ -44,13 +47,13 @@ static UI_Button buttons_beta_eject[4] =
     { .text = UI_TEXT_ICON_EJECT, .click = button_beta_eject_click }
 };
 
-static UI_Button buttons_p3dos_open[2] =
+static UI_Button buttons_p3dos_open[P3DOS_DRIVE_COUNT] =
 {
     { .text = UI_TEXT_ICON_FOLDER_OPEN, .click = button_p3dos_open_click },
     { .text = UI_TEXT_ICON_FOLDER_OPEN, .click = button_p3dos_open_click }
 };
 
-static UI_Button buttons_p3dos_eject[2] =
+static UI_Button buttons_p3dos_eject[P3DOS_DRIVE_COUNT] =
 {
     { .text = UI_TEXT_ICON_EJECT, .click = button_p3dos_eject_click },
     { .text = UI_TEXT_ICON_EJECT, .click = button_p3dos_eject_click }
@@ -76,18 +79,22 @@ static void on_select_p3dos_file(const char* file_name)
     UI_window_disk_manager_p3dos_insert(UI_window_disk_manager_drive, file_name);
 }
 
-static void button_beta_open_click(void)
+// Returns the drive of the button that was clicked, or -1
+static int find_drive(const UI_Button* buttons, int count)
 {
-    UI_window_disk_manager_drive = -1;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < count; i++)
     {
-        if (UI_hover_sender == &buttons_beta_open[i])
+        if (UI_hover_sender == &buttons[i])
         {
-            UI_window_disk_manager_drive = i;
-            break;
+            return i;
         }
     }
+    return -1;
+}
 
+static void button_beta_open_click(void)
+{
+    UI_window_disk_manager_drive = find_drive(buttons_beta_open, BETA_DRIVE_COUNT);
     if (UI_window_disk_manager_drive == -1)
     {
         return;
@@ -98,28 +105,16 @@ static void button_beta_open_click(void)
 
 static void button_beta_eject_click(void)
 {
-    for (int i = 0; i < 4; i++)
+    const int drive = find_drive(buttons_beta_eject, BETA_DRIVE_COUNT);
+    if (drive != -1)
     {
-        if (UI_hover_sender == &buttons_beta_eject[i])
-        {
-            WD_eject_disk(i);
-            break;
-        }
+        WD_eject_disk(drive);
     }
 }
 
 static void button_p3dos_open_click(void)
 {
-    UI_window_disk_manager_drive = -1;
-    for (int i = 0; i < 4; i++)
-    {
-        if (UI_hover_sender == &buttons_p3dos_open[i])
-        {
-            UI_window_disk_manager_drive = i;
-            break;
-        }
-    }
-
+    UI_window_disk_manager_drive = find_drive(buttons_p3dos_open, P3DOS_DRIVE_COUNT);
     if (UI_window_disk_manager_drive == -1)
     {
         return;
@@ -130,14 +125,44 @@ static void button_p3dos_open_click(void)
 
 static void button_p3dos_eject_click(void)
 {
-    for (int i = 0; i < 4; i++)
+    const int drive = find_drive(buttons_p3dos_eject, P3DOS_DRIVE_COUNT);
+    if (drive != -1)
     {
-        if (UI_hover_sender == &buttons_p3dos_eject[i])
-        {
-            UPD_eject_disk(i);
-            break;
-        }
+        UPD_eject_disk(drive);
     }
+}
+
+// Renders the open and eject buttons, the drive letter and the file name of the disk (NULL if there isn't one)
+static void render_drive(UI_Window* window, UI_Button* open_button, UI_Button* eject_button, int drive, const char* file_name, bool enabled, float x, float* y)
+{
+    const float* text_color = enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
+
+    open_button->flags = UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED);
+    open_button->width = UI_theme_current->TOOL_BUTTON_SIZE;
+    open_button->height = UI_theme_current->TOOL_BUTTON_SIZE;
+    if (UI_button_render(window, open_button, &x, y))
+    {
+        UI_set_tooltip("Open disk file");
+    }
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    eject_button->flags = UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED);
+    eject_button->width = UI_theme_current->TOOL_BUTTON_SIZE;
+    eject_button->height = UI_theme_current->TOOL_BUTTON_SIZE;
+    if (UI_button_render(window, eject_button, &x, y))
+    {
+        UI_set_tooltip("Eject disk");
+    }
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    char buffer[16];
+    snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL "Drive %c", drive + 'A');
+    UI_rect_render(x, *y, window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+    UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, *y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+    UI_text_render(buffer, x + 6.0f, *y, text_color);
+    UI_text_render_trim(file_name == NULL ? "(Empty)" : file_name, x + 60.0f, *y, text_color, window->width - 160.0f);
+
+    *y += UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
 }
 
 static void render(UI_Window* window)
@@ -147,84 +172,28 @@ static void render(UI_Window* window)
         return;
     }
 
-    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    bool beta_enabled = Model_current->beta_disk;
+    const bool beta_enabled = Model_current->beta_disk;
 
     UI_text_render("Beta disk interface", x, y, beta_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
 
-    float left_x = x;
-    char buffer[MAX_PATH + 1];
-
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < BETA_DRIVE_COUNT; i++)
     {
-        x = left_x;
-        buttons_beta_open[i].flags = UI_SMALL_BUTTON | (beta_enabled ? 0 : UI_BUTTON_DISABLED);
-        buttons_beta_open[i].width = UI_theme_current->TOOL_BUTTON_SIZE;
-        buttons_beta_open[i].height = UI_theme_current->TOOL_BUTTON_SIZE;
-        if (UI_button_render(window, &buttons_beta_open[i], &x, &y))
-        {
-            UI_set_tooltip("Open disk file");
-        }
-
-        x += UI_theme_current->TOOL_BUTTON_MARGIN;
-        buttons_beta_eject[i].flags = UI_SMALL_BUTTON | (beta_enabled ? 0 : UI_BUTTON_DISABLED);
-        buttons_beta_eject[i].width = UI_theme_current->TOOL_BUTTON_SIZE;
-        buttons_beta_eject[i].height = UI_theme_current->TOOL_BUTTON_SIZE;
-        if (UI_button_render(window, &buttons_beta_eject[i], &x, &y))
-        {
-            UI_set_tooltip("Eject disk");
-        }
-
-        x += UI_theme_current->TOOL_BUTTON_MARGIN;
-        snprintf(buffer, MAX_PATH, UI_TEXT_FONT_SMALL "Drive %c", i + 'A');
-        UI_rect_render(x, y, window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-        UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-        UI_text_render(buffer, x + 6.0f, y, beta_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        UI_text_render_trim(WD_disks[i] == NULL ? "(Empty)" : WD_disks[i]->file_name, x + 60.0f, y, beta_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 160.0f);
-
-        y += UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
+        render_drive(window, &buttons_beta_open[i], &buttons_beta_eject[i], i, WD_disks[i] == NULL ? NULL : WD_disks[i]->file_name, beta_enabled, x, &y);
     }
 
-    bool p3dos_enabled = Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID;
+    const bool p3dos_enabled = Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID;
 
-    x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN;
     UI_text_render("+3 dos interface", x, y, p3dos_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < P3DOS_DRIVE_COUNT; i++)
     {
-        x = left_x;
-        buttons_p3dos_open[i].flags = UI_SMALL_BUTTON | (p3dos_enabled ? 0 : UI_BUTTON_DISABLED);
-        buttons_p3dos_open[i].width = UI_theme_current->TOOL_BUTTON_SIZE;
-        buttons_p3dos_open[i].height = UI_theme_current->TOOL_BUTTON_SIZE;
-        if (UI_button_render(window, &buttons_p3dos_open[i], &x, &y))
-        {
-            UI_set_tooltip("Open disk file");
-        }
-
-        x += UI_theme_current->TOOL_BUTTON_MARGIN;
-        buttons_p3dos_eject[i].flags = UI_SMALL_BUTTON | (p3dos_enabled ? 0 : UI_BUTTON_DISABLED);
-        buttons_p3dos_eject[i].width = UI_theme_current->TOOL_BUTTON_SIZE;
-        buttons_p3dos_eject[i].height = UI_theme_current->TOOL_BUTTON_SIZE;
-        if (UI_button_render(window, &buttons_p3dos_eject[i], &x, &y))
-        {
-            UI_set_tooltip("Eject disk");
-        }
-
-        x += UI_theme_current->TOOL_BUTTON_MARGIN;
-        snprintf(buffer, MAX_PATH, UI_TEXT_FONT_SMALL "Drive %c", i + 'A');
-        UI_rect_render(x, y, window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-        UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-        UI_text_render(buffer, x + 6.0f, y, p3dos_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        UI_text_render_trim(UPD_disks[i] == NULL ? "(Empty)" : UPD_disks[i]->file_name, x + 60.0f, y, p3dos_enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 160.0f);
-
-        y += UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
+        render_drive(window, &buttons_p3dos_open[i], &buttons_p3dos_eject[i], i, UPD_disks[i] == NULL ? NULL : UPD_disks[i]->file_name, p3dos_enabled, x, &y);
     }
 }
 

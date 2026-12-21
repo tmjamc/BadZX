@@ -9,16 +9,13 @@
 #include "ui_list.h"
 #include "ui_text.h"
 #include "ui_slider.h"
-#include "audio.h"
-#include "str.h"
-#include "jobs.h"
-#include "main.h"
+#include "ui_button.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-#define VOLUME_LABEL_WIDTH 90.0f
+#define LABEL_WIDTH        90.0f
 #define VOLUME_VALUE_WIDTH 48.0f
 
 static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
@@ -33,6 +30,30 @@ static void on_close(void)
     Settings_current.windows.sound_manager_width = (int)UI_window_sound_manager.width;
 }
 
+static void button_ay_stereo_mode_dec_click(void)
+{
+    if (Settings_current.sound.ay_stereo_mode == SETTINGS_AY_STEREO_MODE_ACB)
+    {
+        Settings_current.sound.ay_stereo_mode = SETTINGS_AY_STEREO_MODE_MONO;
+    }
+    else
+    {
+        Settings_current.sound.ay_stereo_mode--;
+    }
+}
+
+static void button_ay_stereo_mode_inc_click(void)
+{
+    if (Settings_current.sound.ay_stereo_mode == SETTINGS_AY_STEREO_MODE_MONO)
+    {
+        Settings_current.sound.ay_stereo_mode = SETTINGS_AY_STEREO_MODE_ACB;
+    }
+    else
+    {
+        Settings_current.sound.ay_stereo_mode++;
+    }
+}
+
 // Renders a label, a slider that fills the window width and its value. Returns the volume in percent.
 static int render_volume(const UI_Window* window, const char* label, UI_Slider* slider, float x, float* y)
 {
@@ -40,7 +61,7 @@ static int render_volume(const UI_Window* window, const char* label, UI_Slider* 
 
     UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
-    x += VOLUME_LABEL_WIDTH;
+    x += LABEL_WIDTH;
     slider->width = right_x - VOLUME_VALUE_WIDTH - x;
     slider->height = UI_theme_current->TOOL_BUTTON_SIZE;
     UI_slider_render(window, slider, &x, y);
@@ -73,6 +94,17 @@ static void render(UI_Window* window)
     #pragma endregion
 
     #pragma region ay stereo mode
+    UI_text_render("AY stereo:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += LABEL_WIDTH;
+    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_ay_stereo_mode_dec_click}, &x, &y);
+
+    const Settings_AyStereoMode mode = Settings_current.sound.ay_stereo_mode;
+    const char* text = mode == SETTINGS_AY_STEREO_MODE_ACB ? "ACB" : (mode == SETTINGS_AY_STEREO_MODE_ABC ? "ABC" : "mono");
+    UI_text_render(text, x + (54.0f - UI_text_length(text)) / 2.0f, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+
+    x += 54.0f;
+    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_ay_stereo_mode_inc_click}, &x, &y);
     #pragma endregion
 
     #pragma region waves

@@ -16,6 +16,7 @@
 #define SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME            100
 #define SETTINGS_DEFAULT_SOUND_AY_VOLUME                100
 #define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
+#define SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE           SETTINGS_AY_STEREO_MODE_ACB
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_PATH_SIZE                              261
@@ -28,6 +29,14 @@ typedef enum
     SETTINGS_GIGASCREEN_LOW = 1,
     SETTINGS_GIGASCREEN_HIGH = 2
 } Settings_Gigascreen;
+
+// Left, center and right channels
+typedef enum
+{
+    SETTINGS_AY_STEREO_MODE_ACB = 0,
+    SETTINGS_AY_STEREO_MODE_ABC = 1,
+    SETTINGS_AY_STEREO_MODE_MONO = 2
+} Settings_AyStereoMode;
 
 typedef struct
 {
@@ -105,6 +114,7 @@ typedef struct
     int beeper_volume; // Volumes in percent, 0 to 100
     int ay_volume;
     int tape_volume;
+    Settings_AyStereoMode ay_stereo_mode;
 } Settings_Sound;
 
 typedef struct

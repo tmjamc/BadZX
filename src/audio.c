@@ -140,10 +140,35 @@ void Audio_tact(void)
     Tape_player_get_signal(false);
 
     const Settings_Sound* sound = &Settings_current.sound;
-    const int16_t common = (int16_t)(apply_volume(Tape_player_sample, sound->tape_volume) + apply_volume(Beeper_sample, sound->beeper_volume) + apply_volume(AY_channel_c_sample, sound->ay_volume));
+    const int common = apply_volume(Tape_player_sample, sound->tape_volume) + apply_volume(Beeper_sample, sound->beeper_volume);
+    const int ay_a = apply_volume(AY_channel_a_sample, sound->ay_volume);
+    const int ay_b = apply_volume(AY_channel_b_sample, sound->ay_volume);
+    const int ay_c = apply_volume(AY_channel_c_sample, sound->ay_volume);
 
-    in_buffer[in_buffer_index++] = common + apply_volume(AY_channel_a_sample, sound->ay_volume);
-    in_buffer[in_buffer_index++] = common + apply_volume(AY_channel_b_sample, sound->ay_volume);
+    int ay_left;
+    int ay_right;
+    switch (sound->ay_stereo_mode)
+    {
+        case SETTINGS_AY_STEREO_MODE_ABC:
+            ay_left = ay_a + ay_b;
+            ay_right = ay_c + ay_b;
+            break;
+
+        case SETTINGS_AY_STEREO_MODE_MONO:
+            // Three channels per side instead of two, scaled to keep the same maximum level as the stereo modes
+            ay_left = (ay_a + ay_b + ay_c) * 2 / 3;
+            ay_right = ay_left;
+            break;
+
+        case SETTINGS_AY_STEREO_MODE_ACB:
+        default:
+            ay_left = ay_a + ay_c;
+            ay_right = ay_b + ay_c;
+            break;
+    }
+
+    in_buffer[in_buffer_index++] = (int16_t)(common + ay_left);
+    in_buffer[in_buffer_index++] = (int16_t)(common + ay_right);
 }
 
 void Audio_end_frame(void)

@@ -78,6 +78,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
     Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
     Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
+    Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
 }
 
 void Settings_init(void)
@@ -428,6 +429,11 @@ void Settings_init(void)
             {
                 Settings_current.sound.tape_volume = min(max(tape_volume->valueint, 0), 100);
             }
+            cJSON* ay_stereo_mode = cJSON_GetObjectItemCaseSensitive(sound, "ayStereoMode");
+            if (cJSON_IsNumber(ay_stereo_mode))
+            {
+                Settings_current.sound.ay_stereo_mode = min(max(ay_stereo_mode->valueint, SETTINGS_AY_STEREO_MODE_ACB), SETTINGS_AY_STEREO_MODE_MONO);
+            }
         }
     }
 
@@ -515,6 +521,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(sound, "beeperVolume", Settings_current.sound.beeper_volume);
     cJSON_AddNumberToObject(sound, "ayVolume", Settings_current.sound.ay_volume);
     cJSON_AddNumberToObject(sound, "tapeVolume", Settings_current.sound.tape_volume);
+    cJSON_AddNumberToObject(sound, "ayStereoMode", Settings_current.sound.ay_stereo_mode);
 
     char* json_string = cJSON_Print(root);
 

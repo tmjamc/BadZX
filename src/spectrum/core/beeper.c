@@ -21,7 +21,7 @@ static inline bool is_speaker_high(void)
 {
     const bool speaker = (ULA_port_data & PORT_FE_SPEAKER) != 0;
     const bool mic = (ULA_port_data & PORT_FE_MIC) != 0;
-    return Model_current->inves_ula ? speaker != mic : speaker;
+    return Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? speaker != mic : speaker;
 }
 
 void Beeper_init(void)

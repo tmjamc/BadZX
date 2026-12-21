@@ -1202,7 +1202,7 @@ bool Z80_request_interrupt(void)
 
     IFF1 = IFF2 = false;
 
-    if (Model_current->inves_ula)
+    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
     {
         Memory_write(IR, 0xff);
     }

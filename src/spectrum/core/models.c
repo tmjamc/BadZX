@@ -50,7 +50,6 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
-    .inves_ula = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -81,7 +80,6 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
-    .inves_ula = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -112,7 +110,6 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .rom_resource_ids = MODEL_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
-    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -143,7 +140,6 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .rom_resource_ids = MODEL_128K_PLUS2_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = false,
-    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -174,7 +170,6 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
-    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -205,7 +200,6 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
-    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -215,10 +209,9 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
 // - The interrupt starts 216 T-states before the first pixel of the screen, not in the vertical retrace. The frame still starts
 //   with the top border, like in the other models, and interrupt_tact is the position of the interrupt in it.
 // - There are 64K of RAM. Writes to the ROM go to the 16K under it, which can't be read by the CPU.
-// - inves_ula enables the design errors of the ULA:
-//   - The data written to port 0xfe is combined (AND) with the RAM at the address of the port.
-//   - The speaker is EAR xor MIC, so using both bits is silent.
-//   - The refresh cycle of the interrupt acknowledge writes 0xff to the RAM at the address IR.
+// - The data written to port 0xfe is combined (AND) with the RAM at the address of the port.
+// - The speaker is EAR xor MIC, so using both bits is silent.
+// - The refresh cycle of the interrupt acknowledge writes 0xff to the RAM at the address IR.
 const Model_Info MODEL_INVES_SPECTRUM_PLUS =
 {
     .id = MODEL_INVES_SPECTRUM_PLUS_ID,
@@ -245,7 +238,6 @@ const Model_Info MODEL_INVES_SPECTRUM_PLUS =
     .rom_resource_ids = MODEL_INVES_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
-    .inves_ula = true,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -276,7 +268,6 @@ const Model_Info MODEL_PENTAGON_128K =
     .rom_resource_ids = MODEL_PENTAGON_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
-    .inves_ula = false,
     .ay_3_8912 = true,
     .beta_disk = true
 };

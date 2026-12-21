@@ -124,7 +124,7 @@ static void set_empty_bank(int bank)
 static void set_rom_bank(int page)
 {
     map_read(0, rom + page * PAGE_SIZE);
-    Memory_map.write[0] = biased(Model_current->inves_ula ? ram + INVES_UNDER_ROM_PAGE * PAGE_SIZE : write_sink, 0);
+    Memory_map.write[0] = biased(Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? ram + INVES_UNDER_ROM_PAGE * PAGE_SIZE : write_sink, 0);
     bank_ram_pages[0] = READ_ONLY_PAGE;
 }
 
@@ -171,7 +171,7 @@ void Memory_init(void)
 
     for (int addr = 0; addr < ram_count; addr++)
     {
-        if (Model_current->inves_ula)
+        if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
         {
             // The border and the speaker only work because the even addresses start with 0xff
             ram[addr] = (addr & 1) ? 0x00 : 0xff;

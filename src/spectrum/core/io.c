@@ -134,7 +134,7 @@ static void device_io_write(uint16_t addr, uint8_t data)
     if (!(addr & ULA_PORT_MASK))
     {
         Beeper_update_port();
-        ULA_port_write(Model_current->inves_ula ? data & Memory_read_inves_ram(addr) : data);
+        ULA_port_write(Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? data & Memory_read_inves_ram(addr) : data);
         return;
     }
 

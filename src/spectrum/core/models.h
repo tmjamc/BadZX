@@ -53,7 +53,6 @@ typedef struct
     const int* rom_resource_ids;
     Model_JailbarsMode jailbars_mode;
     bool has_snow;
-    bool inves_ula; // See MODEL_INVES_SPECTRUM_PLUS
     bool ay_3_8912;
     bool beta_disk;
 } Model_Info;

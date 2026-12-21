@@ -50,7 +50,7 @@ typedef struct
     bool show_hidden;
     bool show_archives;
     uint16_t filter;
-    const char* selected_file;
+    char selected_file[MAX_PATH]; // File or folder to select, or empty
     UI_TableRow* rows;
     int count;
     int folder_count;
@@ -481,11 +481,11 @@ static void listing_done(void* data, bool completed)
         update_column_widths(listing->rows, listing->count);
 
         int selected_row_index = -1;
-        if (listing->selected_file != NULL && listing->selected_file[0])
+        if (listing->selected_file[0])
         {
             for (int i = 0; i < listing->count; i++)
             {
-                if (_strcmpi(listing->rows[i].column_values[0], listing->selected_file) == 0)
+                if (_strcmpi(listing->rows[i].column_values[0] + ICON_LENGTH, listing->selected_file) == 0)
                 {
                     selected_row_index = i;
                     break;
@@ -533,6 +533,7 @@ static void get_files(const char* path, const char* selected_file)
 
     open_single_file = false;
     strcpy(listing->previous_path, current_path);
+    snprintf(listing->selected_file, sizeof(listing->selected_file), "%s", selected_file != NULL ? selected_file : ""); // It can be part of current_path
     strcpy(current_path, new_path);
     // UI_table_clean_up(&files_table);
     min_column_name_width = 0.0f;
@@ -544,7 +545,6 @@ static void get_files(const char* path, const char* selected_file)
     listing->show_hidden = show_hidden_files;
     listing->show_archives = mode == OPEN;
     listing->filter = file_filter;
-    listing->selected_file = selected_file;
     listing_pending = true;
 
     Jobs_run(listing_work, listing_done, listing);
@@ -632,12 +632,14 @@ static void button_parent_click(void)
     char buffer[MAX_PATH + 1];
     strcpy(buffer, current_path);
     remove_last_folder(buffer);
-    get_files(buffer, NULL);
+
+    // Select the folder we come from. Not when saving, because the save button enters the selected folder
+    get_files(buffer, mode == OPEN ? Paths_get_file_name(current_path) : NULL);
 }
 
 static void button_refresh_click(void)
 {
-    const char* selected_file = files_table.selected_row_id >= 0 && files_table.selected_row_id < files_table.row_count ? files_table.rows[files_table.selected_row_id].column_values[0] : NULL;
+    const char* selected_file = files_table.selected_row_id >= 0 && files_table.selected_row_id < files_table.row_count ? files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH : NULL;
 
     char buffer[MAX_PATH + 1];
     strcpy(buffer, current_path);

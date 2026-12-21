@@ -21,6 +21,8 @@
 #define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
 #define ROM_PAGE_48K_BASIC                  1
 
+#define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
+
 #define SPECTRUM_DEVICE_TACT_MASK           0x0f
 
 bool Spectrum_throttle = false;
@@ -52,7 +54,8 @@ static inline void step(void)
         Tape_player_track_ear_bit();
     }
 
-    if (Settings_current.devices.tape_instant_loading && Z80_registers.pc.w == 0x056c && !Tape_player_is_loading)
+    // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in
+    if (Settings_current.devices.tape_instant_loading && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
     {
         if (!Tape_player_instant_load() && !Tape_player_is_playing)
         {

@@ -254,3 +254,9 @@ void Memory_set_beta_disk_rom(bool enable)
     map_read(0, rom + (enable ? beta_disk_rom_page : Memory_active_rom_page) * PAGE_SIZE);
     Memory_beta_disk_rom_enabled = enable;
 }
+
+bool Memory_is_48k_basic_rom_paged(void)
+{
+    // The 48K BASIC ROM is always the last ROM page of the model (48.rom, 128-1.rom, plus3-3.rom...)
+    return !Memory_beta_disk_rom_enabled && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
+}

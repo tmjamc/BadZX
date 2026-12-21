@@ -186,9 +186,15 @@ static Snapshot_Z80Result parse_header(const uint8_t* buffer, Snapshot_Z80* s, u
     return r->im > 2 ? SNAPSHOT_Z80_ERR_BAD_HEADER : SNAPSHOT_Z80_OK;
 }
 
+// The formats have no code for the Inves, so the 48K snapshots stay in it if it's the current model
+static int model_for_48k(void)
+{
+    return Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID;
+}
+
 static Snapshot_Z80Result parse_version_1(const uint8_t* buffer, size_t length, uint8_t flags, Snapshot_Z80* s)
 {
-    s->model = Model_get_info(MODEL_ZX_SPECTRUM_48K_ID);
+    s->model = Model_get_info(model_for_48k());
 
     const uint8_t* memory_block_start = buffer + SNAP_HEADER_SIZE;
     const size_t memory_block_size = length - SNAP_HEADER_SIZE;
@@ -236,7 +242,7 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
 {
     if (hardware == HARDWARE_48K)
     {
-        return modified ? MODEL_ZX_SPECTRUM_16K_ID : (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID);
+        return modified ? MODEL_ZX_SPECTRUM_16K_ID : model_for_48k();
     }
 
     if ((version == 2 && hardware == HARDWARE_128K_VERSION_2) || (version == 3 && hardware == HARDWARE_128K_VERSION_3))
@@ -318,6 +324,7 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
 
     size_t index = SNAP_HEADER_EXTENDED_SIZE + extended_header_length;
     uint8_t found_chunks = 0;
+    // The Inves has 4 pages, but the one under the ROM is not in the file
     const int ram_pages_count = s->model->ram_pages_count == 4 ? 3 : s->model->ram_pages_count;
     const uint8_t required_chunks = (uint8_t)((1 << ram_pages_count) - 1);
 
@@ -436,7 +443,7 @@ static Snapshot_Z80Result parse_sna_header(const uint8_t* buffer, Snapshot_Z80* 
 // 48K .sna: PC is on the stack, as the snapshot was taken inside an interrupt routine that ends with RETN
 static Snapshot_Z80Result parse_sna_48k(const uint8_t* buffer, Snapshot_Z80* s)
 {
-    s->model = Model_get_info(MODEL_ZX_SPECTRUM_48K_ID);
+    s->model = Model_get_info(model_for_48k());
     memcpy(s->ram, buffer + SNA_HEADER_SIZE, SNAP_RAM_48K_SIZE);
 
     Z80_Registers* r = &s->registers;

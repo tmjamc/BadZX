@@ -82,6 +82,7 @@ WIN32
     src/spectrum/devices/ay_3_8912.c
     src/spectrum/devices/wd_1793.c
     src/spectrum/devices/u_pd_765_a.c
+    src/spectrum/devices/floppy_sound.c
     src/spectrum/devices/tape.c
     src/spectrum/devices/tape_player.c
     src/spectrum/devices/joystick.c

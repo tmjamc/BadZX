@@ -7,6 +7,7 @@
 #include "str.h"
 #include "paths.h"
 #include "file.h"
+#include "floppy_sound.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -688,6 +689,7 @@ static void process(void)
                     if (WD_disks[selected_disk_index]->track_index < WD_disks[selected_disk_index]->track_count)
                     {
                         WD_disks[selected_disk_index]->track_index++;
+                        Floppy_sound_step();
                     }
                 }
                 else
@@ -695,6 +697,7 @@ static void process(void)
                     if (WD_disks[selected_disk_index]->track_index > 0)
                     {
                         WD_disks[selected_disk_index]->track_index--;
+                        Floppy_sound_step();
                     }
                 }
 
@@ -1720,6 +1723,12 @@ void WD_tact(void)
         }
 
     }
+}
+
+// The controller has no motor signal: the disk spins while the head is loaded or a command is running
+bool WD_is_motor_on(void)
+{
+    return WD_enabled && WD_disks[selected_disk_index] != NULL && ((control & WD_HLD) || (status & WD_STATUS_BUSY));
 }
 
 void WD_reset(void)

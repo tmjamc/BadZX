@@ -62,3 +62,10 @@
 #define IDR_ROM_PENTAGON_1                   3041
 #define IDR_ROM_TRDOS                        3050
 #define IDR_ROM_INVES                        3060
+
+#define IDR_SOUND_FLOPPY_STEP                4000
+#define IDR_SOUND_FLOPPY_SPIN_START_EMPTY    4001
+#define IDR_SOUND_FLOPPY_SPIN_START_LOADED   4002
+#define IDR_SOUND_FLOPPY_SPIN_EMPTY          4003
+#define IDR_SOUND_FLOPPY_SPIN_LOADED         4004
+#define IDR_SOUND_FLOPPY_SPIN_END            4005

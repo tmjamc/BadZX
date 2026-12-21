@@ -36,6 +36,7 @@ extern WD_Disk* WD_disks[4];
 void WD_io_write(uint16_t port, uint8_t value);
 uint8_t WD_io_read(uint16_t port);
 void WD_tact(void);
+bool WD_is_motor_on(void);
 void WD_reset(void);
 void WD_clean_up(void);
 bool WD_insert_disk(int unit, const char* file_name);

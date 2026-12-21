@@ -7,6 +7,7 @@
 #include "str.h"
 #include "paths.h"
 #include "file.h"
+#include "floppy_sound.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -462,11 +463,13 @@ static void seek_eval(int unit)
             if (d->cyl > 0)
             {
                 d->cyl--;
+                Floppy_sound_step();
             }
         }
         else if (d->cyl + 1 < d->max_cyl)
         {
             d->cyl++;
+            Floppy_sound_step();
         }
 
         d->pcn = (uint8_t)(d->pcn + (out ? -1 : 1));

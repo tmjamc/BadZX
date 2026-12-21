@@ -101,6 +101,8 @@ BadZX is released under the [MIT License](LICENSE). The licenses of the third-pa
 
 The ROM images in `src/resources/roms` are not covered by the MIT License. They belong to their respective copyright owners.
 
+The floppy drive sounds in `src/resources/sounds` come from the [MAME](https://github.com/mamedev/mame/tree/master/samples) samples and are in the public domain (CC0 1.0).
+
 ## The philosophy behind BadZX
 
 The ZX Spectrum was born from engineering compromises. Designed to make home computing affordable, it relied on clever hardware integration and shared resources, resulting in some unusual limitations: no hardware sprites or scrolling, a simple one-bit sound output, and a video system that competed with the CPU for memory access.

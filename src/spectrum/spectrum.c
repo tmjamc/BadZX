@@ -12,6 +12,7 @@
 #include "tape_player.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
+#include "floppy_sound.h"
 #include "game_controller.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -84,6 +85,7 @@ void Spectrum_init(void)
     AY_init();
     WD_reset();
     UPD_reset();
+    Floppy_sound_init();
     Tape_player_stop();
     Game_controller_init();
 }

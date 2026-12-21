@@ -8,6 +8,7 @@
 #include "ay_3_8912.h"
 #include "ula.h"
 #include "tape_player.h"
+#include "floppy_sound.h"
 #include "settings.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -225,6 +226,9 @@ void Audio_end_frame(void)
     {
         apply_tv_speaker(out_buffer, frames_out);
     }
+
+    // After the filter, because the drive isn't heard through the speaker
+    Floppy_sound_mix(out_buffer, (int)frames_out);
 }
 
 void Audio_clear_buffers(void)

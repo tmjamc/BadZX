@@ -122,9 +122,10 @@ void Audio_start_frame(void)
     in_buffer_index = 0;
 }
 
+// The percentage is squared because loudness is not perceived linearly: this makes the slider feel more even.
 static inline int16_t apply_volume(int16_t sample, int volume)
 {
-    return (int16_t)(sample * volume / 100);
+    return (int16_t)(sample * volume * volume / (100 * 100));
 }
 
 void Audio_tact(void)

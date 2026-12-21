@@ -100,6 +100,9 @@ int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
 int ULA_current_frame = 0;
 uint8_t ULA_port_data = 0xff;
+bool ULA_override_first_border_tact = false;
+uint8_t ULA_override_first_border_tact_data = 0x00;
+
 bool ULA_ulaplus_enabled = true;
 
 static int tacts_per_frame;
@@ -232,6 +235,13 @@ static inline void render_tact(void)
         {
             const uint32_t* border = border_color[ULA_port_data];
             memcpy(ptr, border, t->kind == TACT_KIND_BORDER ? 32 : 8);
+
+            // Inves border snow
+            if (ULA_override_first_border_tact && t->kind == TACT_KIND_BORDER)
+            {
+                ULA_override_first_border_tact = false;
+                memcpy(ptr, border_color[ULA_override_first_border_tact_data], 8);
+            }
         }
     }
 
@@ -430,6 +440,8 @@ void ULA_init(void)
     ULA_current_frame = 0;
     disable_render_counter = 0;
     ULA_port_data = 0xff;
+    ULA_override_first_border_tact = false;
+    ULA_override_first_border_tact_data = 0x00;
 }
 
 void ULA_clean_up(void)

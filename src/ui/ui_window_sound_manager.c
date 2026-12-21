@@ -101,7 +101,7 @@ static void render(UI_Window* window)
 
     const Settings_AyStereoMode mode = Settings_current.sound.ay_stereo_mode;
     const char* text = mode == SETTINGS_AY_STEREO_MODE_ACB ? "ACB" : (mode == SETTINGS_AY_STEREO_MODE_ABC ? "ABC" : "mono");
-    UI_text_render(text, x + (54.0f - UI_text_length(text)) / 2.0f, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
     x += 54.0f;
     UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_ay_stereo_mode_inc_click}, &x, &y);

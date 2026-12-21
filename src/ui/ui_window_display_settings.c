@@ -173,7 +173,7 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_gigascreen_dec_click}, &x, &y);
 
     char* text = gigascreen == SETTINGS_GIGASCREEN_OFF ? "off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "low" : "high");
-    UI_text_render(text, x + 41.0f - UI_text_length(text), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
     x += 54.0f;
     UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_gigascreen_inc_click}, &x, &y);

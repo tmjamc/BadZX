@@ -18,6 +18,7 @@
 #include "ui_button.h"
 #include "ui_main.h"
 #include "ui_check.h"
+#include "ui_option.h"
 #include "ui_window_select_model.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -791,17 +792,11 @@ static void render(UI_Window* window)
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
         UI_check_render(window, &(UI_Check){"Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click}, &x, &y);
 
-        x += 120.0f;
-        UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, Settings_current.devices.auto_load_media ? 0 : UI_BUTTON_DISABLED, button_model_dec_click}, &x, &y);
-        
         char buffer[64];
         snprintf(buffer, 63, UI_TEXT_FONT_SMALL " %s", Model_models[model_id_index]->name);
-        
-        x += 4.0f;
-        UI_text_render(buffer, x + roundf((104.0f - UI_text_length(buffer)) / 2.0f), y, Settings_current.devices.auto_load_media ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-    
-        x += 112.0f;
-        UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, Settings_current.devices.auto_load_media ? 0 : UI_BUTTON_DISABLED, button_model_inc_click}, &x, &y);
+
+        x += 120.0f;
+        UI_option_render(window, &(UI_Option){buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click}, &x, &y);
     }
     else
     {

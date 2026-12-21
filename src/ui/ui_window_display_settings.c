@@ -12,6 +12,7 @@
 #include "ui_check.h"
 #include "ui_list.h"
 #include "ui_slider.h"
+#include "ui_option.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -170,13 +171,8 @@ static void render(UI_Window* window)
     UI_text_render("Gigascreen:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += 162.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_gigascreen_dec_click}, &x, &y);
-
-    char* text = gigascreen == SETTINGS_GIGASCREEN_OFF ? "off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "low" : "high");
-    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    x += 54.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, button_gigascreen_inc_click}, &x, &y);
+    const char* text = gigascreen == SETTINGS_GIGASCREEN_OFF ? "off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "low" : "high");
+    UI_option_render(window, &(UI_Option){text, 54.0f, 0, button_gigascreen_dec_click, button_gigascreen_inc_click}, &x, &y);
     #pragma endregion
 
     #pragma region full screen

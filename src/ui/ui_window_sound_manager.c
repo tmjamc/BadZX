@@ -11,6 +11,7 @@
 #include "ui_list.h"
 #include "ui_text.h"
 #include "ui_slider.h"
+#include "ui_option.h"
 #include "ui_button.h"
 #include "ui_rect.h"
 #include "ui_line.h"
@@ -80,12 +81,7 @@ static void render_option(const UI_Window* window, const char* label, const char
     UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += LABEL_WIDTH;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_LEFT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, dec_click}, &x, y);
-
-    UI_text_render(text, x + roundf((54.0f - UI_text_length(text)) / 2.0f), *y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    x += 54.0f;
-    UI_button_render(window, &(UI_Button){UI_TEXT_ICON_RIGHT_ARROW, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, 0, inc_click}, &x, y);
+    UI_option_render(window, &(UI_Option){text, 54.0f, 0, dec_click, inc_click}, &x, y);
 
     *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
 }

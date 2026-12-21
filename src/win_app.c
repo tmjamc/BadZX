@@ -370,7 +370,9 @@ static LRESULT CALLBACK main_window_proc(HWND hwnd, UINT message, WPARAM w_param
     return DefWindowProc(hwnd, message, w_param, l_param);
 }
 
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
+// Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
+// AVX2 code of this function can run before that check.
+__declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
 {
     (void)prev_instance;
     (void)cmd_line;

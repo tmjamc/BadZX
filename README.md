@@ -29,6 +29,7 @@ The following features are implemented in the current version.
 - **ULA contention and timing-sensitive video effects**, including multicolour effects and raster effects such as border bars.
 - **Floating-bus behaviour.**
 - **ULA snow effect**, on machine/ULA combinations where the original hardware exhibits it.
+- **Inves Spectrum+ quirks**: its RAM ANDed with the data written to port 0xFE, EAR xor MIC, RAM corruption during the interrupt acknowledge, and its border snow.
 - **Analogue video-interference simulation.** BadZX can model noise associated with the +12 V supply rail feeding the lower RAM, producing image artefacts such as banding/jailbars and diagonal patterns.
 
 ### Video and display
@@ -46,12 +47,17 @@ The following features are implemented in the current version.
 ### Audio
 
 - Low-latency audio output using **WASAPI**.
+- **Sound manager** with separate volumes for the beeper, AY-3-8912, tape and disk drive, and a live view of the beeper and AY channel waves.
+- AY stereo modes: ACB, ABC and mono.
+- Optional **TV speaker** filter, which makes the sound closer to that of a TV.
+- **Floppy drive sounds** for the Beta Disk and the +3: motor, head steps and seeks.
 
 ### User interface
 
 - A custom, full OpenGL interface, written from scratch without an external GUI toolkit.
 - Detachable interface window. The emulation display and controls can be placed on separate monitors.
 - The interface is designed around ease of use while keeping emulation controls accessible.
+- Keyboard control of dialogs: RETURN and ESC, list navigation with the cursor keys, and finding files by typing in the open dialog.
 
 ### Files currently supported
 
@@ -62,11 +68,14 @@ The following features are implemented in the current version.
 | Disk images | `.trd`, `.scl`, `.dsk` |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
+Tapes and disks can be loaded automatically when they're opened (auto-load), and tapes can be loaded instantly.
+
 ### Controllers
 
 - Game-controller support through **HIDAPI** and **XInput**.
 - Tested/targeted controller families include Xbox controllers, Nintendo Switch Pro Controllers, Sony DualShock 4 and DualSense controllers, Zero Delay arcade encoders, and generic gamepads.
 - Up to two controllers can be used simultaneously.
+- A controller is assigned to joystick 1 as Kempston automatically when no joystick is configured.
 - Each controller can emulate one of the following joystick interfaces:
   - Kempston
   - Sinclair

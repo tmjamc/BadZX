@@ -1,5 +1,5 @@
-BadZX - changes since v0.1.0-alpha (19 December 2026)
-=====================================================
+BadZX v0.2.0-alpha - changes since v0.1.0-alpha (19 December 2026)
+===================================================================
 
 Requirements
 ------------
@@ -78,6 +78,8 @@ User interface
 - Showing a manager window from the top menu now follows its pin, and an
   already open one no longer jumps back to its saved position.
 - New icon for the joystick settings.
+- The values between two arrows (sound manager, Gigascreen option, auto-load
+  model) are centred.
 - Fixed the Gigascreen option, which could go below "off".
 - Fixed the width of the disk manager and the default window positions and
   sizes.

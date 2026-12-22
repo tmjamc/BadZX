@@ -104,6 +104,7 @@ typedef struct
     bool tape_auto_start_stop;
     bool tape_fast_loading;
     bool tape_instant_loading;
+    bool tape_fast_loading_mute;
     bool tape_expand_blocks;
     bool auto_load_media;
     Joystick_Type joystick_1_type;

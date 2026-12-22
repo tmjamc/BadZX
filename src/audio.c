@@ -10,6 +10,7 @@
 #include "tape_player.h"
 #include "floppy_sound.h"
 #include "settings.h"
+#include "spectrum.h"
 #include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -57,6 +58,7 @@ static ma_lpf tv_speaker_low_pass;
 
 static volatile bool next_frame_requested = false;
 static volatile bool paused = false;
+static bool muted = false;
 
 static void data_callback(ma_device* device_ptr, void* output, const void* input, uint32_t frame_count)
 {
@@ -184,6 +186,9 @@ bool Audio_take_next_frame_request(void)
 void Audio_start_frame(void)
 {
     in_buffer_index = 0;
+
+    // Optional while a tape loads fast: without the sound the emulation runs about 50 % faster. F1 alone keeps it
+    muted = Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading();
 }
 
 // The percentage is squared because loudness is not perceived linearly: this makes the slider feel more even.
@@ -202,6 +207,12 @@ void Audio_tact(void)
     Beeper_update_sample();
 
     Tape_player_get_signal(false);
+
+    // A muted frame isn't mixed (Audio_end_frame outputs silence). The two calls above keep their state
+    if (muted)
+    {
+        return;
+    }
 
     const Settings_Sound* sound = &Settings_current.sound;
     const int16_t beeper = apply_volume(Beeper_sample, sound->beeper_volume);
@@ -255,6 +266,14 @@ static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
 
 void Audio_end_frame(void)
 {
+    // Silence, and the waves of the sound manager keep the last frame
+    if (muted)
+    {
+        memset(out_buffer, 0, sizeof(out_buffer));
+        Floppy_sound_mix(out_buffer, SAMPLES_PER_FRAME);
+        return;
+    }
+
     Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
 
     ma_uint64 frames_in = Audio_wave_sample_count;

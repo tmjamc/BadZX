@@ -235,6 +235,11 @@ static void auto_start_stop_click(void)
     Settings_current.devices.tape_auto_start_stop = !Settings_current.devices.tape_auto_start_stop;
 }
 
+static void fast_loading_mute_click(void)
+{
+    Settings_current.devices.tape_fast_loading_mute = !Settings_current.devices.tape_fast_loading_mute;
+}
+
 static void expand_blocks_click(void)
 {
     Settings_current.devices.tape_expand_blocks = !Settings_current.devices.tape_expand_blocks;
@@ -461,6 +466,14 @@ static void render(UI_Window* window)
     UI_list_render(window, &speed_list, &x, &y);
 
     x = left_x;
+    y += UI_theme_current->CONTROLS_MARGIN;
+    if (UI_check_render(window, &(UI_Check){"Mute while loading fast", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, speed_list.selected_index == SPEED_NORMAL ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_fast_loading_mute, fast_loading_mute_click}, &x, &y))
+    {
+        UI_set_tooltip("Without the sound the tape loads faster");
+    }
+
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE;
     y += UI_theme_current->WINDOW_CLIENT_PADDING;
     table.width = window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
     table.height = window->height - y + top_y - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_MARGIN;

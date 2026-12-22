@@ -406,6 +406,12 @@ static void set_load_result(uint8_t parity, int processed)
     Z80_registers.ix.w += (uint16_t)processed;
 }
 
+// The tape is being loaded with the fast speed of the tape manager, which throttles the emulation
+bool Tape_player_is_fast_loading(void)
+{
+    return Settings_current.devices.tape_fast_loading && (Tape_player_loader_active || Tape_player_is_loading);
+}
+
 bool Tape_player_instant_load(void)
 {
     while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled)))

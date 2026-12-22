@@ -29,6 +29,7 @@ extern float* Tape_player_progress_stop_points;
 extern int Tape_player_progress_stop_points_count;
 
 bool Tape_player_instant_load(void);
+bool Tape_player_is_fast_loading(void);
 Tape_PlayerListResult Tape_player_build_block_list(void);
 void Tape_player_set_index(int block_index);
 void Tape_player_play(bool delayed);

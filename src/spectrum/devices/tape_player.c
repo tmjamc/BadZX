@@ -17,6 +17,8 @@
 #define MAX_STEPS              (256 * 1024)
 #define MAX_LOOP_DEPTH         8
 #define TAPE_HZ                3500000
+#define NO_FLAG_BYTE           0x40
+#define LAST_EAR_LEVEL         0x20
 
 #define ADD_TACTS(t)           (next_edge += scaled ? ((int64_t)(t) * cpu_hz) / TAPE_HZ : (int64_t)(t))
 #define ADVANCE_BLOCK()        do { bidx++; if (bidx < count) block = list[bidx].block; } while (0)
@@ -406,6 +408,21 @@ static void set_load_result(uint8_t parity, int processed)
     Z80_registers.ix.w += (uint16_t)processed;
 }
 
+// The rest of the block keeps playing from this byte, for a loader that reads it after LD-BYTES. Its first edge comes at once, and leaves
+// the level that the loader keeps in C as the last one read
+static bool play_rest_of_block(int index)
+{
+    data_index = index;
+    data_bits_mask = 0x80;
+    pulses_count = 0;
+    next_edge_tact = ULA_tacts;
+    signal = !(Z80_registers.bc.b.l & LAST_EAR_LEVEL);
+    Tape_player_loader_active = true;
+    Tape_player_is_playing = true;
+    current_step = STEP_DATA;
+    return true;
+}
+
 // The tape is being loaded with the fast speed of the tape manager, which throttles the emulation
 bool Tape_player_is_fast_loading(void)
 {
@@ -414,6 +431,13 @@ bool Tape_player_is_fast_loading(void)
 
 bool Tape_player_instant_load(void)
 {
+    // With Z set in F' (NO_FLAG_BYTE), LD-BYTES stores every byte as data, until DE runs out or the tape stops in the middle of a
+    // byte. The ROM loads it at the normal speed
+    if ((Z80_registers.af_.b.l & NO_FLAG_BYTE) && Z80_registers.de.w)
+    {
+        return false;
+    }
+
     while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled)))
     {
         Tape_player_block_index++;
@@ -457,6 +481,7 @@ bool Tape_player_instant_load(void)
     uint8_t parity;
     Z80_registers.hl.b.l = parity = *data_ptr++;
 
+    // With DE = 0, LD-BYTES returns after the first byte, without comparing it with the flag in A'. The loader reads the rest itself
     if (!Z80_registers.de.w)
     {
         Z80_registers.bc.b.h = 0xb0;
@@ -465,7 +490,7 @@ bool Tape_player_instant_load(void)
 
         set_load_result(parity, processed);
 
-        goto done;
+        return play_rest_of_block(1);
     }
 
     Z80_registers.af_.w = 0x0145;
@@ -529,14 +554,7 @@ bool Tape_player_instant_load(void)
     processed += 2;
     if (!Z80_registers.de.w && processed < length)
     {
-        data_index = processed;
-        data_bits_mask = 0x80;
-        pulses_count = 0;
-        next_edge_tact = ULA_tacts;
-        Tape_player_loader_active = true;
-        Tape_player_is_playing = true;
-        current_step = STEP_DATA;
-        return true;
+        return play_rest_of_block(processed);
     }
 
 done:

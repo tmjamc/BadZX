@@ -6,6 +6,8 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
+> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It uses Windows APIs directly (Win32, WGL, WASAPI, XInput) and is built with MSVC, so for now it can't be built on Linux or macOS. Moving the platform code to a cross-platform library such as GLFW or SDL may be considered in the future, which could change this. See [Building from source](#building-from-source).
+
 ## Current features
 
 The following features are implemented in the current version.
@@ -117,7 +119,7 @@ BadZX embraces this philosophy. Its goal is to reproduce the machine as faithful
 
 ## Building from source
 
-BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations.
+BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations. Linux and macOS are not supported for now: the code uses Windows APIs directly, so a newer CMake or another compiler won't make it build there.
 
 ### Requirements
 

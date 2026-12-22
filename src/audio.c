@@ -215,7 +215,6 @@ void Audio_tact(void)
     Audio_waves[AUDIO_WAVE_AY_A][wave_index] = ay_a;
     Audio_waves[AUDIO_WAVE_AY_B][wave_index] = ay_b;
     Audio_waves[AUDIO_WAVE_AY_C][wave_index] = ay_c;
-    Audio_waves[AUDIO_WAVE_TAPE][wave_index] = tape;
 
     int ay_left;
     int ay_right;

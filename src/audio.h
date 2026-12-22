@@ -16,7 +16,6 @@ typedef enum
     AUDIO_WAVE_AY_A,
     AUDIO_WAVE_AY_B,
     AUDIO_WAVE_AY_C,
-    AUDIO_WAVE_TAPE,
     AUDIO_WAVE_COUNT
 } Audio_Wave;
 

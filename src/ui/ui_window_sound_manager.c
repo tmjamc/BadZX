@@ -30,8 +30,8 @@
 #define WAVE_SMOOTH_PASSES     1
 #define WAVE_SMOOTH_RADIUS     3
 
-static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:", "Tape:" };
-static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, TAPE_MAX_AMPLITUDE };
+static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:" };
+static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE };
 
 static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider ay_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };

@@ -732,10 +732,12 @@ void UI_render(void)
 
         if (tooltip_shown)
         {
-            char buffer[256] = UI_TEXT_FONT_SMALL;
-            strcpy_s(buffer + 1, 255, UI_tooltip);
-            UI_rect_render(mouse_x + 7.0f, mouse_y + 20.0f, UI_text_length(buffer) + 14.0f, 22.0f, UI_theme_current->TOOLTIP_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->TOOLTIP_BORDER_WIDTH, UI_theme_current->TOOLTIP_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->TOOLTIP_BORDER_COLOR, false);
-            UI_text_render(buffer, mouse_x + 14.0f, mouse_y + 18.0f, UI_theme_current->TOOLTIP_TEXT_COLOR);
+            UI_text_set_font(UI_TEXT_FONT_SMALL);
+            char buffer[256];
+            strcpy_s(buffer, 255, UI_tooltip);
+            UI_rect_render(mouse_x + 7.0f, mouse_y + 20.0f, (float)UI_text_length(buffer) + 14.0f, (float)UI_text_height(buffer) * UI_text_line_height() + 2.0f * UI_theme_current->TOOL_BUTTON_MARGIN, UI_theme_current->TOOLTIP_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->TOOLTIP_BORDER_WIDTH, UI_theme_current->TOOLTIP_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->TOOLTIP_BORDER_COLOR, false);
+            UI_text_render(buffer, mouse_x + 14.0f, mouse_y + 21.0f, UI_theme_current->TOOLTIP_TEXT_COLOR);
+            UI_text_set_font(UI_TEXT_FONT_NORMAL);
         }
     }
     

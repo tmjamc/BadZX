@@ -81,4 +81,14 @@ static inline char* string_wchar_to_cp1252(const wchar_t* wide_str)
     return multi_byte_str;
 }
 
+static inline int string_count_char_occurrences(const char* text, char c)
+{
+    int count = 0;
+    while (*text)
+    {
+        count += (*text++ == c);
+    }
+    return count;
+}
+
 #endif

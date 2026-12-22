@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "file.h"
 #include "ui_uniform.h"
+#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -1939,6 +1940,11 @@ uint16_t UI_text_length(const char* text)
     return UI_text_length_count(text, (uint16_t)-1, (uint16_t)-1);
 }
 
+uint16_t UI_text_height(const char* text)
+{
+    return (uint16_t)(string_count_char_occurrences(text, '\n') + ((text[strlen(text) - 1] == '\n' ? 0 : 1)));
+}
+
 uint16_t UI_text_length_count(const char* text, uint16_t count, uint16_t length)
 {
     if (text == NULL || *text == '\0')
@@ -2017,4 +2023,9 @@ uint16_t UI_text_length_count(const char* text, uint16_t count, uint16_t length)
 bool UI_text_is_valid_char(const char c)
 {
     return glyphs_large[(uint8_t)c].x_advance != 0.0f;
+}
+
+void UI_text_set_font(const char *font)
+{
+    font_index = (font[0] < 0 || font[0] > 2) ? 0 : font[0] - 1;
 }

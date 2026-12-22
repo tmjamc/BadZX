@@ -437,16 +437,72 @@ static void remove_device(int index)
     }
 }
 
+// Binds the first controller that wasn't in the previous list to joystick 1 as a Kempston joystick.
+static void bind_new_device(char** old_paths, int old_count)
+{
+    for (int i = 0; i < Game_controller_devices_count; i++)
+    {
+        const char* path = Game_controller_devices[i].path;
+        if (path == NULL)
+        {
+            continue;
+        }
+
+        bool is_new = true;
+        for (int j = 0; j < old_count; j++)
+        {
+            if (old_paths[j] != NULL && strcmp(old_paths[j], path) == 0)
+            {
+                is_new = false;
+                break;
+            }
+        }
+
+        if (is_new)
+        {
+            strncpy(Settings_current.devices.joystick_1_path, path, SETTINGS_DEVICE_PATH_SIZE);
+            Settings_current.devices.joystick_1_path[SETTINGS_DEVICE_PATH_SIZE] = '\0';
+            Settings_current.devices.joystick_1_type = JOYSTICK_TYPE_KEMPSTON;
+            return;
+        }
+    }
+}
+
 static void update_work(void* data)
 {
-    (void)data;
+    Devices* devices = data;
 
     active_device_index[0] = -1;
     active_device_index[1] = -1;
-    
+
+    // With no joystick configured, a controller gets a default binding: the first one found at startup (devices is NULL),
+    // or one that has just been plugged in.
+    bool bind_default = (devices == NULL || devices->notify) && Settings_current.devices.joystick_1_type == JOYSTICK_TYPE_NONE &&
+                        Settings_current.devices.joystick_2_type == JOYSTICK_TYPE_NONE;
+
+    char* old_paths[GAME_CONTROLLER_MAX_DEVICES];
+    int old_count = 0;
+    if (bind_default)
+    {
+        for (int i = 0; i < Game_controller_devices_count; i++)
+        {
+            old_paths[old_count++] = Game_controller_devices[i].path != NULL ? _strdup(Game_controller_devices[i].path) : NULL;
+        }
+    }
+
     close_all_devices();
     get_hidapi_devices();
     get_xinput_devices();
+
+    if (bind_default)
+    {
+        bind_new_device(old_paths, old_count);
+
+        for (int i = 0; i < old_count; i++)
+        {
+            free(old_paths[i]);
+        }
+    }
 
     for (int i = 0; i < Game_controller_devices_count; i++)
     {

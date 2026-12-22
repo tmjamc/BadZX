@@ -85,11 +85,26 @@ static int archive_text_count = 0;
 static int archive_line_count = 0;
 
 static void render_archive_info(const UI_Window* parent_window, float x, float y, float width);
+static void archive_info_expanded_changed(void);
 
 static UI_Collapsible archive_info =
 {
-    "Archive info", 0.0f, 0.0f, false, render_archive_info
+    "Archive info", 0.0f, 0.0f, false, render_archive_info, archive_info_expanded_changed
 };
+
+static void archive_info_expanded_changed(void)
+{
+    UI_window_tape_manager.height += archive_info.expanded ? archive_info.content_height : -archive_info.content_height;
+
+    if (UI_window_tape_manager.height > UI_window_tape_manager.max_height)
+    {
+        UI_window_tape_manager.height = UI_window_tape_manager.max_height;
+    }
+    else if (UI_window_tape_manager.height < UI_window_tape_manager.min_height)
+    {
+        UI_window_tape_manager.height = UI_window_tape_manager.min_height;
+    }
+}
 
 static void speed_list_click(void)
 {

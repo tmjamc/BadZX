@@ -17,6 +17,11 @@ static void toggle_click(void)
     UI_Collapsible* collapsible = (UI_Collapsible*)UI_hover_sender;
 
     collapsible->expanded = !collapsible->expanded;
+
+    if (collapsible->expanded_changed != NULL)
+    {
+        collapsible->expanded_changed();
+    }
 }
 
 // Returns true while the mouse is over the control

@@ -12,6 +12,8 @@ typedef struct
     bool expanded;
     // Called while expanded, with the top left corner and the width of the content
     void(*render_content)(const UI_Window* parent_window, float x, float y, float width);
+    void(*expanded_changed)(void);
+
 } UI_Collapsible;
 
 bool UI_collapsible_render(const UI_Window* parent_window, UI_Collapsible* collapsible, float* x, float* y);

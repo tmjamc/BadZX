@@ -85,23 +85,31 @@
 #define CMD_SCAN_LOW_OR_EQUAL      0x19
 #define CMD_SCAN_HIGH_OR_EQUAL     0x1d
 
-#define PH_IDLE                    0
-#define PH_COMMAND                 1
-#define PH_EXEC                    2
-#define PH_RESULT                  3
+// Phase of the controller: waiting, receiving a command, running it or sending its result
+typedef enum
+{
+    PH_IDLE = 0,
+    PH_COMMAND,
+    PH_EXEC,
+    PH_RESULT
+} Phase;
 
-#define EX_NONE                    0
-#define EX_SEARCH                  1
-#define EX_GAP                     2
-#define EX_XFER                    3
-#define EX_POST                    4
-#define EX_WAIT_INDEX              5
-#define EX_RT_WAIT                 6
-#define EX_FMT_GAP                 7
-#define EX_FMT_ID                  8
-#define EX_FMT_FILL                9
-#define EX_FMT_END                 10
-#define EX_HEAD_LOAD               11
+// Step of the execution phase, advanced by exec_tick
+typedef enum
+{
+    EX_NONE = 0,
+    EX_SEARCH,
+    EX_GAP,
+    EX_XFER,
+    EX_POST,
+    EX_WAIT_INDEX,
+    EX_RT_WAIT,
+    EX_FMT_GAP,
+    EX_FMT_ID,
+    EX_FMT_FILL,
+    EX_FMT_END,
+    EX_HEAD_LOAD
+} ExecState;
 
 #define GAP4A_IAM_GAP1             (80 + 12 + 4 + 50)
 #define ID_FIELD_BYTES             (12 + 4 + 4 + 2)
@@ -144,7 +152,7 @@ static Drive drives[4] =
     { .heads = 2, .max_cyl = 83 }, { .heads = 2, .max_cyl = 83 }
 };
 
-static int phase;
+static Phase phase;
 static uint8_t cmd[9];
 static int cmd_index;
 static int cmd_length;
@@ -174,8 +182,8 @@ static int led_off_count;
 
 static struct
 {
-    int state;
-    int first;
+    ExecState state;
+    ExecState first;
     uint8_t code;
     bool mt, mf, sk;
     bool write_dir;
@@ -567,7 +575,7 @@ static void start_search(void)
     op.state = EX_SEARCH;
 }
 
-static void enter_state(int state)
+static void enter_state(ExecState state)
 {
     if (state == EX_SEARCH)
     {
@@ -579,7 +587,7 @@ static void enter_state(int state)
     }
 }
 
-static void start_exec(int first)
+static void start_exec(ExecState first)
 {
     phase = PH_EXEC;
     drq = false;

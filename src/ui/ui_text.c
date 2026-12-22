@@ -1819,16 +1819,24 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
     size_t glyph_count = 0;
     GlyphVertex* v = scratch;
 
+    // Text that fits isn't trimmed, so its last glyphs don't need room for the ellipsis
+    if (text_trim_width > 0.0f && UI_text_width(text) <= text_trim_width)
+    {
+        text_trim_width = 0.0f;
+    }
+
     uint8_t prev_c = 0;
     uint8_t c = 0;
-    float length = 0.0f;
     bool trimmed = false;
     const float start_x = x;
+    // The end of the last glyph, before the spaces that follow it
+    float glyphs_end_x = x;
     for (const uint8_t* p = (const uint8_t*)text; !trimmed && (c = *p) != 0; p++, prev_c = c)
     {
         if (c == '\n')
         {
             x = start_x;
+            glyphs_end_x = x;
             y += font_line_height[font_index];
             continue;
         }
@@ -1864,16 +1872,20 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
         if (!change_dim)
         {
-            if (text_trim_width > 0.0f && length + glyphs[font_index][0x85].x_advance >= text_trim_width)
-            {
-                c = 0x85;
-                trimmed = true;
-            }
-
             const Glyph* g = &glyphs[font_index][c];
             if (g->width == 0)
             {
                 continue;
+            }
+
+            // The glyph is drawn if there is still room for the ellipsis after it, otherwise the ellipsis follows the last glyph
+            const float ellipsis_advance = glyphs[font_index][0x85].x_advance;
+            if (text_trim_width > 0.0f && x + (font_index < 2 ? kerning_table[font_index][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
+            {
+                c = 0x85;
+                g = &glyphs[font_index][c];
+                x = glyphs_end_x;
+                trimmed = true;
             }
 
             if (font_index < 2)
@@ -1899,6 +1911,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
             v += VERTS_PER_GLYPH;
 
             x += g->x_advance;
+            glyphs_end_x = x;
 
             glyph_count++;
         }
@@ -1916,8 +1929,6 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 dim_color = !dim_color;
             }
         }
-
-        length = x - start_x;
     }
 
     if (glyph_count > 0)

@@ -545,8 +545,10 @@ void Game_controller_frame(void)
 {
     for (int i = 0; i < 2; i++)
     {
+        // Without a controller the joystick is released, also the buttons that were held when it was disconnected
         if (active_device_index[i] < 0 || active_device_index[i] >= Game_controller_devices_count)
         {
+            Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
             continue;
         }
 
@@ -559,6 +561,7 @@ void Game_controller_frame(void)
 
             if (game_controller_device->device == NULL)
             {
+                Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
                 continue;
             }
 
@@ -599,6 +602,12 @@ void Game_controller_frame(void)
                     default:
                         break;
                 }   
+            }
+
+            if (count == -1)
+            {
+                // The device is disconnected. A HID controller only sends a report when something changes, so release its buttons
+                Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
             }
 
             if (count == -1 || ++game_controller_device->idle_frame_count > 10)

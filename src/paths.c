@@ -76,28 +76,34 @@ bool Paths_has_file_extension(const char* file_name, const char* extension)
 
 void Paths_create_folders(const char *path)
 {
-    int len = (int)strlen(path);
-
-    for (int i = 0; i < len; i++)
+    // One copy of the path, cut at each separator in turn
+    char* folder = string_copy(path);
+    if (folder == NULL)
     {
-        if (path[i] == '\\' || path[i] == '/')
+        return;
+    }
+
+    for (size_t i = 0; folder[i] != '\0'; i++)
+    {
+        const char separator = folder[i];
+        if (separator == '\\' || separator == '/')
         {
-            char* folder = malloc(i + 1);
-            strncpy(folder, path, i);
             folder[i] = '\0';
             DWORD attr = GetFileAttributesA(folder);
             if ((attr == INVALID_FILE_ATTRIBUTES) || !(attr & FILE_ATTRIBUTE_DIRECTORY))
             {
                 CreateDirectoryA(folder, NULL);
             }
-            free(folder);
+            folder[i] = separator;
         }
     }
+
+    free(folder);
 }
 
 const char* Paths_get_file_name(const char *file_name)
 {
-    for (int i = (int)strlen(file_name) - 1; i > 0; i--)
+    for (int i = (int)strlen(file_name) - 1; i >= 0; i--)
     {
         if (file_name[i] == '\\' || file_name[i] == '/')
         {
@@ -105,7 +111,7 @@ const char* Paths_get_file_name(const char *file_name)
         }
     }
 
-    return NULL;
+    return file_name;
 }
 
 char* Paths_get_known_folder(const KNOWNFOLDERID* const id)

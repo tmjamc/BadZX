@@ -94,10 +94,7 @@ static void enter_full_screen(void)
     wp.length = sizeof(wp);
     GetWindowPlacement(WinApp_main_window, &wp);
 
-    Settings_current.windows.main_left = wp.rcNormalPosition.left;
-    Settings_current.windows.main_top = wp.rcNormalPosition.top;
-    Settings_current.windows.main_width = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
-    Settings_current.windows.main_height = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+    WinApp_save_main_window_rect(&wp.rcNormalPosition);
 
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfo(MonitorFromWindow(WinApp_main_window, MONITOR_DEFAULTTOPRIMARY), &mi);

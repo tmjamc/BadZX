@@ -260,6 +260,14 @@ static LRESULT CALLBACK ui_window_proc(HWND hwnd, UINT message, WPARAM w_param, 
     return DefWindowProc(hwnd, message, w_param, l_param);
 }
 
+void WinApp_save_main_window_rect(const RECT* rect)
+{
+    Settings_current.windows.main_left = rect->left;
+    Settings_current.windows.main_top = rect->top;
+    Settings_current.windows.main_width = rect->right - rect->left;
+    Settings_current.windows.main_height = rect->bottom - rect->top;
+}
+
 static void save_windows_layout(void)
 {
     HMONITOR hmon;
@@ -279,10 +287,7 @@ static void save_windows_layout(void)
         Settings_current.windows.main_status = wp.showCmd;
         if (!Settings_current.display.full_screen)
         {
-            Settings_current.windows.main_left = wp.rcNormalPosition.left;
-            Settings_current.windows.main_top = wp.rcNormalPosition.top;
-            Settings_current.windows.main_width = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
-            Settings_current.windows.main_height = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+            WinApp_save_main_window_rect(&wp.rcNormalPosition);
         }
     }
 

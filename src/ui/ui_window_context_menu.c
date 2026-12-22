@@ -19,6 +19,15 @@ static inline void render_shortcut(const char* shortcut, float x, float y)
     UI_text_render(shortcut, x + BUTTON_WIDTH - UI_text_length(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 }
 
+// Draws the line between two groups of buttons, after the button above it, and leaves y at the next button.
+static void render_separator(float x, float* y)
+{
+    *y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
+    UI_line_render(x, *y, x + BUTTON_WIDTH, *y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
+    *y += 2.0f;
+    *y += UI_theme_current->CONTROLS_MARGIN;
+}
+
 static void render(UI_Window* window)
 {
     if (!UI_window_render(window))
@@ -57,13 +66,9 @@ static void render(UI_Window* window)
     y += 2.0f;
     render_shortcut("F9", x, y);
 
+    render_separator(left_x, &y);
+
     x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    UI_line_render(x, y, x + BUTTON_WIDTH, y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
-    y += 2.0f;
-    
-    x = left_x;
-    y += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){"      Tape manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_tape_manager}, &x, &y);
     x = left_x;
     y += 2.0f;
@@ -79,13 +84,9 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){"      Sound manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_sound_manager}, &x, &y);
     y += 2.0f;
     
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    UI_line_render(x, y, x + BUTTON_WIDTH, y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
-    y += 2.0f;
+    render_separator(left_x, &y);
 
     x = left_x;
-    y += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){Settings_current.display.full_screen ? UI_TEXT_ICON_CHECKMARK " Full screen" : "      Full screen", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_toggle_full_screen}, &x, &y);
     x = left_x;
     y += 2.0f;
@@ -101,13 +102,9 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){Settings_current.display.gigascreen ? (Settings_current.display.gigascreen == 1 ? UI_TEXT_ICON_CHECKMARK " GigaScreen: low" : UI_TEXT_ICON_FLASH " GigaScreen: high") : UI_TEXT_ICON_CROSS " GigaScreen: off", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_change_giga_screen}, &x, &y);
     y += 2.0f;
     
+    render_separator(left_x, &y);
+
     x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    UI_line_render(x, y, x + BUTTON_WIDTH, y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
-    y += 2.0f;
-    
-    x = left_x;
-    y += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){"      Display settings", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_display_settings}, &x, &y);
     y += 2.0f;
     
@@ -116,13 +113,9 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){"      Joystick settings", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_joystick_settings}, &x, &y);
     y += 2.0f;
     
+    render_separator(left_x, &y);
+
     x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    UI_line_render(x, y, x + BUTTON_WIDTH, y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
-    y += 2.0f;
-    
-    x = left_x;
-    y += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){"      Exit emulator", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_quit}, &x, &y);
     x = left_x;
     y += 2.0f;

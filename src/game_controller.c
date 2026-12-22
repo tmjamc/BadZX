@@ -518,11 +518,7 @@ void Game_controller_frame(void)
             // Drain the queue so we always end up with the newest state.
             while ((count = hid_read(game_controller_device->device, report, sizeof(report))) > 0)
             {
-                Game_controller_joystick_data[i].fire = false;
-                Game_controller_joystick_data[i].left = false;
-                Game_controller_joystick_data[i].right = false;
-                Game_controller_joystick_data[i].up = false;
-                Game_controller_joystick_data[i].down = false;
+                Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
 
                 game_controller_device->idle_frame_count = -1;
 
@@ -559,11 +555,7 @@ void Game_controller_frame(void)
         {
             // Read controller data through XInput
 
-            Game_controller_joystick_data[i].fire = false;
-            Game_controller_joystick_data[i].left = false;
-            Game_controller_joystick_data[i].right = false;
-            Game_controller_joystick_data[i].up = false;
-            Game_controller_joystick_data[i].down = false;
+            Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
 
             XINPUT_STATE state;
             memset(&state, 0, sizeof(state));

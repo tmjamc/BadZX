@@ -250,6 +250,9 @@ static DWORD WINAPI thread_run(void* param)
 
         process_requests();
 
+        // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
+        Game_controller_frame();
+
         if (!Main_paused)
         {
             Spectrum_emulate_frame();
@@ -269,8 +272,6 @@ static DWORD WINAPI thread_run(void* param)
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_TAPE, NULL);
             }
         }
-
-        Game_controller_frame();
 
         // While throttled the frames run back to back: render about 60 times per second, not after each one
         const bool throttled = !Main_paused && Spectrum_throttle;

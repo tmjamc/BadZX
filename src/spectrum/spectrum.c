@@ -13,7 +13,6 @@
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
-#include "game_controller.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -87,12 +86,10 @@ void Spectrum_init(void)
     UPD_reset();
     Floppy_sound_init();
     Tape_player_stop();
-    Game_controller_init();
 }
 
 void Spectrum_clean_up(void)
 {
-    Game_controller_clean_up();
     Tape_clean_up();
     WD_clean_up();
     UPD_clean_up();
@@ -125,8 +122,6 @@ void Spectrum_reset(void)
 void Spectrum_emulate_frame(void)
 {
     Audio_start_frame();
-
-    Game_controller_frame();
 
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)

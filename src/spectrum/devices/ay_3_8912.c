@@ -10,17 +10,7 @@
 
 #define STEP_TACT_MASK      0x1f
 #define CHANNEL_COUNT       3
-#define REGISTER_COUNT      16
 #define LEVEL_COUNT         16
-
-#define REG_TONE_A_FINE     0
-#define REG_TONE_C_COARSE   5
-#define REG_NOISE_PERIOD    6
-#define REG_MIXER           7
-#define REG_LEVEL_A         8
-#define REG_ENVELOPE_FINE   11
-#define REG_ENVELOPE_COARSE 12
-#define REG_ENVELOPE_SHAPE  13
 
 #define MIXER_TONE_A_OFF    0x01
 #define MIXER_NOISE_A_OFF   0x08
@@ -37,6 +27,28 @@
 #define ENV_STEPS           16
 
 #define NOISE_FEEDBACK      0x24000
+
+// Registers of the chip, in the order of their numbers
+enum
+{
+    REG_TONE_A_FINE = 0,
+    REG_TONE_A_COARSE,
+    REG_TONE_B_FINE,
+    REG_TONE_B_COARSE,
+    REG_TONE_C_FINE,
+    REG_TONE_C_COARSE,
+    REG_NOISE_PERIOD,
+    REG_MIXER,
+    REG_LEVEL_A,
+    REG_LEVEL_B,
+    REG_LEVEL_C,
+    REG_ENVELOPE_FINE,
+    REG_ENVELOPE_COARSE,
+    REG_ENVELOPE_SHAPE,
+    REG_PORT_A,
+    REG_PORT_B,
+    REGISTER_COUNT
+};
 
 static const int LEVELS[LEVEL_COUNT] =
 {
@@ -265,10 +277,10 @@ void AY_set_register_value(uint8_t value)
     switch (selected_register)
     {
         case REG_TONE_A_FINE:
-        case REG_TONE_A_FINE + 1:
-        case REG_TONE_A_FINE + 2:
-        case REG_TONE_A_FINE + 3:
-        case REG_TONE_A_FINE + 4:
+        case REG_TONE_A_COARSE:
+        case REG_TONE_B_FINE:
+        case REG_TONE_B_COARSE:
+        case REG_TONE_C_FINE:
         case REG_TONE_C_COARSE:
         {
             const int r = selected_register >> 1;

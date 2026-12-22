@@ -1,12 +1,12 @@
 #include "ui_rect.h"
 
-#include <string.h>
 #include "glad/gl.h"
 #include "resources.h"
 #include "shaders.h"
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "settings.h"
+#include "ui_uniform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -24,12 +24,11 @@ static GLint   u_title_bar_background_rgba;
 static GLint   u_border_rgba;
 static GLint   u_shadow_rgba;
 
-static float   cached_screen_width                 = -1.0f;
-static float   cached_screen_height                = -1.0f;
+static float   cached_resolution[2]                = { -1.0f, -1.0f };
 static float   cached_title_bar_height             = -1.0f;
 static float   cached_corner_radius                = -1.0f;
 static float   cached_border_width                 = -1.0f;
-static float   cached_text_rgba[4]                 = { -1.0f, -1.0f, -1.0f, -1.0f };
+static float   cached_background_rgba[4]           = { -1.0f, -1.0f, -1.0f, -1.0f };
 static float   cached_title_bar_background_rgba[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
 static float   cached_border_rgba[4]               = { -1.0f, -1.0f, -1.0f, -1.0f };
 static bool    cached_drop_shadow                  = false;
@@ -73,14 +72,7 @@ void UI_rect_render(float x, float y, float width, float height, float corner_ra
 {
     glUseProgram(shader_rect_id);
 
-    const float screen_width = UI_viewport_width;
-    const float screen_height = UI_viewport_height;
-    if (Settings_current.windows.ui_detached || screen_width != cached_screen_width || screen_height != cached_screen_height)
-    {
-        glUniform2f(u_resolution, screen_width, screen_height);
-        cached_screen_width = screen_width;
-        cached_screen_height = screen_height;
-    }
+    ui_uniform_set_resolution(u_resolution, cached_resolution);
 
     glUniform2f(u_rect_pos, x, y);
     glUniform2f(u_rect_size, width, height);
@@ -103,37 +95,9 @@ void UI_rect_render(float x, float y, float width, float height, float corner_ra
         cached_border_width = border_width;
     }
 
-    float color[4];
-
-    color[0] = background_rgba[0];
-    color[1] = background_rgba[1];
-    color[2] = background_rgba[2];
-    color[3] = background_rgba[3] * UI_theme_alpha;
-    if (memcmp(cached_text_rgba, color, sizeof(cached_text_rgba)) != 0)
-    {
-        glUniform4f(u_background_rgba, color[0], color[1], color[2], color[3]);
-        memcpy(cached_text_rgba, color, sizeof(cached_text_rgba));
-    }
-
-    color[0] = title_bar_background_rgba[0];
-    color[1] = title_bar_background_rgba[1];
-    color[2] = title_bar_background_rgba[2];
-    color[3] = title_bar_background_rgba[3] * UI_theme_alpha;
-    if (memcmp(cached_title_bar_background_rgba, color, sizeof(cached_title_bar_background_rgba)) != 0)
-    {
-        glUniform4f(u_title_bar_background_rgba, color[0], color[1], color[2], color[3]);
-        memcpy(cached_title_bar_background_rgba, color, sizeof(cached_title_bar_background_rgba));
-    }
-
-    color[0] = border_rgba[0];
-    color[1] = border_rgba[1];
-    color[2] = border_rgba[2];
-    color[3] = border_rgba[3] * UI_theme_alpha;
-    if (memcmp(cached_border_rgba, color, sizeof(cached_border_rgba)) != 0)
-    {
-        glUniform4f(u_border_rgba, color[0], color[1], color[2], color[3]);
-        memcpy(cached_border_rgba, color, sizeof(cached_border_rgba));
-    }
+    ui_uniform_set_color(u_background_rgba, cached_background_rgba, background_rgba);
+    ui_uniform_set_color(u_title_bar_background_rgba, cached_title_bar_background_rgba, title_bar_background_rgba);
+    ui_uniform_set_color(u_border_rgba, cached_border_rgba, border_rgba);
 
     if (drop_shadow != cached_drop_shadow)
     {

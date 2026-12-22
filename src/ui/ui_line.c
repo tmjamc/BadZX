@@ -1,12 +1,12 @@
 #include "ui_line.h"
 
-#include <string.h>
 #include "glad/gl.h"
 #include "shaders.h"
 #include "resources.h"
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "settings.h"
+#include "ui_uniform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -18,8 +18,7 @@ static GLint u_color;
 static GLuint VAO = 0;
 static GLuint VBO = 0;
 
-static float cached_screen_width  = -1.0f;
-static float cached_screen_height = -1.0f;
+static float cached_resolution[2] = { -1.0f, -1.0f };
 static float cached_color[4]      = { -1.0f, -1.0f, -1.0f, -1.0f };
 
 void UI_line_init(void)
@@ -62,21 +61,8 @@ void UI_line_render_batch(const float* lines, int line_count, const float* color
 
     glUseProgram(shader_id);
 
-    const float screen_width = UI_viewport_width;
-    const float screen_height = UI_viewport_height;
-    if (Settings_current.windows.ui_detached || screen_width != cached_screen_width || screen_height != cached_screen_height)
-    {
-        glUniform2f(u_resolution, screen_width, screen_height);
-        cached_screen_width = screen_width;
-        cached_screen_height = screen_height;
-    }
-
-    const float color[4] = {color_rgba[0], color_rgba[1], color_rgba[2], color_rgba[3] * UI_theme_alpha};
-    if (memcmp(cached_color, color, sizeof(cached_color)) != 0)
-    {
-        glUniform4fv(u_color, 1, color);
-        memcpy(cached_color, color, sizeof(cached_color));
-    }
+    ui_uniform_set_resolution(u_resolution, cached_resolution);
+    ui_uniform_set_color(u_color, cached_color, color_rgba);
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);

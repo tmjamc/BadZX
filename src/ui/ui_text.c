@@ -2,7 +2,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 #include "glad/gl.h"
 #include "resources.h"
 #include "stb_image.h"
@@ -11,6 +10,7 @@
 #include "ui_main.h"
 #include "settings.h"
 #include "file.h"
+#include "ui_uniform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -47,7 +47,7 @@ typedef struct
 } GlyphVertex;
 
 static GLint u_screen_size        = -1;
-static float cached_screen_width  = -1.0f;
+static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLsizei ring_head          = 0;
 static GlyphVertex scratch[SCRATCH_GLYPHS * VERTS_PER_GLYPH];
 static struct { float s0, t0, s1, t1; } glyph_uv[3][256];
@@ -60,7 +60,6 @@ static GLuint VBO                 = 0;
 static float texture_width;
 static float texture_height;
 static GLint u_text_rgba          = -1;
-static float cached_screen_height = -1.0f;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
 
 static const float font_space_width[] = { 4.0f, 3.0f, 0.0f };
@@ -1703,21 +1702,8 @@ static void begin_render(const float rgba[4])
 {
     glUseProgram(shader_id);
 
-    const float display_width = UI_viewport_width;
-    const float display_height = UI_viewport_height;
-    if (Settings_current.windows.ui_detached || display_width != cached_screen_width || display_height != cached_screen_height)
-    {
-        glUniform2f(u_screen_size, display_width, display_height);
-        cached_screen_width = display_width;
-        cached_screen_height = display_height;
-    }
-
-    const float color[4] = {rgba[0], rgba[1], rgba[2], rgba[3] * UI_theme_alpha};
-    if (memcmp(cached_text_rgba, color, sizeof(cached_text_rgba)) != 0)
-    {
-        glUniform4f(u_text_rgba, color[0], color[1], color[2], color[3] * UI_theme_alpha);
-        memcpy(cached_text_rgba, color, sizeof(cached_text_rgba));
-    }
+    ui_uniform_set_resolution(u_screen_size, cached_resolution);
+    ui_uniform_set_color(u_text_rgba, cached_text_rgba, rgba);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);

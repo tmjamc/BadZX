@@ -34,6 +34,29 @@ static void button_pin_toggle(void)
     }
 }
 
+// Draws a tool button after its margin, with its tooltip, and the green mark under it when it's active.
+static void render_tool_button(UI_Window* window, char* icon, void (*action)(void), const char* tooltip, bool mark, float* x, float y)
+{
+    *x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    if (UI_button_render(window, &(UI_Button){ icon, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, action }, x, &y))
+    {
+        UI_set_tooltip(tooltip);
+    }
+
+    if (mark)
+    {
+        UI_text_render(UI_TEXT_ICON_HORIZONTAL_MARK, *x - UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN, y + 23.0f, UI_THEME_COLOR_SPECTRUM_GREEN);
+    }
+}
+
+// Draws the line between two groups of buttons
+static void render_divider(float* x, float y)
+{
+    *x += 4.0f;
+    UI_text_render("|", *x, y - 2.0f, UI_theme_current->WINDOW_TITLE_BAR_BACKGROUND_COLOR);
+    *x += 4.0f;
+}
+
 static void render(UI_Window* window)
 {
     window->y = window->flags & UI_WINDOW_PINNED ? -10.0f : roundf(30.0f * UI_visibility_factor) - 40.0f;
@@ -43,128 +66,43 @@ static void render(UI_Window* window)
         return;
     }
 
-    float x = window->x + UI_theme_current->TOOL_BUTTON_MARGIN;
-    float y = window->y + 14.0f;
+    // Each button adds its margin before it
+    float x = window->x;
+    const float y = window->y + 14.0f;
 
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_FOLDER_OPEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_open_media}, &x, &y))
-    {
-        UI_set_tooltip("Open media");
-    }
+    const Settings_Gigascreen gigascreen = Settings_current.display.gigascreen;
+    const bool detached = Settings_current.windows.ui_detached;
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_MEMORY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_save_media}, &x, &y))
-    {
-        UI_set_tooltip("Save snapshot");
-    }
+    render_tool_button(window, UI_TEXT_ICON_FOLDER_OPEN, UI_action_open_media, "Open media", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_MEMORY, UI_action_save_media, "Save snapshot", false, &x, y);
+    render_tool_button(window, Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, button_pause_resume_click, "Pause / Resume", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_SELECT_MODEL_RESET, UI_action_select_model, "Select model and reset", false, &x, y);
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, button_pause_resume_click}, &x, &y))
-    {
-        UI_set_tooltip("Pause / Resume");
-    }
+    render_divider(&x, y);
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_SELECT_MODEL_RESET, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_select_model}, &x, &y))
-    {
-        UI_set_tooltip("Select model and reset");
-    }
+    render_tool_button(window, UI_TEXT_ICON_TAPE, UI_action_tape_manager, "Tape manager", Tape_player_is_playing, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_FLOPPY, UI_action_disk_manager, "Floppy disk manager", WD_led || UPD_led, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_SPEAKER, UI_action_sound_manager, "Sound manager", false, &x, y);
 
-    x += 4.0f;
-    UI_text_render("|", x, y - 2.0f, UI_theme_current->WINDOW_TITLE_BAR_BACKGROUND_COLOR);
-    x += 4.0f;
-    
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_TAPE, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_tape_manager}, &x, &y))
-    {
-        UI_set_tooltip("Tape manager");
-    }
-    if (Tape_player_is_playing)
-    {
-        UI_text_render(UI_TEXT_ICON_HORIZONTAL_MARK, x - UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN, y + 23.0f, UI_THEME_COLOR_SPECTRUM_GREEN);
-    }
-   
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_FLOPPY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_disk_manager}, &x, &y))
-    {
-        UI_set_tooltip("Floppy disk manager");
-    }
-    if (WD_led || UPD_led)
-    {
-        UI_text_render(UI_TEXT_ICON_HORIZONTAL_MARK, x - UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN, y + 23.0f, UI_THEME_COLOR_SPECTRUM_GREEN);
-    }
+    render_divider(&x, y);
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_SPEAKER, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_sound_manager}, &x, &y))
-    {
-        UI_set_tooltip("Sound manager");
-    }
+    render_tool_button(window, Settings_current.display.full_screen ? UI_TEXT_ICON_WINDOWED : UI_TEXT_ICON_FULL_SCREEN, UI_action_toggle_full_screen, "Toggle full screen", false, &x, y);
+    render_tool_button(window, detached ? UI_TEXT_ICON_UI_ATTACH : UI_TEXT_ICON_UI_DETACH, UI_action_toggle_detach_ui, detached ? "Attach UI" : "Detach UI", false, &x, y);
+    render_tool_button(window,
+        gigascreen == SETTINGS_GIGASCREEN_OFF ? UI_TEXT_ICON_GIGA_OFF : (gigascreen == SETTINGS_GIGASCREEN_LOW ? UI_TEXT_ICON_GIGA_LOW : UI_TEXT_ICON_GIGA_HIGH),
+        UI_action_change_giga_screen,
+        gigascreen == SETTINGS_GIGASCREEN_OFF ? "GigaScreen: off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "GigaScreen: low" : "GigaScreen: high"),
+        gigascreen != SETTINGS_GIGASCREEN_OFF, &x, y);
 
-    x += 4.0f;
-    UI_text_render("|", x, y - 2.0f, UI_theme_current->WINDOW_TITLE_BAR_BACKGROUND_COLOR);
-    x += 4.0f;
+    render_divider(&x, y);
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){Settings_current.display.full_screen ? UI_TEXT_ICON_WINDOWED : UI_TEXT_ICON_FULL_SCREEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_toggle_full_screen}, &x, &y))
-    {
-        UI_set_tooltip("Toggle full screen");
-    }
+    render_tool_button(window, UI_TEXT_ICON_DISPLAY, UI_action_display_settings, "Display settings", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_JOYSTICK, UI_action_joystick_settings, "Joystick settings", false, &x, y);
 
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){Settings_current.windows.ui_detached ? UI_TEXT_ICON_UI_ATTACH : UI_TEXT_ICON_UI_DETACH, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_toggle_detach_ui}, &x, &y))
-    {
-        UI_set_tooltip(Settings_current.windows.ui_detached ? "Attach UI" :"Detach UI");
-    }
-
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF ? UI_TEXT_ICON_GIGA_OFF : (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_LOW ? UI_TEXT_ICON_GIGA_LOW : UI_TEXT_ICON_GIGA_HIGH), UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_change_giga_screen}, &x, &y))
-    {
-        switch (Settings_current.display.gigascreen)
-        {
-            case SETTINGS_GIGASCREEN_OFF:
-                UI_set_tooltip("GigaScreen: off");
-                break;
-            case SETTINGS_GIGASCREEN_LOW:
-                UI_set_tooltip("GigaScreen: low");
-                break;
-            case SETTINGS_GIGASCREEN_HIGH:
-                UI_set_tooltip("GigaScreen: high");
-                break;
-        }
-    }
-    if (Settings_current.display.gigascreen != SETTINGS_GIGASCREEN_OFF)
-    {
-        UI_text_render(UI_TEXT_ICON_HORIZONTAL_MARK, x - UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN, y + 23.0f, UI_THEME_COLOR_SPECTRUM_GREEN);
-    }
-
-    x += 4.0f;
-    UI_text_render("|", x, y - 2.0f, UI_theme_current->WINDOW_TITLE_BAR_BACKGROUND_COLOR);
-    x += 4.0f;
-
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_DISPLAY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_display_settings}, &x, &y))
-    {
-        UI_set_tooltip("Display settings");
-    }
-
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;   
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_JOYSTICK, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_joystick_settings}, &x, &y))
-    {
-        UI_set_tooltip("Joystick settings");
-    }
-
-    x = window->x + window->width - (UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN) * 2.0f;
-    if (UI_button_render(window, &(UI_Button){window->flags & UI_WINDOW_PINNED ? UI_TEXT_ICON_PIN_ON : UI_TEXT_ICON_PIN_OFF, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, button_pin_toggle}, &x, &y))
-    {
-        UI_set_tooltip(window->flags & UI_WINDOW_PINNED ? "Unpin" : "Pin");
-    }
-
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_CROSS, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, UI_action_quit}, &x, &y))
-    {
-        UI_set_tooltip("Exit emulator");
-    }
-
-    x -= (UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN) * 2.0f;
+    // The pin and exit buttons on the right
+    x = window->x + window->width - (UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN) * 2.0f - UI_theme_current->TOOL_BUTTON_MARGIN;
+    render_tool_button(window, window->flags & UI_WINDOW_PINNED ? UI_TEXT_ICON_PIN_ON : UI_TEXT_ICON_PIN_OFF, button_pin_toggle, window->flags & UI_WINDOW_PINNED ? "Unpin" : "Pin", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_CROSS, UI_action_quit, "Exit emulator", false, &x, y);
 }
 
 static void on_close(void)

@@ -108,49 +108,57 @@
 #define WD_INDEX_PULSE             0x040000
 #define WD_INMEDIATE               0x080000
 
-#define WD_STEP_IDLE               0x00
-#define WD_STEP_WAITING            0x01
-#define WD_STEP_WAITING_MARK       0x02
-#define WD_STEP_READ_BYTE          0x03
-#define WD_STEP_WRITE_BYTE         0x04
-#define WD_STEP_LAST_WRITE_BYTE    0x05
-#define WD_STEP_WAIT_INDEX         0x06
-#define WD_STEP_WRITE_RAW          0x07
+// Byte-level work of a command, run by WD_tact every WD_STEP_TACTS
+typedef enum
+{
+    WD_STEP_IDLE = 0,
+    WD_STEP_WAITING,
+    WD_STEP_WAITING_MARK,
+    WD_STEP_READ_BYTE,
+    WD_STEP_WRITE_BYTE,
+    WD_STEP_LAST_WRITE_BYTE,
+    WD_STEP_WAIT_INDEX,
+    WD_STEP_WRITE_RAW
+} StepState;
 
-#define WD_NONE                    0x00
-#define WD_SETTING_HEADER          0x01
-#define WD_SETTING_END             0x02
-#define WD_TYPE_I_0                0x03
-#define WD_TYPE_I_1                0x04
-#define WD_TYPE_I_CHECK            0x05
-#define WD_TYPE_I_UPDATE           0x06
-#define WD_TYPE_I_SEEK             0x07
-#define WD_TYPE_I_END              0x08
-#define WD_READ_HEADER             0x09
-#define WD_TYPE_I_HEADER_READED    0x0a
-#define WD_READ_HEADER_BYTES       0x0b
-#define WD_READ_CRC                0x0c
-#define WD_TYPE_I_HEAD_SET         0x0d
-#define WD_TYPE_II_SET_HEAD        0x0e
-#define WD_TYPE_II_COMMAND         0x0f
-#define WD_READ_DATA_FLAG          0x10
-#define WD_READ_DATA_FLAG_2        0x11
-#define WD_READ_DATA               0x12
-#define WD_READ_SECTOR_HEADER      0x13
-#define WD_READ_ADDRESS_WAIT       0x14
-#define WD_READ_ADDRESS_BYTES      0x15
-#define WD_WRITE_DATA_FLAG         0x16
-#define WD_WRITE_DATA              0x17
-#define WD_WRITE_CRC_1             0x18
-#define WD_WRITE_CRC_2             0x19
-#define WD_WRITE_END               0x1a
-#define WD_WRITE_LAST              0x1b
-#define WD_READ_ADDRESS_DATA_FLAG  0x1c
-#define WD_WRITE_TRACK             0x1d
-#define WD_WRITE_TRACK_CRC         0x1e
-#define WD_WRITE_TRACK_START       0x1f
-#define WD_READ_TRACK_START        0x20
-#define WD_READ_TRACK_DATA         0x21
+// Stage of the command being run, advanced by process()
+typedef enum
+{
+    WD_NONE = 0,
+    WD_SETTING_HEADER,
+    WD_SETTING_END,
+    WD_TYPE_I_0,
+    WD_TYPE_I_1,
+    WD_TYPE_I_CHECK,
+    WD_TYPE_I_UPDATE,
+    WD_TYPE_I_SEEK,
+    WD_TYPE_I_END,
+    WD_READ_HEADER,
+    WD_TYPE_I_HEADER_READED,
+    WD_READ_HEADER_BYTES,
+    WD_READ_CRC,
+    WD_TYPE_I_HEAD_SET,
+    WD_TYPE_II_SET_HEAD,
+    WD_TYPE_II_COMMAND,
+    WD_READ_DATA_FLAG,
+    WD_READ_DATA_FLAG_2,
+    WD_READ_DATA,
+    WD_READ_SECTOR_HEADER,
+    WD_READ_ADDRESS_WAIT,
+    WD_READ_ADDRESS_BYTES,
+    WD_WRITE_DATA_FLAG,
+    WD_WRITE_DATA,
+    WD_WRITE_CRC_1,
+    WD_WRITE_CRC_2,
+    WD_WRITE_END,
+    WD_WRITE_LAST,
+    WD_READ_ADDRESS_DATA_FLAG,
+    WD_WRITE_TRACK,
+    WD_WRITE_TRACK_CRC,
+    WD_WRITE_TRACK_START,
+    WD_READ_TRACK_START,
+    WD_READ_TRACK_DATA
+} State;
 
 #define WD_STATUS_BUSY             0x01
 #define WD_STATUS_INDEX            0x02
@@ -230,9 +238,9 @@ uint8_t WD_sector;
 bool WD_enabled = false;
 WD_Disk* WD_disks[4];
 
-static int state;
-static int step_state;
-static int next_state;
+static State state;
+static StepState step_state;
+static State next_state;
 static uint32_t control;
 static uint32_t counter;
 

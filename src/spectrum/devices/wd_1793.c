@@ -526,13 +526,19 @@ static void disk_step_write(uint8_t byte)
     }
 }
 
-static void end_process(void)
+// Stops the current command without an interrupt, as Force Interrupt does.
+static void stop_command(void)
 {
     status &= ~WD_STATUS_BUSY;
     state = WD_NONE;
     step_state = WD_STEP_IDLE;
     control &= ~(WD_WRITING | WD_DRQ);
     retries = 15;
+}
+
+static void end_process(void)
+{
+    stop_command();
     control |= WD_INTRQ;
 }
 
@@ -1369,11 +1375,7 @@ void WD_io_write(uint16_t port, uint8_t value)
             {
                 if (status & WD_STATUS_BUSY)
                 {
-                    status &= ~WD_STATUS_BUSY;
-                    state = WD_NONE;
-                    step_state = WD_STEP_IDLE;
-                    control &= ~(WD_WRITING | WD_DRQ);
-                    retries = 15;
+                    stop_command();
                 }
                 else
                 {

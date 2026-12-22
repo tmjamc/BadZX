@@ -14,6 +14,7 @@
 #include "ui_main.h"
 #include "ui_button.h"
 #include "ui_check.h"
+#include "ui_collapsible.h"
 #include "ui_list.h"
 #include "ui_table.h"
 #include "ui_window_open_file.h"
@@ -79,6 +80,17 @@ static UI_List speed_list =
 
 static int shown_block_index = -1;
 
+static Tape_ArchiveText archive_texts[TAPE_ARCHIVE_TEXT_MAX];
+static int archive_text_count = 0;
+static int archive_line_count = 0;
+
+static void render_archive_info(const UI_Window* parent_window, float x, float y, float width);
+
+static UI_Collapsible archive_info =
+{
+    "Archive info", 0.0f, 0.0f, false, render_archive_info
+};
+
 static void speed_list_click(void)
 {
     Settings_current.devices.tape_instant_loading = speed_list.selected_index == SPEED_FASTEST;
@@ -87,6 +99,55 @@ static void speed_list_click(void)
     if (speed_list.selected_index == SPEED_FASTEST)
     {
         Settings_current.devices.tape_auto_start_stop = true;
+    }
+}
+
+// Each text in its own rows, after the widest label
+static void render_archive_info(const UI_Window* parent_window, float x, float y, float width)
+{
+    (void)parent_window;
+
+    float label_width = 0.0f;
+    for (int i = 0; i < archive_text_count; i++)
+    {
+        const float w = (float)UI_text_width(archive_texts[i].label);
+        label_width = w > label_width ? w : label_width;
+    }
+    label_width += UI_theme_current->CONTROLS_MARGIN;
+
+    char line[TAPE_ARCHIVE_TEXT_SIZE];
+    for (int i = 0; i < archive_text_count; i++)
+    {
+        UI_text_render(archive_texts[i].label, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+        const char* text = archive_texts[i].text;
+        do
+        {
+            const char* end = strchr(text, '\n');
+            const size_t length = end != NULL ? (size_t)(end - text) : strlen(text);
+            memcpy(line, text, length);
+            line[length] = '\0';
+            UI_text_render_trim(line, x + label_width, y, UI_theme_current->CONTROLS_TEXT_COLOR, width - label_width);
+            y += UI_text_line_height();
+            text = end != NULL ? end + 1 : NULL;
+        }
+        while (text != NULL);
+    }
+}
+
+static void fill_archive_info(void)
+{
+    archive_text_count = 0;
+    archive_line_count = 0;
+
+    for (int i = 0; i < Tape_block_count; i++)
+    {
+        archive_text_count += Tape_read_archive_info(&Tape_blocks[i], archive_texts + archive_text_count, TAPE_ARCHIVE_TEXT_MAX - archive_text_count);
+    }
+
+    for (int i = 0; i < archive_text_count; i++)
+    {
+        archive_line_count += 1 + string_count_char_occurrences(archive_texts[i].text, '\n');
     }
 }
 
@@ -147,6 +208,7 @@ static void fill_table(void)
 {
     UI_table_clean_up(&table);
     shown_block_index = -1;
+    fill_archive_info();
 
     if (Tape_block_count == 0)
     {
@@ -165,6 +227,12 @@ static void fill_table(void)
 
     for (int i = 0; i < Tape_block_count; i++)
     {
+        // Its texts are shown above the table
+        if (Tape_blocks[i].type == TAPE_BLOCK_ARCHIVE_INFO)
+        {
+            continue;
+        }
+
         if (!expanded)
         {
             const Tape_BlockType type = Tape_blocks[i].type;
@@ -481,8 +549,24 @@ static void render(UI_Window* window)
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE;
     y += UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    if (archive_text_count)
+    {
+        archive_info.width = window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
+        archive_info.content_height = (float)archive_line_count * UI_text_line_height();
+        UI_collapsible_render(window, &archive_info, &x, &y);
+
+        x = left_x;
+        y += UI_theme_current->WINDOW_CLIENT_PADDING;
+    }
+
     table.width = window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
     table.height = window->height - y + top_y - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_MARGIN;
+    // A long archive info doesn't leave the table without rows
+    if (table.height < UI_theme_current->LIST_ROW_HEIGHT * 2.0f)
+    {
+        table.height = UI_theme_current->LIST_ROW_HEIGHT * 2.0f;
+    }
 
     top_y = y;
     UI_table_render(window, &table, &x, &y);

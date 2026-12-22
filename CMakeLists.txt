@@ -54,6 +54,7 @@ WIN32
     src/ui/ui_theme.c
     src/ui/ui_button.c
     src/ui/ui_check.c
+    src/ui/ui_collapsible.c
     src/ui/ui_scrollbar.c
     src/ui/ui_table.c
     src/ui/ui_list.c

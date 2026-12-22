@@ -56,6 +56,16 @@ typedef struct
     char description[TAPE_DESCRIPTION_SIZE];
 } Tape_Block;
 
+// The texts of an archive info block, with their lines separated by '\n'
+#define TAPE_ARCHIVE_TEXT_MAX  16
+#define TAPE_ARCHIVE_TEXT_SIZE 256
+
+typedef struct
+{
+    const char* label;
+    char text[TAPE_ARCHIVE_TEXT_SIZE];
+} Tape_ArchiveText;
+
 typedef enum
 {
     TAPE_LOAD_OK,
@@ -90,5 +100,6 @@ void Tape_clean_up(void);
 bool Tape_block_is_rom_loader_header(const Tape_Block* block);
 bool Tape_block_is_rom_loader_data(const Tape_Block* block);
 bool Tape_block_loads_bytes(const Tape_Block* block);
+int Tape_read_archive_info(const Tape_Block* block, Tape_ArchiveText* texts, int max_count);
 
 #endif

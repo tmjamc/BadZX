@@ -38,7 +38,10 @@
 
 #define INDENTATION                 4
 
+#define ARCHIVE_TEXT_COMMENT        0xff
+
 static const char* const ROM_HEADER_TYPES[4] = { "Program", "Number array", "Character array", "Bytes" };
+static const char* const ARCHIVE_TEXT_LABELS[] = { "Title", "Publisher", "Authors", "Year", "Language", "Type", "Price", "Loader", "Origin" };
 
 typedef struct
 {
@@ -561,4 +564,55 @@ bool Tape_block_is_rom_loader_data(const Tape_Block* block)
 bool Tape_block_loads_bytes(const Tape_Block* block)
 {
     return (block->type == TAPE_BLOCK_STANDARD || block->type == TAPE_BLOCK_TURBO) || block->type == TAPE_BLOCK_PURE_DATA;
+}
+
+// Reads the texts of an archive info block (TZX 0x32): a count, then an id, a length and the text of each one. Returns how many were read
+int Tape_read_archive_info(const Tape_Block* block, Tape_ArchiveText* texts, int max_count)
+{
+    if (block->type != TAPE_BLOCK_ARCHIVE_INFO || block->data_length < 1)
+    {
+        return 0;
+    }
+
+    const uint8_t* p = block->data;
+    const uint8_t* end = block->data + block->data_length;
+    const int count = *p++;
+
+    int read = 0;
+    for (int i = 0; i < count && read < max_count && end - p >= 2; i++)
+    {
+        const uint8_t id = p[0];
+        size_t length = p[1];
+        p += 2;
+        if (length > (size_t)(end - p))
+        {
+            length = (size_t)(end - p);
+        }
+
+        Tape_ArchiveText* entry = &texts[read++];
+        entry->label = id < sizeof(ARCHIVE_TEXT_LABELS) / sizeof(ARCHIVE_TEXT_LABELS[0]) ? ARCHIVE_TEXT_LABELS[id] : id == ARCHIVE_TEXT_COMMENT ? "Comments" : "Info";
+
+        // Line breaks are CR, sometimes followed by LF
+        size_t j = 0;
+        for (size_t k = 0; k < length && j < TAPE_ARCHIVE_TEXT_SIZE - 1; k++)
+        {
+            if (p[k] >= 0x20 && p[k] < 0x7f)
+            {
+                entry->text[j++] = (char)p[k];
+            }
+            else if (p[k] == '\r' || (p[k] == '\n' && (k == 0 || p[k - 1] != '\r')))
+            {
+                entry->text[j++] = '\n';
+            }
+        }
+        while (j > 0 && entry->text[j - 1] == '\n')
+        {
+            j--;
+        }
+        entry->text[j] = '\0';
+
+        p += length;
+    }
+
+    return read;
 }

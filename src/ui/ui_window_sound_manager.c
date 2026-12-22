@@ -99,7 +99,7 @@ static int render_volume(const UI_Window* window, const char* label, UI_Slider* 
 
     char buffer[5];
     snprintf(buffer, sizeof(buffer), "%d%%", volume);
-    UI_text_render(buffer, right_x - UI_text_length(buffer), *y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(buffer, right_x - UI_text_width(buffer), *y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
     *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
 

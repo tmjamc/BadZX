@@ -112,7 +112,7 @@ static void selection_bounds(const UI_Edit* edit, int* start, int* end)
 
 static float width_of(const UI_Edit* edit, int count)
 {
-    return count <= 0 ? 0.0f : (float)UI_text_length_count(edit->text, (uint16_t)count, (uint16_t)-1);
+    return count <= 0 ? 0.0f : (float)UI_text_width_count(edit->text, (uint16_t)count, (uint16_t)-1);
 }
 
 static int caret_index_at(const UI_Edit* edit, float x)
@@ -129,7 +129,7 @@ static int caret_index_at(const UI_Edit* edit, float x)
         return len;
     }
 
-    int count = (int)UI_text_length_count(edit->text, (uint16_t)-1, (uint16_t)x);
+    int count = (int)UI_text_width_count(edit->text, (uint16_t)-1, (uint16_t)x);
     if (count >= len)
     {
         return len;

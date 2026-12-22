@@ -61,9 +61,9 @@ void UI_text_clean_up(void);
 void UI_text_render(const char* text, float x, float y, const float rgba[4]);
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width);
 float UI_text_line_height(void);
-uint16_t UI_text_length(const char* text);
+uint16_t UI_text_width(const char* text);
 uint16_t UI_text_height(const char* text);
-uint16_t UI_text_length_count(const char* text, uint16_t count, uint16_t length);
+uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length);
 bool UI_text_is_valid_char(const char c);
 void UI_text_set_font(const char* font);
 

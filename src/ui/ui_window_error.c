@@ -44,7 +44,7 @@ static int count_lines(const char* text)
 static void update_size(void)
 {
     const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
-    const float width = UI_text_length(message) + padding * 2.0f;
+    const float width = UI_text_width(message) + padding * 2.0f;
     const float max_width = UI_viewport_width - VIEWPORT_MARGIN * 2.0f;
 
     UI_window_error.width = width < MIN_WIDTH ? MIN_WIDTH : (width > max_width ? max_width : width);

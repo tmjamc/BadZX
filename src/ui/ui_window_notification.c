@@ -92,7 +92,7 @@ static void render_tape(const UI_Window* window)
         
         // const float left_x = x;
 
-        // x += UI_text_length(buffer) + 10.0f;
+        // x += UI_text_width(buffer) + 10.0f;
         // if (Tape_edge_detected)
         // {
         //     UI_text_render("EDGE", x, y, UI_THEME_COLOR_ORANGE);

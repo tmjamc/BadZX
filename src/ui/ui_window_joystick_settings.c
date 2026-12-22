@@ -165,7 +165,7 @@ void UI_window_joystick_settings_refresh(void)
     controlers_options[0] = "(None)";
     for (int i = 0; i < Game_controller_devices_count; i++)
     {
-        const int option_width = UI_text_length(Game_controller_devices[i].description);
+        const int option_width = UI_text_width(Game_controller_devices[i].description);
         if (option_width > width)
         {
             width = option_width;

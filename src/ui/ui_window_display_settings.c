@@ -150,7 +150,7 @@ static void render(UI_Window* window)
     UI_slider_render(window, &horizontal_border_slider, &x, &y);
 
     sprintf(buffer, "%0.0f", roundf(horizontal_border_slider.value));
-    UI_text_render(buffer, x + 22.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
     #pragma endregion
 
     #pragma region Vertical border size
@@ -162,7 +162,7 @@ static void render(UI_Window* window)
     UI_slider_render(window, &vertical_border_slider, &x, &y);
 
     sprintf(buffer, "%0.0f", roundf(vertical_border_slider.value));
-    UI_text_render(buffer, x + 22.0f - UI_text_length(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
     #pragma endregion
 
     #pragma region Gigascreen

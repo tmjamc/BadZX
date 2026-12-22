@@ -19,7 +19,7 @@ bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* 
     if (button->text != NULL)
     {
         float text_offset_x = (button->flags & UI_TOOL_BUTTON || button->flags & UI_SMALL_BUTTON) ? UI_theme_current->TOOL_BUTTON_LEFT_PADDING : UI_theme_current->BUTTON_LEFT_PADDING;
-        text_offset_x += button->flags & UI_BUTTON_TEXT_CENTER ? roundf((button->width - text_offset_x * 2.0f - (float)UI_text_length(button->text)) / 2.0f) : 0.0f;
+        text_offset_x += button->flags & UI_BUTTON_TEXT_CENTER ? roundf((button->width - text_offset_x * 2.0f - (float)UI_text_width(button->text)) / 2.0f) : 0.0f;
         UI_text_render(button->text, *x + text_offset_x, *y + ((button->flags & UI_TOOL_BUTTON || button->flags & UI_SMALL_BUTTON) ? UI_theme_current->TOOL_BUTTON_TOP_PADDING : UI_theme_current->BUTTON_TOP_PADDING), button->flags & UI_BUTTON_DISABLED ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : (hover ? (button->flags & UI_TOOL_BUTTON ? UI_theme_current->TOOL_BUTTON_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR) : (button->flags & UI_TOOL_BUTTON ? UI_theme_current->TOOL_BUTTON_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)));
     }
 

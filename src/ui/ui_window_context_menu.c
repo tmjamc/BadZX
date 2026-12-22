@@ -16,7 +16,7 @@
 
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
-    UI_text_render(shortcut, x + BUTTON_WIDTH - UI_text_length(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render(shortcut, x + BUTTON_WIDTH - UI_text_width(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 }
 
 // Draws a menu item at y, with its shortcut (NULL for none), and moves y to the next item.

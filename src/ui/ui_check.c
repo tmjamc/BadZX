@@ -13,7 +13,7 @@ bool UI_check_render(const UI_Window* parent_window, UI_Check* check, float* x, 
 {
     if (check->width == 0.0f)
     {
-        check->width = check->height + 8.0f + UI_text_length(check->text);
+        check->width = check->height + 8.0f + UI_text_width(check->text);
     }
 
     const bool hover = parent_window == UI_window_under_mouse && (~check->flags & UI_CHECK_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + check->width && UI_mouse_y >= *y && UI_mouse_y <= *y + check->height;

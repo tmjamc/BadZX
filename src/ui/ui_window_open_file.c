@@ -246,7 +246,7 @@ static float column_width(const UI_TableRow* rows, int count, int column, float 
     for (int i = 0; i < count; i++)
     {
         const char* text = rows[i].column_values != NULL ? rows[i].column_values[column] : NULL;
-        const float text_width = text != NULL ? UI_text_length(text) : 0.0f;
+        const float text_width = text != NULL ? UI_text_width(text) : 0.0f;
         if (width < text_width)
         {
             width = text_width;

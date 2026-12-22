@@ -19,10 +19,25 @@ static inline void render_shortcut(const char* shortcut, float x, float y)
     UI_text_render(shortcut, x + BUTTON_WIDTH - UI_text_length(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 }
 
-// Draws the line between two groups of buttons, after the button above it, and leaves y at the next button.
+// Draws a menu item at y, with its shortcut (NULL for none), and moves y to the next item.
+static void render_item(UI_Window* window, char* text, void (*action)(void), const char* shortcut, float x, float* y)
+{
+    float button_x = x;
+    UI_button_render(window, &(UI_Button){ text, BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, action }, &button_x, y);
+    *y += 2.0f;
+
+    if (shortcut != NULL)
+    {
+        render_shortcut(shortcut, x, *y);
+    }
+
+    *y += UI_theme_current->BUTTON_HEIGHT;
+}
+
+// Draws the line between two groups of items, and moves y to the next item.
 static void render_separator(float x, float* y)
 {
-    *y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
+    *y += UI_theme_current->CONTROLS_MARGIN;
     UI_line_render(x, *y, x + BUTTON_WIDTH, *y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
     *y += 2.0f;
     *y += UI_theme_current->CONTROLS_MARGIN;
@@ -35,91 +50,34 @@ static void render(UI_Window* window)
         return;
     }
 
-    float x = window->x + UI_theme_current->CONTROLS_MARGIN;
+    const float left_x = window->x + UI_theme_current->CONTROLS_MARGIN;
     float y = window->y + UI_theme_current->CONTROLS_MARGIN;
 
-    const float left_x = x;
-
-    UI_button_render(window, &(UI_Button){"      Open media", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_open_media}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F3", x, y);
-
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Save snapshot", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_save_media}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F2", x, y);
-
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Reset", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_reset}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F5", x, y);
-
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Select model", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_select_model}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F9", x, y);
+    render_item(window, "      Open media", UI_action_open_media, "F3", left_x, &y);
+    render_item(window, "      Save snapshot", UI_action_save_media, "F2", left_x, &y);
+    render_item(window, "      Reset", UI_action_reset, "F5", left_x, &y);
+    render_item(window, "      Select model", UI_action_select_model, "F9", left_x, &y);
 
     render_separator(left_x, &y);
 
-    x = left_x;
-    UI_button_render(window, &(UI_Button){"      Tape manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_tape_manager}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F8", x, y);
-    
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Floppy disk manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_disk_manager}, &x, &y);
-    y += 2.0f;
-    
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Sound manager", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_sound_manager}, &x, &y);
-    y += 2.0f;
-    
+    render_item(window, "      Tape manager", UI_action_tape_manager, "F8", left_x, &y);
+    render_item(window, "      Floppy disk manager", UI_action_disk_manager, NULL, left_x, &y);
+    render_item(window, "      Sound manager", UI_action_sound_manager, NULL, left_x, &y);
+
     render_separator(left_x, &y);
 
-    x = left_x;
-    UI_button_render(window, &(UI_Button){Settings_current.display.full_screen ? UI_TEXT_ICON_CHECKMARK " Full screen" : "      Full screen", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_toggle_full_screen}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("F11", x, y);
+    render_item(window, Settings_current.display.full_screen ? UI_TEXT_ICON_CHECKMARK " Full screen" : "      Full screen", UI_action_toggle_full_screen, "F11", left_x, &y);
+    render_item(window, Settings_current.windows.ui_detached ? UI_TEXT_ICON_CHECKMARK " UI Detached" : "      UI Detached", UI_action_toggle_detach_ui, NULL, left_x, &y);
+    render_item(window, Settings_current.display.gigascreen ? (Settings_current.display.gigascreen == 1 ? UI_TEXT_ICON_CHECKMARK " GigaScreen: low" : UI_TEXT_ICON_FLASH " GigaScreen: high") : UI_TEXT_ICON_CROSS " GigaScreen: off", UI_action_change_giga_screen, NULL, left_x, &y);
 
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){Settings_current.windows.ui_detached ? UI_TEXT_ICON_CHECKMARK " UI Detached" : "      UI Detached", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_toggle_detach_ui}, &x, &y);
-    y += 2.0f;
-
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){Settings_current.display.gigascreen ? (Settings_current.display.gigascreen == 1 ? UI_TEXT_ICON_CHECKMARK " GigaScreen: low" : UI_TEXT_ICON_FLASH " GigaScreen: high") : UI_TEXT_ICON_CROSS " GigaScreen: off", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_change_giga_screen}, &x, &y);
-    y += 2.0f;
-    
     render_separator(left_x, &y);
 
-    x = left_x;
-    UI_button_render(window, &(UI_Button){"      Display settings", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_display_settings}, &x, &y);
-    y += 2.0f;
-    
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"      Joystick settings", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_joystick_settings}, &x, &y);
-    y += 2.0f;
-    
+    render_item(window, "      Display settings", UI_action_display_settings, NULL, left_x, &y);
+    render_item(window, "      Joystick settings", UI_action_joystick_settings, NULL, left_x, &y);
+
     render_separator(left_x, &y);
 
-    x = left_x;
-    UI_button_render(window, &(UI_Button){"      Exit emulator", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, UI_action_quit}, &x, &y);
-    x = left_x;
-    y += 2.0f;
-    render_shortcut("Alt + F4", x, y);    
+    render_item(window, "      Exit emulator", UI_action_quit, "Alt + F4", left_x, &y);
 }
 
 UI_Window UI_window_context_menu =

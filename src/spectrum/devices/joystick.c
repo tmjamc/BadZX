@@ -8,7 +8,7 @@
 #include <crtdbg.h>
 #endif
 
-const char* Joystick_interface_options[JOYSTICK_OPTIONS_COUNT] =
+const char* Joystick_interface_options[JOYSTICK_TYPE_COUNT] =
 {
     "(None)",
     "Kempston",

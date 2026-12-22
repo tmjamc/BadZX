@@ -27,8 +27,6 @@
 #include <crtdbg.h>
 #endif
 
-#define FILES_COLUMN_COUNT    2
-#define SPEED_COUNT           3
 #define ROM_HEADER_TYPE_BYTES 3
 
 #define MESSAGE_TAPE_NOT_LOADED UI_TEXT_ICON_WARNING " Tape not loaded."
@@ -37,7 +35,15 @@ enum
 {
     SPEED_NORMAL = 0,
     SPEED_FAST = 1,
-    SPEED_FASTEST = 2
+    SPEED_FASTEST = 2,
+    SPEED_COUNT
+};
+
+enum
+{
+    COLUMN_DESCRIPTION = 0,
+    COLUMN_SIZE = 1,
+    COLUMN_COUNT
 };
 
 typedef struct
@@ -49,7 +55,7 @@ typedef struct
 
 static const char* const speed_options[SPEED_COUNT] = { "Normal" , "Fast", "Fastest" };
 
-static UI_TableColumn columns[FILES_COLUMN_COUNT] =
+static UI_TableColumn columns[COLUMN_COUNT] =
 {
     {"Description", 0.0f, UI_TABLE_COLUMN_AUTO_WIDTH },
     {"Size", 48.0f, UI_TABLE_COLUMN_ALIGN_RIGHT }
@@ -57,7 +63,7 @@ static UI_TableColumn columns[FILES_COLUMN_COUNT] =
 
 static UI_Table table =
 {
-    0.0f, 0.0f, 0, FILES_COLUMN_COUNT, columns
+    0.0f, 0.0f, 0, COLUMN_COUNT, columns
 };
 
 static UI_List speed_list =
@@ -119,16 +125,16 @@ static bool add_row(int block_index, bool summary, uint32_t size)
 
     row->id = block_index;
     row->dimmed = !summary && !plays(block);
-    row->column_values = calloc(FILES_COLUMN_COUNT, sizeof(char*));
+    row->column_values = calloc(COLUMN_COUNT, sizeof(char*));
     if (row->column_values == NULL)
     {
         return false;
     }
 
-    row->column_values[0] = string_copy(block->description);
-    row->column_values[1] = size ? string_format("%u", (unsigned)size) : string_copy("");
+    row->column_values[COLUMN_DESCRIPTION] = string_copy(block->description);
+    row->column_values[COLUMN_SIZE] = size ? string_format("%u", (unsigned)size) : string_copy("");
     table.row_count++;
-    return row->column_values[0] != NULL && row->column_values[1] != NULL;
+    return row->column_values[COLUMN_DESCRIPTION] != NULL && row->column_values[COLUMN_SIZE] != NULL;
 }
 
 static void fill_table(void)
@@ -550,7 +556,7 @@ void UI_window_tape_manager_get_block_status(int *index, int *count, const char*
     if (Tape_player_block_index >= Tape_player_block_count)
     {
         *index = table.row_count;
-        *description = table.rows[table.row_count - 1].column_values[0];
+        *description = table.rows[table.row_count - 1].column_values[COLUMN_DESCRIPTION];
     }
     else
     {
@@ -563,7 +569,7 @@ void UI_window_tape_manager_get_block_status(int *index, int *count, const char*
                 break;
             }
             *index = i + 1;
-            *description = table.rows[i].column_values[0];
+            *description = table.rows[i].column_values[COLUMN_DESCRIPTION];
         }
     }
 

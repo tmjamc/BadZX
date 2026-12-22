@@ -231,8 +231,8 @@ void Settings_init(void)
             read_bool(devices, "tapeInstantLoading", &d->tape_instant_loading);
             read_bool(devices, "tapeExpandBlocks", &d->tape_expand_blocks);
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
-            read_int(devices, "joystick1Type", (int*)&d->joystick_1_type, INT_MIN, INT_MAX);
-            read_int(devices, "joystick2Type", (int*)&d->joystick_2_type, INT_MIN, INT_MAX);
+            read_int(devices, "joystick1Type", (int*)&d->joystick_1_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
+            read_int(devices, "joystick2Type", (int*)&d->joystick_2_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joystick_1_path, sizeof(d->joystick_1_path));
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick2Path"), d->joystick_2_path, sizeof(d->joystick_2_path));
         }

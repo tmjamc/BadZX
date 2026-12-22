@@ -25,10 +25,6 @@
 #include <crtdbg.h>
 #endif
 
-#define FILES_COLUMN_COUNT  3
-#define COLUMN_NAME         0
-#define COLUMN_SIZE         1
-#define COLUMN_DATE         2
 #define NAME_COLUMN_PADDING 40.0f
 #define SIZE_COLUMN_PADDING 20.0f
 #define DATE_COLUMN_PADDING 8.0f
@@ -44,6 +40,14 @@
 #define VOLUME_ICON_COUNT   7
 
 #define SEARCH_TIMEOUT_MS   1000 // Characters typed after this time start a new search
+
+enum
+{
+    COLUMN_NAME = 0,
+    COLUMN_SIZE = 1,
+    COLUMN_DATE = 2,
+    COLUMN_COUNT
+};
 
 typedef struct
 {
@@ -101,7 +105,7 @@ static UI_List user_folders_list =
     "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 7, user_folders_descriptions
 };
 
-static UI_TableColumn files_columns[FILES_COLUMN_COUNT] =
+static UI_TableColumn files_columns[COLUMN_COUNT] =
 {
     {"Name", 400.0f, 0 },
     {"Size", SIZE_COLUMN_WIDTH, UI_TABLE_COLUMN_ALIGN_RIGHT },
@@ -110,7 +114,7 @@ static UI_TableColumn files_columns[FILES_COLUMN_COUNT] =
 
 static UI_Table files_table =
 {
-    0.0f, 0.0f, 0, FILES_COLUMN_COUNT, files_columns,
+    0.0f, 0.0f, 0, COLUMN_COUNT, files_columns,
     .active = true
 };
 
@@ -137,7 +141,7 @@ static void free_rows(UI_TableRow* rows, int count)
     {
         if (rows[i].column_values != NULL)
         {
-            for (int j = 0; j < FILES_COLUMN_COUNT; j++)
+            for (int j = 0; j < COLUMN_COUNT; j++)
             {
                 free(rows[i].column_values[j]);
             }
@@ -254,7 +258,7 @@ static float column_width(const UI_TableRow* rows, int count, int column, float 
 // Adds a row sorted by name, folders first. Folders of a zip have no date.
 static bool add_row(Listing* listing, const char* icon, const char* name, bool folder, bool hidden, uint64_t size, const FILETIME* time)
 {
-    char** values = calloc(FILES_COLUMN_COUNT, sizeof(char*));
+    char** values = calloc(COLUMN_COUNT, sizeof(char*));
     char* text = string_format("%s %s", icon, name);
     UI_TableRow* rows = realloc(listing->rows, (listing->count + 1) * sizeof(UI_TableRow));
     if (rows != NULL)

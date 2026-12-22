@@ -10,6 +10,7 @@
 #include "wd_1793.h"
 #include "tape.h"
 #include "tape_player.h"
+#include "tape_accel.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
@@ -70,6 +71,11 @@ static inline void step(void)
         }
     }
 
+    if (Tape_accel_active)
+    {
+        Tape_accel_step();
+    }
+
     Z80_execute_instruction();
 }
 
@@ -122,6 +128,7 @@ void Spectrum_reset(void)
 void Spectrum_emulate_frame(void)
 {
     Audio_start_frame();
+    Tape_accel_begin_frame();
 
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)

@@ -1245,3 +1245,8 @@ void Z80_inc_byte_register(uint8_t *byte_register)
 {
     INC(*byte_register);
 }
+
+void Z80_dec_byte_register(uint8_t *byte_register)
+{
+    DEC(*byte_register);
+}

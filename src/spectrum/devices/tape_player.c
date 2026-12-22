@@ -63,6 +63,7 @@ int Tape_player_progress_stop_points_count = 0;
 static Step current_step;
 int64_t next_edge_tact;
 static bool signal = false;
+static bool last_read_signal = false;
 static uint16_t pulses[0x100];
 static int pulses_count = 0;
 static uint32_t data_index = 0;
@@ -711,13 +712,46 @@ bool Tape_player_get_signal(bool from_ula)
         Tape_player_loader_active = false;
     }
 
+    bool value;
     if (Tape_player_is_playing && ULA_tacts >= next_edge_tact)
     {
-        return process_edges();
+        value = process_edges();
+    }
+    else
+    {
+        Tape_player_sample = (int16_t)(-(int)signal & 3000);
+        value = signal;
     }
 
-    Tape_player_sample = (int16_t)(-(int)signal & 3000);
-    return signal;
+    if (from_ula)
+    {
+        last_read_signal = value;
+    }
+    return value;
+}
+
+// For the accelerated loops (tape_accel.c): a loader is reading the tape and checks the EAR bit
+bool Tape_player_loop_is_steady(void)
+{
+    return Tape_player_loader_active && ear_bit_checked && Tape_player_block_count > 0 && Tape_player_block_index < Tape_player_block_count;
+}
+
+// T-states until the next edge, or 0 if there's none ahead or the signal changed since the last read of the port (the
+// audio moves the tape every 16 T-states, and the loop must find that edge)
+int64_t Tape_player_get_tacts_to_edge(void)
+{
+    if (!Tape_player_is_playing || signal != last_read_signal || next_edge_tact <= ULA_tacts)
+    {
+        return 0;
+    }
+
+    return next_edge_tact - ULA_tacts;
+}
+
+// Brings the rest of the tape closer by this number of T-states
+void Tape_player_pull(int64_t tacts)
+{
+    next_edge_tact -= tacts;
 }
 
 void Tape_player_clean_up(void)

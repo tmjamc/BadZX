@@ -87,6 +87,7 @@ WIN32
     src/spectrum/devices/floppy_sound.c
     src/spectrum/devices/tape.c
     src/spectrum/devices/tape_player.c
+    src/spectrum/devices/tape_accel.c
     src/spectrum/devices/joystick.c
 )
 

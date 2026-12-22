@@ -569,6 +569,50 @@ void ULA_io_post_tacts(uint16_t addr)
     }
 }
 
+// The T-states of bus cycles that start at a position of the frame, contention included, without running them. They
+// follow the functions above, for the accelerated tape loops (tape_accel.c)
+static inline int get_contended_tacts(int position, uint16_t addr, int tacts, bool allowed, bool force)
+{
+    const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
+    return tacts + (tact_info[position % tacts_per_frame].contended_tacts & -(int)contended);
+}
+
+// A memory cycle (allowed by MREQ) or an internal cycle with the address on the bus
+int ULA_get_cycle_tacts(int position, uint16_t addr, int tacts, bool mreq)
+{
+    return get_contended_tacts(position, addr, tacts, mreq || non_mreq_contention, false);
+}
+
+// IO_read of a port that isn't ULAplus'
+int ULA_get_io_read_tacts(int position, uint16_t addr)
+{
+    int tacts = get_contended_tacts(position, addr, 1, non_mreq_contention, false);
+
+    if (!non_mreq_contention)
+    {
+        tacts += 2;
+    }
+    else if (addr & 0x0001)
+    {
+        if (Memory_contended_bank[addr >> 14])
+        {
+            tacts += get_contended_tacts(position + tacts, addr, 1, true, true);
+            tacts += get_contended_tacts(position + tacts, addr, 1, true, true);
+            tacts += get_contended_tacts(position + tacts, addr, 0, true, true);
+        }
+        else
+        {
+            tacts += 2;
+        }
+    }
+    else
+    {
+        tacts += get_contended_tacts(position + tacts, addr, 2, true, true);
+    }
+
+    return tacts + 1;
+}
+
 uint8_t ULA_io_read(uint16_t addr)
 {
     uint8_t data = PORT_FE_UNUSED_BITS | PORT_FE_KEY_BITS | (Tape_player_get_signal(true) ? PORT_FE_EAR : 0);

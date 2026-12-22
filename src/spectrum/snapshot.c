@@ -18,6 +18,10 @@
 #include "file.h"
 #include "audio.h"
 
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
 #define SNAP_HEADER_SIZE           30
 #define SNAP_HEADER_EXTENDED_SIZE  32
 #define SNAP_RAM_48K_SIZE          (3 * SNAPSHOT_BANK_SIZE)

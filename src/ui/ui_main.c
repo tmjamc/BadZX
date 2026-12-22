@@ -67,6 +67,15 @@ typedef struct
     int y;
 } InputEvent;
 
+// Render order of the windows: regular ones, then those that stay on top, then the modal ones
+typedef enum
+{
+    RENDER_PASS_REGULAR,
+    RENDER_PASS_STAY_ON_TOP,
+    RENDER_PASS_MODAL,
+    RENDER_PASS_COUNT
+} RenderPass;
+
 bool UI_key_pressed[0x100];
 bool UI_mouse_button_pressed[3];
 int UI_mouse_x;
@@ -125,6 +134,16 @@ static bool show_debug = false;
 #else
 static bool show_debug = true;
 #endif
+
+static RenderPass get_render_pass(const UI_Window* window)
+{
+    if (window->flags & UI_WINDOW_MODAL)
+    {
+        return RENDER_PASS_MODAL;
+    }
+
+    return window->flags & UI_WINDOW_STAY_ON_TOP ? RENDER_PASS_STAY_ON_TOP : RENDER_PASS_REGULAR;
+}
 
 static void update_window_under_mouse(void)
 {
@@ -595,60 +614,31 @@ void UI_render(void)
 
     rendering_windows = true;
 
-    // Render order:
-    // 1. regular windows (non modal, non stay on top)
-    // 2. stay on top windows (non modal, stay on top)
-    // 3. modal windows
-
     bool alpha_blend_enabled = false;
 
-    for (int i = 0; i < window_count; i++)
+    for (int pass = 0; pass < RENDER_PASS_COUNT; pass++)
     {
-        if ((window_list[i]->flags & UI_WINDOW_MODAL) || (window_list[i]->flags & UI_WINDOW_STAY_ON_TOP))
+        for (int i = 0; i < window_count; i++)
         {
-            continue;
-        }
-        if (!alpha_blend_enabled)
-        {
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            alpha_blend_enabled = true;
-        }
-        window_list[i]->render(window_list[i]);
-    }
+            if (get_render_pass(window_list[i]) != pass)
+            {
+                continue;
+            }
 
-    for (int i = 0; i < window_count; i++)
-    {
-        if ((window_list[i]->flags & UI_WINDOW_MODAL) || (~window_list[i]->flags & UI_WINDOW_STAY_ON_TOP))
-        {
-            continue;
-        }
-        if (!alpha_blend_enabled)
-        {
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            alpha_blend_enabled = true;
-        }
-        window_list[i]->render(window_list[i]);
-    }
+            if (!alpha_blend_enabled)
+            {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                alpha_blend_enabled = true;
+            }
 
-    for (int i = 0; i < window_count; i++)
-    {
-        if (~window_list[i]->flags & UI_WINDOW_MODAL)
-        {
-            continue;
+            if (pass == RENDER_PASS_MODAL && i == latest_window_index)
+            {
+                UI_rect_darken_screen(0.3f);
+            }
+
+            window_list[i]->render(window_list[i]);
         }
-        if (!alpha_blend_enabled)
-        {
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            alpha_blend_enabled = true;
-        }
-        if (i == latest_window_index)
-        {
-            UI_rect_darken_screen(0.3f);
-        }
-        window_list[i]->render(window_list[i]);
     }
 
     rendering_windows = false;

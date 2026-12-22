@@ -159,20 +159,20 @@ UI_Window UI_window_joystick_settings =
 
 void UI_window_joystick_settings_refresh(void)
 {
-    int width = 200;
+    float width = 200.0f;
     controlers_1_list.count = Game_controller_devices_count + 1;
     controlers_2_list.count = controlers_1_list.count;
     controlers_options[0] = "(None)";
     for (int i = 0; i < Game_controller_devices_count; i++)
     {
-        const int option_width = UI_text_width(Game_controller_devices[i].description);
+        const float option_width = UI_text_width(Game_controller_devices[i].description);
         if (option_width > width)
         {
             width = option_width;
         }
         controlers_options[i + 1] = Game_controller_devices[i].description;
     }
-    controlers_1_list.width = (float)width + (UI_theme_current->LIST_ROW_LEFT_PADDING + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN) * 2.0f;
+    controlers_1_list.width = width + (UI_theme_current->LIST_ROW_LEFT_PADDING + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN) * 2.0f;
     controlers_2_list.width = controlers_1_list.width;
 
     float height = max(UI_theme_current->LIST_ROW_HEIGHT * (float)(controlers_1_list.count + 1), UI_theme_current->LIST_ROW_HEIGHT * (float)(joystick_1_list.count + 1));

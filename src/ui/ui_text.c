@@ -1935,14 +1935,14 @@ float UI_text_line_height(void)
     return font_line_height[font_index];
 }
 
-uint16_t UI_text_width(const char* text)
+float UI_text_width(const char* text)
 {
-    return UI_text_width_count(text, (uint16_t)-1, (uint16_t)-1);
+    return (float)UI_text_width_count(text, (uint16_t)-1, (uint16_t)-1);
 }
 
-uint16_t UI_text_height(const char* text)
+float UI_text_height(const char* text)
 {
-    return (uint16_t)(string_count_char_occurrences(text, '\n') + ((text[strlen(text) - 1] == '\n' ? 0 : 1)));
+    return UI_text_line_height() * (string_count_char_occurrences(text, '\n') + ((text[strlen(text) - 1] == '\n' ? 0 : 1)));
 }
 
 uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)

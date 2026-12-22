@@ -1,6 +1,7 @@
 #include "ula.h"
 #include <immintrin.h>
 #include <string.h>
+#include <limits.h>
 #include "models.h"
 #include "memory.h"
 #include "spectrum.h"
@@ -109,6 +110,9 @@ uint8_t ULA_border_snow_data = 0x00;
 bool ULA_ulaplus_enabled = true;
 
 static int tacts_per_frame;
+// The part of the frame that can be contended, from the first T-state to the one after the last
+static int contention_start;
+static int contention_end;
 static int first_byte_pixel_tact_index;
 static uint32_t screen_buffer[3][ULA_FRAME_SIZE];
 static int screen_buffer_index = 0;
@@ -315,8 +319,13 @@ static void build_tact_info(void)
         }
     }
 
+    contention_start = INT_MAX;
+    contention_end = INT_MAX;
     if (Model_current->contended_memory)
     {
+        contention_start = first_screen_byte - CONTENTION_START_OFFSET;
+        contention_end = contention_start + SCREEN_LINES * tacts_per_line;
+
         int index = 0;
         int tact = first_screen_byte - CONTENTION_START_OFFSET;
         while (tact < first_screen_byte - CONTENTION_START_OFFSET + SCREEN_LINES * tacts_per_line)
@@ -569,12 +578,32 @@ void ULA_io_post_tacts(uint16_t addr)
     }
 }
 
-// The T-states of bus cycles that start at a position of the frame, contention included, without running them. They
-// follow the functions above, for the accelerated tape loops (tape_accel.c)
+// The T-states of bus cycles that start at a position of the frame (less than two frames), contention included, without
+// running them. They follow the functions above, for the accelerated tape loops (tape_accel.c)
 static inline int get_contended_tacts(int position, uint16_t addr, int tacts, bool allowed, bool force)
 {
     const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
-    return tacts + (tact_info[position % tacts_per_frame].contended_tacts & -(int)contended);
+    if (position >= tacts_per_frame)
+    {
+        position -= tacts_per_frame;
+    }
+    return tacts + (tact_info[position].contended_tacts & -(int)contended);
+}
+
+// T-states from a position of the frame to the next one that can be contended
+int ULA_get_uncontended_tacts(int position)
+{
+    if (position < contention_start)
+    {
+        return contention_start - position;
+    }
+
+    if (position >= contention_end)
+    {
+        return tacts_per_frame - position + contention_start;
+    }
+
+    return 0;
 }
 
 // A memory cycle (allowed by MREQ) or an internal cycle with the address on the bus

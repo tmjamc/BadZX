@@ -31,6 +31,7 @@ void ULA_m1_t4_tact(uint16_t addr);
 void ULA_io_pre_tacts(uint16_t addr);
 void ULA_io_post_tacts(uint16_t addr);
 uint8_t ULA_io_read(uint16_t addr);
+int ULA_get_uncontended_tacts(int position);
 int ULA_get_cycle_tacts(int position, uint16_t addr, int tacts, bool mreq);
 int ULA_get_io_read_tacts(int position, uint16_t addr);
 uint8_t ULA_read_bus(void);

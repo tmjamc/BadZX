@@ -105,6 +105,26 @@ static void add_jr_ops(uint16_t pc, bool taken)
     }
 }
 
+// The length of an iteration without contention
+static int get_uncontended_iteration_tacts(void)
+{
+    int tacts = 0;
+    for (int i = 0; i < op_count; i++)
+    {
+        switch (ops[i].kind)
+        {
+            case OP_M1:
+            case OP_PREFIX:
+            case OP_PORT_READ:   tacts += 4; break;
+            case OP_READ:        tacts += 3; break;
+            case OP_INTERNAL_IR: tacts += 1; break;
+            default:             tacts += ops[i].tacts; break;
+        }
+    }
+
+    return tacts;
+}
+
 // The length of an iteration that starts at this position of the frame
 static int get_iteration_tacts(int position)
 {
@@ -147,24 +167,54 @@ static uint8_t* get_register(Z80_Registers* registers, int index)
 // iteration is the one measured. Returns the number skipped
 static int skip_iterations(int64_t measured_tacts, int measured_position, int max_iterations)
 {
-    if (max_iterations <= 0 || Z80_registers.iff1 || !Tape_player_loop_is_steady() || get_iteration_tacts(measured_position) != measured_tacts)
+    if (max_iterations <= 0 || Z80_registers.iff1 || !Tape_player_loop_is_steady())
+    {
+        return 0;
+    }
+
+    const int uncontended_tacts = get_uncontended_iteration_tacts();
+    const int expected_tacts = ULA_get_uncontended_tacts(measured_position) >= uncontended_tacts ? uncontended_tacts : get_iteration_tacts(measured_position);
+    if (expected_tacts != measured_tacts)
     {
         return 0;
     }
 
     const int64_t tacts_to_edge = Tape_player_get_tacts_to_edge();
-    const int position = ULA_current_tact;
+    const int tacts_per_frame = Model_current->tacts_per_frame;
+    int at = ULA_current_tact;
     int64_t tacts = 0;
     int iterations = 0;
     while (iterations < max_iterations)
     {
-        const int iteration_tacts = get_iteration_tacts((int)((position + tacts) % Model_current->tacts_per_frame));
+        // Outside the contended part of the frame, the iterations that fit before it are skipped at once
+        const int64_t fitting = (int64_t)ULA_get_uncontended_tacts(at) / uncontended_tacts;
+        if (fitting > 0)
+        {
+            int64_t count = (tacts_to_edge - tacts) / uncontended_tacts;
+            count = count < fitting ? count : fitting;
+            count = count < max_iterations - iterations ? count : max_iterations - iterations;
+            if (count == 0)
+            {
+                break;
+            }
+            tacts += count * uncontended_tacts;
+            iterations += (int)count;
+            at = (int)((at + count * uncontended_tacts) % tacts_per_frame);
+            continue;
+        }
+
+        const int iteration_tacts = get_iteration_tacts(at);
         if (tacts + iteration_tacts > tacts_to_edge)
         {
             break;
         }
         tacts += iteration_tacts;
         iterations++;
+        at += iteration_tacts;
+        if (at >= tacts_per_frame)
+        {
+            at -= tacts_per_frame;
+        }
     }
 
     if (iterations > 0)

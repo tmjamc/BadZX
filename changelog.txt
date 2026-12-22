@@ -1,0 +1,97 @@
+BadZX - changes since v0.1.0-alpha (19 December 2026)
+=====================================================
+
+Requirements
+------------
+- BadZX now requires a 64-bit CPU with AVX2. On an older CPU it shows an error
+  message at startup instead of crashing.
+
+New models
+----------
+- ZX Spectrum 16K.
+- Inves Spectrum+, with its timings, interrupt position, 64K of RAM, port 0xFE
+  ANDed with the RAM, EAR xor MIC, RAM corruption during the interrupt
+  acknowledge, and border snow. Its colour delay (vertical stripes) is not
+  emulated yet. 48K snapshots (.z80 and .sna) stay in the Inves when it is the
+  current model.
+
+Files
+-----
+- .sna snapshots can be loaded (48K and 128K). Saving is still .z80 only.
+- Tapes, disks and snapshots can be opened directly from .zip and .gz files.
+  The open dialog browses zips like folders, and a zip with only one supported
+  file opens it at once.
+- A warning notification explains why a tape, disk or snapshot failed to load
+  or save.
+- The ROMs are now embedded in the executable: the roms folder is no longer
+  needed.
+
+Sound
+-----
+- New sound manager window, also in the top menu, with:
+  - volume sliders for the beeper, AY-3-8912, tape and disk drive;
+  - AY stereo mode: ACB (default), ABC or mono;
+  - TV speaker option, which filters the sound like a TV speaker;
+  - live waves of the beeper and the three AY channels.
+- Floppy drive sounds for the Beta Disk and the +3: motor, head steps and
+  seeks (samples from MAME, CC0).
+
+Disks
+-----
+- Many +3 disks that failed to load with auto-load now work (for example
+  Licence To Kill, Hobbit, La Aventura Espacial and Elevator Action). The
+  controller now has the head step rate the ROM sets when it starts, and runs
+  at its real speed.
+- A +3 disk inserted with auto-load now starts the emulator if it was paused,
+  like the other auto-loads.
+- Fixed a crash when a disk with auto-load failed to load.
+
+Tapes
+-----
+- Instant tape loading only happens while the 48K BASIC ROM is paged, so other
+  ROMs and loaders are not interrupted.
+
+Joysticks
+---------
+- A game controller is bound to joystick 1 as Kempston when no joystick is
+  configured, both at startup and when it is plugged in.
+- A controller unplugged while a button or direction was held no longer leaves
+  it pressed.
+- Fixed Kempston joystick 2, which used the interface of joystick 1.
+- With Sinclair on one joystick and Cursor on the other, the keys they share
+  are combined instead of one joystick cancelling the other.
+
+User interface
+--------------
+- Keyboard use in windows:
+  - RETURN accepts the dialog and ESC closes it, also while typing a file name.
+  - Lists and tables can be navigated with the arrow keys, Page Up, Page Down,
+    Home and End.
+  - In the open dialog, BACKSPACE goes to the parent folder (selecting the
+    folder you came from), typing finds a file, and left and right change the
+    auto-load model.
+  - While a dialog is open, the keyboard no longer reaches the Spectrum.
+- New slider control, used for the border sizes in the display settings.
+- Text of unpinned windows now fades together with the window.
+- Errors that the emulation can survive (for example a shader that fails to
+  compile) are shown in an "Error" window, and the emulator keeps running.
+- Showing a manager window from the top menu now follows its pin, and an
+  already open one no longer jumps back to its saved position.
+- New icon for the joystick settings.
+- Fixed the Gigascreen option, which could go below "off".
+- Fixed the width of the disk manager and the default window positions and
+  sizes.
+- The open dialog sorts its files correctly.
+
+Other fixes
+-----------
+- Fixed several crashes and leaks with unusual settings files or low memory
+  (very long text values, more than 20 recent folders, the refresh rate check).
+- Errors that stop the emulator (window, display, audio) now close it cleanly.
+
+Licenses
+--------
+- BadZX is released under the MIT License (LICENSE).
+- THIRD_PARTY_LICENSES.txt lists the licenses of the libraries and of the
+  Fluent UI System Icons used for most of the icons. The ROMs are not covered
+  by the MIT License.

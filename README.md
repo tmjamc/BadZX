@@ -86,6 +86,8 @@ Third-party libraries currently used:
 - [miniz](https://github.com/richgel999/miniz)
 - [stb](https://github.com/nothings/stb)
 
+Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).
+
 ## References
 
 The following projects and references were consulted for ideas and compatibility research; BadZX does not claim to implement their full feature sets.
@@ -99,7 +101,7 @@ The following projects and references were consulted for ideas and compatibility
 
 ## License
 
-BadZX is released under the [MIT License](LICENSE). The licenses of the third-party libraries are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+BadZX is released under the [MIT License](LICENSE). The licenses of the third-party libraries and icons are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
 The ROM images in `src/resources/roms` are not covered by the MIT License. They belong to their respective copyright owners.
 

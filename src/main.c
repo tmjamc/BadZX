@@ -27,6 +27,7 @@
 #endif
 
 #define FRAME_START_SPIN_MILLISECONDS 18
+#define THROTTLED_RENDER_MILLISECONDS 16
 
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
@@ -233,6 +234,7 @@ static DWORD WINAPI thread_run(void* param)
     const int64_t ticks_per_millisecond = ticks_per_second.QuadPart / 1000;
 
     HANDLE timer = CreateWaitableTimerEx(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    int64_t last_render_tick = 0;
 
     Display_in_thread_init();
     UI_init();
@@ -269,8 +271,15 @@ static DWORD WINAPI thread_run(void* param)
         }
 
         Game_controller_frame();
-        
-        render_frame();
+
+        // While throttled the frames run back to back: render about 60 times per second, not after each one
+        const bool throttled = !Main_paused && Spectrum_throttle;
+
+        if (!throttled || frame_start_tick - last_render_tick >= ticks_per_millisecond * THROTTLED_RENDER_MILLISECONDS)
+        {
+            render_frame();
+            last_render_tick = frame_start_tick;
+        }
 
         Main_frame_time = (float)(get_tick() - frame_start_tick) / (float)ticks_per_millisecond;
 

@@ -54,6 +54,12 @@ typedef struct
 } TapeJob;
 
 static const char* const speed_options[SPEED_COUNT] = { "Normal" , "Fast", "Fastest" };
+static const char* const speed_tooltips[SPEED_COUNT] =
+{
+    "The tape loads at its real speed.",
+    "The emulation runs as fast as it can while the tape loads.",
+    "Same as fast, plus the blocks read by the ROM load instantly.\nUseful for some demos."
+};
 
 static UI_TableColumn columns[COLUMN_COUNT] =
 {
@@ -68,7 +74,7 @@ static UI_Table table =
 
 static UI_List speed_list =
 {
-    "Loading speed", 248.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SPEED_COUNT, speed_options
+    "Loading speed", 248.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SPEED_COUNT, speed_options, speed_tooltips
 };
 
 static int shown_block_index = -1;

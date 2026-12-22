@@ -21,22 +21,22 @@ static void joystick_2_list_click(void);
 
 static UI_List controlers_1_list =
 {
-    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, 0, controlers_1_list_click
+    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, NULL, 0, controlers_1_list_click
 };
 
 static UI_List controlers_2_list =
 {
-    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, 0, controlers_2_list_click
+    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, NULL, 0, controlers_2_list_click
 };
 
 static UI_List joystick_1_list =
 {
-    "Joystick 1", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, 0, joystick_1_list_click
+    "Joystick 1", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, joystick_1_list_click
 };
 
 static UI_List joystick_2_list =
 {
-    "Joystick 2", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, 0, joystick_2_list_click
+    "Joystick 2", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, joystick_2_list_click
 };
 
 static void controlers_1_list_click(void)

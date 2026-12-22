@@ -97,6 +97,11 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     if (list->hover_index > -1)
     {
         UI_set_hover(list, click);
+
+        if (list->tooltips != NULL && list->tooltips[list->hover_index] != NULL)
+        {
+            UI_set_tooltip(list->tooltips[list->hover_index]);
+        }
     }
 
     return false;

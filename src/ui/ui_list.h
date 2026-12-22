@@ -17,6 +17,7 @@ typedef struct
     uint16_t flags;
     int count;
     const char* const* options;
+    const char* const* tooltips; // One per option, or NULL
     int selected_index;
     void(*click)(void);
     int hover_index;

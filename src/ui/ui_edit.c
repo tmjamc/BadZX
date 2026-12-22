@@ -37,19 +37,19 @@ enum
     CLASS_OTHER
 };
 
-enum
+typedef enum
 {
     DRAG_CHARACTERS,
     DRAG_WORDS,
     DRAG_ALL
-};
+} DragMode;
 
 static LARGE_INTEGER idle_tick = { .QuadPart = 0 };
 static LARGE_INTEGER current_tick = { .QuadPart = 0 };
 
 static bool dragging = false;
 static UI_Edit* drag_edit = NULL;
-static int drag_mode = DRAG_CHARACTERS;
+static DragMode drag_mode = DRAG_CHARACTERS;
 static int drag_anchor_start = 0;
 static int drag_anchor_end = 0;
 

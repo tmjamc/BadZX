@@ -111,6 +111,14 @@ typedef enum
     EX_HEAD_LOAD
 } ExecState;
 
+// Head movement of a drive: none, a SEEK or a RECALIBRATE
+typedef enum
+{
+    SEEK_NONE = 0,
+    SEEK_SEEK,
+    SEEK_RECALIBRATE
+} SeekKind;
+
 #define GAP4A_IAM_GAP1             (80 + 12 + 4 + 50)
 #define ID_FIELD_BYTES             (12 + 4 + 4 + 2)
 #define ID_TO_DATA_BYTES           (22 + 12 + 4)
@@ -138,8 +146,8 @@ typedef struct
     uint8_t pcn;
     uint8_t ncn;
     uint8_t rec;
-    uint8_t seek_kind;
-    uint8_t pending_kind;
+    SeekKind seek_kind;
+    SeekKind pending_kind;     // Command received while the head was moving
     uint8_t pending_target;
     uint32_t counter;
     bool int_pending;
@@ -428,15 +436,15 @@ static void seek_done(int unit, uint8_t st0)
 {
     Drive* d = &drives[unit];
 
-    d->seek_kind = 0;
+    d->seek_kind = SEEK_NONE;
 
-    if (d->pending_kind)
+    if (d->pending_kind != SEEK_NONE)
     {
-        const uint8_t kind = d->pending_kind;
+        const SeekKind kind = d->pending_kind;
         const uint8_t target = d->pending_target;
 
-        d->pending_kind = 0;
-        start_seek(unit, target, kind == 2);
+        d->pending_kind = SEEK_NONE;
+        start_seek(unit, target, kind == SEEK_RECALIBRATE);
         return;
     }
 
@@ -449,14 +457,14 @@ static void seek_eval(int unit)
     Drive* d = &drives[unit];
     const bool tr00 = d->cyl == 0;
 
-    if (d->pcn == d->ncn && d->seek_kind == 2 && !tr00)
+    if (d->pcn == d->ncn && d->seek_kind == SEEK_RECALIBRATE && !tr00)
     {
         // recalibrate failed: no TR00 after 77 steps
         seek_done(unit, (uint8_t)(ST0_IC_ABNORMAL | ST0_SE | ST0_EC | unit));
     }
-    else if (d->pcn == d->ncn || (d->seek_kind == 2 && tr00))
+    else if (d->pcn == d->ncn || (d->seek_kind == SEEK_RECALIBRATE && tr00))
     {
-        if (d->seek_kind == 2)
+        if (d->seek_kind == SEEK_RECALIBRATE)
         {
             d->pcn = 0;
         }
@@ -465,7 +473,7 @@ static void seek_eval(int unit)
     }
     else if (!d->ready)
     {
-        if (d->seek_kind == 2)
+        if (d->seek_kind == SEEK_RECALIBRATE)
         {
             d->pcn = (uint8_t)(d->rec - (UPD_RECALIBRATE_STEPS - d->pcn));
         }
@@ -501,7 +509,7 @@ static void seek_tick(int unit)
 {
     Drive* d = &drives[unit];
 
-    if (d->seek_kind == 0)
+    if (d->seek_kind == SEEK_NONE)
     {
         return;
     }
@@ -519,9 +527,9 @@ static void start_seek(int unit, uint8_t target, bool recalibrate)
 {
     Drive* d = &drives[unit];
 
-    if (d->seek_kind)
+    if (d->seek_kind != SEEK_NONE)
     {
-        d->pending_kind = recalibrate ? 2 : 1;
+        d->pending_kind = recalibrate ? SEEK_RECALIBRATE : SEEK_SEEK;
         d->pending_target = target;
         return;
     }
@@ -533,12 +541,12 @@ static void start_seek(int unit, uint8_t target, bool recalibrate)
         d->rec = d->pcn;
         d->pcn = UPD_RECALIBRATE_STEPS;
         d->ncn = 0;
-        d->seek_kind = 2;
+        d->seek_kind = SEEK_RECALIBRATE;
     }
     else
     {
         d->ncn = target;
-        d->seek_kind = 1;
+        d->seek_kind = SEEK_SEEK;
     }
 
     seek_eval(unit);
@@ -1606,7 +1614,7 @@ static uint8_t read_status(void)
 
     for (int u = 0; u < 4; u++)
     {
-        if (drives[u].seek_kind)
+        if (drives[u].seek_kind != SEEK_NONE)
         {
             v |= (uint8_t)(1 << u);
         }
@@ -1956,8 +1964,8 @@ void UPD_reset(void)
         Drive* d = &drives[i];
 
         d->pcn = d->ncn = d->rec = 0;
-        d->seek_kind = 0;
-        d->pending_kind = 0;
+        d->seek_kind = SEEK_NONE;
+        d->pending_kind = SEEK_NONE;
         d->pending_target = 0;
         d->counter = 0;
         d->int_pending = false;

@@ -30,7 +30,6 @@
 
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
-#define MESSAGE_DETAIL                "\n" UI_TEXT_DIM
 
 typedef struct
 {
@@ -54,24 +53,24 @@ static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
     {
         switch (result)
         {
-            case SNAPSHOT_Z80_ERR_OPEN:                return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file could not be opened.";
-            case SNAPSHOT_Z80_ERR_READ:                return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file could not be read.";
-            case SNAPSHOT_Z80_ERR_NO_MEMORY:           return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "Not enough memory.";
-            case SNAPSHOT_Z80_ERR_TOO_BIG:             return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file is too big.";
-            case SNAPSHOT_Z80_ERR_TRUNCATED:           return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The file is truncated.";
-            case SNAPSHOT_Z80_ERR_BAD_HEADER:          return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The header is not valid.";
-            case SNAPSHOT_Z80_ERR_BAD_DATA:            return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The memory data is corrupted.";
-            case SNAPSHOT_Z80_ERR_MISSING_PAGE:        return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "A memory page is missing.";
-            case SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE: return MESSAGE_SNAPSHOT_NOT_LOADED MESSAGE_DETAIL "The machine is not supported.";
+            case SNAPSHOT_Z80_ERR_OPEN:                return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The file could not be opened.";
+            case SNAPSHOT_Z80_ERR_READ:                return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The file could not be read.";
+            case SNAPSHOT_Z80_ERR_NO_MEMORY:           return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "Not enough memory.";
+            case SNAPSHOT_Z80_ERR_TOO_BIG:             return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The file is too big.";
+            case SNAPSHOT_Z80_ERR_TRUNCATED:           return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The file is truncated.";
+            case SNAPSHOT_Z80_ERR_BAD_HEADER:          return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The header is not valid.";
+            case SNAPSHOT_Z80_ERR_BAD_DATA:            return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The memory data is corrupted.";
+            case SNAPSHOT_Z80_ERR_MISSING_PAGE:        return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "A memory page is missing.";
+            case SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE: return MESSAGE_SNAPSHOT_NOT_LOADED UI_TEXT_DETAIL "The machine is not supported.";
             default:                                   return MESSAGE_SNAPSHOT_NOT_LOADED;
         }
     }
 
     switch (result)
     {
-        case SNAPSHOT_Z80_ERR_OPEN:      return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "The file could not be created.";
-        case SNAPSHOT_Z80_ERR_WRITE:     return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "The file could not be written.";
-        case SNAPSHOT_Z80_ERR_NO_MEMORY: return MESSAGE_SNAPSHOT_NOT_SAVED MESSAGE_DETAIL "Not enough memory.";
+        case SNAPSHOT_Z80_ERR_OPEN:      return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "The file could not be created.";
+        case SNAPSHOT_Z80_ERR_WRITE:     return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "The file could not be written.";
+        case SNAPSHOT_Z80_ERR_NO_MEMORY: return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "Not enough memory.";
         default:                         return MESSAGE_SNAPSHOT_NOT_SAVED;
     }
 }

@@ -20,11 +20,11 @@
 #include <crtdbg.h>
 #endif
 
-#define MESSAGE_BETA_NOT_LOADED  UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable TR-DOS disk."
+#define MESSAGE_BETA_NOT_LOADED  UI_TEXT_ICON_WARNING " Disk not loaded." UI_TEXT_DETAIL "The file is not a readable TR-DOS disk."
 #define BETA_DRIVE_COUNT  4
 #define P3DOS_DRIVE_COUNT 2
 
-#define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded.\n" UI_TEXT_DIM "The file is not a readable +3 disk."
+#define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded." UI_TEXT_DETAIL "The file is not a readable +3 disk."
 
 static void button_beta_open_click(void);
 static void button_beta_eject_click(void);

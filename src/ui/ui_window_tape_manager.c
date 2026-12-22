@@ -32,7 +32,6 @@
 #define ROM_HEADER_TYPE_BYTES 3
 
 #define MESSAGE_TAPE_NOT_LOADED UI_TEXT_ICON_WARNING " Tape not loaded."
-#define MESSAGE_DETAIL          "\n" UI_TEXT_DIM
 
 enum
 {
@@ -348,13 +347,13 @@ static const char* tape_result_message(Tape_LoadResult result)
 {
     switch (result)
     {
-        case TAPE_LOAD_ERR_OPEN:       return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file could not be opened.";
-        case TAPE_LOAD_ERR_READ:       return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file could not be read.";
-        case TAPE_LOAD_ERR_NO_MEMORY:  return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "Not enough memory.";
-        case TAPE_LOAD_ERR_TOO_BIG:    return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is too big.";
-        case TAPE_LOAD_ERR_EMPTY:      return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is empty.";
-        case TAPE_LOAD_ERR_BAD_HEADER: return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The header is not valid.";
-        case TAPE_LOAD_ERR_TRUNCATED:  return MESSAGE_TAPE_NOT_LOADED MESSAGE_DETAIL "The file is truncated or corrupted.";
+        case TAPE_LOAD_ERR_OPEN:       return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file could not be opened.";
+        case TAPE_LOAD_ERR_READ:       return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file could not be read.";
+        case TAPE_LOAD_ERR_NO_MEMORY:  return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "Not enough memory.";
+        case TAPE_LOAD_ERR_TOO_BIG:    return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file is too big.";
+        case TAPE_LOAD_ERR_EMPTY:      return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file is empty.";
+        case TAPE_LOAD_ERR_BAD_HEADER: return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The header is not valid.";
+        case TAPE_LOAD_ERR_TRUNCATED:  return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file is truncated or corrupted.";
         default:                       return MESSAGE_TAPE_NOT_LOADED;
     }
 }

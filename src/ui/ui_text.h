@@ -8,6 +8,7 @@
 #define UI_TEXT_FONT_SMALL  "\x02"
 #define UI_TEXT_FONT_ICONS  "\x03"
 #define UI_TEXT_DIM         "\x04"
+#define UI_TEXT_DETAIL      "\n" UI_TEXT_DIM // Starts the dim detail line of a notification
 
 #define UI_TEXT_ICON_CHECKMARK            UI_TEXT_FONT_ICONS "\x07" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_FULL_SCREEN          UI_TEXT_FONT_ICONS "\x08" UI_TEXT_FONT_NORMAL

@@ -400,25 +400,25 @@ static void update_done(void* data, bool completed)
         {
             if (devices->prev_device_1_index != -1 && active_device_index[0] == -1 && devices->prev_device_1_description[0])
             {
-                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 1 Disconnected.\n" UI_TEXT_DIM "%s" UI_TEXT_FONT_SMALL "\n%s", devices->prev_device_1_description, devices->prev_interface_1);
+                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 1 Disconnected." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s", devices->prev_device_1_description, devices->prev_interface_1);
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, notification_message);
             }
 
             if (devices->prev_device_2_index != -1 && active_device_index[1] == -1 && devices->prev_device_2_description[0])
             {
-                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 2 Disconnected.\n" UI_TEXT_DIM "%s" UI_TEXT_FONT_SMALL "\n%s", devices->prev_device_2_description, devices->prev_interface_2);
+                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 2 Disconnected." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s", devices->prev_device_2_description, devices->prev_interface_2);
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, notification_message);
             }
 
             if (devices->prev_device_1_index == -1 && active_device_index[0] != -1)
             {
-                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 1 Connected.\n" UI_TEXT_DIM "%s" UI_TEXT_FONT_SMALL "\n%s", Game_controller_devices[active_device_index[0]].description, Joystick_interface_options[Settings_current.devices.joystick_1_type]);
+                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 1 Connected." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s", Game_controller_devices[active_device_index[0]].description, Joystick_interface_options[Settings_current.devices.joystick_1_type]);
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, notification_message);
             }
 
             if (devices->prev_device_2_index == -1 && active_device_index[1] != -1)
             {
-                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 2 Connected.\n" UI_TEXT_DIM "%s" UI_TEXT_FONT_SMALL "\n%s", Game_controller_devices[active_device_index[1]].description, Joystick_interface_options[Settings_current.devices.joystick_2_type]);
+                snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick 2 Connected." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s", Game_controller_devices[active_device_index[1]].description, Joystick_interface_options[Settings_current.devices.joystick_2_type]);
                 UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, notification_message);
             }
         }

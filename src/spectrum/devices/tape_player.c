@@ -776,6 +776,27 @@ void Tape_player_detect_loader(void)
     ear_bit_mask = 0x40;
 }
 
+// For the accelerated loops (tape_accel.c). Each read of the port by the loop finds the loader detected and the EAR bit
+// checked, so it only updates the time of the last read, like Tape_player_detect_loader
+bool Tape_player_loop_is_steady(void)
+{
+    return Tape_player_loader_active && ear_bit_checked && Tape_player_block_count > 0 && Tape_player_block_index < Tape_player_block_count;
+}
+
+// The EAR signal doesn't change before this T-state
+bool Tape_player_signal_steady_until(int64_t tact)
+{
+    return !Tape_player_is_playing || tact < next_edge_tact;
+}
+
+// A read of the port by a skipped iteration, while Tape_player_loop_is_steady
+void Tape_player_loop_read(void)
+{
+    Tape_player_get_signal(true);
+    last_ear_bit_checked_tact = ULA_tacts;
+    auto_stop_counter = 0;
+}
+
 // Track if bit 6 of A register is eventually checked by an AND before the next port read
 void Tape_player_track_ear_bit(void)
 {

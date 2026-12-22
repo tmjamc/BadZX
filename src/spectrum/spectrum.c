@@ -13,6 +13,7 @@
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
+#include "tape_accel.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -23,8 +24,6 @@
 #define ROM_PAGE_48K_BASIC                  1
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
-
-#define SPECTRUM_DEVICE_TACT_MASK           0x0f
 
 bool Spectrum_throttle = false;
 
@@ -68,6 +67,11 @@ static inline void step(void)
         {
             Tape_player_play(false);
         }
+    }
+
+    if (Tape_accel_active)
+    {
+        Tape_accel_step();
     }
 
     Z80_execute_instruction();
@@ -122,6 +126,7 @@ void Spectrum_reset(void)
 void Spectrum_emulate_frame(void)
 {
     Audio_start_frame();
+    Tape_accel_begin_frame();
 
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)

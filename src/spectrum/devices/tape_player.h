@@ -2,6 +2,7 @@
 #define TAPE_PLAYER_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "tape.h"
 
 typedef struct
@@ -38,6 +39,9 @@ bool Tape_player_get_signal(bool from_ula);
 void Tape_player_clean_up(void);
 void Tape_player_detect_loader(void);
 void Tape_player_track_ear_bit(void);
+bool Tape_player_loop_is_steady(void);
+bool Tape_player_signal_steady_until(int64_t tact);
+void Tape_player_loop_read(void);
 float Tape_player_get_progress(void);
 const char* Tape_player_get_status(void);
 

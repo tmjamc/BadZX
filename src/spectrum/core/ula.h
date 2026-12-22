@@ -39,5 +39,9 @@ void ULA_ulaplus_data_write(uint8_t value);
 uint8_t ULA_ulaplus_data_read(void);
 void ULA_set_keyboard_rows(const uint8_t* rows);
 void ULA_update_render_skipping(bool throttle);
+void ULA_plain_tacts(int tacts);
+void ULA_start_deferred_clock(void);
+void ULA_run_deferred_clock(void);
+void ULA_stop_deferred_clock(void);
 
 #endif

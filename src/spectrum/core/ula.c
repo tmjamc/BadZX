@@ -126,6 +126,8 @@ static int snow_pixel_addr;
 static int snow_attr_addr;
 static int snow_active_phase = 0;
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
+static bool clock_deferred = false;
+static int deferred_tacts = 0;
 
 static bool plus_on;
 static uint8_t plus_register;
@@ -414,15 +416,27 @@ static void build_color_tables(void)
     }
 }
 
-static inline void contended_tacts(uint16_t addr, int tacts, bool allowed, bool force)
+// While the clock is deferred the T-states are only counted, and ULA_run_deferred_clock runs them later
+static inline void run_tacts(int tacts)
 {
-    const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
-    tacts += tact_info[ULA_current_tact].contended_tacts & -(int)contended;
+    if (clock_deferred)
+    {
+        deferred_tacts += tacts;
+        return;
+    }
 
     while (tacts--)
     {
         ULA_tact();
     }
+}
+
+static inline void contended_tacts(uint16_t addr, int tacts, bool allowed, bool force)
+{
+    const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
+    tacts += tact_info[ULA_current_tact + deferred_tacts].contended_tacts & -(int)contended;
+
+    run_tacts(tacts);
 }
 
 void ULA_init(void)
@@ -488,10 +502,7 @@ void ULA_memory_access_tacts(uint16_t addr, int tacts)
         jailbars_requested = true;
     }
 
-    while (tacts--)
-    {
-        ULA_tact();
-    }
+    run_tacts(tacts);
 }
 
 void ULA_m1_t4_tact(uint16_t addr)
@@ -522,7 +533,7 @@ void ULA_m1_t4_tact(uint16_t addr)
         }
     }
 
-    ULA_tact();
+    run_tacts(1);
 }
 
 void ULA_io_pre_tacts(uint16_t addr)
@@ -539,8 +550,7 @@ void ULA_io_post_tacts(uint16_t addr)
 {
     if (!non_mreq_contention)
     {
-        ULA_tact();
-        ULA_tact();
+        run_tacts(2);
         return;
     }
 
@@ -559,8 +569,7 @@ void ULA_io_post_tacts(uint16_t addr)
         }
         else
         {
-            ULA_tact();
-            ULA_tact();
+            run_tacts(2);
         }
     }
     else
@@ -660,6 +669,58 @@ void ULA_set_keyboard_rows(const uint8_t* rows)
     {
         keyboard_rows[row] = rows[row];
     }
+}
+
+// T-states without contention, deferred if the clock is
+void ULA_plain_tacts(int tacts)
+{
+    run_tacts(tacts);
+}
+
+// For the loops skipped by tape_accel.c: their T-states can be counted and run at once, with the devices every 16 T-states
+// as usual. Only while nothing is drawn, as the screen needs each T-state, and inside the frame
+void ULA_start_deferred_clock(void)
+{
+    clock_deferred = disable_render_counter != 0;
+}
+
+void ULA_run_deferred_clock(void)
+{
+    if (!deferred_tacts)
+    {
+        return;
+    }
+
+    const int tacts = deferred_tacts;
+    deferred_tacts = 0;
+
+    if (ULA_current_tact + tacts >= tacts_per_frame)
+    {
+        // The end of the frame needs each T-state
+        for (int i = 0; i < tacts; i++)
+        {
+            ULA_tact();
+        }
+        return;
+    }
+
+    const int64_t frame_start = ULA_tacts - ULA_current_tact;
+    const int64_t end = ULA_tacts + tacts;
+    for (int64_t tact = (ULA_tacts + SPECTRUM_DEVICE_TACT_MASK) & ~(int64_t)SPECTRUM_DEVICE_TACT_MASK; tact < end; tact += SPECTRUM_DEVICE_TACT_MASK + 1)
+    {
+        ULA_tacts = tact;
+        ULA_current_tact = (int)(tact - frame_start);
+        Spectrum_tact();
+    }
+
+    ULA_tacts = end;
+    ULA_current_tact = (int)(end - frame_start);
+}
+
+void ULA_stop_deferred_clock(void)
+{
+    ULA_run_deferred_clock();
+    clock_deferred = false;
 }
 
 void ULA_update_render_skipping(bool throttle)

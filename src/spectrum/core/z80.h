@@ -38,5 +38,6 @@ bool Z80_request_interrupt(void);
 void Z80_xor_byte(uint8_t byte);
 void Z80_cp_byte(uint8_t byte);
 void Z80_inc_byte_register(uint8_t* byte_register);
+void Z80_dec_byte_register(uint8_t* byte_register);
 
 #endif

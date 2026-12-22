@@ -217,7 +217,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
                         }
                         else
                         {
-                            UI_text_render_trim(table->rows[i].column_values[j], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, selected_row ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (hover_row ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)), table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f - 11.0f);
+                            UI_text_render_trim(table->rows[i].column_values[j], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, selected_row ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (hover_row ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)), table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f);
                         }
                     }
                 }

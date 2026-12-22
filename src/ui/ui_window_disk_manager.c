@@ -24,6 +24,9 @@
 #define BETA_DRIVE_COUNT  4
 #define P3DOS_DRIVE_COUNT 2
 
+#define DRIVE_TEXT_PADDING 6.0f
+#define FILE_NAME_OFFSET   60.0f
+
 #define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded." UI_TEXT_DETAIL "The file is not a readable +3 disk."
 
 static void button_beta_open_click(void);
@@ -157,10 +160,12 @@ static void render_drive(UI_Window* window, UI_Button* open_button, UI_Button* e
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     char buffer[16];
     snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL "Drive %c", drive + 'A');
-    UI_rect_render(x, *y, window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+    // The drive letter and the file name share a box that ends at the padding of the window
+    const float box_width = window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING;
+    UI_rect_render(x, *y, box_width, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
     UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, *y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-    UI_text_render(buffer, x + 6.0f, *y, text_color);
-    UI_text_render_trim(file_name == NULL ? "(Empty)" : file_name, x + 60.0f, *y, text_color, window->width - 160.0f);
+    UI_text_render(buffer, x + DRIVE_TEXT_PADDING, *y, text_color);
+    UI_text_render_trim(file_name == NULL ? "(Empty)" : file_name, x + FILE_NAME_OFFSET, *y, text_color, box_width - FILE_NAME_OFFSET - DRIVE_TEXT_PADDING);
 
     *y += UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
 }

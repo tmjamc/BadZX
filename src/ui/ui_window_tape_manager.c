@@ -495,7 +495,7 @@ static void render(UI_Window* window)
     float top_y = y;
 
     const char* name = Tape_file_name != NULL ? Paths_get_file_name(Tape_file_name) : NULL;
-    UI_text_render_trim((name == NULL || name[0] == 0) ? "(No tape file)" : name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 2.0f * UI_theme_current->WINDOW_CLIENT_PADDING - 10.0f);
+    UI_text_render_trim((name == NULL || name[0] == 0) ? "(No tape file)" : name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 2.0f * UI_theme_current->WINDOW_CLIENT_PADDING);
 
     const uint16_t stopped_with_tape = (!Tape_player_is_playing && Tape_block_count) ? 0 : UI_BUTTON_DISABLED;
 

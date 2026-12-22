@@ -833,7 +833,7 @@ static void render(UI_Window* window)
     }
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, files_table.width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->TOOL_BUTTON_SIZE * 2.0f);
+    UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + files_table.width - x);
 
     if (mode == SAVE && files_table.row_clicked_count == 1)
     {

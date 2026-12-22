@@ -57,6 +57,8 @@ typedef struct
     const float* PROGRESS_BAR_COLOR;
     const float* EDIT_CARET_COLOR;
     const float* EDIT_SELECTION_BACKGROUND_COLOR;
+    const float* CHART_BACKGROUND_COLOR;
+    const float* CHART_LINE_COLOR;
 } UI_Theme;
 
 #define UI_THEME_COLOR_SPECTRUM_RED           (float[]){0.81f, 0.00f, 0.00f, 1.00f}

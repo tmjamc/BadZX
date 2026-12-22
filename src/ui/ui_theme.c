@@ -60,6 +60,8 @@ static const UI_Theme UI_THEME_DARK =
     .PROGRESS_BAR_COLOR                  = (float[]){0.28f, 0.32f, 0.42f, 1.00f},
     .EDIT_CARET_COLOR                    = (float[]){0.90f, 0.93f, 0.95f, 1.00f},
     .EDIT_SELECTION_BACKGROUND_COLOR     = (float[]){0.28f, 0.32f, 0.42f, 1.00f},
+    .CHART_BACKGROUND_COLOR              = (float[]){0.14f, 0.15f, 0.20f, 1.00f},
+    .CHART_LINE_COLOR                    = (float[]){0.30f, 0.76f, 1.00f, 1.00f}
 };
 
 const UI_Theme* UI_theme_current = &UI_THEME_DARK;

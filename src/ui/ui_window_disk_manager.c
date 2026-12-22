@@ -207,7 +207,7 @@ UI_Window UI_window_disk_manager =
     "Disk manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    360.0f, 318.0f, 0.0f, 318.0f
+    360.0f, 318.0f, 800.0f, 318.0f
 };
 
 int UI_window_disk_manager_drive = -1;

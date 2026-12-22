@@ -483,7 +483,7 @@ UI_Window UI_window_tape_manager =
     "Tape manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    260.0f, 480.0f, 0.0f, 0.0f
+    260.0f, 480.0f, 400.0f, 1060.0f
 };
 
 void UI_window_tape_manager_open(void)

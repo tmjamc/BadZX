@@ -23,7 +23,7 @@
 
 #define LABEL_WIDTH            90.0f
 #define VOLUME_VALUE_WIDTH     48.0f
-#define WAVE_PADDING           4.0f
+#define WAVE_PADDING           2.0f
 #define WAVE_MAX_COLUMNS       4096
 #define WAVE_SAMPLES_PER_POINT 4
 #define WAVE_MAX_POINTS        (AUDIO_WAVE_SIZE / WAVE_SAMPLES_PER_POINT)
@@ -206,7 +206,7 @@ static void render_wave(const int16_t* samples, int max_amplitude, float x, floa
     }
 
     glEnable(GL_LINE_SMOOTH);
-    UI_line_render_batch(&lines[0][0], columns - 1, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_line_render_batch(&lines[0][0], columns - 1, UI_theme_current->CHART_LINE_COLOR);
     glDisable(GL_LINE_SMOOTH);
 }
 
@@ -245,7 +245,7 @@ static void render(UI_Window* window)
     for (int i = 0; i < AUDIO_WAVE_COUNT; i++)
     {
         UI_text_render(WAVE_LABELS[i], x, y + roundf((wave_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f), UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        UI_rect_render(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+        UI_rect_render(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->CHART_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
         render_wave(Audio_waves[i], WAVE_MAX_AMPLITUDES[i], wave_x + WAVE_PADDING, y + WAVE_PADDING, (int)(wave_width - WAVE_PADDING * 2.0f), (int)(wave_height - WAVE_PADDING * 2.0f));
         y += wave_height + UI_theme_current->CONTROLS_MARGIN;
     }
@@ -257,7 +257,7 @@ UI_Window UI_window_sound_manager =
     "Sound manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    360.0f, 632.0f, 0.0f, 632.0f
+    360.0f, 500.0f, 800.0f, 800.0f
 };
 
 void UI_window_sound_manager_open(void)

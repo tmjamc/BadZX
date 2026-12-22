@@ -333,18 +333,12 @@ static void auto_load(void)
             return;
     }
 
-    Snapshot_Z80Result result;
-    Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(resource_id, &result);
-    if (snapshot == NULL)
+    // The snapshots of the Inves are saved as 48K because the format has no code for it
+    if (!Snapshot_z80_apply_resource(resource_id, Model_get_info(UI_window_open_file_selected_model_id)))
     {
         return;
     }
 
-    // The snapshots of the Inves are saved as 48K because the format has no code for it
-    snapshot->model = Model_get_info(UI_window_open_file_selected_model_id);
-
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
     Tape_player_play(true);
     Main_set_paused(false);
 }

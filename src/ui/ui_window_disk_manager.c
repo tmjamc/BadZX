@@ -233,15 +233,10 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        Snapshot_Z80Result result;
-        Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, &result);
-        if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+        if (!Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, NULL))
         {
             return;
         }
-
-        Snapshot_z80_apply(snapshot);
-        Snapshot_z80_free(snapshot);
 
         int entries = 128;
         int entry_start = 0;
@@ -292,14 +287,9 @@ void UI_window_disk_manager_p3dos_insert(int drive, const char *file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        Snapshot_Z80Result result;
-        Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, &result);
-        if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+        if (Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL))
         {
-            return;
+            Main_set_paused(false);
         }
-
-        Snapshot_z80_apply(snapshot);
-        Snapshot_z80_free(snapshot);
     }
 }

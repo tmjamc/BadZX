@@ -735,6 +735,26 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
     return load_from_buffer(data, size, false, result);
 }
 
+bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
+{
+    Snapshot_Z80Result result;
+    Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(resource_id, &result);
+    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+    {
+        Snapshot_z80_free(snapshot);
+        return false;
+    }
+
+    if (model != NULL)
+    {
+        snapshot->model = model;
+    }
+
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+    return true;
+}
+
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 {
     Model_set(snapshot->model->id);

@@ -396,6 +396,16 @@ done:
     return signal;
 }
 
+// Sets the registers that LD-BYTES leaves at the end of a load: C, the parity in H, and DE and IX moved past the bytes
+// processed.
+static void set_load_result(uint8_t parity, int processed)
+{
+    Z80_registers.bc.b.l = 0x01;
+    Z80_registers.hl.b.h = parity;
+    Z80_registers.de.w -= (uint16_t)processed;
+    Z80_registers.ix.w += (uint16_t)processed;
+}
+
 bool Tape_player_instant_load(void)
 {
     while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled)))
@@ -447,10 +457,7 @@ bool Tape_player_instant_load(void)
         Z80_registers.af.b.h = parity;
         Z80_cp_byte(0x01);
 
-        Z80_registers.bc.b.l = 0x01;
-        Z80_registers.hl.b.h = parity;
-        Z80_registers.de.w -= (uint16_t)processed;
-        Z80_registers.ix.w += (uint16_t)processed;
+        set_load_result(parity, processed);
 
         goto done;
     }
@@ -462,10 +469,7 @@ bool Tape_player_instant_load(void)
     if (Z80_registers.af.b.h)
     {
         Z80_registers.af.b.l &= 0xfe;
-        Z80_registers.bc.b.l = 0x01;
-        Z80_registers.hl.b.h = parity;
-        Z80_registers.de.w -= (uint16_t)processed;
-        Z80_registers.ix.w += (uint16_t)processed;
+        set_load_result(parity, processed);
 
         goto done;
     }
@@ -484,10 +488,7 @@ bool Tape_player_instant_load(void)
             {
                 Z80_registers.hl.b.l = data_ptr[processed];
                 Z80_registers.af.b.l &= 0xfe;
-                Z80_registers.bc.b.l = 0x01;
-                Z80_registers.hl.b.h = parity;
-                Z80_registers.de.w -= (uint16_t)processed;
-                Z80_registers.ix.w += (uint16_t)processed;
+                set_load_result(parity, processed);
 
                 goto done;
             }
@@ -508,11 +509,6 @@ bool Tape_player_instant_load(void)
         Z80_registers.af.b.h = parity;
         Z80_cp_byte(0x01);
         Z80_registers.bc.b.h = 0xb0;
-
-        Z80_registers.bc.b.l = 0x01;
-        Z80_registers.hl.b.h = parity;
-        Z80_registers.de.w -= (uint16_t)processed;
-        Z80_registers.ix.w += (uint16_t)processed;
     }
     else
     {
@@ -520,11 +516,9 @@ bool Tape_player_instant_load(void)
         Z80_registers.hl.b.l = 0x01;
         Z80_inc_byte_register(&Z80_registers.bc.b.h);
         Z80_registers.af.b.l &= 0xfe;
-        Z80_registers.bc.b.l = 0x01;
-        Z80_registers.hl.b.h = parity;
-        Z80_registers.de.w -= (uint16_t)processed;
-        Z80_registers.ix.w += (uint16_t)processed;
     }
+
+    set_load_result(parity, processed);
 
     processed += 2;
     if (!Z80_registers.de.w && processed < length)

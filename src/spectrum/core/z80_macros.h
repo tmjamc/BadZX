@@ -88,21 +88,6 @@
     F |= (r == 0x7f ? FLAG_V : 0) | sz53[r];             \
     Q = F
 
-#define AND(r)             \
-    A &= r;                \
-    F = FLAG_H | sz53p[A]; \
-    Q = F
-
-#define XOR(r)    \
-    A ^= r;       \
-    F = sz53p[A]; \
-    Q = F
-
-#define OR(r)     \
-    A |= r;       \
-    F = sz53p[A]; \
-    Q = F
-
 #define RET         \
     POPW(PCL, PCH); \
     MP = PC
@@ -132,80 +117,6 @@
         r = IO_read(port);           \
         F = (F & FLAG_C) | sz53p[r]; \
         Q = F;                       \
-    }
-
-#define CP(r)                                                                                                                                                                           \
-    {                                                                                                                                                                                   \
-        uint16_t temp = A - r;                                                                                                                                                          \
-        uint8_t lookup = ((A & 0x88) >> 3) | ((r & 0x88) >> 2) | ((temp & 0x88) >> 1);                                                                                                  \
-        F = (uint8_t)(((temp & 0x100) ? FLAG_C : (temp ? 0 : FLAG_Z)) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | (r & (FLAG_3 | FLAG_5)) | (temp & FLAG_S)); \
-        Q = F;                                                                                                                                                                          \
-    }
-
-#define ADD(r)                                                                                                  \
-    {                                                                                                           \
-        uint16_t temp = A + r;                                                                                  \
-        uint8_t lookup = ((A & 0x88) >> 3) | ((r & 0x88) >> 2) | ((temp & 0x88) >> 1);                          \
-        A = (uint8_t)temp;                                                                                      \
-        F = ((temp & 0x100) ? FLAG_C : 0) | halfcarry_add[lookup & 0x07] | overflow_add[lookup >> 4] | sz53[A]; \
-        Q = F;                                                                                                  \
-    }
-
-#define ADC(r)                                                                                                  \
-    {                                                                                                           \
-        uint16_t temp = (uint16_t)(A + r + (F & FLAG_C));                                                       \
-        uint8_t lookup = ((A & 0x88) >> 3) | ((r & 0x88) >> 2) | ((temp & 0x88) >> 1);                          \
-        A = (uint8_t)temp;                                                                                      \
-        F = ((temp & 0x100) ? FLAG_C : 0) | halfcarry_add[lookup & 0x07] | overflow_add[lookup >> 4] | sz53[A]; \
-        Q = F;                                                                                                  \
-    }
-
-#define ADDW(r1, r2)                                                                                                                                   \
-    {                                                                                                                                                  \
-        uint32_t temp = r1 + r2;                                                                                                                       \
-        uint8_t lookup = (uint8_t)(((r1 & 0x0800) >> 11) | ((r2 & 0x0800) >> 10) | ((temp & 0x0800) >> 9));                                            \
-        MP = (uint16_t)(r1 + 1);                                                                                                                       \
-        r1 = (uint16_t)temp;                                                                                                                           \
-        F = (uint8_t)((F & (FLAG_V | FLAG_Z | FLAG_S)) | ((temp & 0x10000) ? FLAG_C : 0) | ((temp >> 8) & (FLAG_3 | FLAG_5)) | halfcarry_add[lookup]); \
-        Q = F;                                                                                                                                         \
-    }
-
-#define ADCW(r)                                                                                                                                                \
-    {                                                                                                                                                          \
-        uint32_t temp = HL + r + (F & FLAG_C);                                                                                                                 \
-        uint8_t lookup = (uint8_t)(((HL & 0x8800) >> 11) | ((r & 0x8800) >> 10) | ((temp & 0x8800) >> 9));                                                     \
-        MP = (uint16_t)(HL + 1);                                                                                                                               \
-        HL = (uint16_t)temp;                                                                                                                                   \
-        F = ((temp & 0x10000) ? FLAG_C : 0) | overflow_add[lookup >> 4] | (H & (FLAG_3 | FLAG_5 | FLAG_S)) | halfcarry_add[lookup & 0x07] | (HL ? 0 : FLAG_Z); \
-        Q = F;                                                                                                                                                 \
-    }
-
-#define SUB(r)                                                                                                           \
-    {                                                                                                                    \
-        uint16_t temp = A - r;                                                                                           \
-        uint8_t lookup = ((A & 0x88) >> 3) | ((r & 0x88) >> 2) | ((temp & 0x88) >> 1);                                   \
-        A = (uint8_t)temp;                                                                                               \
-        F = ((temp & 0x100) ? FLAG_C : 0) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | sz53[A]; \
-        Q = F;                                                                                                           \
-    }
-
-#define SBC(r)                                                                                                           \
-    {                                                                                                                    \
-        uint16_t temp = (uint16_t)(A - r - (F & FLAG_C));                                                                \
-        uint8_t lookup = ((A & 0x88) >> 3) | ((r & 0x88) >> 2) | ((temp & 0x88) >> 1);                                   \
-        A = (uint8_t)temp;                                                                                               \
-        F = ((temp & 0x100) ? FLAG_C : 0) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | sz53[A]; \
-        Q = F;                                                                                                           \
-    }
-
-#define SBCW(r)                                                                                                                                                         \
-    {                                                                                                                                                                   \
-        uint32_t temp = HL - r - (F & FLAG_C);                                                                                                                          \
-        uint8_t lookup = (uint8_t)(((HL & 0x8800) >> 11) | ((r & 0x8800) >> 10) | ((temp & 0x8800) >> 9));                                                              \
-        MP = (uint16_t)(HL + 1);                                                                                                                                        \
-        HL = (uint16_t)temp;                                                                                                                                            \
-        F = ((temp & 0x10000) ? FLAG_C : 0) | FLAG_N | overflow_sub[lookup >> 4] | (H & (FLAG_3 | FLAG_5 | FLAG_S)) | halfcarry_sub[lookup & 0x07] | (HL ? 0 : FLAG_Z); \
-        Q = F;                                                                                                                                                          \
     }
 
 #define JP() PC = MP

@@ -90,6 +90,103 @@ static inline void block_io_repeat_flags(uint8_t data)
     }
 }
 
+
+static inline void add_a(uint8_t value)
+{
+    uint16_t temp = A + value;
+    uint8_t lookup = ((A & 0x88) >> 3) | ((value & 0x88) >> 2) | ((temp & 0x88) >> 1);
+    A = (uint8_t)temp;
+    F = ((temp & 0x100) ? FLAG_C : 0) | halfcarry_add[lookup & 0x07] | overflow_add[lookup >> 4] | sz53[A];
+    Q = F;
+}
+
+static inline void adc_a(uint8_t value)
+{
+    uint16_t temp = (uint16_t)(A + value + (F & FLAG_C));
+    uint8_t lookup = ((A & 0x88) >> 3) | ((value & 0x88) >> 2) | ((temp & 0x88) >> 1);
+    A = (uint8_t)temp;
+    F = ((temp & 0x100) ? FLAG_C : 0) | halfcarry_add[lookup & 0x07] | overflow_add[lookup >> 4] | sz53[A];
+    Q = F;
+}
+
+static inline void sub_a(uint8_t value)
+{
+    uint16_t temp = A - value;
+    uint8_t lookup = ((A & 0x88) >> 3) | ((value & 0x88) >> 2) | ((temp & 0x88) >> 1);
+    A = (uint8_t)temp;
+    F = ((temp & 0x100) ? FLAG_C : 0) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | sz53[A];
+    Q = F;
+}
+
+static inline void sbc_a(uint8_t value)
+{
+    uint16_t temp = (uint16_t)(A - value - (F & FLAG_C));
+    uint8_t lookup = ((A & 0x88) >> 3) | ((value & 0x88) >> 2) | ((temp & 0x88) >> 1);
+    A = (uint8_t)temp;
+    F = ((temp & 0x100) ? FLAG_C : 0) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | sz53[A];
+    Q = F;
+}
+
+static inline void and_a(uint8_t value)
+{
+    A &= value;
+    F = FLAG_H | sz53p[A];
+    Q = F;
+}
+
+static inline void xor_a(uint8_t value)
+{
+    A ^= value;
+    F = sz53p[A];
+    Q = F;
+}
+
+static inline void or_a(uint8_t value)
+{
+    A |= value;
+    F = sz53p[A];
+    Q = F;
+}
+
+static inline void cp_a(uint8_t value)
+{
+    uint16_t temp = A - value;
+    uint8_t lookup = ((A & 0x88) >> 3) | ((value & 0x88) >> 2) | ((temp & 0x88) >> 1);
+    F = (uint8_t)(((temp & 0x100) ? FLAG_C : (temp ? 0 : FLAG_Z)) | FLAG_N | halfcarry_sub[lookup & 0x07] | overflow_sub[lookup >> 4] | (value & (FLAG_3 | FLAG_5)) | (temp & FLAG_S));
+    Q = F;
+}
+
+// ADD of 16 bits: returns the result for HL, IX or IY
+static inline uint16_t add16(uint16_t value1, uint16_t value2)
+{
+    uint32_t temp = value1 + value2;
+    uint8_t lookup = (uint8_t)(((value1 & 0x0800) >> 11) | ((value2 & 0x0800) >> 10) | ((temp & 0x0800) >> 9));
+    MP = (uint16_t)(value1 + 1);
+    F = (uint8_t)((F & (FLAG_V | FLAG_Z | FLAG_S)) | ((temp & 0x10000) ? FLAG_C : 0) | ((temp >> 8) & (FLAG_3 | FLAG_5)) | halfcarry_add[lookup]);
+    Q = F;
+    return (uint16_t)temp;
+}
+
+static inline void adc_hl(uint16_t value)
+{
+    uint32_t temp = HL + value + (F & FLAG_C);
+    uint8_t lookup = (uint8_t)(((HL & 0x8800) >> 11) | ((value & 0x8800) >> 10) | ((temp & 0x8800) >> 9));
+    MP = (uint16_t)(HL + 1);
+    HL = (uint16_t)temp;
+    F = ((temp & 0x10000) ? FLAG_C : 0) | overflow_add[lookup >> 4] | (H & (FLAG_3 | FLAG_5 | FLAG_S)) | halfcarry_add[lookup & 0x07] | (HL ? 0 : FLAG_Z);
+    Q = F;
+}
+
+static inline void sbc_hl(uint16_t value)
+{
+    uint32_t temp = HL - value - (F & FLAG_C);
+    uint8_t lookup = (uint8_t)(((HL & 0x8800) >> 11) | ((value & 0x8800) >> 10) | ((temp & 0x8800) >> 9));
+    MP = (uint16_t)(HL + 1);
+    HL = (uint16_t)temp;
+    F = ((temp & 0x10000) ? FLAG_C : 0) | FLAG_N | overflow_sub[lookup >> 4] | (H & (FLAG_3 | FLAG_5 | FLAG_S)) | halfcarry_sub[lookup & 0x07] | (HL ? 0 : FLAG_Z);
+    Q = F;
+}
+
 static void _NOP_(void) /* NOP          */ { };
 static void _0x01(void) /* LD BC,nnnn   */ { C = contend_memory_read(PC++); B = contend_memory_read(PC++); };
 static void _0x02(void) /* LD (BC),A    */ { MPL = (uint8_t)(BC + 1); MPH = A; contend_memory_write(BC, A); };
@@ -99,7 +196,7 @@ static void _0x05(void) /* DEC B        */ { DEC(B); };
 static void _0x06(void) /* LD B,nn      */ { B = contend_memory_read(PC++); };
 static void _0x07(void) /* RLCA         */ { A = (uint8_t)((A << 1) | (A >> 7)); F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | (A & (FLAG_C | FLAG_3 | FLAG_5)); Q = F; };
 static void _0x08(void) /* EX AF,AF'    */ { uint16_t t; SWAP(AF, AF_, t); };
-static void _0x09(void) /* ADD HL,BC    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(HL, BC); };
+static void _0x09(void) /* ADD HL,BC    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); HL = add16(HL, BC); };
 static void _0x0a(void) /* LD A,(BC)    */ { MP = BC + 1; A = contend_memory_read(BC); };
 static void _0x0b(void) /* DEC BC       */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --BC; };
 static void _0x0c(void) /* INC C        */ { INC(C); };
@@ -115,7 +212,7 @@ static void _0x15(void) /* DEC D        */ { DEC(D); };
 static void _0x16(void) /* LD D,nn      */ { D = contend_memory_read(PC++); };
 static void _0x17(void) /* RLA          */ { uint8_t v = A; A = (uint8_t)((A << 1) | (F & FLAG_C)); F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | (A & (FLAG_3 | FLAG_5)) | (v >> 7); Q = F; };
 static void _0x18(void) /* JR offset    */ JR();
-static void _0x19(void) /* ADD HL,DE    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(HL, DE); };
+static void _0x19(void) /* ADD HL,DE    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); HL = add16(HL, DE); };
 static void _0x1a(void) /* LD A,(DE)    */ { MP = DE + 1; A = contend_memory_read(DE); };
 static void _0x1b(void) /* DEC DE       */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --DE; };
 static void _0x1c(void) /* INC E        */ { INC(E); };
@@ -129,9 +226,9 @@ static void _0x23(void) /* INC HL       */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1));
 static void _0x24(void) /* INC H        */ { INC(H); };
 static void _0x25(void) /* DEC H        */ { DEC(H); };
 static void _0x26(void) /* LD H,nn      */ { H = contend_memory_read(PC++); };
-static void _0x27(void) /* DAA          */ { uint8_t a = 0, c = (F & FLAG_C); if ((F & FLAG_H) || ((A & 0x0f) > 9)) a = 6; if (c || (A > 0x99)) a |= 0x60; if (A > 0x99) c = FLAG_C; if (F & FLAG_N) { SUB(a); } else { ADD(a); } F = (F & ~(FLAG_C | FLAG_P)) | c | parity[A]; Q = F; };
+static void _0x27(void) /* DAA          */ { uint8_t a = 0, c = (F & FLAG_C); if ((F & FLAG_H) || ((A & 0x0f) > 9)) a = 6; if (c || (A > 0x99)) a |= 0x60; if (A > 0x99) c = FLAG_C; if (F & FLAG_N) { sub_a(a); } else { add_a(a); } F = (F & ~(FLAG_C | FLAG_P)) | c | parity[A]; Q = F; };
 static void _0x28(void) /* JR Z,offset  */ { if (F & FLAG_Z) { JR(); } else { CONTEND(PC, 3); ++PC; } };
-static void _0x29(void) /* ADD HL,HL    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(HL, HL); };
+static void _0x29(void) /* ADD HL,HL    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); HL = add16(HL, HL); };
 static void _0x2a(void) /* LD HL,(nnnn) */ LDW_RRNN(L, H);
 static void _0x2b(void) /* DEC HL       */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --HL; };
 static void _0x2c(void) /* INC L        */ { INC(L); };
@@ -147,7 +244,7 @@ static void _0x35(void) /* DEC (HL)     */ { uint8_t v = contend_memory_read(HL)
 static void _0x36(void) /* LD (HL),nn   */ { contend_memory_write(HL, contend_memory_read(PC++)); };
 static void _0x37(void) /* SCF          */ { F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | ((IS_CMOS ? A : ((last_q ^ F) | A)) & (FLAG_3 | FLAG_5)) | FLAG_C; Q = F; };
 static void _0x38(void) /* JR C,offset  */ { if (F & FLAG_C) { JR(); } else { CONTEND(PC, 3); ++PC; } };
-static void _0x39(void) /* ADD HL,SP    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(HL, SP); };
+static void _0x39(void) /* ADD HL,SP    */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); HL = add16(HL, SP); };
 static void _0x3a(void) /* LD A,(nnnn)  */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC++); A = contend_memory_read(MP++); };
 static void _0x3b(void) /* DEC SP       */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --SP; };
 static void _0x3c(void) /* INC A        */ { INC(A); };
@@ -211,84 +308,84 @@ static void _0x7b(void) /* LD A,E       */ { A = E; };
 static void _0x7c(void) /* LD A,H       */ { A = H; };
 static void _0x7d(void) /* LD A,L       */ { A = L; };
 static void _0x7e(void) /* LD A,(HL)    */ { A = contend_memory_read(HL); };
-static void _0x80(void) /* ADD A,B      */ ADD(B);
-static void _0x81(void) /* ADD A,C      */ ADD(C);
-static void _0x82(void) /* ADD A,D      */ ADD(D);
-static void _0x83(void) /* ADD A,E      */ ADD(E);
-static void _0x84(void) /* ADD A,H      */ ADD(H);
-static void _0x85(void) /* ADD A,L      */ ADD(L);
-static void _0x86(void) /* ADD A,(HL)   */ { uint8_t v = contend_memory_read(HL); ADD(v); };
-static void _0x87(void) /* ADD A,A      */ ADD(A);
-static void _0x88(void) /* ADC A,B      */ ADC(B);
-static void _0x89(void) /* ADC A,C      */ ADC(C);
-static void _0x8a(void) /* ADC A,D      */ ADC(D);
-static void _0x8b(void) /* ADC A,E      */ ADC(E);
-static void _0x8c(void) /* ADC A,H      */ ADC(H);
-static void _0x8d(void) /* ADC A,L      */ ADC(L);
-static void _0x8e(void) /* ADC A,(HL)   */ { uint8_t v = contend_memory_read(HL); ADC(v); };
-static void _0x8f(void) /* ADC A,A      */ ADC(A);
-static void _0x90(void) /* SUB A,B      */ SUB(B);
-static void _0x91(void) /* SUB A,C      */ SUB(C);
-static void _0x92(void) /* SUB A,D      */ SUB(D);
-static void _0x93(void) /* SUB A,E      */ SUB(E);
-static void _0x94(void) /* SUB A,H      */ SUB(H);
-static void _0x95(void) /* SUB A,L      */ SUB(L);
-static void _0x96(void) /* SUB A,(HL)   */ { uint8_t v = contend_memory_read(HL); SUB(v); };
-static void _0x97(void) /* SUB A,A      */ SUB(A);
-static void _0x98(void) /* SBC A,B      */ SBC(B);
-static void _0x99(void) /* SBC A,C      */ SBC(C);
-static void _0x9a(void) /* SBC A,D      */ SBC(D);
-static void _0x9b(void) /* SBC A,E      */ SBC(E);
-static void _0x9c(void) /* SBC A,H      */ SBC(H);
-static void _0x9d(void) /* SBC A,L      */ SBC(L);
-static void _0x9e(void) /* SBC A,(HL)   */ { uint8_t v = contend_memory_read(HL); SBC(v); };
-static void _0x9f(void) /* SBC A,A      */ SBC(A);
-static void _0xa0(void) /* AND A,B      */ { AND(B); };
-static void _0xa1(void) /* AND A,C      */ { AND(C); };
-static void _0xa2(void) /* AND A,D      */ { AND(D); };
-static void _0xa3(void) /* AND A,E      */ { AND(E); };
-static void _0xa4(void) /* AND A,H      */ { AND(H); };
-static void _0xa5(void) /* AND A,L      */ { AND(L); };
-static void _0xa6(void) /* AND A,(HL)   */ { uint8_t v = contend_memory_read(HL); AND(v); };
-static void _0xa7(void) /* AND A,A      */ { AND(A); };
-static void _0xa8(void) /* XOR A,B      */ { XOR(B); };
-static void _0xa9(void) /* XOR A,C      */ { XOR(C); };
-static void _0xaa(void) /* XOR A,D      */ { XOR(D); };
-static void _0xab(void) /* XOR A,E      */ { XOR(E); };
-static void _0xac(void) /* XOR A,H      */ { XOR(H); };
-static void _0xad(void) /* XOR A,L      */ { XOR(L); };
-static void _0xae(void) /* XOR A,(HL)   */ { uint8_t v = contend_memory_read(HL); XOR(v); };
-static void _0xaf(void) /* XOR A,A      */ { XOR(A); };
-static void _0xb0(void) /* OR A,B       */ { OR(B); };
-static void _0xb1(void) /* OR A,C       */ { OR(C); };
-static void _0xb2(void) /* OR A,D       */ { OR(D); };
-static void _0xb3(void) /* OR A,E       */ { OR(E); };
-static void _0xb4(void) /* OR A,H       */ { OR(H); };
-static void _0xb5(void) /* OR A,L       */ { OR(L); };
-static void _0xb6(void) /* OR A,(HL)    */ { uint8_t v = contend_memory_read(HL); OR(v); };
-static void _0xb7(void) /* OR A,A       */ { OR(A); };
-static void _0xb8(void) /* CP B         */ CP(B);
-static void _0xb9(void) /* CP C         */ CP(C);
-static void _0xba(void) /* CP D         */ CP(D);
-static void _0xbb(void) /* CP E         */ CP(E);
-static void _0xbc(void) /* CP H         */ CP(H);
-static void _0xbd(void) /* CP L         */ CP(L);
-static void _0xbe(void) /* CP (HL)      */ { uint8_t v = contend_memory_read(HL); CP(v); };
-static void _0xbf(void) /* CP A         */ CP(A);
+static void _0x80(void) /* ADD A,B      */ { add_a(B); };
+static void _0x81(void) /* ADD A,C      */ { add_a(C); };
+static void _0x82(void) /* ADD A,D      */ { add_a(D); };
+static void _0x83(void) /* ADD A,E      */ { add_a(E); };
+static void _0x84(void) /* ADD A,H      */ { add_a(H); };
+static void _0x85(void) /* ADD A,L      */ { add_a(L); };
+static void _0x86(void) /* ADD A,(HL)   */ { uint8_t v = contend_memory_read(HL); add_a(v); };
+static void _0x87(void) /* ADD A,A      */ { add_a(A); };
+static void _0x88(void) /* ADC A,B      */ { adc_a(B); };
+static void _0x89(void) /* ADC A,C      */ { adc_a(C); };
+static void _0x8a(void) /* ADC A,D      */ { adc_a(D); };
+static void _0x8b(void) /* ADC A,E      */ { adc_a(E); };
+static void _0x8c(void) /* ADC A,H      */ { adc_a(H); };
+static void _0x8d(void) /* ADC A,L      */ { adc_a(L); };
+static void _0x8e(void) /* ADC A,(HL)   */ { uint8_t v = contend_memory_read(HL); adc_a(v); };
+static void _0x8f(void) /* ADC A,A      */ { adc_a(A); };
+static void _0x90(void) /* SUB A,B      */ { sub_a(B); };
+static void _0x91(void) /* SUB A,C      */ { sub_a(C); };
+static void _0x92(void) /* SUB A,D      */ { sub_a(D); };
+static void _0x93(void) /* SUB A,E      */ { sub_a(E); };
+static void _0x94(void) /* SUB A,H      */ { sub_a(H); };
+static void _0x95(void) /* SUB A,L      */ { sub_a(L); };
+static void _0x96(void) /* SUB A,(HL)   */ { uint8_t v = contend_memory_read(HL); sub_a(v); };
+static void _0x97(void) /* SUB A,A      */ { sub_a(A); };
+static void _0x98(void) /* SBC A,B      */ { sbc_a(B); };
+static void _0x99(void) /* SBC A,C      */ { sbc_a(C); };
+static void _0x9a(void) /* SBC A,D      */ { sbc_a(D); };
+static void _0x9b(void) /* SBC A,E      */ { sbc_a(E); };
+static void _0x9c(void) /* SBC A,H      */ { sbc_a(H); };
+static void _0x9d(void) /* SBC A,L      */ { sbc_a(L); };
+static void _0x9e(void) /* SBC A,(HL)   */ { uint8_t v = contend_memory_read(HL); sbc_a(v); };
+static void _0x9f(void) /* SBC A,A      */ { sbc_a(A); };
+static void _0xa0(void) /* AND A,B      */ { and_a(B); };
+static void _0xa1(void) /* AND A,C      */ { and_a(C); };
+static void _0xa2(void) /* AND A,D      */ { and_a(D); };
+static void _0xa3(void) /* AND A,E      */ { and_a(E); };
+static void _0xa4(void) /* AND A,H      */ { and_a(H); };
+static void _0xa5(void) /* AND A,L      */ { and_a(L); };
+static void _0xa6(void) /* AND A,(HL)   */ { uint8_t v = contend_memory_read(HL); and_a(v); };
+static void _0xa7(void) /* AND A,A      */ { and_a(A); };
+static void _0xa8(void) /* XOR A,B      */ { xor_a(B); };
+static void _0xa9(void) /* XOR A,C      */ { xor_a(C); };
+static void _0xaa(void) /* XOR A,D      */ { xor_a(D); };
+static void _0xab(void) /* XOR A,E      */ { xor_a(E); };
+static void _0xac(void) /* XOR A,H      */ { xor_a(H); };
+static void _0xad(void) /* XOR A,L      */ { xor_a(L); };
+static void _0xae(void) /* XOR A,(HL)   */ { uint8_t v = contend_memory_read(HL); xor_a(v); };
+static void _0xaf(void) /* XOR A,A      */ { xor_a(A); };
+static void _0xb0(void) /* OR A,B       */ { or_a(B); };
+static void _0xb1(void) /* OR A,C       */ { or_a(C); };
+static void _0xb2(void) /* OR A,D       */ { or_a(D); };
+static void _0xb3(void) /* OR A,E       */ { or_a(E); };
+static void _0xb4(void) /* OR A,H       */ { or_a(H); };
+static void _0xb5(void) /* OR A,L       */ { or_a(L); };
+static void _0xb6(void) /* OR A,(HL)    */ { uint8_t v = contend_memory_read(HL); or_a(v); };
+static void _0xb7(void) /* OR A,A       */ { or_a(A); };
+static void _0xb8(void) /* CP B         */ { cp_a(B); };
+static void _0xb9(void) /* CP C         */ { cp_a(C); };
+static void _0xba(void) /* CP D         */ { cp_a(D); };
+static void _0xbb(void) /* CP E         */ { cp_a(E); };
+static void _0xbc(void) /* CP H         */ { cp_a(H); };
+static void _0xbd(void) /* CP L         */ { cp_a(L); };
+static void _0xbe(void) /* CP (HL)      */ { uint8_t v = contend_memory_read(HL); cp_a(v); };
+static void _0xbf(void) /* CP A         */ { cp_a(A); };
 static void _0xc0(void) /* RET NZ       */ { CONTEND_READ_NO_MREQ(IR, 1); if (!(F & FLAG_Z)) { RET; } };
 static void _0xc1(void) /* POP BC       */ { POPW(C, B); };
 static void _0xc2(void) /* JP NZ,nnnn   */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (!(F & FLAG_Z)) { JP(); } else { ++PC; } };
 static void _0xc3(void) /* JP nnnn      */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); JP(); };
 static void _0xc4(void) /* CALL NZ,nnnn */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (!(F & FLAG_Z)) { CALL; } else { ++PC; } };
 static void _0xc5(void) /* PUSH BC      */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(C, B); };
-static void _0xc6(void) /* ADD A,nn     */ { uint8_t v = contend_memory_read(PC++); ADD(v); };
+static void _0xc6(void) /* ADD A,nn     */ { uint8_t v = contend_memory_read(PC++); add_a(v); };
 static void _0xc7(void) /* RST 00       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x00); };
 static void _0xc8(void) /* RET Z        */ { CONTEND_READ_NO_MREQ(IR, 1); if (F & FLAG_Z) { RET; } };
 static void _0xc9(void) /* RET          */ { RET; };
 static void _0xca(void) /* JP Z,nnnn    */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_Z) { JP(); } else { ++PC; } };
 static void _0xcc(void) /* CALL Z,nnnn  */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_Z) { CALL; } else { ++PC; } };
 static void _0xcd(void) /* CALL nnnn    */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); CALL; };
-static void _0xce(void) /* ADC A,nn     */ { uint8_t v = contend_memory_read(PC++); ADC(v); };
+static void _0xce(void) /* ADC A,nn     */ { uint8_t v = contend_memory_read(PC++); adc_a(v); };
 static void _0xcf(void) /* RST 8        */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x08); };
 static void _0xd0(void) /* RET NC       */ { CONTEND_READ_NO_MREQ(IR, 1); if (!(F & FLAG_C)) { RET; } };
 static void _0xd1(void) /* POP DE       */ { POPW(E, D); };
@@ -296,14 +393,14 @@ static void _0xd2(void) /* JP NC,nnnn   */ { MPL = contend_memory_read(PC++); MP
 static void _0xd3(void) /* OUT (nn),A   */ { uint8_t v = contend_memory_read(PC++); uint16_t port = (uint16_t)(v | (A << 8)); MPH = A; MPL = v + 1; IO_write(port, A); };
 static void _0xd4(void) /* CALL NC,nnnn */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (!(F & FLAG_C)) { CALL; } else { ++PC; } };
 static void _0xd5(void) /* PUSH DE      */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(E, D); };
-static void _0xd6(void) /* SUB nn       */ { uint8_t v = contend_memory_read(PC++); SUB(v); };
+static void _0xd6(void) /* SUB nn       */ { uint8_t v = contend_memory_read(PC++); sub_a(v); };
 static void _0xd7(void) /* RST 10       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x10); };
 static void _0xd8(void) /* RET C        */ { CONTEND_READ_NO_MREQ(IR, 1); if (F & FLAG_C) { RET; } };
 static void _0xd9(void) /* EXX          */ { uint16_t t; SWAP(BC, BC_, t); SWAP(DE, DE_, t); SWAP(HL, HL_, t); };
 static void _0xda(void) /* JP C,nnnn    */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_C) { JP(); } else { ++PC; } };
 static void _0xdb(void) /* IN A,(nn)    */ { uint16_t port = (uint16_t)(contend_memory_read(PC++) + (A << 8)); A = IO_read(port); MP = port + 1; };
 static void _0xdc(void) /* CALL C,nnnn  */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_C) { CALL; } else { ++PC; } };
-static void _0xde(void) /* SBC A,nn     */ { uint8_t v = contend_memory_read(PC++); SBC(v); };
+static void _0xde(void) /* SBC A,nn     */ { uint8_t v = contend_memory_read(PC++); sbc_a(v); };
 static void _0xdf(void) /* RST 18       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x18); };
 static void _0xe0(void) /* RET PO       */ { CONTEND_READ_NO_MREQ(IR, 1); if (!(F & FLAG_P)) { RET; } };
 static void _0xe1(void) /* POP HL       */ { POPW(L, H); };
@@ -311,14 +408,14 @@ static void _0xe2(void) /* JP PO,nnnn   */ { MPL = contend_memory_read(PC++); MP
 static void _0xe3(void) /* EX (SP),HL   */ { uint8_t vl = contend_memory_read(SP), vh = contend_memory_read(SP + 1); CONTEND_READ_NO_MREQ(SP + 1, 1); contend_memory_write(SP + 1, H); contend_memory_write(SP, L); REP_2(CONTEND_READ_NO_MREQ(SP, 1)); L = MPL = vl; H = MPH = vh; };
 static void _0xe4(void) /* CALL PO,nnnn */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (!(F & FLAG_P)) { CALL; } else { ++PC; } };
 static void _0xe5(void) /* PUSH HL      */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(L, H); };
-static void _0xe6(void) /* AND nn       */ { AND(contend_memory_read(PC++)); };
+static void _0xe6(void) /* AND nn       */ { and_a(contend_memory_read(PC++)); };
 static void _0xe7(void) /* RST 20       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x20); };
 static void _0xe8(void) /* RET PE       */ { CONTEND_READ_NO_MREQ(IR, 1); if (F & FLAG_P) { RET; } };
 static void _0xe9(void) /* JP HL        */ { PC = HL; };
 static void _0xea(void) /* JP PE,nnnn   */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_P) { JP(); } else { ++PC; } };
 static void _0xeb(void) /* EX DE,HL     */ { uint16_t t; SWAP(DE, HL, t); };
 static void _0xec(void) /* CALL PE,nnnn */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_P) { CALL; } else { ++PC; } };
-static void _0xee(void) /* XOR A,nn     */ { XOR(contend_memory_read(PC++)); };
+static void _0xee(void) /* XOR A,nn     */ { xor_a(contend_memory_read(PC++)); };
 static void _0xef(void) /* RST 28       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x28); };
 static void _0xf0(void) /* RET P        */ { CONTEND_READ_NO_MREQ(IR, 1); if (!(F & FLAG_S)) { RET; } };
 static void _0xf1(void) /* POP AF       */ { POPW(F, A); };
@@ -326,14 +423,14 @@ static void _0xf2(void) /* JP P,nnnn    */ { MPL = contend_memory_read(PC++); MP
 static void _0xf3(void) /* DI           */ { IFF1 = false; IFF2 = false; };
 static void _0xf4(void) /* CALL P,nnnn  */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (!(F & FLAG_S)) { CALL; } else { ++PC; } };
 static void _0xf5(void) /* PUSH AF      */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(F, A); };
-static void _0xf6(void) /* OR nn        */ { OR(contend_memory_read(PC++)); };
+static void _0xf6(void) /* OR nn        */ { or_a(contend_memory_read(PC++)); };
 static void _0xf7(void) /* RST 30       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x30); };
 static void _0xf8(void) /* RET M        */ { CONTEND_READ_NO_MREQ(IR, 1); if (F & FLAG_S) { RET; } };
 static void _0xf9(void) /* LD SP,HL     */ { CONTEND_READ_NO_MREQ(IR, 1); CONTEND_READ_NO_MREQ(IR, 1); SP = HL; };
 static void _0xfa(void) /* JP M,nnnn    */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_S) { JP(); } else { ++PC; } };
 static void _0xfb(void) /* EI           */ { IFF1 = true; IFF2 = true; interrupt_just_enabled = true; };
 static void _0xfc(void) /* CALL M,nnnn  */ { MPL = contend_memory_read(PC++); MPH = contend_memory_read(PC); if (F & FLAG_S) { CALL; } else { ++PC; } };
-static void _0xfe(void) /* CP nn        */ { uint8_t v = contend_memory_read(PC++); CP(v); };
+static void _0xfe(void) /* CP nn        */ { uint8_t v = contend_memory_read(PC++); cp_a(v); };
 static void _0xff(void) /* RST 38       */ { CONTEND_READ_NO_MREQ(IR, 1); RST(0x38); };
 
 static void _0xcb00(void) /* RLC B      */ { RLC(B); };
@@ -595,15 +692,15 @@ static void _0xcbff(void) /* SET 7,A    */ { A |= 0x80; };
 
 static void _RETRY_(void) /*               */ { --PC; --R; retry_opcode = true; };
 
-static void _0xdd09(void) /* ADD IX,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IX, BC); };
-static void _0xdd19(void) /* ADD IX,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IX, DE); };
+static void _0xdd09(void) /* ADD IX,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IX = add16(IX, BC); };
+static void _0xdd19(void) /* ADD IX,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IX = add16(IX, DE); };
 static void _0xdd21(void) /* LD IX,nnnn    */ { IXL = contend_memory_read(PC++); IXH = contend_memory_read(PC++); };
 static void _0xdd22(void) /* LD (nnnn),IX  */ LDW_NNRR(IXL, IXH);
 static void _0xdd23(void) /* INC IX        */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); ++IX; };
 static void _0xdd24(void) /* INC IXH       */ { INC(IXH); };
 static void _0xdd25(void) /* DEC IXH       */ { DEC(IXH); };
 static void _0xdd26(void) /* LD IXH,nn     */ { IXH = contend_memory_read(PC++); };
-static void _0xdd29(void) /* ADD IX,IX     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IX, IX); };
+static void _0xdd29(void) /* ADD IX,IX     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IX = add16(IX, IX); };
 static void _0xdd2a(void) /* LD IX,(nnnn)  */ LDW_RRNN(IXL, IXH);
 static void _0xdd2b(void) /* DEC IX        */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --IX;  };
 static void _0xdd2c(void) /* INC IXL       */ { INC(IXL); };
@@ -612,7 +709,7 @@ static void _0xdd2e(void) /* LD IXL,nn     */ { IXL = contend_memory_read(PC++);
 static void _0xdd34(void) /* INC (IX+dd)   */ { uint8_t o = contend_memory_read(PC), t; REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); t = contend_memory_read(MP); CONTEND_READ_NO_MREQ(MP, 1); INC(t); contend_memory_write(MP, t); };
 static void _0xdd35(void) /* DEC (IX+dd)   */ { uint8_t o = contend_memory_read(PC), t; REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); t = contend_memory_read(MP); CONTEND_READ_NO_MREQ(MP, 1); DEC(t); contend_memory_write(MP, t); };
 static void _0xdd36(void) /* LD (IX+dd),nn */ { uint8_t o = contend_memory_read(PC++), t = contend_memory_read(PC); REP_2(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); contend_memory_write(MP, t); };
-static void _0xdd39(void) /* ADD IX,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IX, SP); };
+static void _0xdd39(void) /* ADD IX,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IX = add16(IX, SP); };
 static void _0xdd44(void) /* LD B,IXH      */ { B = IXH; };
 static void _0xdd45(void) /* LD B,IXL      */ { B = IXL; };
 static void _0xdd46(void) /* LD B,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); B = contend_memory_read(MP); };
@@ -649,45 +746,45 @@ static void _0xdd77(void) /* LD (IX+dd),A  */ { uint8_t o = contend_memory_read(
 static void _0xdd7c(void) /* LD A,IXH      */ { A = IXH; };
 static void _0xdd7d(void) /* LD A,IXL      */ { A = IXL; };
 static void _0xdd7e(void) /* LD A,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); A = contend_memory_read(MP); };
-static void _0xdd84(void) /* ADD A,IXH     */ ADD(IXH);
-static void _0xdd85(void) /* ADD A,IXL     */ ADD(IXL);
-static void _0xdd86(void) /* ADD A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); ADD(v); };
-static void _0xdd8c(void) /* ADC A,IXH     */ ADC(IXH);
-static void _0xdd8d(void) /* ADC A,IXL     */ ADC(IXL);
-static void _0xdd8e(void) /* ADC A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); ADC(v); };
-static void _0xdd94(void) /* SUB A,IXH     */ SUB(IXH);
-static void _0xdd95(void) /* SUB A,IXL     */ SUB(IXL);
-static void _0xdd96(void) /* SUB A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); SUB(v); };
-static void _0xdd9c(void) /* SBC A,IXH     */ SBC(IXH);
-static void _0xdd9d(void) /* SBC A,IXL     */ SBC(IXL);
-static void _0xdd9e(void) /* SBC A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); SBC(v); };
-static void _0xdda4(void) /* AND A,IXH     */ { AND(IXH); };
-static void _0xdda5(void) /* AND A,IXL     */ { AND(IXL); };
-static void _0xdda6(void) /* AND A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); AND(v); };
-static void _0xddac(void) /* XOR A,IXH     */ { XOR(IXH); };
-static void _0xddad(void) /* XOR A,IXL     */ { XOR(IXL); };
-static void _0xddae(void) /* XOR A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); XOR(v); };
-static void _0xddb4(void) /* OR A,IXH      */ { OR(IXH); };
-static void _0xddb5(void) /* OR A,IXL      */ { OR(IXL); };
-static void _0xddb6(void) /* OR A,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); OR(v); };
-static void _0xddbc(void) /* CP A,IXH      */ CP(IXH);
-static void _0xddbd(void) /* CP A,IXL      */ CP(IXL);
-static void _0xddbe(void) /* CP A,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); CP(v); };
+static void _0xdd84(void) /* ADD A,IXH     */ { add_a(IXH); };
+static void _0xdd85(void) /* ADD A,IXL     */ { add_a(IXL); };
+static void _0xdd86(void) /* ADD A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); add_a(v); };
+static void _0xdd8c(void) /* ADC A,IXH     */ { adc_a(IXH); };
+static void _0xdd8d(void) /* ADC A,IXL     */ { adc_a(IXL); };
+static void _0xdd8e(void) /* ADC A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); adc_a(v); };
+static void _0xdd94(void) /* SUB A,IXH     */ { sub_a(IXH); };
+static void _0xdd95(void) /* SUB A,IXL     */ { sub_a(IXL); };
+static void _0xdd96(void) /* SUB A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); sub_a(v); };
+static void _0xdd9c(void) /* SBC A,IXH     */ { sbc_a(IXH); };
+static void _0xdd9d(void) /* SBC A,IXL     */ { sbc_a(IXL); };
+static void _0xdd9e(void) /* SBC A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); sbc_a(v); };
+static void _0xdda4(void) /* AND A,IXH     */ { and_a(IXH); };
+static void _0xdda5(void) /* AND A,IXL     */ { and_a(IXL); };
+static void _0xdda6(void) /* AND A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); and_a(v); };
+static void _0xddac(void) /* XOR A,IXH     */ { xor_a(IXH); };
+static void _0xddad(void) /* XOR A,IXL     */ { xor_a(IXL); };
+static void _0xddae(void) /* XOR A,(IX+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); xor_a(v); };
+static void _0xddb4(void) /* OR A,IXH      */ { or_a(IXH); };
+static void _0xddb5(void) /* OR A,IXL      */ { or_a(IXL); };
+static void _0xddb6(void) /* OR A,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); or_a(v); };
+static void _0xddbc(void) /* CP A,IXH      */ { cp_a(IXH); };
+static void _0xddbd(void) /* CP A,IXL      */ { cp_a(IXL); };
+static void _0xddbe(void) /* CP A,(IX+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IX + (int8_t) o); uint8_t v = contend_memory_read(MP); cp_a(v); };
 static void _0xdde1(void) /* POP IX        */ { POPW(IXL, IXH); };
 static void _0xdde3(void) /* EX (SP),IX    */ { uint8_t tl, th; tl = contend_memory_read(SP); th = contend_memory_read(SP + 1); CONTEND_READ_NO_MREQ(SP + 1, 1); contend_memory_write(SP + 1, IXH); contend_memory_write(SP, IXL); REP_2(CONTEND_WRITE_NO_MREQ(SP, 1)); IXL = MPL = tl; IXH = MPH = th; };
 static void _0xdde5(void) /* PUSH IX       */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(IXL, IXH); };
 static void _0xdde9(void) /* JP IX         */ { PC = IX; };
 static void _0xddf9(void) /* LD SP,IX      */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); SP = IX; };
 
-static void _0xfd09(void) /* ADD IY,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IY, BC); };
-static void _0xfd19(void) /* ADD IY,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IY, DE); };
+static void _0xfd09(void) /* ADD IY,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IY = add16(IY, BC); };
+static void _0xfd19(void) /* ADD IY,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IY = add16(IY, DE); };
 static void _0xfd21(void) /* LD IY,nnnn    */ { IYL = contend_memory_read(PC++); IYH = contend_memory_read(PC++); };
 static void _0xfd22(void) /* LD (nnnn),IY  */ LDW_NNRR(IYL, IYH);
 static void _0xfd23(void) /* INC IY        */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); ++IY; };
 static void _0xfd24(void) /* INC IYH       */ { INC(IYH); };
 static void _0xfd25(void) /* DEC IYH       */ { DEC(IYH); };
 static void _0xfd26(void) /* LD IYH,nn     */ { IYH = contend_memory_read(PC++); };
-static void _0xfd29(void) /* ADD IY,IY     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IY, IY); };
+static void _0xfd29(void) /* ADD IY,IY     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IY = add16(IY, IY); };
 static void _0xfd2a(void) /* LD IY,(nnnn)  */ LDW_RRNN(IYL, IYH);
 static void _0xfd2b(void) /* DEC IY        */ { REP_2(CONTEND_READ_NO_MREQ(IR, 1)); --IY;  };
 static void _0xfd2c(void) /* INC IYL       */ { INC(IYL); };
@@ -696,7 +793,7 @@ static void _0xfd2e(void) /* LD IYL,nn     */ { IYL = contend_memory_read(PC++);
 static void _0xfd34(void) /* INC (IY+dd)   */ { uint8_t o = contend_memory_read(PC), t; REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); t = contend_memory_read(MP); CONTEND_READ_NO_MREQ(MP, 1); INC(t); contend_memory_write(MP, t); };
 static void _0xfd35(void) /* DEC (IY+dd)   */ { uint8_t o = contend_memory_read(PC), t; REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); t = contend_memory_read(MP); CONTEND_READ_NO_MREQ(MP, 1); DEC(t); contend_memory_write(MP, t); };
 static void _0xfd36(void) /* LD (IY+dd),nn */ { uint8_t o = contend_memory_read(PC++), t = contend_memory_read(PC); REP_2(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); contend_memory_write(MP, t); };
-static void _0xfd39(void) /* ADD IY,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADDW(IY, SP); };
+static void _0xfd39(void) /* ADD IY,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); IY = add16(IY, SP); };
 static void _0xfd44(void) /* LD B,IYH      */ { B = IYH; };
 static void _0xfd45(void) /* LD B,IYL      */ { B = IYL; };
 static void _0xfd46(void) /* LD B,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); B = contend_memory_read(MP); };
@@ -733,30 +830,30 @@ static void _0xfd77(void) /* LD (IY+dd),A  */ { uint8_t o = contend_memory_read(
 static void _0xfd7c(void) /* LD A,IYH      */ { A = IYH; };
 static void _0xfd7d(void) /* LD A,IYL      */ { A = IYL; };
 static void _0xfd7e(void) /* LD A,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); A = contend_memory_read(MP); };
-static void _0xfd84(void) /* ADD A,IYH     */ ADD(IYH);
-static void _0xfd85(void) /* ADD A,IYL     */ ADD(IYL);
-static void _0xfd86(void) /* ADD A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); ADD(v); };
-static void _0xfd8c(void) /* ADC A,IYH     */ ADC(IYH);
-static void _0xfd8d(void) /* ADC A,IYL     */ ADC(IYL);
-static void _0xfd8e(void) /* ADC A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); ADC(v); };
-static void _0xfd94(void) /* SUB A,IYH     */ SUB(IYH);
-static void _0xfd95(void) /* SUB A,IYL     */ SUB(IYL);
-static void _0xfd96(void) /* SUB A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); SUB(v); };
-static void _0xfd9c(void) /* SBC A,IYH     */ SBC(IYH);
-static void _0xfd9d(void) /* SBC A,IYL     */ SBC(IYL);
-static void _0xfd9e(void) /* SBC A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); SBC(v); };
-static void _0xfda4(void) /* AND A,IYH     */ { AND(IYH); };
-static void _0xfda5(void) /* AND A,IYL     */ { AND(IYL); };
-static void _0xfda6(void) /* AND A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); AND(v); };
-static void _0xfdac(void) /* XOR A,IYH     */ { XOR(IYH); };
-static void _0xfdad(void) /* XOR A,IYL     */ { XOR(IYL); };
-static void _0xfdae(void) /* XOR A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); XOR(v); };
-static void _0xfdb4(void) /* OR A,IYH      */ { OR(IYH); };
-static void _0xfdb5(void) /* OR A,IYL      */ { OR(IYL); };
-static void _0xfdb6(void) /* OR A,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); OR(v); };
-static void _0xfdbc(void) /* CP A,IYH      */ CP(IYH);
-static void _0xfdbd(void) /* CP A,IYL      */ CP(IYL);
-static void _0xfdbe(void) /* CP A,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); CP(v); };
+static void _0xfd84(void) /* ADD A,IYH     */ { add_a(IYH); };
+static void _0xfd85(void) /* ADD A,IYL     */ { add_a(IYL); };
+static void _0xfd86(void) /* ADD A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); add_a(v); };
+static void _0xfd8c(void) /* ADC A,IYH     */ { adc_a(IYH); };
+static void _0xfd8d(void) /* ADC A,IYL     */ { adc_a(IYL); };
+static void _0xfd8e(void) /* ADC A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); adc_a(v); };
+static void _0xfd94(void) /* SUB A,IYH     */ { sub_a(IYH); };
+static void _0xfd95(void) /* SUB A,IYL     */ { sub_a(IYL); };
+static void _0xfd96(void) /* SUB A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); sub_a(v); };
+static void _0xfd9c(void) /* SBC A,IYH     */ { sbc_a(IYH); };
+static void _0xfd9d(void) /* SBC A,IYL     */ { sbc_a(IYL); };
+static void _0xfd9e(void) /* SBC A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); sbc_a(v); };
+static void _0xfda4(void) /* AND A,IYH     */ { and_a(IYH); };
+static void _0xfda5(void) /* AND A,IYL     */ { and_a(IYL); };
+static void _0xfda6(void) /* AND A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); and_a(v); };
+static void _0xfdac(void) /* XOR A,IYH     */ { xor_a(IYH); };
+static void _0xfdad(void) /* XOR A,IYL     */ { xor_a(IYL); };
+static void _0xfdae(void) /* XOR A,(IY+dd) */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); xor_a(v); };
+static void _0xfdb4(void) /* OR A,IYH      */ { or_a(IYH); };
+static void _0xfdb5(void) /* OR A,IYL      */ { or_a(IYL); };
+static void _0xfdb6(void) /* OR A,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); or_a(v); };
+static void _0xfdbc(void) /* CP A,IYH      */ { cp_a(IYH); };
+static void _0xfdbd(void) /* CP A,IYL      */ { cp_a(IYL); };
+static void _0xfdbe(void) /* CP A,(IY+dd)  */ { uint8_t o = contend_memory_read(PC); REP_5(CONTEND_READ_NO_MREQ(PC, 1)); ++PC; MP = (uint16_t)(IY + (int8_t) o); uint8_t v = contend_memory_read(MP); cp_a(v); };
 static void _0xfde1(void) /* POP IY        */ { POPW(IYL, IYH); };
 static void _0xfde3(void) /* EX (SP),IY    */ { uint8_t tl, th; tl = contend_memory_read(SP); th = contend_memory_read(SP + 1); CONTEND_READ_NO_MREQ(SP + 1, 1); contend_memory_write(SP + 1, IYH); contend_memory_write(SP, IYL); REP_2(CONTEND_WRITE_NO_MREQ(SP, 1)); IYL = MPL = tl; IYH = MPH = th; };
 static void _0xfde5(void) /* PUSH IY       */ { CONTEND_READ_NO_MREQ(IR, 1); PUSHW(IYL, IYH); };
@@ -966,46 +1063,46 @@ static void _0xxxcbff(void) /* LD A,SET 7,(REG+dd) */ { A = contend_memory_read(
 
 static void _0xed40(void) /* IN B,(C)      */ Z80_IN(B, BC);
 static void _0xed41(void) /* OUT (C),B     */ { IO_write(BC, B); MP = BC + 1; };
-static void _0xed42(void) /* SBC HL,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); SBCW(BC); };
+static void _0xed42(void) /* SBC HL,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); sbc_hl(BC); };
 static void _0xed43(void) /* LD (nnnn),BC  */ LDW_NNRR(C,B);
-static void _0xed7c(void) /* NEG           */ { uint8_t v = A; A = 0; SUB(v); };
+static void _0xed7c(void) /* NEG           */ { uint8_t v = A; A = 0; sub_a(v); };
 static void _0xed7d(void) /* RETN          */ { IFF1=IFF2; RET; };
 static void _0xed6e(void) /* IM 0          */ { IM = 0; };
 static void _0xed47(void) /* LD I,A        */ { CONTEND_READ_NO_MREQ(IR, 1); I = A; };
 static void _0xed48(void) /* IN C,(C)      */ Z80_IN(C, BC);
 static void _0xed49(void) /* OUT (C),C     */ { IO_write(BC, C); MP = BC + 1; };
-static void _0xed4a(void) /* ADC HL,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADCW(BC); };
+static void _0xed4a(void) /* ADC HL,BC     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); adc_hl(BC); };
 static void _0xed4b(void) /* LD BC,(nnnn)  */ LDW_RRNN(C, B);
 static void _0xed4f(void) /* LD R,A        */ { CONTEND_READ_NO_MREQ(IR, 1); R = R7 = A; };
 static void _0xed50(void) /* IN D,(C)      */ Z80_IN( D, BC );
 static void _0xed51(void) /* OUT (C),D     */ { IO_write(BC, D); MP = BC + 1; };
-static void _0xed52(void) /* SBC HL,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); SBCW(DE); };
+static void _0xed52(void) /* SBC HL,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); sbc_hl(DE); };
 static void _0xed53(void) /* LD (nnnn),DE  */ LDW_NNRR(E, D);
 static void _0xed76(void) /* IM 1          */ { IM = 1; };
 static void _0xed57(void) /* LD A,I        */ { CONTEND_READ_NO_MREQ(IR, 1); A = I; F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
 static void _0xed58(void) /* IN E,(C)      */ Z80_IN(E, BC);
 static void _0xed59(void) /* OUT (C),E     */ { IO_write(BC, E); MP = BC + 1; };
-static void _0xed5a(void) /* ADC HL,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADCW(DE); };
+static void _0xed5a(void) /* ADC HL,DE     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); adc_hl(DE); };
 static void _0xed5b(void) /* LD DE,(nnnn)  */ LDW_RRNN(E, D);
 static void _0xed7e(void) /* IM 2          */ { IM = 2; };
 static void _0xed5f(void) /* LD A,R        */ { CONTEND_READ_NO_MREQ(IR, 1); A = (R & 0x7f) | (R7 & 0x80); F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
 static void _0xed60(void) /* IN H,(C)      */ Z80_IN(H, BC);
 static void _0xed61(void) /* OUT (C),H     */ { IO_write(BC, H); MP = BC + 1; };
-static void _0xed62(void) /* SBC HL,HL     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); SBCW(HL); };
+static void _0xed62(void) /* SBC HL,HL     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); sbc_hl(HL); };
 static void _0xed63(void) /* LD (nnnn),HL  */ LDW_NNRR(L, H);
 static void _0xed67(void) /* RRD           */ { uint8_t v = contend_memory_read(HL); REP_4(CONTEND_READ_NO_MREQ(HL, 1)); contend_memory_write(HL, (uint8_t)((A << 4) | (v >> 4))); A = (A & 0xf0) | (v & 0x0f); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
 static void _0xed68(void) /* IN L,(C)      */ Z80_IN(L, BC);
 static void _0xed69(void) /* OUT (C),L     */ { IO_write(BC, L); MP = BC + 1; };
-static void _0xed6a(void) /* ADC HL,HL     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADCW(HL); };
+static void _0xed6a(void) /* ADC HL,HL     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); adc_hl(HL); };
 static void _0xed6b(void) /* LD HL,(nnnn)  */ LDW_RRNN(L, H);
 static void _0xed6f(void) /* RLD           */ { uint8_t v = contend_memory_read(HL); REP_4(CONTEND_READ_NO_MREQ(HL, 1)); contend_memory_write(HL, (uint8_t)((v << 4) | (A & 0x0f))); A = (A & 0xf0) | (v >> 4 ); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
 static void _0xed70(void) /* IN F,(C)      */ Z80_IN(F, BC);
 static void _0xed71(void) /* OUT (C),0     */ { IO_write(BC, IS_CMOS ? 0xff : 0); MP = BC + 1; };
-static void _0xed72(void) /* SBC HL,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); SBCW(SP); };
+static void _0xed72(void) /* SBC HL,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); sbc_hl(SP); };
 static void _0xed73(void) /* LD (nnnn),SP  */ LDW_NNRR(SPL, SPH);
 static void _0xed78(void) /* IN A,(C)      */ Z80_IN(A, BC);
 static void _0xed79(void) /* OUT (C),A     */ { IO_write(BC, A); MP = BC + 1; };
-static void _0xed7a(void) /* ADC HL,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); ADCW(SP); };
+static void _0xed7a(void) /* ADC HL,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); adc_hl(SP); };
 static void _0xed7b(void) /* LD SP,(nnnn)  */ LDW_RRNN(SPL, SPH);
 static void _0xeda0(void) /* LDI           */ { uint8_t v = contend_memory_read(HL); BC--; contend_memory_write(DE, v); REP_2(CONTEND_WRITE_NO_MREQ(DE, 1)); ++DE; ++HL; v += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (v & FLAG_3) | ((v & 0x02) ? FLAG_5 : 0); Q = F; };;
 static void _0xeda1(void) /* CPI           */ { uint8_t v = contend_memory_read(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); ++HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) t--; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; ++MP; };
@@ -1275,12 +1372,12 @@ bool Z80_request_interrupt(void)
 
 void Z80_xor_byte(uint8_t byte)
 {
-    XOR(byte);
+    xor_a(byte);
 }
 
 void Z80_cp_byte(uint8_t byte)
 {
-    CP(byte);
+    cp_a(byte);
 }
 
 void Z80_inc_byte_register(uint8_t *byte_register)

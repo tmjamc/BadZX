@@ -61,6 +61,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_instant_loading = true;
     Settings_current.devices.tape_fast_loading_mute = true;
     Settings_current.devices.tape_expand_blocks = false;
+    Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
     Settings_current.devices.joystick_1_type = JOYSTICK_TYPE_NONE;
     Settings_current.devices.joystick_2_type = JOYSTICK_TYPE_NONE;
@@ -232,6 +233,7 @@ void Settings_init(void)
             read_bool(devices, "tapeInstantLoading", &d->tape_instant_loading);
             read_bool(devices, "tapeFastLoadingMute", &d->tape_fast_loading_mute);
             read_bool(devices, "tapeExpandBlocks", &d->tape_expand_blocks);
+            read_bool(devices, "tapeArchiveInfoExpanded", &d->tape_archive_info_expanded);
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
             read_int(devices, "joystick1Type", (int*)&d->joystick_1_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_int(devices, "joystick2Type", (int*)&d->joystick_2_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
@@ -311,6 +313,7 @@ void Settings_save(void)
     cJSON_AddBoolToObject(devices, "tapeInstantLoading", Settings_current.devices.tape_instant_loading);
     cJSON_AddBoolToObject(devices, "tapeFastLoadingMute", Settings_current.devices.tape_fast_loading_mute);
     cJSON_AddBoolToObject(devices, "tapeExpandBlocks", Settings_current.devices.tape_expand_blocks);
+    cJSON_AddBoolToObject(devices, "tapeArchiveInfoExpanded", Settings_current.devices.tape_archive_info_expanded);
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
     cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joystick_1_type);
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joystick_2_type);

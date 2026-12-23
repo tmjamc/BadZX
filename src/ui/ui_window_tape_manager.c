@@ -94,6 +94,8 @@ static UI_Collapsible archive_info =
 
 static void archive_info_expanded_changed(void)
 {
+    Settings_current.devices.tape_archive_info_expanded = archive_info.expanded;
+
     UI_window_tape_manager.height += archive_info.expanded ? archive_info.content_height : -archive_info.content_height;
 
     if (UI_window_tape_manager.height > UI_window_tape_manager.max_height)
@@ -628,6 +630,7 @@ void UI_window_tape_manager_open(void)
     }
 
     speed_list.click = speed_list_click;
+    archive_info.expanded = Settings_current.devices.tape_archive_info_expanded;
 
     UI_window_open(&UI_window_tape_manager);
 }

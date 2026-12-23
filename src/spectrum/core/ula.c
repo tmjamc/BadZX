@@ -28,6 +28,7 @@
 #define PORT_FE_UNUSED_BITS             0xa0
 #define PORT_FE_KEY_BITS                0x1f
 #define PORT_FE_EAR                     0x40
+#define PORT_FE_SPEAKER                 0x10
 #define KEYBOARD_ROWS                   8
 
 #define NO_FLOATING_BUS_ADDRESS         -1
@@ -624,7 +625,10 @@ void ULA_io_post_tacts(uint16_t addr)
 
 uint8_t ULA_io_read(uint16_t addr)
 {
-    uint8_t data = PORT_FE_UNUSED_BITS | PORT_FE_KEY_BITS | (Tape_player_get_signal(true) ? PORT_FE_EAR : 0);
+    // The EAR input also sees the speaker output (bit 4 of the last write, as an Issue 3 48K), except on the +2A and +3 (Fuse, Es.pectrum).
+    // Not while the tape plays: its signal drives the input (azesmbog's Non-Standard Tape Test writes bit 4 while it loads)
+    const bool speaker = !Model_current->has_port_1ffd && !Tape_player_is_playing && (ULA_port_data & PORT_FE_SPEAKER) != 0;
+    uint8_t data = PORT_FE_UNUSED_BITS | PORT_FE_KEY_BITS | (Tape_player_get_signal(true) != speaker ? PORT_FE_EAR : 0);
 
     Tape_player_detect_loader();
 

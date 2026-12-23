@@ -18,7 +18,8 @@ test_runner <list file> <tests folder> <output folder>
 ```
 
 Each line of the list is `model | frames | file | events`, with the file relative to the tests folder. A path inside a
-zip works, as in the emulator (`pack.zip\folder\test.tap`).
+zip works, as in the emulator (`pack.zip\folder\test.tap`). The list can be UTF-8 or ANSI: UTF-8 lines are converted
+to ANSI, the encoding of BadZX's paths.
 
 - **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
   `LOAD ""` snapshot of the model, with the instant and fast loading on. `.z80` and `.sna` files use their own model.

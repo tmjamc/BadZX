@@ -3,7 +3,7 @@
 //   test_runner <list file> <tests folder> <output folder>
 //
 // Each line of the list is "model | frames | file | events", the file relative to the tests folder (a path
-// inside a zip works too). Empty lines and lines starting with # are ignored.
+// inside a zip works too). Empty lines and lines starting with # are ignored. The list can be UTF-8 or ANSI.
 //   model:  16k, 48k, 128k, plus2, plus2a, plus3, inves or pentagon. For .z80 and .sna files the snapshot's own
 //           model is used.
 //   events: optional, separated by spaces. "frame:KEY" holds a key for KEY_HOLD_FRAMES frames (keys joined with +
@@ -154,6 +154,17 @@ static char* trim(char* text)
     }
 
     return text;
+}
+
+// The paths of BadZX are ANSI: a line of a UTF-8 list is converted. A line that isn't valid UTF-8 is left as ANSI
+static void utf8_to_ansi(char* line, size_t size)
+{
+    wchar_t wide[LINE_SIZE];
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line, -1, wide, LINE_SIZE);
+    if (length > 0)
+    {
+        WideCharToMultiByte(CP_ACP, 0, wide, -1, line, (int)size, NULL, NULL);
+    }
 }
 
 static const ModelName* find_model(const char* name)
@@ -618,6 +629,14 @@ int main(int argc, char** argv)
     while (fgets(line, sizeof(line), list) != NULL)
     {
         line_number++;
+
+        // The UTF-8 BOM of the first line
+        if (line_number == 1 && memcmp(line, "\xef\xbb\xbf", 3) == 0)
+        {
+            memmove(line, line + 3, strlen(line + 3) + 1);
+        }
+
+        utf8_to_ansi(line, sizeof(line));
         char* text = trim(line);
         if (*text == '\0' || *text == '#')
         {

@@ -10,7 +10,7 @@ plus3 | 3000 | Float+3 (2017-09-08)(Woodmass, Mark)[!].tap
 # Woodmass: reading port 0x7ffd on the 128K also writes to it (photo of a real 128K in the zip)
 128k | 3000 | FloatFFD (2023-02-28)(Woodmass, Mark)[!].zip\Float7ffd\floatffd.tap
 
-# Hikaru: the floating bus of the +2A and +3
+# Hikaru: the floating bus of the +2A and +3 (the +3 screen at 4000 frames matches Spectramine)
 plus3 | 4000 | +2A-+3 Floating Bus Test v1.2 (2017-09-15)(Hikaru)[!].tap | 2500:SPACE
 plus2a | 4000 | +2A-+3 Floating Bus Test v1.2 (2017-09-15)(Hikaru)[!].tap | 2500:SPACE
 

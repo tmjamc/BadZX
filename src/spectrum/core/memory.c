@@ -238,6 +238,11 @@ void Memory_clean_up(void)
     free(rom);
 }
 
+bool Memory_is_paging_locked(void)
+{
+    return Model_current->paging_enabled && !paging_enabled;
+}
+
 void Memory_set_paging_7ffd(uint8_t data)
 {
     if (!paging_enabled)

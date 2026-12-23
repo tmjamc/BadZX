@@ -33,6 +33,7 @@ void ULA_io_write_wait(uint16_t addr);
 void ULA_io_post_tacts(uint16_t addr);
 uint8_t ULA_io_read(uint16_t addr);
 uint8_t ULA_read_bus(void);
+uint8_t ULA_read_gate_array_bus(void);
 void ULA_port_write(uint8_t data);
 void ULA_set_current_tact(int tact);
 void ULA_ulaplus_register_write(uint8_t value);

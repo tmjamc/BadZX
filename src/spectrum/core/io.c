@@ -19,6 +19,8 @@
 #define PLUS2A_PORT_7FFD            0x4000
 #define PLUS2A_PORT_1FFD_MASK       0xf002
 #define PLUS2A_PORT_1FFD            0x1000
+#define GATE_ARRAY_BUS_PORT_MASK    0xf003
+#define GATE_ARRAY_BUS_PORT         0x0001
 #define AY_PORT_MASK                0xc007
 #define AY_PORT_SELECT              0xc005
 #define AY_PORT_WRITE               0x8005
@@ -107,6 +109,12 @@ static uint8_t device_io_read(uint16_t addr)
     if (ULA_ulaplus_enabled && addr == ULAPLUS_PORT_DATA)
     {
         return ULA_ulaplus_data_read();
+    }
+
+    // The +2A and +3 only show their bus on the ports 0000xxxxxxxxxx01, and only until the paging is locked (Float+3, Hikaru's test)
+    if (Model_current->has_port_1ffd)
+    {
+        return ((addr & GATE_ARRAY_BUS_PORT_MASK) == GATE_ARRAY_BUS_PORT && !Memory_is_paging_locked()) ? ULA_read_gate_array_bus() : 0xff;
     }
 
     return ULA_read_bus();

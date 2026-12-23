@@ -44,6 +44,8 @@
 
 #define CONTENTION_START_OFFSET         5
 #define FLOATING_BUS_START_OFFSET       2
+#define GATE_ARRAY_BUS_START_OFFSET     -1      // The gate array (+2A, +3) reads its first byte 1 T-state after the ULA's position (Float+3)
+#define GATE_ARRAY_BUS_BIT              0x01    // The byte read by the CPU from the gate array's bus has bit 0 set
 #define FLOATING_BUS_GROUPS_PER_LINE    16
 
 #define ULAPLUS_WIDEN(x) ((((x) << 5) | ((x) << 2) | ((x) >> 1)) & 0xffu)
@@ -333,9 +335,16 @@ static void build_tact_info(void)
         }
     }
 
-    if (Model_current->floating_bus)
+    // The gate array (+2A, +3) keeps the last byte it read on the bus, so every T-state gets the address of the last fetch.
+    // In the T-state after the last fetch of a line (its 129th contended one) it starts another, of the next pixel byte, which
+    // only shows during that T-state (Hikaru's +2A/+3 test on Spectramine, 0x01 at 14496).
+    const bool gate_array = Model_current->has_port_1ffd;
+    int extra_fetch_tacts[SCREEN_LINES];
+    int16_t extra_fetch_addresses[SCREEN_LINES];
+    int line = 0;
+    if (Model_current->floating_bus || gate_array)
     {
-        int tact = first_screen_byte - FLOATING_BUS_START_OFFSET;
+        int tact = first_screen_byte - (gate_array ? GATE_ARRAY_BUS_START_OFFSET : FLOATING_BUS_START_OFFSET);
         while (tact < first_screen_byte + SCREEN_LINES * tacts_per_line)
         {
             const int scr_y = (tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte) / tacts_per_line;
@@ -349,7 +358,37 @@ static void build_tact_info(void)
                 tact_info[tact++].floating_bus_address = (int16_t)(attr_addr++);
                 tact += 4;
             }
+            if (line < SCREEN_LINES)
+            {
+                extra_fetch_tacts[line] = tact;
+                extra_fetch_addresses[line++] = (int16_t)pixel_addr;
+            }
             tact += tacts_per_line - SCREEN_LINE_TACTS;
+        }
+    }
+
+    if (gate_array)
+    {
+        // Before the first fetch of the frame the bus still holds the last one of the previous frame
+        int16_t last = NO_FLOATING_BUS_ADDRESS;
+        for (int tact = 0; tact < tacts_per_frame; tact++)
+        {
+            if (tact_info[tact].floating_bus_address != NO_FLOATING_BUS_ADDRESS)
+            {
+                last = tact_info[tact].floating_bus_address;
+            }
+        }
+        for (int tact = 0; tact < tacts_per_frame; tact++)
+        {
+            if (tact_info[tact].floating_bus_address == NO_FLOATING_BUS_ADDRESS)
+            {
+                tact_info[tact].floating_bus_address = last;
+            }
+            last = tact_info[tact].floating_bus_address;
+        }
+        for (int i = 0; i < line; i++)
+        {
+            tact_info[extra_fetch_tacts[i]].floating_bus_address = extra_fetch_addresses[i];
         }
     }
 }
@@ -609,6 +648,12 @@ uint8_t ULA_read_bus(void)
     }
 
     return Memory_screen[tact_info[ULA_current_tact].floating_bus_address];
+}
+
+// The last byte that the gate array (+2A, +3) read, with bit 0 set (Float+3 on Spectramine)
+uint8_t ULA_read_gate_array_bus(void)
+{
+    return (uint8_t)(Memory_screen[tact_info[ULA_current_tact].floating_bus_address] | GATE_ARRAY_BUS_BIT);
 }
 
 void ULA_port_write(uint8_t data)

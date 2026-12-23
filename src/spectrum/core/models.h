@@ -41,6 +41,7 @@ typedef struct
     bool contended_memory;
     int contended_pages;
     const uint8_t* contention_pattern;
+    int contention_line_tacts;
     bool contends_mreq_only;
     bool floating_bus;
     int banks_count;

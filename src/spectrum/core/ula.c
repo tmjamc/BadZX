@@ -325,10 +325,10 @@ static void build_tact_info(void)
         {
             tact_info[tact++].contended_tacts = Model_current->contention_pattern[index % 8];
 
-            if (++index == SCREEN_LINE_TACTS)
+            if (++index == Model_current->contention_line_tacts)
             {
                 index = 0;
-                tact += tacts_per_line - SCREEN_LINE_TACTS;
+                tact += tacts_per_line - Model_current->contention_line_tacts;
             }
         }
     }

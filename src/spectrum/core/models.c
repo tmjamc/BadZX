@@ -22,6 +22,11 @@ static const int MODEL_PENTAGON_128K_ROM_IDS[2] = { IDR_ROM_PENTAGON_0, IDR_ROM_
 static const uint8_t ULA_CONTENTION_PATTERN[8] = { 6, 5, 4, 3, 2, 1, 0, 0 };
 static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2 };
 
+// T-states contended in each screen line. The gate array contends one more: its line is 16 groups of 7 ... 0 after the leading 1, 0 of
+// the pattern, so it ends with a 1 (Rak's Timing Test, contended NOP on the +3)
+#define ULA_CONTENTION_LINE_TACTS           128
+#define GATE_ARRAY_CONTENTION_LINE_TACTS    129
+
 const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
 
 const Model_Info MODEL_ZX_SPECTRUM_16K =
@@ -38,6 +43,7 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .contended_memory = true,
     .contended_pages = 0x01,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = true,
     .banks_count = 4,
@@ -68,6 +74,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .contended_memory = true,
     .contended_pages = 0x01,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = true,
     .banks_count = 4,
@@ -98,6 +105,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .contended_memory = true,
     .contended_pages = 0xaa,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = true,
     .banks_count = 4,
@@ -128,6 +136,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .contended_memory = true,
     .contended_pages = 0xaa,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = true,
     .banks_count = 4,
@@ -158,6 +167,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .contended_memory = true,
     .contended_pages = 0xf0,
     .contention_pattern = GATE_ARRAY_CONTENTION_PATTERN,
+    .contention_line_tacts = GATE_ARRAY_CONTENTION_LINE_TACTS,
     .contends_mreq_only = true,
     .floating_bus = false,
     .banks_count = 4,
@@ -188,6 +198,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .contended_memory = true,
     .contended_pages = 0xf0,
     .contention_pattern = GATE_ARRAY_CONTENTION_PATTERN,
+    .contention_line_tacts = GATE_ARRAY_CONTENTION_LINE_TACTS,
     .contends_mreq_only = true,
     .floating_bus = false,
     .banks_count = 4,
@@ -226,6 +237,7 @@ const Model_Info MODEL_INVES_SPECTRUM_PLUS =
     .contended_memory = false,
     .contended_pages = 0x00,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = false,
     .banks_count = 4,
@@ -256,6 +268,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .contended_memory = false,
     .contended_pages = 0x00,
     .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
     .contends_mreq_only = false,
     .floating_bus = false,
     .banks_count = 4,

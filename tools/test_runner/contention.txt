@@ -54,3 +54,6 @@ plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3
 plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:6 2010:ENTER NOSCROLL
 plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:7 2010:ENTER NOSCROLL
 plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:8 2010:ENTER NOSCROLL
+# Gimeno's TSTP3 (ULA delay of a NOP at 32767, one line per T-state from 14340). Its BASIC stops after loading the code: a key
+# opens the menu (and moves down to +3 BASIC), ENTER, then RUN. On the +3 its LOAD "TSTP3" CODE uses drive A: (Drive not ready)
+plus2a | 30000 | TSTP3 (1998)(Gimeno Fortea, Pedro)[!].zip\TSTP3.TAP | 400:CS+6 500:ENTER 600:R 620:U 640:N 660:ENTER NOSCROLL

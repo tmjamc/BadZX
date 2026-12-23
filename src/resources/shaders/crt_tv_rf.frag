@@ -14,17 +14,22 @@ uniform float u_time;   // seconds, drives the RF noise animation
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
 #define scanlineBoost     1.15  // brightness compensation for the darkening
 
-#define smear 0.75
+// ---------------------------------------------------------------------------
+// RF signal
+// The Spectrum's modulator sends a PAL composite signal on a UHF carrier, and the
+// TV tuner and IF filters cut its bandwidth. All widths and delays are in source pixels.
+// ---------------------------------------------------------------------------
+#define rfLumaSigma       0.7    // luma low-pass: the tuner and IF filters soften the picture
+#define rfChromaSigma     2.0    // chroma low-pass, much narrower: colours bleed over several pixels
+#define rfChromaDelay     1.0    // chroma arrives later than luma, so colours trail to the right
+#define rfPalAverage      0.5    // PAL delay line: weight of the previous line in the chroma (0.5 = real PAL, 0 = off)
+#define rfPeaking         0.25   // the TV's sharpening of the soft luma: bright and dark rims on edges
+#define rfGhostDelay      4.0    // a reflected copy of the signal (aerial cable, multipath) ...
+#define rfGhostLevel      0.12   // ... this much weaker, drawn to the right of the picture
+#define rfSaturation      0.85   // chroma level after the tuner
 
-// ---------------------------------------------------------------------------
-// Blur quality / speed
-// The luma/chroma smear is a horizontal box filter. The original used 15 taps
-// per channel (45 fetches). Here the tap count follows the filter width instead:
-// about one tap per source texel it covers, never more than 15.
-// ---------------------------------------------------------------------------
-#define blurTexelsPerTap 1.0    // 1.0 = fastest (~13-17 fetches), 0.5 = ~same look as the original (~25), 0.25 = ~original density
-#define blurMinTaps      3
-#define blurMaxTaps      15
+#define LUMA_TAPS         2      // taps on each side of the centre
+#define CHROMA_TAPS       4
 
 // ---------------------------------------------------------------------------
 // RF noise (weak / badly tuned antenna signal)
@@ -38,58 +43,51 @@ uniform float u_time;   // seconds, drives the RF noise animation
 #define rfSnowChromaGrain 2.0    // chroma speck width, in source pixels (was 6.0)
 #define rfSnowRows        2.0    // noise rows per source line, 2.0 = half-height specks (was 1.0)
 
-// YIQ <-> RGB conversion
-vec3 rgb2yiq(vec3 c)
+// PAL (BT.601) YUV
+const mat3 RGB_TO_YUV = mat3(0.299, -0.14713,  0.615,
+                             0.587, -0.28886, -0.51499,
+                             0.114,  0.436,   -0.10001);
+
+const mat3 YUV_TO_RGB = mat3(1.0,      1.0,      1.0,
+                             0.0,     -0.39465,  2.03211,
+                             1.13983, -0.58060,  0.0);
+
+// Horizontal gaussian low-pass of the picture, on one source line, centred at x (in source pixels)
+vec3 lowPass(float x, float v, float sigma, int taps)
 {
-    return vec3(
-        (0.2989*c.x + 0.5959*c.y + 0.2115*c.z),
-        (0.5870*c.x - 0.2744*c.y - 0.5229*c.z),
-        (0.1140*c.x - 0.3216*c.y + 0.3114*c.z)
-    );
-}
-
-vec3 yiq2rgb(vec3 c)
-{
-    return vec3(
-        (    1.0*c.x +    1.0*c.y +     1.0*c.z),
-        ( 0.956*c.x - 0.2720*c.y - 1.1060*c.z),
-        (0.6210*c.x - 0.6474*c.y + 1.7046*c.z)
-    );
-}
-
-// These are all compile-time constants now (they used to be per-pixel globals)
-const float s  = -0.00095;
-const float d  = .051 + abs(sin(s/4.0));
-const float c0 = max(0.0001, .002*d) * smear;
-
-// ---------------------------------------------------------------------------
-// Horizontal box blur. The original 15 taps (Circle() * Scale) all lay on one
-// row (the y part was multiplied by 0) and were evenly spaced, so the kernel is
-// a box of width BOX_W*d, trailing to the left of the pixel. n taps are placed
-// at the centres of n equal slices of that box.
-// ---------------------------------------------------------------------------
-#define BOX_W  35.545
-#define BOX_HI 1.632
-
-vec3 Blur(vec2 uv, float d, int n)
-{
-    float stp = BOX_W * d / float(n);
-    float o   = BOX_HI * d - 0.5 * stp;
-    vec3 acc  = vec3(0.0);
-    for (int j = 0; j < n; ++j)
+    float spacing = max(0.75 * sigma, 0.5);    // taps close enough that no source pixel falls between them
+    vec3  acc     = vec3(0.0);
+    float weights = 0.0;
+    for (int j = -taps; j <= taps; ++j)
     {
+        float o = float(j) * spacing;
+        float w = exp(-0.5 * o * o / (sigma * sigma));
         // explicit LOD 0: no derivative / LOD computation per fetch
-        acc += textureLod(u_texture, vec2(uv.x + o, uv.y), 0.0).rgb;
-        o -= stp;
+        acc     += w * textureLod(u_texture, vec2((x + o) / texture_size.x, v), 0.0).rgb;
+        weights += w;
     }
-    return acc / float(n);
+    return acc / weights;
 }
 
-// taps needed for a box of width BOX_W*dmax (uv units): ~1 per source texel covered
-int blurTaps(float dmax)
+// The picture as the TV decodes it from the RF signal, before the noise
+vec3 rfPicture(vec2 uv)
 {
-    float texels = BOX_W * dmax * texture_size.x;
-    return clamp(int(floor(texels / blurTexelsPerTap + 0.5)), blurMinTaps, blurMaxTaps);
+    float x    = uv.x * texture_size.x;
+    float line = floor(uv.y * texture_size.y);
+    float v    = (line + 0.5) / texture_size.y;
+    float vUp  = (max(line - 1.0, 0.0) + 0.5) / texture_size.y;
+
+    // chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
+    vec3 wide    = RGB_TO_YUV * lowPass(x - rfChromaDelay, v,   rfChromaSigma, CHROMA_TAPS);
+    vec2 uvAbove = (RGB_TO_YUV * lowPass(x - rfChromaDelay, vUp, rfChromaSigma, CHROMA_TAPS)).yz;
+    vec2 chroma  = mix(wide.yz, uvAbove, rfPalAverage) * rfSaturation;   // the PAL delay line averages two lines
+
+    // luma: soft, sharpened again by the TV, plus the ghost (only its edges: the AGC keeps the flat areas)
+    float y      = (RGB_TO_YUV * lowPass(x, v, rfLumaSigma, LUMA_TAPS)).x;
+    float yGhost = (RGB_TO_YUV * lowPass(x - rfGhostDelay, v, rfLumaSigma, LUMA_TAPS)).x;
+    y += rfPeaking * (y - wide.x) + rfGhostLevel * (yGhost - y);
+
+    return YUV_TO_RGB * vec3(y, chroma);
 }
 
 // ---------------------------------------------------------------------------
@@ -141,30 +139,10 @@ vec3 rfNoise(vec2 tc)
     return n;
 }
 
+
 void main()
 {
-    vec2 uv = TEX0.xy;
-
-    // vertical lift near the top of the picture. pow(x, 3.0) written as x*x*x:
-    // same result for x >= 0, and pow() of a negative base is undefined in GLSL.
-    float t = max(0.0, cos(uv.y*4.0+.3)-.75)*(s+0.5);
-    float e = min(.30, t*t*t)*25.0;
-    float k = s + e*2.0;
-
-    // number of taps per channel: depends only on uniforms, so it is the same for every pixel
-    int nY = blurTaps(2.0  * c0);       // d <= 2*c0 across the screen
-    int nI = blurTaps(6.0  * c0);
-    int nQ = blurTaps(15.0 * c0);
-
-    float y = rgb2yiq(Blur(uv, c0 + c0*uv.x, nY)).r;
-
-    uv.x += .01*d;
-    float i = rgb2yiq(Blur(uv, 6.0*c0, nI)).g;
-
-    uv.x += .005*d;
-    float q = rgb2yiq(Blur(uv, 15.0*c0, nQ)).b;
-
-    vec4 final = vec4(yiq2rgb(vec3(y,i,q)) - k*k*k, 1.0);
+    vec4 final = vec4(rfPicture(TEX0.xy), 1.0);
 
     // RF noise: added to the signal before the scanline mask so the gaps darken it too
     final.rgb += rfNoise(TEX0) * rfNoiseAmount;

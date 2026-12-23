@@ -567,6 +567,9 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
             }
         }
 
+        // In the emulator the joystick update sends the keyboard to the ULA every frame
+        Keyboard_update();
+
         if (no_scroll)
         {
             Memory_write(SCR_CT_ADDRESS, 0xff);

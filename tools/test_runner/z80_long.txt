@@ -1,0 +1,6 @@
+# Long Z80 tests (48K): Harston's instruction exercisers (zexall and zexdoc), 1500000 frames (about 8 hours of emulated time, 15 minutes in a Release build) each.
+# Run with: test_runner z80_long.txt <tests folder> <output folder>
+# model | frames | file | events
+
+48k | 1500000 | Z80 Full Instruction Set Exerciser for Spectrum (2018)(Harston, Jonathan Graham)[!].tap | NOSCROLL
+48k | 1500000 | Z80 Documented Instruction Set Exerciser for Spectrum (2018)(Harston, Jonathan Graham)[!].tap | NOSCROLL

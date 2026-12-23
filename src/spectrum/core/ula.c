@@ -126,6 +126,7 @@ static int disable_render_counter = 0;
 static bool jailbars_requested = false;
 static int jailbars_cooldown = 0;
 static Model_JailbarsMode jailbars_mode;
+static bool jailbars_enabled;           // The setting, on a model with jailbars. Read once per frame
 static bool non_mreq_contention;
 static int snow_pixel_addr;
 static int snow_attr_addr;
@@ -137,10 +138,21 @@ static uint8_t plus_register;
 static uint8_t plus_palette[ULAPLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
 
+static void read_jailbars_setting(void)
+{
+    jailbars_enabled = Settings_current.display.jailbars && jailbars_mode != MODEL_JAILBARS_MODE_NONE;
+
+    if (!jailbars_enabled)
+    {
+        jailbars_requested = false;
+    }
+}
+
 static inline void end_frame(void)
 {
     ULA_current_tact = 0;
     ULA_current_frame++;
+    read_jailbars_setting();
 
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
     {
@@ -219,6 +231,14 @@ static inline void render_screen_cell(uint32_t* ptr, uint16_t pixel_addr, uint16
 static inline void render_tact(void)
 {
     const TactInfo* t = &tact_info[ULA_current_tact];
+
+    // Most T-states draw nothing: 3 of every 4 on the screen and the border, and all the ones outside the frame.
+    // Only the jailbars can still mark them
+    if (t->kind == TACT_KIND_NONE && !jailbars_requested && !jailbars_cooldown)
+    {
+        return;
+    }
+
     uint32_t* ptr = screen_buffer_ptr + t->screen_buffer_index;
 
     if (t->kind == TACT_KIND_SCREEN)
@@ -473,6 +493,7 @@ void ULA_init(void)
     tacts_per_frame = Model_current->tacts_per_frame;
     first_byte_pixel_tact_index = Model_current->tacts_to_first_screen_byte % 4;
     jailbars_mode = Model_current->jailbars_mode;
+    read_jailbars_setting();
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
     ulaplus_reset();
@@ -526,7 +547,7 @@ void ULA_memory_access_tacts(uint16_t addr, int tacts)
 {
     contended_tacts(addr, 1, true, false);
 
-    if (Settings_current.display.jailbars)
+    if (jailbars_enabled)
     {
         jailbars_requested = true;
     }

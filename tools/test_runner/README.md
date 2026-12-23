@@ -53,7 +53,7 @@ For every test the output folder gets:
 - `tape.txt`: the tape tests.
 - `snapshot.txt`: the snapshot tests.
 - `benchmark.txt`: games and demos to compare the speed (fps) of two builds. Its paths are relative to the folder that holds
-  `tapes\TESTS` and `BadZX_Deploy\games`, not to the tests folder.
+  `BadZX_Deploy` (its `benchmark` and `games` folders), not to the tests folder.
 
 The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
 the archive extracted into an `extracted` folder inside the tests folder.

@@ -1,12 +1,18 @@
-# Benchmark: run it with the folder that holds tapes\TESTS and BadZX_Deploy\games (C:\Users\jam\Documents\Projects), and compare
-# the fps of each line between builds. The snapshots run their own attract mode or demo, drawing every frame.
-# Games: 48K (Paperboy, KKK) and 128K with the AY (Commando, Astro Marine Corps)
-48k | 5000 | BadZX_Deploy\games\paperboy.z80
-48k | 5000 | BadZX_Deploy\games\kkk.z80
-128k | 5000 | BadZX_Deploy\games\commando.z80
-128k | 5000 | BadZX_Deploy\games\amc.z80
-# Many writes to the screen and the border every line
-48k | 5000 | tapes\TESTS\Multicolor (2011-03-30)(Rak, Patrik)[!].z80
-128k | 5000 | tapes\TESTS\BBG128.Z80
+# Benchmark: run it with the folder that holds BadZX_Deploy (C:\Users\jam\Documents\Projects), and compare the fps of each line
+# between builds. Games and demos saved in the action, drawing every frame; the number at the end of the name is the frames to run.
+128k | 11800 | BadZX_Deploy\benchmark\70908E - 11800.z80
+128k | 11500 | BadZX_Deploy\benchmark\Ganzfeld(Final) - 11500.z80
+128k | 18500 | BadZX_Deploy\benchmark\InColor - 18500.z80
+128k | 3000 | BadZX_Deploy\benchmark\amc - 3000.z80
+pentagon | 12000 | BadZX_Deploy\benchmark\atarin - 12000.z80
+128k | 5000 | BadZX_Deploy\benchmark\chaseHQ - 5000.z80
+128k | 1000 | BadZX_Deploy\benchmark\gluf - 1000.z80
+plus2 | 11500 | BadZX_Deploy\benchmark\paralactika - 11500.z80
+48k | 10000 | BadZX_Deploy\benchmark\rain - 10000.z80
+plus3 | 5200 | BadZX_Deploy\benchmark\robocop3 - 5200.z80
+pentagon | 4000 | BadZX_Deploy\benchmark\scroller - 4000.z80
+48k | 10000 | BadZX_Deploy\benchmark\starstrikeII - 10000.z80
+pentagon | 22000 | BadZX_Deploy\benchmark\uncensored - 22000.z80
+48k | 12000 | BadZX_Deploy\benchmark\vocoders - 12000.z80
 # A tape loading at Fast: throttled, drawn only every 10 frames
 48k | 3000 | BadZX_Deploy\games\Cobra.tzx

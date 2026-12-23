@@ -695,21 +695,21 @@ void UI_render(void)
     if (show_debug)
     {
         UI_theme_set_alpha(0.75f);
-        UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 3.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
+        UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 2.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
         char str_buffer[1024];
-        // snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms", Main_frame_time);
-        snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nJoy 1: %c%c%c%c%c\nJoy 2: %c%c%c%c%c", Main_frame_time,
-            Game_controller_joystick_data[0].fire ? 'F' : '-',
-            Game_controller_joystick_data[0].left ? 'L' : '-',
-            Game_controller_joystick_data[0].right ? 'R' : '-',
-            Game_controller_joystick_data[0].up ? 'U' : '-',
-            Game_controller_joystick_data[0].down ? 'D' : '-',
-            Game_controller_joystick_data[1].fire ? 'F' : '-',
-            Game_controller_joystick_data[1].left ? 'L' : '-',
-            Game_controller_joystick_data[1].right ? 'R' : '-',
-            Game_controller_joystick_data[1].up ? 'U' : '-',
-            Game_controller_joystick_data[1].down ? 'D' : '-'
-        );
+        snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nFrame count %d", Main_frame_time, ULA_current_frame);
+        // snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nJoy 1: %c%c%c%c%c\nJoy 2: %c%c%c%c%c", Main_frame_time,
+        //     Game_controller_joystick_data[0].fire ? 'F' : '-',
+        //     Game_controller_joystick_data[0].left ? 'L' : '-',
+        //     Game_controller_joystick_data[0].right ? 'R' : '-',
+        //     Game_controller_joystick_data[0].up ? 'U' : '-',
+        //     Game_controller_joystick_data[0].down ? 'D' : '-',
+        //     Game_controller_joystick_data[1].fire ? 'F' : '-',
+        //     Game_controller_joystick_data[1].left ? 'L' : '-',
+        //     Game_controller_joystick_data[1].right ? 'R' : '-',
+        //     Game_controller_joystick_data[1].up ? 'U' : '-',
+        //     Game_controller_joystick_data[1].down ? 'D' : '-'
+        // );
         UI_text_render(str_buffer, 20.0f, 16.0f, UI_THEME_COLOR_ORANGE);
         UI_theme_set_alpha(1.0f);
     }

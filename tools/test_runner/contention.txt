@@ -1,0 +1,56 @@
+# Contention and ULA timing tests (48K, 128K and +3). Run with: test_runner contention.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection.
+# model | frames | file | events
+
+# Contention
+48k | 8000 | Contention (2005-03-03)(Woodmass, Mark)[!].tap | NOSCROLL
+48k | 6000 | IO Contend (2021-03-02)(Woodmass, Mark)[!].tap
+48k | 6000 | IR Contention (2023-01-08)(Woodmass, Mark)[!].tap
+128k | 6000 | IR Contention 128 (2023-07-02)(Woodmass, Mark)[!].tap
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:0
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:1
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:2
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:3
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:4
+48k | 3500 | 48K NEC Contention Test Suite (2008-09-14)(Woodmass, Mark)[!].tap | 2500:5
+48k | 80000 | ZX Spectrum Timing Tests - 48K v1.0 (2010-04-14)(Butler, Richard; Butler, Tim)[!].tap | 6000:ENTER NOSCROLL
+
+# ULA
+48k | 6000 | ULA 48 Simple Test (2012-10-06)(azesmbog)[!].tap
+128k | 6000 | ULA 128 Timing Test (2012-10-06)(azesmbog)[!].tap
+plus3 | 6000 | ULA 128E +3 Test (2012-10-10)(azesmbog)[!].tap
+48k | 6000 | ULA Test 2 (2007-0x)(Bobrowski, Jan)[!].tap
+48k | 6000 | ULA Test 3 (2011-08-24)(Bobrowski, Jan)[!].tap
+48k | 6000 | ULA Test 3 Modified (2007)(Smith, Christopher David)[!].zip\ulatest3-modified.tap
+48k | 6000 | ULA vs SJS v1.1 (2023-04-22)(Helcmanovsky, Peter)[!].zip\ULAvsSJS.tap
+48k | 6000 | Test ULAs (2021-09-25)(Nicolás-González, César)[!].zip\TESTULAS.TZX
+48k | 6000 | BASIC Border (2001-09-30)(Wynne, Michael D.).z80
+
+# Rak's Timing Test: each line types the number of a test and ENTER
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:1 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:2 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:3 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:4 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:5 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:6 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:7 2010:ENTER NOSCROLL
+48k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:8 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:1 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:2 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:3 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:4 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:5 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:6 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:7 2010:ENTER NOSCROLL
+128k | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:8 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:1 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:2 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:3 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:4 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:5 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:6 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:7 2010:ENTER NOSCROLL
+plus3 | 14000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:8 2010:ENTER NOSCROLL

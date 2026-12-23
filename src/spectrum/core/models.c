@@ -117,7 +117,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .active_screen_page = 5,
     .rom_resource_ids = MODEL_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
-    .has_snow = false,
+    .has_snow = true,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -148,7 +148,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .active_screen_page = 5,
     .rom_resource_ids = MODEL_128K_PLUS2_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
-    .has_snow = false,
+    .has_snow = true,
     .ay_3_8912 = true,
     .beta_disk = false
 };

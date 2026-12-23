@@ -501,7 +501,8 @@ void ULA_m1_t4_tact(uint16_t addr)
 {
     ULA_memory_access_tacts(addr, 2);
 
-    if (Model_current->has_snow && !disable_render_counter && (Z80_registers.i & 0xc0) == 0x40)
+    // Snow when the refresh address (I) points to contended memory: 0x40-0x7f, or on the 128K also 0xc0-0xff with bank 1, 3, 5 or 7 paged
+    if (Model_current->has_snow && !disable_render_counter && Memory_contended_bank[Z80_registers.i >> 6])
     {
         if (tact_info[ULA_current_tact].contended_tacts == 4)
         {

@@ -15,13 +15,13 @@
 48k | 100000 | Z80 Test Program (2005-01-16)(Woigk, Günter)[!].tap | NOSCROLL
 
 # Flags
-48k | 3000 | Z80 Block Flags Test v5.0-beta (2022-01-11)(Helcmanovsky, Peter)[!].tap
+48k | 3000 | Z80 Block Flags Test v5.0-beta (2022-01-11)(Helcmanovsky, Peter)[!].tap | KEMPSTON
 48k | 3000 | Test CCF (2022-02-15)(Helcmanovsky, Peter)[!].sna
 48k | 6000 | SCF (2008-05-06)(Woodmass, Mark)[!].tap | NOSCROLL
 48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest.tap | NOSCROLL
 48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest2.tap | NOSCROLL
 48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest3.tap | NOSCROLL
-48k | 3000 | INI H and C Flags Clearing Test (2024-12-20)(Ala-Könni, Jussi)[!].tap
+48k | 3000 | INI H and C Flags Clearing Test (2024-12-20)(Ala-Könni, Jussi)[!].tap | KEMPSTON
 48k | 3000 | InFF (2009-01-20)(Stains, Robert)[!].tap
 48k | 6000 | CPD-Test v0.777b (2025-05-07)(Sapach, Michael)[!].zip\cpd-test.tzx
 

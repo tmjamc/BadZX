@@ -28,6 +28,8 @@ to ANSI, the encoding of BadZX's paths.
     `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).
   - `frame:SHOT` saves a screenshot at that frame.
   - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
+  - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
+    the floating bus, as on a Spectrum without one.
 
 For every test the output folder gets:
 

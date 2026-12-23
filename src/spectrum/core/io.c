@@ -52,6 +52,13 @@ static inline bool is_beta_disk_port(uint16_t addr)
     return false;
 }
 
+// A joystick interface is only connected when a joystick uses it. Without it, its port returns the floating bus, which Butler's 48K Timing
+// Tests (36 and 37) read into B and use as the high byte of the next ports
+static inline bool has_joystick_interface(Joystick_Type type)
+{
+    return Settings_current.devices.joystick_1_type == type || Settings_current.devices.joystick_2_type == type;
+}
+
 static inline bool is_plus3_dos_disk_port(uint16_t addr)
 {
     switch (addr & PLUS3_DOS_PORT_MASK)
@@ -77,12 +84,12 @@ static uint8_t device_io_read(uint16_t addr)
         return AY_get_register_value();
     }
 
-    if ((addr & KEMPSTON_PORT_MASK) == KEMPSTON_PORT && !Memory_beta_disk_rom_enabled)
+    if ((addr & KEMPSTON_PORT_MASK) == KEMPSTON_PORT && !Memory_beta_disk_rom_enabled && has_joystick_interface(JOYSTICK_TYPE_KEMPSTON))
     {
         return Joystick_kempston_data;
     }
 
-    if ((addr & FULLER_PORT_MASK) == FULLER_PORT && !Memory_beta_disk_rom_enabled)
+    if ((addr & FULLER_PORT_MASK) == FULLER_PORT && !Memory_beta_disk_rom_enabled && has_joystick_interface(JOYSTICK_TYPE_FULLER))
     {
         return Joystick_fuller_data;
     }

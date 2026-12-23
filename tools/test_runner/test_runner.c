@@ -9,6 +9,7 @@
 //   events: optional, separated by spaces. "frame:KEY" holds a key for KEY_HOLD_FRAMES frames (keys joined with +
 //           are pressed together, e.g. 100:CS+SPACE), "frame:SHOT" saves an extra screenshot. A screenshot is
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
+//           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
 // Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
 // don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
@@ -110,6 +111,7 @@ static uint8_t keyboard_rows[KEYBOARD_ROWS];
 static char (*transcript)[SCREEN_COLUMNS + 1];
 static int transcript_count;
 static bool no_scroll;
+static bool kempston;
 
 void Keyboard_update(void)
 {
@@ -204,6 +206,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "NOSCROLL") == 0)
         {
             no_scroll = true;
+            continue;
+        }
+
+        if (_stricmp(token, "KEMPSTON") == 0)
+        {
+            kempston = true;
             continue;
         }
 
@@ -538,6 +546,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = true;
+    Settings_current.devices.joystick_1_type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;
 
@@ -663,6 +672,7 @@ int main(int argc, char** argv)
 
         Event events[MAX_EVENTS];
         no_scroll = false;
+        kempston = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

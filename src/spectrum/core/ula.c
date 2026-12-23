@@ -106,7 +106,9 @@ uint8_t ULA_port_data = 0xff;
 int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
 uint8_t ULA_border_snow_data = 0x00;
 
-bool ULA_ulaplus_enabled = true;
+// ULAplus is enabled by the first write to its register port, as a 48K or 128K without it has no ULAplus ports: until then
+// they are ordinary ports, with their contention and the floating bus (Butler's Timing Tests, Test 35, reads 0xff3b)
+bool ULA_ulaplus_enabled = false;
 
 static int tacts_per_frame;
 static int first_byte_pixel_tact_index;
@@ -387,6 +389,7 @@ static void rebuild_border_colors(void)
 
 static void ulaplus_reset(void)
 {
+    ULA_ulaplus_enabled = false;
     plus_on = false;
     plus_register = 0;
 
@@ -604,6 +607,7 @@ void ULA_port_write(uint8_t data)
 
 void ULA_ulaplus_register_write(uint8_t value)
 {
+    ULA_ulaplus_enabled = true;
     plus_register = value;
 }
 

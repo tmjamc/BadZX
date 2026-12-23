@@ -1,3 +1,36 @@
+BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
+===================================================================
+
+Tapes
+-----
+- Loading at Fast and Fastest is about 2.5 times faster.
+- New "Mute while loading fast" check in the tape manager, on by default.
+  Untick it to hear the tape while it loads fast. Holding F1 alone keeps the
+  sound.
+- Tapes whose loader reads the first byte of a block with the ROM and the rest
+  with its own code (for example DoubleDash, with the Busy Loader) now load at
+  Fastest.
+- At Fastest, blocks read by the ROM without a flag byte are left to the ROM,
+  instead of being loaded at once the wrong way.
+- Each loading speed shows a short description when the mouse is over it.
+- The archive info of TZX files (title, publisher, authors, year...) is shown in
+  a box above the block list that can be expanded and collapsed, instead of as
+  a block in the list.
+
+User interface
+--------------
+- New UI font, Selawik, instead of Segoe UI Variable, whose license doesn't
+  allow shipping it inside the program.
+- Long texts are cut with "..." within their space. They could go past it, for
+  example in the table columns, the tape name, the path of the open dialog and
+  the disk names.
+
+Licenses
+--------
+- THIRD_PARTY_LICENSES.txt also includes the license of the Selawik font (SIL
+  Open Font License).
+
+
 BadZX v0.2.0-alpha - changes since v0.1.0-alpha (19 December 2026)
 ===================================================================
 

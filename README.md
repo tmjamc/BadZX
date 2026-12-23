@@ -68,7 +68,7 @@ The following features are implemented in the current version.
 | Disk images | `.trd`, `.scl`, `.dsk` |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
-Tapes and disks can be loaded automatically when they're opened (auto-load), and tapes can be loaded instantly.
+Tapes and disks can be loaded automatically when they're opened (auto-load). Tapes can load at normal speed, Fast (the emulator runs at full speed, muted if you like) or Fastest (also with the blocks read by the ROM loaded at once). The tape manager shows the archive info of TZX files (title, publisher, authors...).
 
 ### Controllers
 

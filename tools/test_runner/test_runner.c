@@ -657,10 +657,13 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         }
     }
 
+    // The time of the emulation, without saving the results
+    const double seconds = (GetTickCount() - start) / 1000.0;
+
     update_transcript();
     save_screenshot(output_folder, index, path, frames, true);
     save_transcript(output_folder, index, path);
-    printf("%02d %-8s %6d frames %5.1f s  PC %04x  %s\n", index, Model_current->name, frames, (GetTickCount() - start) / 1000.0, Z80_registers.pc.w, path);
+    printf("%02d %-8s %6d frames %5.1f s %6.0f fps  PC %04x  %s\n", index, Model_current->name, frames, seconds, seconds > 0 ? frames / seconds : 0.0, Z80_registers.pc.w, path);
 
     Spectrum_clean_up();
 }

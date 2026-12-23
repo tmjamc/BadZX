@@ -1,0 +1,12 @@
+# Benchmark: run it with the folder that holds tapes\TESTS and BadZX_Deploy\games (C:\Users\jam\Documents\Projects), and compare
+# the fps of each line between builds. The snapshots run their own attract mode or demo, drawing every frame.
+# Games: 48K (Paperboy, KKK) and 128K with the AY (Commando, Astro Marine Corps)
+48k | 5000 | BadZX_Deploy\games\paperboy.z80
+48k | 5000 | BadZX_Deploy\games\kkk.z80
+128k | 5000 | BadZX_Deploy\games\commando.z80
+128k | 5000 | BadZX_Deploy\games\amc.z80
+# Many writes to the screen and the border every line
+48k | 5000 | tapes\TESTS\Multicolor (2011-03-30)(Rak, Patrik)[!].z80
+128k | 5000 | tapes\TESTS\BBG128.Z80
+# A tape loading at Fast: throttled, drawn only every 10 frames
+48k | 3000 | BadZX_Deploy\games\Cobra.tzx

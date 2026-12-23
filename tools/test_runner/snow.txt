@@ -1,0 +1,15 @@
+# Snow tests (48K and 128K). Run with: test_runner snow.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. Only Crap1 has a reference screenshot.
+# model | frames | file | events
+
+48k | 3000 | Crap1 (200x)(Woodmass, Mark)[!].tap
+48k | 3000 | Snow (2014-01-16)(Hikaru)[!].tap
+48k | 3000 | Snow Contention (2009-06-20)(Woodmass, Mark)[!].tap
+48k | 3000 | Snow Hold (2025-05-27)(Woodmass, Mark)[!].zip\snowhold.tap
+48k | 3000 | Snow R (2022-10-20)(Neo Spectruman)[!].tap
+48k | 3000 | Snow Spy (beta.1) (2021-09-21)(Woodmass, Mark)[!].tap
+48k | 3000 | Snow48 (var c0) (2021-09-18)(azesmbog)[!].tap
+48k | 3000 | ULA Snow Crash (2018-02-06)(Panov, Astamur)[!].tap
+48k | 3000 | Snow Tests (2022-10-19)(Weiv)[!].zip\SnowTests\snow48+.tap
+128k | 3000 | Snow Tests (2022-10-19)(Weiv)[!].zip\SnowTests\snow128+.tap
+128k | 3000 | Snow128N (2023-04-04)(Weiv)[!].zip\snow128n.tap

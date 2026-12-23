@@ -44,6 +44,7 @@ For every test the output folder gets:
 - `interrupts.txt`: the interrupt, HALT and frame length tests.
 - `contention.txt`: the contention and ULA timing tests.
 - `floating_bus.txt`: the floating bus tests.
+- `snow.txt`: the snow tests.
 
 The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
 the archive extracted into an `extracted` folder inside the tests folder.

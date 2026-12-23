@@ -1,0 +1,19 @@
+# Snapshot tests. Run with: test_runner snapshot.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. Woodmass's Snap Test checks the registers and the memory that a
+# snapshot restores (reference: the screenshot of the 2023-03-09 version, the same snapshots). RESAVE saves the state as .z80 and
+# loads it again: the other lines run a snapshot with and without it, and their screens must be the same.
+# model | frames | file | events
+
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.sna | RESAVE
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.v1.z80 | RESAVE
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.v3.z80 | RESAVE
+48k | 3000 | Z80 Block Flags Test v3.0 (2021-12-31)(Helcmanovsky, Peter)(128K)[!].sna
+48k | 3000 | Z80 Block Flags Test v3.0 (2021-12-31)(Helcmanovsky, Peter)(128K)[!].sna | RESAVE
+48k | 2000 | ULA vs SJS v1.0-beta (2023-04-19)(Helcmanovsky, Peter)[!].sna
+48k | 2000 | ULA vs SJS v1.0-beta (2023-04-19)(Helcmanovsky, Peter)[!].sna | RESAVE
+48k | 2000 | Multicolor (2011-03-30)(Rak, Patrik)[!].z80
+48k | 2000 | Multicolor (2011-03-30)(Rak, Patrik)[!].z80 | RESAVE
+48k | 1000 | IFF2 Bug (2023-04-30)(Woodmass, Mark)[!].z80
+48k | 1000 | IFF2 Bug (2023-04-30)(Woodmass, Mark)[!].z80 | RESAVE
+48k | 2000 | +2A-+3 Screen Switching Test (2024-11-30)(Weiv)[!].z80
+48k | 2000 | +2A-+3 Screen Switching Test (2024-11-30)(Weiv)[!].z80 | RESAVE

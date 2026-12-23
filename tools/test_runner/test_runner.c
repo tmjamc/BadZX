@@ -10,7 +10,8 @@
 //           are pressed together, e.g. 100:CS+SPACE), "frame:SHOT" saves an extra screenshot. A screenshot is
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
-//           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader.
+//           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
+//           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer.
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
 // Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
 // don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
@@ -114,6 +115,7 @@ static int transcript_count;
 static bool no_scroll;
 static bool kempston;
 static bool no_instant;
+static bool resave;
 
 void Keyboard_update(void)
 {
@@ -220,6 +222,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "NOINSTANT") == 0)
         {
             no_instant = true;
+            continue;
+        }
+
+        if (_stricmp(token, "RESAVE") == 0)
+        {
+            resave = true;
             continue;
         }
 
@@ -519,6 +527,38 @@ static bool load_test(const ModelName* model, const char* path)
     return true;
 }
 
+// Saves the current state as .z80 in the output folder and loads it again
+static bool resave_snapshot(const char* output_folder, int index, const char* path)
+{
+    char name[MAX_PATH];
+    snprintf(name, sizeof(name), "%s\\%02d %s.resaved.z80", output_folder, index, Paths_get_file_name(path));
+
+    Snapshot_Z80* snapshot = Snapshot_z80_capture();
+    if (snapshot == NULL)
+    {
+        return false;
+    }
+
+    const Snapshot_Z80Result written = Snapshot_z80_write(snapshot, name);
+    Snapshot_z80_free(snapshot);
+    if (written != SNAPSHOT_Z80_OK)
+    {
+        return false;
+    }
+
+    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
+    snapshot = Snapshot_z80_read_from_file(name, &result);
+    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+    {
+        Snapshot_z80_free(snapshot);
+        return false;
+    }
+
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+    return true;
+}
+
 static void save_screenshot(const char* output_folder, int index, const char* path, int frame, bool last)
 {
     char name[MAX_PATH];
@@ -565,6 +605,13 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     if (!load_test(model, path))
     {
         printf("%02d FAILED TO LOAD  %s\n", index, path);
+        Spectrum_clean_up();
+        return;
+    }
+
+    if (resave && !resave_snapshot(output_folder, index, path))
+    {
+        printf("%02d FAILED TO RESAVE  %s\n", index, path);
         Spectrum_clean_up();
         return;
     }
@@ -682,6 +729,7 @@ int main(int argc, char** argv)
         no_scroll = false;
         kempston = false;
         no_instant = false;
+        resave = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

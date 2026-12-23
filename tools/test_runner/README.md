@@ -31,6 +31,8 @@ to ANSI, the encoding of BadZX's paths.
   - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
     the floating bus, as on a Spectrum without one.
   - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
+  - `RESAVE` saves the state as `.z80` right after loading the test (into the output folder) and loads it again, to
+    test the snapshot writer.
 
 For every test the output folder gets:
 
@@ -49,6 +51,7 @@ For every test the output folder gets:
 - `memory_paging.txt`: the +2A and +3 memory paging tests.
 - `sound.txt`: the AY and sound tests.
 - `tape.txt`: the tape tests.
+- `snapshot.txt`: the snapshot tests.
 
 The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
 the archive extracted into an `extracted` folder inside the tests folder.

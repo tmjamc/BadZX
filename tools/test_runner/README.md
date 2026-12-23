@@ -1,0 +1,42 @@
+# Test runner
+
+A console program that runs BadZX's emulation without a window: it loads each test of a list, runs it for a number of
+frames and saves the screen. It's used to check the emulation against the test programs of the ZX Spectrum community.
+
+## Build
+
+The target isn't part of the normal build:
+
+```
+cmake --build build/x64-release --target test_runner
+```
+
+## Use
+
+```
+test_runner <list file> <tests folder> <output folder>
+```
+
+Each line of the list is `model | frames | file | events`, with the file relative to the tests folder. A path inside a
+zip works, as in the emulator (`pack.zip\folder\test.tap`).
+
+- **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
+  `LOAD ""` snapshot of the model, with the instant and fast loading on. `.z80` and `.sna` files use their own model.
+- **events** (optional, separated by spaces):
+  - `frame:KEY` holds a key for 5 frames. Keys joined with `+` are pressed together (`100:CS+SPACE`). Keys: `A`-`Z`,
+    `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).
+  - `frame:SHOT` saves a screenshot at that frame.
+  - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
+
+For every test the output folder gets:
+
+- a `.png` of the screen after the last frame (and one per `SHOT`), with the border;
+- a `.txt` with the text of that screen, read with the font of the 48K ROM (`?` for the cells that don't match);
+- a `.log` with every line of text that appeared on the screen, in order, so the results that scroll away are kept.
+
+## Lists
+
+- `z80_cpu.txt`: the Z80 instruction tests.
+
+The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
+the archive extracted into an `extracted` folder inside the tests folder.

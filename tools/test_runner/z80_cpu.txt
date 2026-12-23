@@ -1,0 +1,47 @@
+# Z80 CPU tests (48K). Run with: test_runner z80_cpu.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. The lines under "extracted" need the .tar.xz
+# archives of the collection extracted into an "extracted" folder inside it.
+# model | frames | file | events
+
+# Instruction exercisers
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80full.tap | NOSCROLL
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80doc.tap | NOSCROLL
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80flags.tap | NOSCROLL
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80docflags.tap | NOSCROLL
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80ccf.tap | NOSCROLL
+48k | 200000 | Zilog Z80 CPU Test Suite v1.2a (2023-12-02)(Rak, Patrik)[!].zip\z80test-1.2a\z80memptr.tap | NOSCROLL
+48k | 300000 | Z80 Full Instruction Set Exerciser for Spectrum (2018)(Harston, Jonathan Graham)[!].tap | NOSCROLL
+48k | 300000 | Z80 Documented Instruction Set Exerciser for Spectrum (2018)(Harston, Jonathan Graham)[!].tap | NOSCROLL
+48k | 20000 | Z80 Test Suite (2008)(Woodmass, Mark)[!].tap | NOSCROLL
+48k | 20000 | Z80 Test Program (2005-01-16)(Woigk, Günter)[!].tap | NOSCROLL
+
+# Flags
+48k | 3000 | Z80 Block Flags Test v5.0-beta (2022-01-11)(Helcmanovsky, Peter)[!].tap
+48k | 3000 | Test CCF (2022-02-15)(Helcmanovsky, Peter)[!].sna
+48k | 6000 | SCF (2008-05-06)(Woodmass, Mark)[!].tap | NOSCROLL
+48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest.tap | NOSCROLL
+48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest2.tap | NOSCROLL
+48k | 6000 | SCF Tests (2012-11-25)(Rak, Patrik)[!].zip\scftest3.tap | NOSCROLL
+48k | 3000 | INI H and C Flags Clearing Test (2024-12-20)(Ala-Könni, Jussi)[!].tap
+48k | 3000 | InFF (2009-01-20)(Stains, Robert)[!].tap
+48k | 6000 | CPD-Test v0.777b (2025-05-07)(Sapach, Michael)[!].zip\cpd-test.tzx
+
+# Prefixes and undocumented opcodes
+48k | 3000 | FDDD (2008-03-08)(Woodmass, Mark)[!].tap
+48k | 3000 | FDDD2 (2022-05-30)(Helcmanovsky, Peter)[!].zip\FDDD2.tap
+48k | 3000 | Z80 DDFD3 (2022-06-10)(Helcmanovsky, Peter)[!].zip\z80_ddfd3.tap
+48k | 3000 | Prefixes (2022-06-12)(Woodmass, Mark)[!].tap
+48k | 3000 | ED777F (2017-01-25)(Woodmass, Mark)[!].tap
+48k | 3000 | Z80 Illegal Instruction Test v1.0-alpha.1 (2024-03-29)(Sainz de Baranda y Goñi, Manuel)[!].zip\Z80 Illegal Instruction Test.tap
+48k | 3000 | Z80 Processor Type Detection (2024-10-04)(Bobrowski, Jan)[!].tap
+
+# Block instructions and timing
+48k | 3000 | LDIR-LDDR (2021-12-17)(Woodmass, Mark)[!].tap
+48k | 3000 | OTIR-OTDR (2009-05-23)(Woodmass, Mark)[!].tap
+48k | 3000 | OUTI Time (2021-12-08)(Woodmass, Mark)[!].tap
+48k | 3000 | EX (2009-05-23)(Woodmass, Mark)[!].tap
+
+# extracted
+48k | 6000 | extracted\Z80 XCF Flavor\Z80 XCF Flavor.tap
+48k | 3000 | extracted\Z80CcfScfOutcomeStability\ccffrm.tap
+48k | 3000 | extracted\IN-MEMPTR\IN-MEMPTR.tap

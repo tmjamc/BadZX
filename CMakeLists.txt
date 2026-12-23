@@ -23,13 +23,33 @@ set(BADZX_PGO "OFF" CACHE STRING "Profile-guided optimization: OFF, GEN or USE")
 set_property(CACHE BADZX_PGO PROPERTY STRINGS OFF GEN USE)
 set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX.pgd / .pgc files")
 
+# The emulated machine and the file reading, shared by BadZX and the test runner
+set(badzx_core_sources
+    src/paths.c
+    src/file.c
+    src/archive.c
+    src/libs/miniz/miniz.c
+    src/spectrum/spectrum.c
+    src/spectrum/snapshot.c
+    src/spectrum/core/models.c
+    src/spectrum/core/ula.c
+    src/spectrum/core/memory.c
+    src/spectrum/core/io.c
+    src/spectrum/core/z80.c
+    src/spectrum/core/beeper.c
+    src/spectrum/devices/ay_3_8912.c
+    src/spectrum/devices/wd_1793.c
+    src/spectrum/devices/u_pd_765_a.c
+    src/spectrum/devices/floppy_sound.c
+    src/spectrum/devices/tape.c
+    src/spectrum/devices/tape_player.c
+    src/spectrum/devices/joystick.c
+)
+
 add_executable(BadZX
 WIN32
     src/entry.c
     src/main.c
-    src/paths.c
-    src/file.c
-    src/archive.c
     src/settings.c
     src/win_app.c
     src/shaders.c
@@ -44,7 +64,6 @@ WIN32
     src/libs/glad/src/wgl.c
     src/libs/stb/stb_image.h
     src/libs/miniaudio/miniaudio.c
-    src/libs/miniz/miniz.c
     src/resources/resources.rc
     src/ui/ui_main.c
     src/ui/ui_window.c
@@ -74,25 +93,10 @@ WIN32
     src/ui/ui_window_context_menu.c
     src/ui/ui_window_disk_manager.c
     src/ui/ui_window_sound_manager.c
-    src/spectrum/spectrum.c
-    src/spectrum/snapshot.c
-    src/spectrum/core/models.c
-    src/spectrum/core/ula.c
-    src/spectrum/core/memory.c
-    src/spectrum/core/io.c
-    src/spectrum/core/z80.c
-    src/spectrum/core/beeper.c
-    src/spectrum/devices/ay_3_8912.c
-    src/spectrum/devices/wd_1793.c
-    src/spectrum/devices/u_pd_765_a.c
-    src/spectrum/devices/floppy_sound.c
-    src/spectrum/devices/tape.c
-    src/spectrum/devices/tape_player.c
-    src/spectrum/devices/joystick.c
+    ${badzx_core_sources}
 )
 
-target_include_directories(BadZX
-PRIVATE
+set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
     ${CMAKE_CURRENT_SOURCE_DIR}/src/resources
@@ -107,6 +111,8 @@ PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
 )
+
+target_include_directories(BadZX PRIVATE ${badzx_include_directories})
 
 if(MSVC)
     get_target_property(badzx_sources BadZX SOURCES)
@@ -123,14 +129,15 @@ if(MSVC)
     set_property(SOURCE ${badzx_sources} APPEND PROPERTY COMPILE_OPTIONS "/arch:AVX2")
 endif()
 
-target_compile_definitions(BadZX
-PRIVATE
+set(badzx_compile_definitions
     WIN32_LEAN_AND_MEAN
     _CRT_SECURE_NO_WARNINGS     # standard C fopen/strcpy on purpose
     MINIZ_NO_DEFLATE_APIS       # only unpacking is needed
     MINIZ_NO_ZLIB_APIS
     $<$<CONFIG:Debug>:_CRTDBG_MAP_ALLOC>
 )
+
+target_compile_definitions(BadZX PRIVATE ${badzx_compile_definitions})
 
 if(MSVC)
     target_compile_options(BadZX PRIVATE
@@ -153,3 +160,17 @@ PRIVATE
     opengl32
     XInput
 )
+
+# Headless test runner (tools/test_runner): only built on request, with --target test_runner
+add_executable(test_runner EXCLUDE_FROM_ALL
+    tools/test_runner/test_runner.c
+    src/resources/resources.rc
+    ${badzx_core_sources}
+)
+
+target_include_directories(test_runner PRIVATE ${badzx_include_directories})
+target_compile_definitions(test_runner PRIVATE ${badzx_compile_definitions})
+
+if(MSVC)
+    set_property(SOURCE tools/test_runner/test_runner.c APPEND PROPERTY COMPILE_OPTIONS "/W4" "/arch:AVX2")
+endif()

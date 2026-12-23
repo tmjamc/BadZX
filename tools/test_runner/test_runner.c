@@ -1,0 +1,663 @@
+// Headless test runner: loads each test of a list, runs it for a number of frames and saves the screen as PNG.
+//
+//   test_runner <list file> <tests folder> <output folder>
+//
+// Each line of the list is "model | frames | file | events", the file relative to the tests folder (a path
+// inside a zip works too). Empty lines and lines starting with # are ignored.
+//   model:  16k, 48k, 128k, plus2, plus2a, plus3, inves or pentagon. For .z80 and .sna files the snapshot's own
+//           model is used.
+//   events: optional, separated by spaces. "frame:KEY" holds a key for KEY_HOLD_FRAMES frames (keys joined with +
+//           are pressed together, e.g. 100:CS+SPACE), "frame:SHOT" saves an extra screenshot. A screenshot is
+//           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
+//   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
+// Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
+// don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
+// Tapes are loaded with the LOAD "" snapshot of the model and the instant and fast loading on.
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include "miniz.h"
+#include "settings.h"
+#include "game_controller.h"
+#include "keyboard.h"
+#include "audio.h"
+#include "spectrum.h"
+#include "models.h"
+#include "snapshot.h"
+#include "ula.h"
+#include "z80.h"
+#include "beeper.h"
+#include "tape.h"
+#include "tape_player.h"
+#include "paths.h"
+#include "file.h"
+#include "memory.h"
+#include "resources.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define LINE_SIZE        2048
+#define MAX_EVENTS       64
+#define KEY_HOLD_FRAMES  5
+#define KEYBOARD_ROWS    8
+#define SAMPLE_TACT_MASK 0x0f
+#define STORED_BLOCK_MAX 65535
+#define ROM_FONT_ADDRESS 0x3d00
+#define FONT_FIRST_CHAR  32
+#define FONT_CHAR_COUNT  96
+#define SCREEN_ROWS      24
+#define SCREEN_COLUMNS   32
+#define SCR_CT_ADDRESS   23692
+#define TRANSCRIPT_FRAMES 10
+#define TRANSCRIPT_LINES 8192
+
+typedef struct
+{
+    const char* name;
+    uint8_t row;
+    uint8_t bit;
+} KeyName;
+
+typedef struct
+{
+    int frame;
+    bool shot;
+    uint8_t rows[KEYBOARD_ROWS];
+} Event;
+
+typedef struct
+{
+    const char* name;
+    Model_Id id;
+    int tape_resource_id;
+} ModelName;
+
+static const KeyName KEY_NAMES[] =
+{
+    { "CS", 0, 0 }, { "Z", 0, 1 }, { "X", 0, 2 }, { "C", 0, 3 }, { "V", 0, 4 },
+    { "A", 1, 0 }, { "S", 1, 1 }, { "D", 1, 2 }, { "F", 1, 3 }, { "G", 1, 4 },
+    { "Q", 2, 0 }, { "W", 2, 1 }, { "E", 2, 2 }, { "R", 2, 3 }, { "T", 2, 4 },
+    { "1", 3, 0 }, { "2", 3, 1 }, { "3", 3, 2 }, { "4", 3, 3 }, { "5", 3, 4 },
+    { "0", 4, 0 }, { "9", 4, 1 }, { "8", 4, 2 }, { "7", 4, 3 }, { "6", 4, 4 },
+    { "P", 5, 0 }, { "O", 5, 1 }, { "I", 5, 2 }, { "U", 5, 3 }, { "Y", 5, 4 },
+    { "ENTER", 6, 0 }, { "L", 6, 1 }, { "K", 6, 2 }, { "J", 6, 3 }, { "H", 6, 4 },
+    { "SPACE", 7, 0 }, { "SS", 7, 1 }, { "M", 7, 2 }, { "N", 7, 3 }, { "B", 7, 4 },
+};
+
+static const ModelName MODEL_NAMES[] =
+{
+    { "16k", MODEL_ZX_SPECTRUM_16K_ID, IDR_SNAPSHOT_16K_LOAD },
+    { "48k", MODEL_ZX_SPECTRUM_48K_ID, IDR_SNAPSHOT_48K_LOAD },
+    { "128k", MODEL_ZX_SPECTRUM_128K_ID, IDR_SNAPSHOT_128K_LOAD },
+    { "plus2", MODEL_ZX_SPECTRUM_128K_PLUS2_ID, IDR_SNAPSHOT_128K_P2_LOAD },
+    { "plus2a", MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, IDR_SNAPSHOT_128K_P2A_LOAD },
+    { "plus3", MODEL_ZX_SPECTRUM_128K_PLUS3_ID, IDR_SNAPSHOT_128K_P3_LOAD },
+    { "inves", MODEL_INVES_SPECTRUM_PLUS_ID, IDR_SNAPSHOT_INVES_LOAD },
+    { "pentagon", MODEL_PENTAGON_128K_ID, IDR_SNAPSHOT_128K_PENTAGON_LOAD },
+};
+
+// The core uses these front-end symbols: the runner provides its own
+Settings Settings_current;
+Game_Controller_joystick_data Game_controller_joystick_data[2];
+
+static uint8_t keyboard_rows[KEYBOARD_ROWS];
+static char (*transcript)[SCREEN_COLUMNS + 1];
+static int transcript_count;
+static bool no_scroll;
+
+void Keyboard_update(void)
+{
+    ULA_set_keyboard_rows(keyboard_rows);
+}
+
+void Audio_start_frame(void)
+{
+}
+
+void Audio_clear_buffers(void)
+{
+}
+
+void Audio_end_frame(void)
+{
+}
+
+// The beeper and the tape keep state that the audio reads every 16 T-states, as in audio.c
+void Audio_tact(void)
+{
+    if (ULA_tacts & SAMPLE_TACT_MASK)
+    {
+        return;
+    }
+
+    Beeper_update_sample();
+    Tape_player_get_signal(false);
+}
+
+static char* trim(char* text)
+{
+    while (*text == ' ' || *text == '\t')
+    {
+        text++;
+    }
+
+    char* end = text + strlen(text);
+    while (end > text && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
+    {
+        *--end = '\0';
+    }
+
+    return text;
+}
+
+static const ModelName* find_model(const char* name)
+{
+    for (size_t i = 0; i < sizeof(MODEL_NAMES) / sizeof(MODEL_NAMES[0]); i++)
+    {
+        if (_stricmp(MODEL_NAMES[i].name, name) == 0)
+        {
+            return &MODEL_NAMES[i];
+        }
+    }
+
+    return NULL;
+}
+
+static bool press_key(const char* name, uint8_t* rows)
+{
+    for (size_t i = 0; i < sizeof(KEY_NAMES) / sizeof(KEY_NAMES[0]); i++)
+    {
+        if (_stricmp(KEY_NAMES[i].name, name) == 0)
+        {
+            rows[KEY_NAMES[i].row] |= (uint8_t)(1 << KEY_NAMES[i].bit);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Parses "frame:KEY+KEY" and "frame:SHOT" separated by spaces. Returns the count, or -1 if one is not valid
+static int parse_events(char* text, Event* events)
+{
+    int count = 0;
+
+    for (char* token = strtok(text, " \t"); token != NULL; token = strtok(NULL, " \t"))
+    {
+        if (_stricmp(token, "NOSCROLL") == 0)
+        {
+            no_scroll = true;
+            continue;
+        }
+
+        char* colon = strchr(token, ':');
+        if (colon == NULL || count == MAX_EVENTS)
+        {
+            return -1;
+        }
+
+        *colon = '\0';
+        Event* event = &events[count++];
+        memset(event, 0, sizeof(*event));
+        event->frame = atoi(token);
+
+        if (_stricmp(colon + 1, "SHOT") == 0)
+        {
+            event->shot = true;
+            continue;
+        }
+
+        for (char* key = strtok_s(colon + 1, "+", &colon); key != NULL; key = strtok_s(NULL, "+", &colon))
+        {
+            if (!press_key(key, event->rows))
+            {
+                return -1;
+            }
+        }
+    }
+
+    return count;
+}
+
+static void write_big_endian32(FILE* file, uint32_t value)
+{
+    const uint8_t bytes[4] = { (uint8_t)(value >> 24), (uint8_t)(value >> 16), (uint8_t)(value >> 8), (uint8_t)value };
+    fwrite(bytes, 1, 4, file);
+}
+
+static void write_chunk(FILE* file, const char* type, const uint8_t* data, uint32_t length)
+{
+    write_big_endian32(file, length);
+    fwrite(type, 1, 4, file);
+    fwrite(data, 1, length, file);
+
+    mz_ulong crc = mz_crc32(MZ_CRC32_INIT, (const mz_uint8*)type, 4);
+    crc = mz_crc32(crc, data, length);
+    write_big_endian32(file, (uint32_t)crc);
+}
+
+// The frame as an RGB PNG, with the image data in stored (uncompressed) deflate blocks
+static bool save_png(const char* file_name)
+{
+    const uint32_t row_size = 1 + ULA_FRAME_WIDTH * 3;
+    const uint32_t raw_size = row_size * ULA_FRAME_HEIGHT;
+    const uint32_t block_count = (raw_size + STORED_BLOCK_MAX - 1) / STORED_BLOCK_MAX;
+    const uint32_t data_size = 2 + raw_size + block_count * 5 + 4;
+
+    uint8_t* raw = malloc(raw_size);
+    uint8_t* data = malloc(data_size);
+    if (raw == NULL || data == NULL)
+    {
+        free(raw);
+        free(data);
+        return false;
+    }
+
+    for (int y = 0; y < ULA_FRAME_HEIGHT; y++)
+    {
+        uint8_t* row = raw + y * row_size;
+        *row++ = 0;
+
+        for (int x = 0; x < ULA_FRAME_WIDTH; x++)
+        {
+            const uint32_t pixel = ULA_frame[y * ULA_FRAME_WIDTH + x];
+            *row++ = (uint8_t)(pixel >> 16);
+            *row++ = (uint8_t)(pixel >> 8);
+            *row++ = (uint8_t)pixel;
+        }
+    }
+
+    uint8_t* out = data;
+    *out++ = 0x78;
+    *out++ = 0x01;
+
+    for (uint32_t offset = 0; offset < raw_size; offset += STORED_BLOCK_MAX)
+    {
+        const uint32_t length = min(STORED_BLOCK_MAX, raw_size - offset);
+        const uint32_t inverse = ~length & 0xffff;
+        *out++ = (uint8_t)(offset + length == raw_size ? 1 : 0);
+        *out++ = (uint8_t)length;
+        *out++ = (uint8_t)(length >> 8);
+        *out++ = (uint8_t)inverse;
+        *out++ = (uint8_t)(inverse >> 8);
+        memcpy(out, raw + offset, length);
+        out += length;
+    }
+
+    const mz_ulong adler = mz_adler32(MZ_ADLER32_INIT, raw, raw_size);
+    *out++ = (uint8_t)(adler >> 24);
+    *out++ = (uint8_t)(adler >> 16);
+    *out++ = (uint8_t)(adler >> 8);
+    *out++ = (uint8_t)adler;
+
+    FILE* file = fopen(file_name, "wb");
+    if (file != NULL)
+    {
+        static const uint8_t signature[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+        const uint8_t header[13] =
+        {
+            0, 0, ULA_FRAME_WIDTH >> 8, ULA_FRAME_WIDTH & 0xff,
+            0, 0, ULA_FRAME_HEIGHT >> 8, ULA_FRAME_HEIGHT & 0xff,
+            8, 2, 0, 0, 0
+        };
+
+        fwrite(signature, 1, sizeof(signature), file);
+        write_chunk(file, "IHDR", header, sizeof(header));
+        write_chunk(file, "IDAT", data, (uint32_t)(out - data));
+        write_chunk(file, "IEND", NULL, 0);
+        fclose(file);
+    }
+
+    free(raw);
+    free(data);
+    return file != NULL;
+}
+
+// The character of a screen cell, also in inverse video
+static char read_cell(const uint8_t* font, int row, int column)
+{
+    uint8_t cell[8];
+    bool empty = true;
+
+    for (int line = 0; line < 8; line++)
+    {
+        const uint16_t addr = (uint16_t)(0x4000 | ((row & 0x18) << 8) | (line << 8) | ((row & 0x07) << 5) | column);
+        cell[line] = Memory_read(addr);
+        empty = empty && (cell[line] == 0x00 || cell[line] == 0xff);
+    }
+
+    if (empty)
+    {
+        return ' ';
+    }
+
+    for (int c = 0; c < FONT_CHAR_COUNT; c++)
+    {
+        const uint8_t* glyph = font + c * 8;
+        bool normal = true;
+        bool inverse = true;
+
+        for (int line = 0; line < 8; line++)
+        {
+            normal = normal && cell[line] == glyph[line];
+            inverse = inverse && cell[line] == (uint8_t)~glyph[line];
+        }
+
+        if (normal || inverse)
+        {
+            return (char)(FONT_FIRST_CHAR + c);
+        }
+    }
+
+    return '?';
+}
+
+// A row of the screen as text, without the spaces at the end. False if the 48K ROM can't be read
+static bool read_screen_line(int row, char* line)
+{
+    size_t size;
+    const uint8_t* rom = File_get_resource(IDR_ROM_48K, "ROM", &size);
+    if (rom == NULL || size < ROM_FONT_ADDRESS + FONT_CHAR_COUNT * 8)
+    {
+        return false;
+    }
+
+    for (int column = 0; column < SCREEN_COLUMNS; column++)
+    {
+        line[column] = read_cell(rom + ROM_FONT_ADDRESS, row, column);
+    }
+
+    int length = SCREEN_COLUMNS;
+    while (length > 0 && line[length - 1] == ' ')
+    {
+        length--;
+    }
+
+    line[length] = '\0';
+    return true;
+}
+
+static void save_text(const char* file_name)
+{
+    FILE* file = fopen(file_name, "w");
+    if (file == NULL)
+    {
+        return;
+    }
+
+    for (int row = 0; row < SCREEN_ROWS; row++)
+    {
+        char line[SCREEN_COLUMNS + 1];
+        if (read_screen_line(row, line))
+        {
+            fprintf(file, "%s\n", line);
+        }
+    }
+
+    fclose(file);
+}
+
+// Adds the lines of the screen that weren't seen before
+static void update_transcript(void)
+{
+    for (int row = 0; row < SCREEN_ROWS && transcript_count < TRANSCRIPT_LINES; row++)
+    {
+        char line[SCREEN_COLUMNS + 1];
+        if (!read_screen_line(row, line) || line[0] == '\0')
+        {
+            continue;
+        }
+
+        bool seen = false;
+        for (int i = transcript_count - 1; i >= 0 && !seen; i--)
+        {
+            seen = strcmp(transcript[i], line) == 0;
+        }
+
+        if (!seen)
+        {
+            strcpy(transcript[transcript_count++], line);
+        }
+    }
+}
+
+static void save_transcript(const char* output_folder, int index, const char* path)
+{
+    char name[MAX_PATH];
+    snprintf(name, sizeof(name), "%s\\%02d %s.log", output_folder, index, Paths_get_file_name(path));
+
+    FILE* file = fopen(name, "w");
+    if (file == NULL)
+    {
+        return;
+    }
+
+    for (int i = 0; i < transcript_count; i++)
+    {
+        fprintf(file, "%s\n", transcript[i]);
+    }
+
+    fclose(file);
+}
+
+static bool load_test(const ModelName* model, const char* path)
+{
+    if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx"))
+    {
+        Tape_LoadResult result;
+        Tape_Image* image = Tape_read_file(path, &result);
+        if (image == NULL)
+        {
+            return false;
+        }
+
+        Tape_insert(image);
+
+        // The snapshots of the Inves are saved as 48K: the model is set as in the tape manager
+        if (!Snapshot_z80_apply_resource(model->tape_resource_id, Model_get_info(model->id)))
+        {
+            return false;
+        }
+
+        Tape_player_play(true);
+        return true;
+    }
+
+    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
+    Snapshot_Z80* snapshot = NULL;
+
+    if (Paths_has_file_extension(path, "z80"))
+    {
+        snapshot = Snapshot_z80_read_from_file(path, &result);
+    }
+    else if (Paths_has_file_extension(path, "sna"))
+    {
+        snapshot = Snapshot_sna_read_from_file(path, &result);
+    }
+
+    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+    {
+        Snapshot_z80_free(snapshot);
+        return false;
+    }
+
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+    return true;
+}
+
+static void save_screenshot(const char* output_folder, int index, const char* path, int frame, bool last)
+{
+    char name[MAX_PATH];
+    const char* file_name = Paths_get_file_name(path);
+
+    if (last)
+    {
+        snprintf(name, sizeof(name), "%s\\%02d %s", output_folder, index, file_name);
+    }
+    else
+    {
+        snprintf(name, sizeof(name), "%s\\%02d %s - %d", output_folder, index, file_name, frame);
+    }
+
+    char png_name[MAX_PATH + 4];
+    char text_name[MAX_PATH + 4];
+    snprintf(png_name, sizeof(png_name), "%s.png", name);
+    snprintf(text_name, sizeof(text_name), "%s.txt", name);
+
+    if (!save_png(png_name))
+    {
+        printf("    could not save %s\n", png_name);
+    }
+
+    save_text(text_name);
+}
+
+static void run_test(int index, const ModelName* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
+{
+    memset(&Settings_current, 0, sizeof(Settings_current));
+    Settings_current.hardware.model_id = model->id;
+    Settings_current.devices.ay_3_8912 = true;
+    Settings_current.devices.tape_auto_start_stop = true;
+    Settings_current.devices.tape_fast_loading = true;
+    Settings_current.devices.tape_instant_loading = true;
+    memset(keyboard_rows, 0, sizeof(keyboard_rows));
+    transcript_count = 0;
+
+    Spectrum_init();
+
+    const DWORD start = GetTickCount();
+
+    if (!load_test(model, path))
+    {
+        printf("%02d FAILED TO LOAD  %s\n", index, path);
+        Spectrum_clean_up();
+        return;
+    }
+
+    for (int frame = 1; frame <= frames; frame++)
+    {
+        memset(keyboard_rows, 0, sizeof(keyboard_rows));
+
+        for (int i = 0; i < event_count; i++)
+        {
+            if (!events[i].shot && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            {
+                for (int row = 0; row < KEYBOARD_ROWS; row++)
+                {
+                    keyboard_rows[row] |= events[i].rows[row];
+                }
+            }
+        }
+
+        if (no_scroll)
+        {
+            Memory_write(SCR_CT_ADDRESS, 0xff);
+        }
+
+        Spectrum_set_throttle(Tape_player_is_fast_loading());
+        Spectrum_emulate_frame();
+        Spectrum_update_throttling();
+
+        if (frame % TRANSCRIPT_FRAMES == 0)
+        {
+            update_transcript();
+        }
+
+        for (int i = 0; i < event_count; i++)
+        {
+            if (events[i].shot && events[i].frame == frame)
+            {
+                save_screenshot(output_folder, index, path, frame, false);
+            }
+        }
+    }
+
+    update_transcript();
+    save_screenshot(output_folder, index, path, frames, true);
+    save_transcript(output_folder, index, path);
+    printf("%02d %-8s %6d frames %5.1f s  PC %04x  %s\n", index, Model_current->name, frames, (GetTickCount() - start) / 1000.0, Z80_registers.pc.w, path);
+
+    Spectrum_clean_up();
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 4)
+    {
+        printf("Usage: test_runner <list file> <tests folder> <output folder>\n");
+        return 1;
+    }
+
+    FILE* list = fopen(argv[1], "r");
+    if (list == NULL)
+    {
+        printf("The list %s could not be opened\n", argv[1]);
+        return 1;
+    }
+
+    transcript = malloc(sizeof(*transcript) * TRANSCRIPT_LINES);
+    if (transcript == NULL)
+    {
+        fclose(list);
+        return 1;
+    }
+
+    CreateDirectoryA(argv[3], NULL);
+
+    char line[LINE_SIZE];
+    int index = 0;
+    int line_number = 0;
+
+    while (fgets(line, sizeof(line), list) != NULL)
+    {
+        line_number++;
+        char* text = trim(line);
+        if (*text == '\0' || *text == '#')
+        {
+            continue;
+        }
+
+        char* fields[4] = { NULL, NULL, NULL, "" };
+        int field_count = 0;
+
+        for (char* field = text; field != NULL && field_count < 4; field_count++)
+        {
+            char* separator = strchr(field, '|');
+            if (separator != NULL)
+            {
+                *separator = '\0';
+            }
+
+            fields[field_count] = trim(field);
+            field = separator != NULL ? separator + 1 : NULL;
+        }
+
+        Event events[MAX_EVENTS];
+        no_scroll = false;
+        const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
+        const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
+        const int event_count = parse_events(fields[3], events);
+
+        if (model == NULL || frames <= 0 || event_count < 0)
+        {
+            printf("Line %d is not valid\n", line_number);
+            continue;
+        }
+
+        char path[MAX_PATH];
+        snprintf(path, sizeof(path), "%s\\%s", argv[2], fields[2]);
+
+        run_test(++index, model, frames, path, events, event_count, argv[3]);
+    }
+
+    fclose(list);
+    free(transcript);
+    return 0;
+}

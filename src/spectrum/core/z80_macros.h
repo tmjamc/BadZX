@@ -77,17 +77,6 @@
 #define CONTEND_READ_NO_MREQ(addr, tacts) ULA_internal_tacts(addr, tacts)
 #define CONTEND_WRITE_NO_MREQ(addr, tacts) ULA_internal_tacts(addr, tacts)
 
-#define INC(r)                                                                         \
-    ++r;                                                                               \
-    F = (F & FLAG_C) | (r == 0x80 ? FLAG_V : 0) | (r & 0x0f ? 0 : FLAG_H) | sz53[(r)]; \
-    Q = F
-
-#define DEC(r)                                           \
-    F = (F & FLAG_C) | (r & 0x0f ? 0 : FLAG_H) | FLAG_N; \
-    --r;                                                 \
-    F |= (r == 0x7f ? FLAG_V : 0) | sz53[r];             \
-    Q = F
-
 #define RET         \
     POPW(PCL, PCH); \
     MP = PC
@@ -153,73 +142,6 @@
         MP = temp;                              \
         rh = contend_memory_read(temp);         \
     }
-
-#define RLC(r)                          \
-    r = (uint8_t)((r << 1) | (r >> 7)); \
-    F = (r & FLAG_C) | sz53p[r];        \
-    Q = F
-
-#define RRC(r)                          \
-    F = r & FLAG_C;                     \
-    r = (uint8_t)((r >> 1) | (r << 7)); \
-    F |= sz53p[r];                      \
-    Q = F
-
-#define RL(r)                                   \
-    {                                           \
-        uint8_t temp = r;                       \
-        r = (uint8_t)((r << 1) | (F & FLAG_C)); \
-        F = (temp >> 7) | sz53p[r];             \
-        Q = F;                                  \
-    }
-
-#define RR(r)                               \
-    {                                       \
-        uint8_t temp = r;                   \
-        r = (uint8_t)((r >> 1) | (F << 7)); \
-        F = (temp & FLAG_C) | sz53p[r];     \
-        Q = F;                              \
-    }
-
-#define SLA(r)     \
-    F = r >> 7;    \
-    r <<= 1;       \
-    F |= sz53p[r]; \
-    Q = F
-
-#define SRA(r)                 \
-    F = r & FLAG_C;            \
-    r = (r & 0x80) | (r >> 1); \
-    F |= sz53p[r];             \
-    Q = F
-
-#define SLL(r)                      \
-    F = r >> 7;                     \
-    r = (uint8_t)((r << 1) | 0x01); \
-    F |= sz53p[r];                  \
-    Q = F
-
-#define SRL(r)      \
-    F = r & FLAG_C; \
-    r >>= 1;        \
-    F |= sz53p[r];  \
-    Q = F
-
-#define BIT(bit, r)                                      \
-    F = (F & FLAG_C) | FLAG_H | (r & (FLAG_3 | FLAG_5)); \
-    if (!(r & (0x01 << bit)))                            \
-        F |= FLAG_P | FLAG_Z;                            \
-    if (bit == 7 && r & 0x80)                            \
-        F |= FLAG_S;                                     \
-    Q = F
-
-#define BIT_MP(bit, r)                                     \
-    F = (F & FLAG_C) | FLAG_H | (MPH & (FLAG_3 | FLAG_5)); \
-    if (!(r & (0x01 << bit)))                              \
-        F |= FLAG_P | FLAG_Z;                              \
-    if (bit == 7 && r & 0x80)                              \
-        F |= FLAG_S;                                       \
-    Q = F
 
 #define REP_2(r) \
     r;           \

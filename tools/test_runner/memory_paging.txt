@@ -1,0 +1,11 @@
+# Memory paging tests (+2A and +3). Run with: test_runner memory_paging.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. The Paging Tests print each result next to the expected one;
+# MemTest+3 leaves a white border when it passes. Rak's 128K Page RET is in contention.txt.
+# model | frames | file | events
+
+plus3 | 3000 | +2A-+3 Paging Tests (2021-12-17)(Woodmass, Mark)[!].tap | 1500:1
+plus3 | 3000 | +2A-+3 Paging Tests (2021-12-17)(Woodmass, Mark)[!].tap | 1500:2
+plus3 | 1500 | MemTest+3 (2023-04-23)(Woodmass, Mark)[!].zip\memtest+3.tap
+plus2a | 3000 | +2A-+3 Paging Tests (2021-12-17)(Woodmass, Mark)[!].tap | 1500:1
+plus2a | 3000 | +2A-+3 Paging Tests (2021-12-17)(Woodmass, Mark)[!].tap | 1500:2
+plus2a | 1500 | MemTest+3 (2023-04-23)(Woodmass, Mark)[!].zip\memtest+3.tap

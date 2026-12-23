@@ -25,6 +25,8 @@ static const uint8_t halfcarry_sub[8] = { 0, 0, FLAG_H, 0, FLAG_H, 0, FLAG_H, FL
 static const uint8_t overflow_add[8] = { 0, 0, 0, FLAG_V, FLAG_V, 0, 0, 0 };
 static const uint8_t overflow_sub[8] = { 0, FLAG_V, 0, 0, 0, 0, FLAG_V, 0 };
 
+// Set by a DD or FD prefix followed by another prefix: the first one acts as a NOP, and the next call goes on from
+// the prefix already fetched. No interrupt is accepted until the chain ends.
 static bool retry_opcode;
 static uint8_t last_q;
 static uint8_t opcode;
@@ -1279,6 +1281,7 @@ void Z80_init(void)
     iff2_read = false;
     halted = false;
     interrupt_just_enabled = false;
+    retry_opcode = false;
     Q = 0;
     BC = DE = HL = 0;
     BC_= DE_= HL_= 0;
@@ -1293,37 +1296,39 @@ void Z80_set_halted(bool halt)
 
 void Z80_execute_instruction(void)
 {
-    ULA_m1_t4_tact(PC);
-    opcode = Memory_read(PC);
-
-    iff2_read = false;
-    interrupt_just_enabled = false;
-
-    if (halted && opcode == 0x76)
-    {
-        ++R;
-        last_q = Q;
-        Q = 0;
-        return;
-    }
-
-    do
+    // After a repeated prefix, the opcode was already fetched (with its contention) by the previous prefix
+    if (retry_opcode)
     {
         retry_opcode = false;
-
-        ++R;
-        ++PC;
-        last_q = Q;
-        Q = 0;
-
-        opcodes[opcode]();
     }
-    while (retry_opcode);
+    else
+    {
+        ULA_m1_t4_tact(PC);
+        opcode = Memory_read(PC);
+
+        iff2_read = false;
+        interrupt_just_enabled = false;
+
+        if (halted && opcode == 0x76)
+        {
+            ++R;
+            last_q = Q;
+            Q = 0;
+            return;
+        }
+    }
+
+    ++R;
+    ++PC;
+    last_q = Q;
+    Q = 0;
+
+    opcodes[opcode]();
 }
 
 bool Z80_request_interrupt(void)
 {
-    if (!IFF1 || interrupt_just_enabled)
+    if (!IFF1 || interrupt_just_enabled || retry_opcode)
     {
         return false;
     }

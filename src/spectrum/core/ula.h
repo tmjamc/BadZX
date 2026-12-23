@@ -29,6 +29,7 @@ void ULA_internal_tacts(uint16_t addr, int tacts);
 void ULA_memory_access_tacts(uint16_t addr, int tacts);
 void ULA_m1_t4_tact(uint16_t addr);
 void ULA_io_pre_tacts(uint16_t addr);
+void ULA_io_write_wait(uint16_t addr);
 void ULA_io_post_tacts(uint16_t addr);
 uint8_t ULA_io_read(uint16_t addr);
 uint8_t ULA_read_bus(void);

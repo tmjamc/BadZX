@@ -195,6 +195,7 @@ uint8_t IO_read(uint16_t addr)
 void IO_write(uint16_t addr, uint8_t data)
 {
     ULA_io_pre_tacts(addr);
+    ULA_io_write_wait(addr);
 
     device_io_write(addr, data);
 

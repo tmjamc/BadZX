@@ -538,6 +538,16 @@ void ULA_io_pre_tacts(uint16_t addr)
     contended_tacts(addr, 1, non_mreq_contention, false);
 }
 
+// The ULA takes the data written to its port at the end of the contention, so the border changes after the wait (azesmbog's ULA 128
+// Timing Test, a write 4 T-states before the screen). The wait ends on an uncontended T-state, so ULA_io_post_tacts doesn't add it again
+void ULA_io_write_wait(uint16_t addr)
+{
+    if (non_mreq_contention && !(addr & 0x0001))
+    {
+        contended_tacts(addr, 0, true, true);
+    }
+}
+
 void ULA_io_post_tacts(uint16_t addr)
 {
     if (!non_mreq_contention)

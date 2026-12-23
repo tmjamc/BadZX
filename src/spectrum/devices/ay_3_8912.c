@@ -28,6 +28,10 @@
 
 #define NOISE_FEEDBACK      0x24000
 
+// The 4 high bits of the register number are the address of the chip, which must be 0: with others it doesn't answer
+#define CHIP_ADDRESS_MASK   0xf0
+#define NO_CHIP_DATA        0xff
+
 // Registers of the chip, in the order of their numbers
 enum
 {
@@ -50,6 +54,13 @@ enum
     REGISTER_COUNT
 };
 
+// Bits that each register keeps: the AY-3-8912 reads the unused ones as 0 (the YM2149 keeps all 8)
+static const uint8_t REGISTER_MASKS[REGISTER_COUNT] =
+{
+    0xff, 0x0f, 0xff, 0x0f, 0xff, 0x0f, 0x1f, 0xff,
+    0x1f, 0x1f, 0x1f, 0xff, 0xff, 0x0f, 0xff, 0xff
+};
+
 static const int LEVELS[LEVEL_COUNT] =
 {
     0x0000, 0x0385, 0x053d, 0x0770,
@@ -62,7 +73,7 @@ int16_t AY_channel_a_sample;
 int16_t AY_channel_b_sample;
 int16_t AY_channel_c_sample;
 
-static int selected_register = 0;
+static int selected_register = 0;     // The whole value written to the select port, chip address included
 static uint8_t registers[REGISTER_COUNT];
 
 static int tone_levels[LEVEL_COUNT];
@@ -267,12 +278,17 @@ void AY_tact(void)
 
 void AY_select_register(int register_index)
 {
-    selected_register = register_index & (REGISTER_COUNT - 1);
+    selected_register = register_index & 0xff;
 }
 
 void AY_set_register_value(uint8_t value)
 {
-    registers[selected_register] = value;
+    if (selected_register & CHIP_ADDRESS_MASK)
+    {
+        return;
+    }
+
+    registers[selected_register] = value & REGISTER_MASKS[selected_register];
 
     switch (selected_register)
     {
@@ -326,6 +342,11 @@ void AY_set_register_value(uint8_t value)
 
 uint8_t AY_get_register_value(void)
 {
+    if (selected_register & CHIP_ADDRESS_MASK)
+    {
+        return NO_CHIP_DATA;
+    }
+
     return registers[selected_register];
 }
 

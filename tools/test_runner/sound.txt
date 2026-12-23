@@ -1,0 +1,15 @@
+# AY and sound tests. Run with: test_runner sound.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. None has a reference screenshot. aydete.TAP is the loose copy of
+# AY Detection: the name of its zip has a letter that isn't in cp1252. Weiv's AY-YM tests run on the Pentagon, because the keypad scan of
+# the 128K ROM selects register 14 between their OUTs. AY-3-8912: 123, 255, 123, 11 (a YM2149 gives 123, 111, 111, 123).
+# model | frames | file | events
+
+128k | 1500 | aydete.TAP
+48k | 1500 | aydete.TAP
+128k | 1500 | AY and CPU Detection (2023-02-19)(azesmbog)[!].tap
+48k | 1500 | AY and CPU Detection (2023-02-19)(azesmbog)[!].tap
+pentagon | 1500 | AY-YM Test (2023-02-21)(Weiv)[!].tap
+pentagon | 1500 | AY-YM Test (var 2) (2023-02-21)(Weiv)[!].tap
+128k | 4000 | AY Undocumented Test (2023-02-22)(Weiv)[!].zip\AYundocTestByWeiv1.tap
+48k | 3000 | Speaker 2 EAR Test (2023-04-08)(Woodmass, Mark)[!].tap | 1200:1
+48k | 3000 | Speaker 2 EAR Test (2023-04-08)(Woodmass, Mark)[!].tap | 1200:2

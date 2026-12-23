@@ -1096,7 +1096,7 @@ static void _0xed69(void) /* OUT (C),L     */ { IO_write(BC, L); MP = BC + 1; };
 static void _0xed6a(void) /* ADC HL,HL     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); adc_hl(HL); };
 static void _0xed6b(void) /* LD HL,(nnnn)  */ LDW_RRNN(L, H);
 static void _0xed6f(void) /* RLD           */ { uint8_t v = contend_memory_read(HL); REP_4(CONTEND_READ_NO_MREQ(HL, 1)); contend_memory_write(HL, (uint8_t)((v << 4) | (A & 0x0f))); A = (A & 0xf0) | (v >> 4 ); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
-static void _0xed70(void) /* IN F,(C)      */ Z80_IN(F, BC);
+static void _0xed70(void) /* IN F,(C)      */ { uint8_t t; MP = BC + 1; t = IO_read(BC); F = (F & FLAG_C) | sz53p[t]; Q = F; }; // Only the flags change, the value is discarded
 static void _0xed71(void) /* OUT (C),0     */ { IO_write(BC, IS_CMOS ? 0xff : 0); MP = BC + 1; };
 static void _0xed72(void) /* SBC HL,SP     */ { REP_7(CONTEND_READ_NO_MREQ(IR, 1)); sbc_hl(SP); };
 static void _0xed73(void) /* LD (nnnn),SP  */ LDW_NNRR(SPL, SPH);

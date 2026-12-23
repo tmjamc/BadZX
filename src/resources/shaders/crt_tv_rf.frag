@@ -1,14 +1,13 @@
 #version 330 core
 
-in  vec2 TEX0;
+in  vec2 tex_coord;
 
 out vec4 frag_color;
 
-uniform vec2 output_size;
-uniform vec2 texture_size;
-uniform vec2 input_size;
-uniform sampler2D u_texture;
-uniform float u_time;   // seconds, drives the RF noise animation
+uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
+uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
+uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform float u_time;            // seconds, drives the RF noise animation
 
 #define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
@@ -63,7 +62,7 @@ vec3 lowPass(float x, float v, float sigma, int taps)
         float o = float(j) * spacing;
         float w = exp(-0.5 * o * o / (sigma * sigma));
         // explicit LOD 0: no derivative / LOD computation per fetch
-        acc     += w * textureLod(u_texture, vec2((x + o) / texture_size.x, v), 0.0).rgb;
+        acc     += w * textureLod(u_frame, vec2((x + o) / u_frame_size.x, v), 0.0).rgb;
         weights += w;
     }
     return acc / weights;
@@ -72,10 +71,10 @@ vec3 lowPass(float x, float v, float sigma, int taps)
 // The picture as the TV decodes it from the RF signal, before the noise
 vec3 rfPicture(vec2 uv)
 {
-    float x    = uv.x * texture_size.x;
-    float line = floor(uv.y * texture_size.y);
-    float v    = (line + 0.5) / texture_size.y;
-    float vUp  = (max(line - 1.0, 0.0) + 0.5) / texture_size.y;
+    float x    = uv.x * u_frame_size.x;
+    float line = floor(uv.y * u_frame_size.y);
+    float v    = (line + 0.5) / u_frame_size.y;
+    float vUp  = (max(line - 1.0, 0.0) + 0.5) / u_frame_size.y;
 
     // chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
     vec3 wide    = RGB_TO_YUV * lowPass(x - rfChromaDelay, v,   rfChromaSigma, CHROMA_TAPS);
@@ -111,7 +110,7 @@ vec2 lattice(uint i, uint seed)
 // returns an RGB offset to add to the picture
 vec3 rfNoise(vec2 tc)
 {
-    vec2 px   = tc * texture_size;                              // source pixel coordinates
+    vec2 px   = tc * u_frame_size;                              // source pixel coordinates
     uint row  = uint(floor(px.y * rfSnowRows));
     uint fr   = uint(max(u_time * rfFps, 0.0));
     uint seed = pcg(row * 0x9e3779b1u + fr * 0x85ebca6bu);      // one seed per noise row per frame
@@ -142,16 +141,16 @@ vec3 rfNoise(vec2 tc)
 
 void main()
 {
-    vec4 final = vec4(rfPicture(TEX0.xy), 1.0);
+    vec4 final = vec4(rfPicture(tex_coord.xy), 1.0);
 
     // RF noise: added to the signal before the scanline mask so the gaps darken it too
-    final.rgb += rfNoise(TEX0) * rfNoiseAmount;
+    final.rgb += rfNoise(tex_coord) * rfNoiseAmount;
 
     // Scanlines (skipped entirely when the output isn't taller than the input)
-    float lineFade = clamp(output_size.y / input_size.y - 1.0, 0.0, 1.0);
+    float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
     if (lineFade > 0.0)
     {
-        float line = TEX0.y * texture_size.y;
+        float line = tex_coord.y * u_frame_size.y;
         float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
         scan = pow(scan, scanlineSharpness);
         float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;

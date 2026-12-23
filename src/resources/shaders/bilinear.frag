@@ -3,10 +3,9 @@
 in  vec2 tex_coord;
 out vec4 frag_color;
 
-// texture sampler
-uniform sampler2D u_texture;
+uniform sampler2D u_frame;        // the frame of the Spectrum
 
 void main()
 {
-    frag_color = texture(u_texture, tex_coord);
+    frag_color = texture(u_frame, tex_coord);
 }

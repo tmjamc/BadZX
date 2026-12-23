@@ -1,15 +1,12 @@
 #version 330 core
 
-in  vec2 TEX0;
+in  vec2 tex_coord;
 
 out vec4 frag_color;
 
-uniform vec2 output_size;
-uniform vec2 texture_size;
-uniform vec2 input_size;
-uniform sampler2D u_texture;
-
-#define SourceSize vec4(texture_size, 1.0 / texture_size)
+uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
+uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
+uniform sampler2D u_frame;        // the frame of the Spectrum
 
 #define sharpness 0.3
 
@@ -25,23 +22,23 @@ vec2 f(vec2 x, float n)
 
 void main()
 {
-    vec2 SStep = TEX0 * SourceSize.xy + 0.5;
+    vec2 SStep = tex_coord * u_frame_size + 0.5;
     vec2 SStepInt = floor(SStep);
     vec2 SStepFra = SStep - SStepInt;
 
     vec2 f0 = f(SStepFra,0.5);
     vec2 f2 = 1-f(1-SStepFra,0.5);
 
-    SStep = ((mix(f0,f2,greaterThanEqual(SStepFra,vec2(0.5)))) + SStepInt - 0.5) * SourceSize.zw;
+    SStep = ((mix(f0,f2,greaterThanEqual(SStepFra,vec2(0.5)))) + SStepInt - 0.5) / u_frame_size;
 
-    vec4 final = texture(u_texture, SStep);
+    vec4 final = texture(u_frame, SStep);
 
     // Scanlines
-    float line = TEX0.y * texture_size.y;
+    float line = tex_coord.y * u_frame_size.y;
     float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
     scan = pow(scan, scanlineSharpness);
     float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;
-    float lineFade = clamp(output_size.y / input_size.y - 1.0, 0.0, 1.0);
+    float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
     final.rgb *= mix(1.0, mask, lineFade);
 
     frag_color = final;

@@ -1,13 +1,12 @@
 #version 330 core
 
-in  vec2 TEX0;
+in  vec2 tex_coord;
 
 out vec4 frag_color;
 
-uniform vec2 output_size;
-uniform vec2 texture_size;
-uniform vec2 input_size;
-uniform sampler2D u_texture;
+uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
+uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
+uniform sampler2D u_frame;        // the frame of the Spectrum
 
 #define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
@@ -47,8 +46,8 @@ const int ARTIFACT_TAPS = int(ceil(max(artifactLumaWidth, artifactChromaWidth) *
 
 vec3 compositeArtifacts(vec2 uv)
 {
-    float x       = uv.x * texture_size.x;
-    float lineIdx = floor(uv.y * texture_size.y);
+    float x       = uv.x * u_frame_size.x;
+    float lineIdx = floor(uv.y * u_frame_size.y);
     float base    = floor(x);
     float phase0  = lineIdx * artifactLinePhase + artifactPhaseOffset;
 
@@ -63,8 +62,8 @@ vec3 compositeArtifacts(vec2 uv)
     for (int k = -ARTIFACT_TAPS; k <= ARTIFACT_TAPS; k++)
     {
         float n  = base + float(k);                // source pixel index
-        float nc = clamp(n, 0.0, input_size.x - 1.0);
-        vec3 rgb = texture(u_texture, vec2((nc + 0.5) / texture_size.x, uv.y)).rgb;
+        float nc = clamp(n, 0.0, u_frame_size.x - 1.0);
+        vec3 rgb = texture(u_frame, vec2((nc + 0.5) / u_frame_size.x, uv.y)).rgb;
         vec3 yiq = RGB2YIQ * rgb;
 
         // The pixel is a constant color, but the subcarrier keeps running inside it
@@ -98,17 +97,17 @@ vec3 compositeArtifacts(vec2 uv)
 
 void main()
 {
-    vec4 final = texture(u_texture, TEX0);
+    vec4 final = texture(u_frame, tex_coord);
 
     // Composite color artifacts
-    final.rgb = mix(final.rgb, clamp(compositeArtifacts(TEX0), 0.0, 1.0), artifactStrength);
+    final.rgb = mix(final.rgb, clamp(compositeArtifacts(tex_coord), 0.0, 1.0), artifactStrength);
 
     // Scanlines
-    float line = TEX0.y * texture_size.y;
+    float line = tex_coord.y * u_frame_size.y;
     float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
     scan = pow(scan, scanlineSharpness);
     float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;
-    float lineFade = clamp(output_size.y / input_size.y - 1.0, 0.0, 1.0);
+    float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
     final.rgb *= mix(1.0, mask, lineFade);
 
     frag_color = final;

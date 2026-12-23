@@ -76,7 +76,7 @@ static const uint32_t indices[INDEX_COUNT] =
 };
 static float screen_x;
 static float screen_y;
-static int u_output_size;
+static int u_viewport_size;
 
 static void make_context_current(int context, HDC dc)
 {
@@ -145,9 +145,8 @@ static void update_shader(void)
     shader_id = Shader_compile(shader_resource_id, shader_resource_id + 1);
 
     glUseProgram(shader_id);
-    glUniform2f(glGetUniformLocation(shader_id, "texture_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
-    glUniform2f(glGetUniformLocation(shader_id, "input_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
-    u_output_size = glGetUniformLocation(shader_id, "output_size");
+    glUniform2f(glGetUniformLocation(shader_id, "u_frame_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
+    u_viewport_size = glGetUniformLocation(shader_id, "u_viewport_size");
     u_time = glGetUniformLocation(shader_id, "u_time");
 
     viewport_changed = true;
@@ -365,7 +364,7 @@ void Display_in_thread_render(void)
         viewport_changed = false;
 
         glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
-        glUniform2f(u_output_size, Display_viewport_width, Display_viewport_height);
+        glUniform2f(u_viewport_size, Display_viewport_width, Display_viewport_height);
 
         update_screen_parameters = true;
     }

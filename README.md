@@ -108,7 +108,6 @@ The following projects and references were consulted for ideas and compatibility
 - [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load.
 - [El Inves Spectrum+, a fondo](http://www.zxprojects.com/inves/) — Inves Spectrum+ hardware description and measurements.
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
-- [RetroArch shaders](https://github.com/libretro/glsl-shaders) — the uniform names of the display shaders.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
 ## License

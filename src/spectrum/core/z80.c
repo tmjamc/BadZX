@@ -48,6 +48,48 @@ static inline void contend_memory_write(uint16_t addr, uint8_t data)
     Memory_write(addr, data);
 }
 
+
+// A block instruction that repeats copies bits 13 and 11 of its address (PC, already moved back) to flags 5 and 3.
+// They're only seen if an interrupt comes before the next repetition (David Banks' research).
+static inline void block_repeat_flags(void)
+{
+    F = (uint8_t)((F & ~(FLAG_3 | FLAG_5)) | ((PC >> 8) & (FLAG_3 | FLAG_5)));
+}
+
+// INIR, INDR, OTIR and OTDR also change H and P/V when they repeat. data is the byte transferred, B already decremented.
+static inline void block_io_repeat_flags(uint8_t data)
+{
+    block_repeat_flags();
+
+    if (F & FLAG_C)
+    {
+        F &= (uint8_t)~FLAG_H;
+
+        if (data & 0x80)
+        {
+            F ^= parity[(B - 1) & 0x07] ^ FLAG_P;
+
+            if ((B & 0x0f) == 0x00)
+            {
+                F |= FLAG_H;
+            }
+        }
+        else
+        {
+            F ^= parity[(B + 1) & 0x07] ^ FLAG_P;
+
+            if ((B & 0x0f) == 0x0f)
+            {
+                F |= FLAG_H;
+            }
+        }
+    }
+    else
+    {
+        F ^= parity[B & 0x07] ^ FLAG_P;
+    }
+}
+
 static void _NOP_(void) /* NOP          */ { };
 static void _0x01(void) /* LD BC,nnnn   */ { C = contend_memory_read(PC++); B = contend_memory_read(PC++); };
 static void _0x02(void) /* LD (BC),A    */ { MPL = (uint8_t)(BC + 1); MPH = A; contend_memory_write(BC, A); };
@@ -973,14 +1015,14 @@ static void _0xeda8(void) /* LDD           */ { uint8_t t = contend_memory_read(
 static void _0xeda9(void) /* CPD           */ { uint8_t v = contend_memory_read(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2 ) | ((t & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); --HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; --MP; };
 static void _0xedaa(void) /* IND           */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = IO_read(BC); contend_memory_write(HL, t1); MP = BC - 1; --B; --HL; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
 static void _0xedab(void) /* OUTD          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = contend_memory_read(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
-static void _0xedb0(void) /* LDIR          */ { uint8_t t = contend_memory_read(HL); contend_memory_write(DE, t); REP_2(CONTEND_WRITE_NO_MREQ(DE, 1)); --BC; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { REP_5(CONTEND_WRITE_NO_MREQ(DE, 1)); PC -= 2; MP = PC + 1; } ++HL; ++DE; };
-static void _0xedb1(void) /* CPIR          */ { uint8_t v = contend_memory_read(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { REP_5(CONTEND_READ_NO_MREQ(HL, 1)); PC -= 2; MP = PC + 1; } else { ++MP; } ++HL; };
-static void _0xedb2(void) /* INIR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 =IO_read(BC); contend_memory_write(HL, t1); MP = BC + 1; --B; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_WRITE_NO_MREQ(HL, 1)); PC -= 2; } ++HL; };
-static void _0xedb3(void) /* OTIR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = contend_memory_read(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if(B) { REP_5(CONTEND_READ_NO_MREQ(BC, 1)); PC -= 2; } };
-static void _0xedb8(void) /* LDDR          */ { uint8_t b = contend_memory_read(HL); contend_memory_write(DE, b); REP_2(CONTEND_WRITE_NO_MREQ(DE, 1)); --BC; b += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { REP_5(CONTEND_WRITE_NO_MREQ(DE, 1)); PC -= 2; MP = PC + 1; } --HL; --DE; };
-static void _0xedb9(void) /* CPDR          */ { uint8_t v = contend_memory_read(HL), b = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((b & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (b ? 0 : FLAG_Z) | (b & FLAG_S); if (F & FLAG_H) --b; F |= (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { REP_5(CONTEND_READ_NO_MREQ(HL, 1)); PC -= 2; MP = PC + 1; } else { --MP; } --HL; };
-static void _0xedba(void) /* INDR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = IO_read(BC); contend_memory_write(HL, t1); MP = BC - 1; --B; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_WRITE_NO_MREQ(HL, 1)); PC -= 2; } --HL; };
-static void _0xedbb(void) /* OTDR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = contend_memory_read(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_READ_NO_MREQ(BC, 1)); PC -= 2; } };
+static void _0xedb0(void) /* LDIR          */ { uint8_t t = contend_memory_read(HL); contend_memory_write(DE, t); REP_2(CONTEND_WRITE_NO_MREQ(DE, 1)); --BC; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { REP_5(CONTEND_WRITE_NO_MREQ(DE, 1)); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } ++HL; ++DE; };
+static void _0xedb1(void) /* CPIR          */ { uint8_t v = contend_memory_read(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { REP_5(CONTEND_READ_NO_MREQ(HL, 1)); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { ++MP; } ++HL; };
+static void _0xedb2(void) /* INIR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 =IO_read(BC); contend_memory_write(HL, t1); MP = BC + 1; --B; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_WRITE_NO_MREQ(HL, 1)); PC -= 2; block_io_repeat_flags(t1); Q = F; } ++HL; };
+static void _0xedb3(void) /* OTIR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = contend_memory_read(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_READ_NO_MREQ(BC, 1)); PC -= 2; block_io_repeat_flags(t1); Q = F; } };
+static void _0xedb8(void) /* LDDR          */ { uint8_t b = contend_memory_read(HL); contend_memory_write(DE, b); REP_2(CONTEND_WRITE_NO_MREQ(DE, 1)); --BC; b += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { REP_5(CONTEND_WRITE_NO_MREQ(DE, 1)); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } --HL; --DE; };
+static void _0xedb9(void) /* CPDR          */ { uint8_t v = contend_memory_read(HL), b = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((b & 0x08) >> 1); REP_5(CONTEND_READ_NO_MREQ(HL, 1)); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (b ? 0 : FLAG_Z) | (b & FLAG_S); if (F & FLAG_H) --b; F |= (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { REP_5(CONTEND_READ_NO_MREQ(HL, 1)); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { --MP; } --HL; };
+static void _0xedba(void) /* INDR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = IO_read(BC); contend_memory_write(HL, t1); MP = BC - 1; --B; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_WRITE_NO_MREQ(HL, 1)); PC -= 2; block_io_repeat_flags(t1); Q = F; } --HL; };
+static void _0xedbb(void) /* OTDR          */ { uint8_t t1, t2; CONTEND_READ_NO_MREQ(IR, 1); t1 = contend_memory_read(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { REP_5(CONTEND_READ_NO_MREQ(BC, 1)); PC -= 2; block_io_repeat_flags(t1); Q = F; } };
 
 static void(*const opcodes[0x100])(void) =
 {

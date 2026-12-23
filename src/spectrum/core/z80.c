@@ -1301,6 +1301,20 @@ void Z80_execute_instruction(void)
     {
         retry_opcode = false;
     }
+    else if (halted && Memory_read(PC) == 0x76)
+    {
+        // While halted, PC stays on the HALT, but the Z80 keeps fetching the byte after it and runs NOPs. It's only
+        // seen with a HALT on the last byte of contended memory (HALT2INT).
+        ULA_m1_t4_tact((uint16_t)(PC + 1));
+
+        iff2_read = false;
+        interrupt_just_enabled = false;
+
+        ++R;
+        last_q = Q;
+        Q = 0;
+        return;
+    }
     else
     {
         ULA_m1_t4_tact(PC);
@@ -1308,14 +1322,6 @@ void Z80_execute_instruction(void)
 
         iff2_read = false;
         interrupt_just_enabled = false;
-
-        if (halted && opcode == 0x76)
-        {
-            ++R;
-            last_q = Q;
-            Q = 0;
-            return;
-        }
     }
 
     ++R;

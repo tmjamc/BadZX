@@ -1,0 +1,29 @@
+# Interrupt and HALT tests (48K, 128K and +3). Run with: test_runner interrupts.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. The line under "extracted" needs the .tar.xz
+# archive of the collection extracted into an "extracted" folder inside it.
+# model | frames | file | events
+
+# HALT
+48k | 6000 | HALT2INT v3 (2022-01-04)(Woodmass, Mark)[!].zip\halt2int.tap
+128k | 6000 | HALT2INT v3 (2022-01-04)(Woodmass, Mark)[!].zip\halt2int128.tap
+48k | 6000 | HALT Contention Test (2021-09-14)(Woodmass, Mark)[!].tap
+48k | 6000 | EI48K (2021-09-27)(Woodmass, Mark)[!].tap
+48k | 6000 | EIHALT (2021-10-23)(Woodmass, Mark)[!].zip\eihalt.tap
+
+# Interrupts
+48k | 6000 | IFF2 Bug (2023-04-30)(Woodmass, Mark)[!].tap
+128k | 6000 | IFF2 Bug 128K (2023-12-11)(Woodmass, Mark)[!].tap
+48k | 6000 | IM0-2 (2019-11-24)(Woodmass, Mark)[!].tap
+48k | 6000 | INT Tester (2005-03-05)(Woodmass, Mark)[!].tzx
+48k | 6000 | Interrupt Retriggering Test (2021-12-17)(Woodmass, Mark)[!].tap
+
+# Frame length
+48k | 6000 | Frame Test (2005-03-06)(Woodmass, Mark)[!].tzx
+128k | 6000 | Frame Test (2005-03-06)(Woodmass, Mark)[!].tzx
+48k | 6000 | Frame (200x)(Woodmass, Mark)[!].tap
+48k | 10000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | NOSCROLL
+128k | 10000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | NOSCROLL
+plus3 | 10000 | Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | NOSCROLL
+
+# extracted
+48k | 6000 | extracted\Z80IntSkip\int_skip.tap

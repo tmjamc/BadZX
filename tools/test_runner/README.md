@@ -39,6 +39,7 @@ For every test the output folder gets:
 
 - `z80_cpu.txt`: the Z80 instruction tests, a few minutes in all.
 - `z80_long.txt`: Harston's instruction exercisers (zexall and zexdoc), which take much longer.
+- `interrupts.txt`: the interrupt, HALT and frame length tests.
 
 The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
 the archive extracted into an `extracted` folder inside the tests folder.

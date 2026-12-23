@@ -1,0 +1,19 @@
+# Floating bus tests (48K, 128K, +2A and +3). Run with: test_runner floating_bus.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection.
+# model | frames | file | events
+
+# Woodmass: the value read at each T-state around the first screen line
+48k | 3000 | Float48K (2008-03-24)(Woodmass, Mark)[!].tap
+128k | 3000 | Float128K (2008-04-02)(Woodmass, Mark)[!].tap
+plus3 | 3000 | Float+3 (2017-09-08)(Woodmass, Mark)[!].tap
+
+# Woodmass: reading port 0x7ffd on the 128K also writes to it (photo of a real 128K in the zip)
+128k | 3000 | FloatFFD (2023-02-28)(Woodmass, Mark)[!].zip\Float7ffd\floatffd.tap
+
+# Hikaru: the floating bus of the +2A and +3
+plus3 | 4000 | +2A-+3 Floating Bus Test v1.2 (2017-09-15)(Hikaru)[!].tap | 2500:SPACE
+plus2a | 4000 | +2A-+3 Floating Bus Test v1.2 (2017-09-15)(Hikaru)[!].tap | 2500:SPACE
+
+# Ramsoft
+48k | 3000 | Floating Spy v0.33 (2002-04)(Ramsoft)[!].zip\floatspy.tap
+128k | 3000 | Floating Spy v0.33 (2002-04)(Ramsoft)[!].zip\floatspy.tap

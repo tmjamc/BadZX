@@ -194,6 +194,13 @@ uint8_t IO_read(uint16_t addr)
 
     const uint8_t data = device_io_read(addr);
 
+    // The paging latch of the 128K and +2 doesn't look at RD or WR, so a read from its port also stores the byte on the data bus
+    // (FloatFFD, photo of a real 128K: IN A,(0xfd) with A = 0x7f reads 0xff from the floating bus and pages bank 7)
+    if ((Model_current->id == MODEL_ZX_SPECTRUM_128K_ID || Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS2_ID) && !(addr & PAGING_PORT_MASK))
+    {
+        Memory_set_paging_7ffd(data);
+    }
+
     ULA_tact();
 
     return data;

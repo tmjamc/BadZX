@@ -1,0 +1,19 @@
+# Tape tests (48K). Run with: test_runner tape.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection. Tape Test has reference screenshots of blocks 01 and 03 to 06 (the
+# SHOTs before each key); it runs with the instant load off and on, which must give the same results. Tape Edge prints
+# passed or failed. The TZX Test Files are malformed (loops and jumps to themselves): the player must not hang.
+# model | frames | file | events
+
+48k | 4500 | Tape Test (2009-08-08)(Woodmass, Mark)[!].tap | NOINSTANT 1495:SHOT 1500:SPACE 1995:SHOT 2000:SPACE 2495:SHOT 2500:SPACE 2995:SHOT 3000:SPACE 3495:SHOT 3500:SPACE 4000:SPACE 4495:SHOT
+48k | 4500 | Tape Test (2009-08-08)(Woodmass, Mark)[!].tap | 1495:SHOT 1500:SPACE 1995:SHOT 2000:SPACE 2495:SHOT 2500:SPACE 2995:SHOT 3000:SPACE 3495:SHOT 3500:SPACE 4000:SPACE 4495:SHOT
+48k | 3000 | Tape Edge (2021-10-20)(Woodmass, Mark)[!].tap | NOINSTANT
+48k | 3000 | Non-Standard Tape Test (2023-03-26)(azesmbog)[!].tap | NOINSTANT
+48k | 3000 | Non-Standard Tape Test (var 1) (2023-03-26)(azesmbog)[!].tap | NOINSTANT
+48k | 3000 | Non-Standard Tape Test (var 3) (2023-03-26)(azesmbog)[!].tap | NOINSTANT
+48k | 3000 | Non-Standard Tape Test (var 4) (2023-03-26)(azesmbog)[!].tap | NOINSTANT
+48k | 3000 | Non-Standard Tape Test (var 5) (2023-04-01)(azesmbog)[!].tap | NOINSTANT
+48k | 300 | TZX Test Files (2024-03-05)(Woodmass, Mark)[!].zip\tzxloopendreturn.tzx
+48k | 300 | TZX Test Files (2024-03-05)(Woodmass, Mark)[!].zip\tzxloopstartcall.tzx
+48k | 300 | TZX Test Files (2024-03-05)(Woodmass, Mark)[!].zip\tzxtestlockcall.tzx
+48k | 300 | TZX Test Files (2024-03-05)(Woodmass, Mark)[!].zip\tzxtestlockjump1.tzx
+48k | 300 | TZX Test Files (2024-03-05)(Woodmass, Mark)[!].zip\tzxtestlockjump2.tzx

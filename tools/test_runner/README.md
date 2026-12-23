@@ -22,7 +22,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list can be UTF-
 to ANSI, the encoding of BadZX's paths.
 
 - **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
-  `LOAD ""` snapshot of the model, with the instant and fast loading on. `.z80` and `.sna` files use their own model.
+  `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. `.z80` and `.sna` files use their own model.
 - **events** (optional, separated by spaces):
   - `frame:KEY` holds a key for 5 frames. Keys joined with `+` are pressed together (`100:CS+SPACE`). Keys: `A`-`Z`,
     `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).
@@ -30,6 +30,7 @@ to ANSI, the encoding of BadZX's paths.
   - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
   - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
     the floating bus, as on a Spectrum without one.
+  - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
 
 For every test the output folder gets:
 
@@ -47,6 +48,7 @@ For every test the output folder gets:
 - `snow.txt`: the snow tests.
 - `memory_paging.txt`: the +2A and +3 memory paging tests.
 - `sound.txt`: the AY and sound tests.
+- `tape.txt`: the tape tests.
 
 The lists use the file names of the TOSEC "ZX Spectrum - Tests" collection. The tests that only come as `.tar.xz` need
 the archive extracted into an `extracted` folder inside the tests folder.

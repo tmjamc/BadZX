@@ -1,6 +1,8 @@
 #include "ui_actions.h"
 
 #include <windows.h>
+#include <stdio.h>
+#include <string.h>
 #include "memory.h"
 #include "main.h"
 #include "settings.h"
@@ -10,6 +12,7 @@
 #include "paths.h"
 #include "win_app.h"
 #include "ui_main.h"
+#include "ui_text.h"
 #include "ui_window_context_menu.h"
 #include "ui_window_open_file.h"
 #include "ui_window_tape_manager.h"
@@ -18,7 +21,7 @@
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
 #include "ui_window_sound_manager.h"
-#include "ui_window_replace_file.h"
+#include "ui_window_confirm.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -54,10 +57,13 @@ static void on_select_file(const char* file_name)
     }
 }
 
-static void replace_snapshot_file(const char* path)
+// The snapshot that waits for the user to confirm that it replaces the file
+static char replace_snapshot_path[MAX_PATH + 1];
+
+static void replace_snapshot_file(void)
 {
     UI_window_close(&UI_window_open_file, true);
-    Main_save_snapshot(path);
+    Main_save_snapshot(replace_snapshot_path);
 }
 
 static void on_save_snapshot_file(const char* file_name)
@@ -83,8 +89,12 @@ static void on_save_snapshot_file(const char* file_name)
     // Asked over the save dialog, which stays open until the answer
     if (Paths_file_exists(path))
     {
+        static char message[MAX_PATH + 64];
+        strcpy(replace_snapshot_path, path);
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to replace it?", Paths_get_file_name(path));
+
         UI_window_open_file_keep_open();
-        UI_window_replace_file_ask(path, replace_snapshot_file);
+        UI_window_confirm_show("Replace file", message, "Replace", "Cancel", replace_snapshot_file);
         return;
     }
 

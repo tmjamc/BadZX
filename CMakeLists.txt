@@ -92,7 +92,7 @@ WIN32
     src/ui/ui_window_display_settings.c
     src/ui/ui_window_optimal_refresh_rate.c
     src/ui/ui_window_error.c
-    src/ui/ui_window_replace_file.c
+    src/ui/ui_window_confirm.c
     src/ui/ui_window_open_file.c
     src/ui/ui_window_tape_manager.c
     src/ui/ui_window_notification.c

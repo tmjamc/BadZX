@@ -1,6 +1,7 @@
 #include "main.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <windows.h>
 #include "spectrum.h"
 #include "wd_1793.h"
@@ -21,6 +22,7 @@
 #include "u_pd_765_a.h"
 #include "game_controller.h"
 #include "paths.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -31,6 +33,8 @@
 
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
+#define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
+#define FRAMES_PER_SECOND             50
 
 typedef struct
 {
@@ -39,6 +43,13 @@ typedef struct
     Snapshot_Z80Result result;
 } SnapshotJob;
 
+typedef struct
+{
+    char* file_name;
+    Rzx_Recording* recording;
+    Rzx_Result result;
+} RzxJob;
+
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
 
@@ -46,6 +57,9 @@ static HANDLE thread_handle = NULL;
 static bool thread_running = false;
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
+static Rzx_Recording* rzx_ready = NULL;
+static bool rzx_was_playing = false;
+static char rzx_message[128]; // The notification keeps the pointer
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
 static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
@@ -75,6 +89,84 @@ static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
         case SNAPSHOT_Z80_ERR_STACK_IN_ROM: return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "The stack is in the ROM: save it as .z80.";
         default:                            return MESSAGE_SNAPSHOT_NOT_SAVED;
     }
+}
+
+static const char* rzx_result_message(Rzx_Result result)
+{
+    switch (result)
+    {
+        case RZX_ERR_OPEN:              return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The file could not be opened.";
+        case RZX_ERR_READ:              return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The file could not be read.";
+        case RZX_ERR_TOO_BIG:           return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The file is too big.";
+        case RZX_ERR_NO_MEMORY:         return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "Not enough memory.";
+        case RZX_ERR_BAD_HEADER:        return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The header is not valid.";
+        case RZX_ERR_BAD_DATA:          return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The data is corrupted.";
+        case RZX_ERR_ENCRYPTED:         return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "The recording is encrypted.";
+        case RZX_ERR_EXTERNAL_SNAPSHOT: return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "Its snapshot is in another file.";
+        case RZX_ERR_SNAPSHOT:          return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "Its snapshot could not be read.";
+        case RZX_ERR_NO_INPUT:          return MESSAGE_RZX_NOT_LOADED UI_TEXT_DETAIL "It has no input recording.";
+        default:                        return MESSAGE_RZX_NOT_LOADED;
+    }
+}
+
+// Tells when a playback starts and how it ended
+static void notify_rzx_playback(void)
+{
+    if (Rzx_playing == rzx_was_playing)
+    {
+        return;
+    }
+    rzx_was_playing = Rzx_playing;
+
+    if (Rzx_playing)
+    {
+        const uint32_t seconds = Rzx_frames_total / FRAMES_PER_SECOND;
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_PLAY " Playing the recording." UI_TEXT_DETAIL "Length %u:%02u.", seconds / 60, seconds % 60);
+    }
+    else if (Rzx_playback_end == RZX_PLAYBACK_FINISHED)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Recording finished.");
+    }
+    else if (Rzx_playback_end == RZX_PLAYBACK_DESYNC)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_WARNING " Recording stopped." UI_TEXT_DETAIL "The emulation lost sync at frame %u of %u.",
+            Rzx_frames_played, Rzx_frames_total);
+    }
+    else
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Recording stopped.");
+    }
+
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+}
+
+static void rzx_load_work(void* data)
+{
+    RzxJob* job = data;
+    job->recording = Rzx_read_from_file(job->file_name, &job->result);
+}
+
+static void rzx_load_done(void* data, bool completed)
+{
+    RzxJob* job = data;
+
+    if (completed && job->recording != NULL)
+    {
+        Rzx_free(rzx_ready);
+        rzx_ready = job->recording;
+    }
+    else
+    {
+        Rzx_free(job->recording);
+
+        if (completed)
+        {
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_result_message(job->result));
+        }
+    }
+
+    free(job->file_name);
+    free(job);
 }
 
 static inline int64_t get_tick(void)
@@ -180,8 +272,16 @@ static SnapshotJob* new_snapshot_job(const char* file_name)
 
 static inline void process_requests(void)
 {
+    if (rzx_ready != NULL)
+    {
+        Rzx_playback_start(rzx_ready);
+        rzx_ready = NULL;
+        Main_set_paused(false);
+    }
+
     if (snapshot_ready != NULL)
     {
+        Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
         Snapshot_z80_apply(snapshot_ready);
         Snapshot_z80_free(snapshot_ready);
         snapshot_ready = NULL;
@@ -293,6 +393,8 @@ static DWORD WINAPI thread_run(void* param)
             }
         }
 
+        notify_rzx_playback();
+
         // While throttled the frames run back to back: render about 60 times per second, not after each one
         const bool throttled = !Main_paused && Spectrum_throttle;
 
@@ -336,6 +438,9 @@ bool Main_init(void)
 
 void Main_clean_up(void)
 {
+    Rzx_free(rzx_ready);
+    rzx_ready = NULL;
+
     Spectrum_clean_up();
 
     Game_controller_clean_up();
@@ -377,6 +482,24 @@ void Main_save_snapshot(const char* file_name)
     }
 
     Jobs_run(snapshot_save_work, snapshot_save_done, job);
+}
+
+void Main_play_rzx(const char* file_name)
+{
+    RzxJob* job = calloc(1, sizeof(RzxJob));
+    if (job == NULL)
+    {
+        return;
+    }
+
+    job->file_name = string_copy(file_name);
+    if (job->file_name == NULL)
+    {
+        free(job);
+        return;
+    }
+
+    Jobs_run(rzx_load_work, rzx_load_done, job);
 }
 
 bool Main_start(void)

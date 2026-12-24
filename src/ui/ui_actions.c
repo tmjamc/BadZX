@@ -7,6 +7,7 @@
 #include "main.h"
 #include "settings.h"
 #include "snapshot.h"
+#include "rzx.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "paths.h"
@@ -55,6 +56,11 @@ static void on_select_file(const char* file_name)
         Paths_has_file_extension(file_name, "sem"))
     {
         Main_load_snapshot(file_name);
+    }
+
+    if (Paths_has_file_extension(file_name, "rzx"))
+    {
+        Main_play_rzx(file_name);
     }
 }
 
@@ -114,7 +120,13 @@ void UI_action_open_media(void)
 {
     close_context();
     UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX |
-        UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM, on_select_file);
+        UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX, on_select_file);
+}
+
+void UI_action_stop_rzx(void)
+{
+    close_context();
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
 }
 
 void UI_action_save_media(void)

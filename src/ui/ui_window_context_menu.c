@@ -7,12 +7,14 @@
 #include "ui_line.h"
 #include "ui_text.h"
 #include "settings.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
 #define BUTTON_WIDTH      250.0f
+#define MENU_HEIGHT       508.0f // Without the RZX item; render sets the height of the items drawn
 
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
@@ -58,6 +60,12 @@ static void render(UI_Window* window)
     render_item(window, "      Reset", UI_action_reset, "F5", left_x, &y);
     render_item(window, "      Select model", UI_action_select_model, "F9", left_x, &y);
 
+    // Only while a recording plays (the menu is taller then)
+    if (Rzx_playing)
+    {
+        render_item(window, "      Stop recording", UI_action_stop_rzx, NULL, left_x, &y);
+    }
+
     render_separator(left_x, &y);
 
     render_item(window, "      Tape manager", UI_action_tape_manager, "F8", left_x, &y);
@@ -79,11 +87,14 @@ static void render(UI_Window* window)
     render_separator(left_x, &y);
 
     render_item(window, "      Exit emulator", UI_action_quit, "Alt + F4", left_x, &y);
+
+    // The items change with the RZX playback, also while the menu is open
+    window->height = y + UI_theme_current->CONTROLS_MARGIN - window->y;
 }
 
 UI_Window UI_window_context_menu =
 {
-    NULL, 0.0f, 0.0f, 0, 476.0f,
+    NULL, 0.0f, 0.0f, 0, MENU_HEIGHT,
     UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_CLOSE_MODAL_ON_CLICK,
     render
 };
@@ -98,6 +109,7 @@ void UI_window_context_menu_open(void)
     UI_window_context_menu.x = (float)UI_mouse_x;
     UI_window_context_menu.y = (float)UI_mouse_y;
     UI_window_context_menu.width = BUTTON_WIDTH + UI_theme_current->CONTROLS_MARGIN * 2.0f;
+    UI_window_context_menu.height = MENU_HEIGHT + (Rzx_playing ? UI_theme_current->BUTTON_HEIGHT + 2.0f : 0.0f);
 
     if (UI_window_context_menu.x + UI_window_context_menu.width >= UI_viewport_width)
     {

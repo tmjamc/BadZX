@@ -17,6 +17,7 @@
 #include "file.h"
 #include "audio.h"
 #include "snapshot_internal.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -179,6 +180,8 @@ bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
         snapshot->model = model;
     }
 
+    // The tape and disk auto-loads replace the machine that a recording plays on
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
     Snapshot_z80_apply(snapshot);
     Snapshot_z80_free(snapshot);
     return true;

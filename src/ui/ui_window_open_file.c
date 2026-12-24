@@ -186,6 +186,10 @@ static char* file_icon(const char* name, uint16_t filter)
     {
         return UI_TEXT_ICON_MEMORY;
     }
+    if ((filter & UI_FILE_FILTER_RZX) && Paths_has_file_extension(name, "rzx"))
+    {
+        return UI_TEXT_ICON_PLAY;
+    }
     return NULL;
 }
 

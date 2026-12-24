@@ -14,6 +14,7 @@
 #define UI_FILE_FILTER_SNAPSHOT_SZX 0x0020
 #define UI_FILE_FILTER_SNAPSHOT_SP  0x0040
 #define UI_FILE_FILTER_SNAPSHOT_SEM 0x0080
+#define UI_FILE_FILTER_RZX          0x0100
 
 typedef enum { OPEN, SAVE } UI_Window_open_file_mode;
 

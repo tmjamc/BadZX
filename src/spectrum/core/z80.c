@@ -1712,6 +1712,11 @@ bool Z80_is_interrupt_delayed_by_ei(void)
     return IFF1 && interrupt_just_enabled;
 }
 
+bool Z80_has_pending_state(void)
+{
+    return interrupt_just_enabled || retry_opcode;
+}
+
 void Z80_xor_byte(uint8_t byte)
 {
     xor_a(byte);

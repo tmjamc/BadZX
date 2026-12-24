@@ -27,6 +27,7 @@ to ANSI, the encoding of BadZX's paths.
   - `frame:KEY` holds a key for 5 frames. Keys joined with `+` are pressed together (`100:CS+SPACE`). Keys: `A`-`Z`,
     `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).
   - `frame:SHOT` saves a screenshot at that frame.
+  - `frame:RESET` resets the machine at the start of that frame.
   - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
   - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
     the floating bus, as on a Spectrum without one.
@@ -35,6 +36,10 @@ to ANSI, the encoding of BadZX's paths.
     test the snapshot writer. `RESAVESNA` does the same with `.sna`.
   - `ROM` loads the file (16K, any name, also inside a zip) as the first ROM of the model instead of a tape or a
     snapshot, and the machine starts from it as after a reset.
+  - `RECORD` records the test as `.rzx` (into the output folder) from the start. After the last frame it plays the file
+    back and prints whether it finished and whether the state it ends in (registers, T-state, paging and RAM) is the
+    one the recorded run ended in. Not with `NOSCROLL`, which writes the memory without the CPU. The Inves can't be
+    recorded.
 
 For every test the output folder gets:
 

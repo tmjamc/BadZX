@@ -26,7 +26,6 @@
 #define SNAP_MAX_FILE_SIZE         (1024 * 1024)
 #define SNAP_RESOURCE_TYPE         "SNAPSHOT"
 
-#define Z80_OPCODE_HALT            0x76
 #define PORT_1FFD_MOTOR            0x08
 #define ADDRESS_PAGED_BANK         0xc000
 
@@ -260,6 +259,8 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
     Tape_player_stop();
 
     ULA_set_current_tact((snapshot->ula_tact + Model_current->interrupt_tact) % Model_current->tacts_per_frame);
+
+    Rzx_record_break();
 }
 
 void Snapshot_z80_free(Snapshot_Z80* snapshot)

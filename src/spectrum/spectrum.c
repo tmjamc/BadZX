@@ -43,10 +43,21 @@ static inline void update_beta_disk_rom(void)
     }
 }
 
-static inline bool is_interrupt_signal_active(void)
+// The T-states left of the interrupt signal of the ULA, 0 when it's not active
+static inline int interrupt_signal_tacts_left(void)
 {
     const int tact = ULA_current_tact - Model_current->interrupt_tact;
-    return tact >= 0 && tact < Model_current->interrupt_signal_tacts;
+    return tact >= 0 && tact < Model_current->interrupt_signal_tacts ? Model_current->interrupt_signal_tacts - tact : 0;
+}
+
+static inline bool is_interrupt_signal_active(void)
+{
+    return interrupt_signal_tacts_left() > 0;
+}
+
+int Spectrum_interrupt_signal_tacts_left(void)
+{
+    return interrupt_signal_tacts_left();
 }
 
 static inline void step(void)
@@ -62,8 +73,8 @@ static inline void step(void)
     }
 
     // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in
-    // The trap writes the memory without INs, so the CPU would leave the recording during RZX playback
-    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
+    // The trap writes the memory without INs, so the CPU would leave the recording during RZX playback, or make one that can't play
+    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
     {
         if (!Tape_player_instant_load() && !Tape_player_is_playing)
         {
@@ -92,6 +103,26 @@ static inline void step_rzx(void)
     }
 }
 
+// RZX recording: a frame ends at the first instruction of each interrupt signal, where the interrupt is taken even right after an EI,
+// as the playback does. The recording (or its new block) starts outside the signal.
+static inline void step_record(void)
+{
+    if (is_interrupt_signal_active())
+    {
+        if (Rzx_record_interrupt_signal())
+        {
+            Z80_request_interrupt_after_ei();
+            return;
+        }
+    }
+    else if (Rzx_record_block_pending)
+    {
+        Rzx_record_start_block();
+    }
+
+    step();
+}
+
 void Spectrum_init(void)
 {
     Model_set(Settings_current.hardware.model_id);
@@ -110,6 +141,7 @@ void Spectrum_init(void)
 void Spectrum_clean_up(void)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Rzx_record_stop();
     Tape_clean_up();
     WD_clean_up();
     UPD_clean_up();
@@ -139,6 +171,8 @@ void Spectrum_reset(void)
     UPD_reset();
 
     Tape_player_stop();
+
+    Rzx_record_break();
 }
 
 void Spectrum_emulate_frame(void)
@@ -151,6 +185,12 @@ void Spectrum_emulate_frame(void)
         if (Rzx_playing)
         {
             step_rzx();
+            continue;
+        }
+
+        if (Rzx_recording)
+        {
+            step_record();
             continue;
         }
 

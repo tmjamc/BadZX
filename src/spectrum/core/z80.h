@@ -28,6 +28,8 @@ typedef struct
     uint8_t im;
 } Z80_Registers;
 
+#define Z80_OPCODE_HALT 0x76
+
 extern Z80_Registers Z80_registers;
 extern uint32_t Z80_fetch_count; // Opcode fetches (R increments, the interrupt acknowledge excluded), counted for RZX playback
 
@@ -38,6 +40,8 @@ bool Z80_request_interrupt(void);
 // RZX playback: an interrupt that the recording places right after an EI
 bool Z80_request_interrupt_after_ei(void);
 bool Z80_is_interrupt_delayed_by_ei(void);
+// Right after an EI or between two prefixes: a state that a snapshot can't hold
+bool Z80_has_pending_state(void);
 
 void Z80_xor_byte(uint8_t byte);
 void Z80_cp_byte(uint8_t byte);

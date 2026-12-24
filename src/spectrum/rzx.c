@@ -9,6 +9,9 @@
 #include "z80.h"
 #include "ula.h"
 #include "models.h"
+#include "memory.h"
+#include "spectrum.h"
+#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -57,6 +60,14 @@
 // A frame of this many fetches or fewer is an interrupt that came again in the same frame: after an EI it waits for the next instruction,
 // as the specification suggests; a longer frame takes it at once (Fuse does the same)
 #define RETRIGGER_FETCHES           4
+#define RZX_VERSION_MAJOR           0
+#define RZX_VERSION_MINOR           13
+#define CREATOR_NAME                "BadZX"
+#define CREATOR_MAJOR               0   // The version of BadZX that writes the file
+#define CREATOR_MINOR               4
+#define SNAPSHOT_EXTENSION          "z80"
+#define RECORD_MIN_CAPACITY         4096
+#define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
 bool Rzx_playing = false;
 uint32_t Rzx_frame_fetches;
@@ -72,6 +83,31 @@ static int block_index;
 static uint32_t frame_index;
 static uint32_t in_index;
 static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA would give next
+
+// A block being recorded
+typedef struct
+{
+    uint8_t* snapshot;          // The .z80 of the state at its start
+    size_t snapshot_length;
+    uint32_t tstates;
+    uint32_t frame_count;
+    uint32_t frame_capacity;
+    Rzx_Frame* frames;
+    uint8_t* data;              // The IN bytes of its frames
+    uint32_t data_length;
+    uint32_t data_capacity;
+} RecordBlock;
+
+bool Rzx_recording = false;
+bool Rzx_record_block_pending = false;
+Rzx_Result Rzx_record_stop_reason = RZX_OK;
+Rzx_Result Rzx_record_write_result = RZX_OK;
+
+static char* record_file_name;
+static RecordBlock* record_blocks;
+static int record_block_count;
+static int record_signal_frame;         // ULA_current_frame of the last interrupt signal that ended a frame
+static uint32_t record_frame_offset;    // Where the INs of the current frame start in the block's data
 
 #pragma region Reading
 
@@ -471,6 +507,7 @@ static bool find_frame(void)
 void Rzx_playback_start(Rzx_Recording* recording)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Rzx_record_stop();
 
     playback = recording;
     block_index = 0;
@@ -540,7 +577,8 @@ void Rzx_playback_frame_end(void)
     Rzx_frames_played++;
     frame_index++;
 
-    // A new block starts with its own snapshot and T-state, and its first interrupt comes at once
+    // A new block starts with its own snapshot and T-state. Its first interrupt comes at once if it starts in the interrupt signal (the
+    // snapshots that other emulators insert at the end of a frame); BadZX starts its blocks outside it, where there's none.
     const int previous_block = block_index;
     if (!find_frame())
     {
@@ -549,6 +587,11 @@ void Rzx_playback_frame_end(void)
     }
 
     start_frame();
+
+    if (block_index != previous_block && Spectrum_interrupt_signal_tacts_left() == 0)
+    {
+        return;
+    }
 
     // The recording ends the frame by its count of fetches. If that comes before the ULA reaches the interrupt, the clock runs without
     // the CPU up to it; if it comes later, the interrupt is late.
@@ -570,6 +613,445 @@ void Rzx_playback_frame_end(void)
     {
         Z80_request_interrupt_after_ei();
     }
+}
+#pragma endregion
+
+#pragma region Recording
+static RecordBlock* current_record_block(void)
+{
+    return &record_blocks[record_block_count - 1];
+}
+
+// Makes room for count items. Returns false without memory.
+static bool reserve(void** buffer, uint32_t* capacity, uint32_t count, size_t item_size)
+{
+    if (count <= *capacity)
+    {
+        return true;
+    }
+
+    uint32_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
+    while (new_capacity < count)
+    {
+        new_capacity *= 2;
+    }
+
+    void* new_buffer = realloc(*buffer, (size_t)new_capacity * item_size);
+    if (new_buffer == NULL)
+    {
+        return false;
+    }
+
+    *buffer = new_buffer;
+    *capacity = new_capacity;
+    return true;
+}
+
+static void free_record_blocks(void)
+{
+    for (int i = 0; i < record_block_count; i++)
+    {
+        free(record_blocks[i].snapshot);
+        free(record_blocks[i].frames);
+        free(record_blocks[i].data);
+    }
+
+    free(record_blocks);
+    record_blocks = NULL;
+    record_block_count = 0;
+}
+
+static void stop_recording_by_core(Rzx_Result reason)
+{
+    Rzx_record_stop();
+    Rzx_record_stop_reason = reason;
+}
+
+// Ends the current frame with the fetches and INs since the last one
+static bool end_record_frame(void)
+{
+    RecordBlock* block = current_record_block();
+    if (!reserve((void**)&block->frames, &block->frame_capacity, block->frame_count + 1, sizeof(Rzx_Frame)))
+    {
+        return false;
+    }
+
+    // A frame never lasts more than one of the ULA, so both counts fit in 16 bits
+    Rzx_Frame* frame = &block->frames[block->frame_count++];
+    frame->fetch_count = (uint16_t)Z80_fetch_count;
+    frame->in_count = (uint16_t)(block->data_length - record_frame_offset);
+    frame->in_offset = record_frame_offset;
+
+    record_frame_offset = block->data_length;
+    Z80_fetch_count = 0;
+    return true;
+}
+
+// Starts a block with a snapshot of the current state
+static Rzx_Result begin_record_block(void)
+{
+    Snapshot_Z80* captured = Snapshot_z80_capture();
+    if (captured == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    size_t length = 0;
+    uint8_t* z80 = Snapshot_z80_write_to_buffer(captured, &length);
+    Snapshot_z80_free(captured);
+    if (z80 == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    // The machine goes on from the state that the playback starts from: the .z80 doesn't keep MEMPTR and Q, and its loader halts the CPU
+    // at a HALT
+    Snapshot_Z80Result snapshot_result;
+    Snapshot_Z80* loaded = Snapshot_read_from_buffer(z80, length, SNAPSHOT_EXTENSION, &snapshot_result);
+    if (loaded == NULL)
+    {
+        free(z80);
+        return snapshot_result == SNAPSHOT_Z80_ERR_NO_MEMORY ? RZX_ERR_NO_MEMORY : RZX_ERR_SNAPSHOT;
+    }
+
+    Z80_registers = loaded->registers;
+    Z80_set_halted(Memory_read(Z80_registers.pc.w) == Z80_OPCODE_HALT);
+    Snapshot_z80_free(loaded);
+
+    RecordBlock* blocks = realloc(record_blocks, (record_block_count + 1) * sizeof(RecordBlock));
+    if (blocks == NULL)
+    {
+        free(z80);
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    record_blocks = blocks;
+    RecordBlock* block = &blocks[record_block_count++];
+    memset(block, 0, sizeof(RecordBlock));
+    block->snapshot = z80;
+    block->snapshot_length = length;
+    block->tstates = (uint32_t)((ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame);
+
+    record_frame_offset = 0;
+    Z80_fetch_count = 0;
+
+    // The block starts outside the interrupt signal: after the one of this frame, or before it
+    record_signal_frame = ULA_current_tact >= Model_current->interrupt_tact ? ULA_current_frame : ULA_current_frame - 1;
+    Rzx_record_block_pending = false;
+    return RZX_OK;
+}
+
+Rzx_Result Rzx_record_start(const char* file_name)
+{
+    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    {
+        return RZX_ERR_UNSUPPORTED_MODEL;
+    }
+
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Rzx_record_stop();
+
+    record_file_name = string_copy(file_name);
+    if (record_file_name == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    Rzx_recording = true;
+    Rzx_record_block_pending = true;
+    Rzx_record_stop_reason = RZX_OK;
+    return RZX_OK;
+}
+
+void Rzx_record_start_block(void)
+{
+    if (Z80_has_pending_state())
+    {
+        return;
+    }
+
+    const Rzx_Result result = begin_record_block();
+    if (result != RZX_OK)
+    {
+        stop_recording_by_core(result);
+    }
+}
+
+void Rzx_record_in(uint8_t value)
+{
+    if (Rzx_record_block_pending)
+    {
+        return;
+    }
+
+    RecordBlock* block = current_record_block();
+    if (!reserve((void**)&block->data, &block->data_capacity, block->data_length + 1, 1))
+    {
+        stop_recording_by_core(RZX_ERR_NO_MEMORY);
+        return;
+    }
+
+    block->data[block->data_length++] = value;
+}
+
+bool Rzx_record_interrupt_signal(void)
+{
+    if (Rzx_record_block_pending || record_signal_frame == ULA_current_frame)
+    {
+        return false;
+    }
+
+    record_signal_frame = ULA_current_frame;
+    if (!end_record_frame())
+    {
+        stop_recording_by_core(RZX_ERR_NO_MEMORY);
+        return false;
+    }
+
+    return true;
+}
+
+void Rzx_record_break(void)
+{
+    if (!Rzx_recording || Rzx_record_block_pending)
+    {
+        return;
+    }
+
+    // The frame until the break: its fetches and INs are the ones before the reset or the load
+    if (!end_record_frame())
+    {
+        stop_recording_by_core(RZX_ERR_NO_MEMORY);
+        return;
+    }
+
+    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    {
+        stop_recording_by_core(RZX_ERR_UNSUPPORTED_MODEL);
+        return;
+    }
+
+    // The new block starts outside the interrupt signal, so the clock runs past it (an interrupt there isn't taken)
+    const int tacts = Spectrum_interrupt_signal_tacts_left();
+    if (tacts > 0)
+    {
+        ULA_advance_tacts(tacts);
+    }
+
+    const Rzx_Result result = begin_record_block();
+    if (result != RZX_OK)
+    {
+        stop_recording_by_core(result);
+    }
+}
+#pragma endregion
+
+#pragma region Writing
+typedef struct
+{
+    uint8_t* data;
+    size_t length;
+    size_t capacity;
+    bool failed;
+} Output;
+
+static uint8_t* output_reserve(Output* output, size_t length)
+{
+    if (output->failed)
+    {
+        return NULL;
+    }
+
+    if (output->length + length > output->capacity)
+    {
+        size_t capacity = output->capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : output->capacity;
+        while (capacity < output->length + length)
+        {
+            capacity *= 2;
+        }
+
+        uint8_t* data = realloc(output->data, capacity);
+        if (data == NULL)
+        {
+            output->failed = true;
+            return NULL;
+        }
+
+        output->data = data;
+        output->capacity = capacity;
+    }
+
+    uint8_t* p = output->data + output->length;
+    output->length += length;
+    return p;
+}
+
+static void output_bytes(Output* output, const void* bytes, size_t length)
+{
+    uint8_t* p = output_reserve(output, length);
+    if (p != NULL)
+    {
+        memcpy(p, bytes, length);
+    }
+}
+
+static void output16(Output* output, uint32_t value)
+{
+    uint8_t* p = output_reserve(output, 2);
+    if (p != NULL)
+    {
+        bytes_write16(p, value);
+    }
+}
+
+static void output32(Output* output, uint32_t value)
+{
+    uint8_t* p = output_reserve(output, 4);
+    if (p != NULL)
+    {
+        bytes_write32(p, value);
+    }
+}
+
+static void output_creator(Output* output)
+{
+    output_bytes(output, (uint8_t[]){ RZX_BLOCK_CREATOR }, 1);
+    output32(output, CREATOR_MIN_SIZE);
+    char name[RZX_CREATOR_LENGTH] = CREATOR_NAME;
+    output_bytes(output, name, RZX_CREATOR_LENGTH);
+    output16(output, CREATOR_MAJOR);
+    output16(output, CREATOR_MINOR);
+}
+
+// A snapshot or input block with its packed data (zlib)
+static void output_packed_block(Output* output, uint8_t id, const uint8_t* header, size_t header_length, const uint8_t* data, size_t length)
+{
+    size_t packed_length = 0;
+    void* packed = tdefl_compress_mem_to_heap(data, length, &packed_length, PACK_FLAGS);
+    if (packed == NULL)
+    {
+        output->failed = true;
+        return;
+    }
+
+    output_bytes(output, &id, 1);
+    output32(output, (uint32_t)(RZX_BLOCK_HEADER_SIZE + header_length + packed_length));
+    output_bytes(output, header, header_length);
+    output_bytes(output, packed, packed_length);
+    mz_free(packed);
+}
+
+static void output_snapshot(Output* output, const RecordBlock* block)
+{
+    uint8_t header[SNAPSHOT_DATA_OFFSET - RZX_BLOCK_HEADER_SIZE] = { 0 };
+    bytes_write32(header + SNAPSHOT_FLAGS_OFFSET - RZX_BLOCK_HEADER_SIZE, SNAPSHOT_FLAG_COMPRESSED);
+    memcpy(header + SNAPSHOT_EXTENSION_OFFSET - RZX_BLOCK_HEADER_SIZE, SNAPSHOT_EXTENSION, sizeof(SNAPSHOT_EXTENSION));
+    bytes_write32(header + SNAPSHOT_LENGTH_OFFSET - RZX_BLOCK_HEADER_SIZE, (uint32_t)block->snapshot_length);
+    output_packed_block(output, RZX_BLOCK_SNAPSHOT, header, sizeof(header), block->snapshot, block->snapshot_length);
+}
+
+// The frames of a block as the file keeps them: a frame with the same INs as the previous one only has its header
+static void output_input(Output* output, const RecordBlock* block)
+{
+    Output frames = { 0 };
+    for (uint32_t i = 0; i < block->frame_count; i++)
+    {
+        const Rzx_Frame* frame = &block->frames[i];
+        const Rzx_Frame* previous = i > 0 ? &block->frames[i - 1] : NULL;
+        const bool repeat = previous != NULL && frame->in_count > 0 && frame->in_count == previous->in_count &&
+                            memcmp(block->data + frame->in_offset, block->data + previous->in_offset, frame->in_count) == 0;
+
+        output16(&frames, frame->fetch_count);
+        output16(&frames, repeat ? FRAME_REPEAT : frame->in_count);
+        if (!repeat)
+        {
+            output_bytes(&frames, block->data + frame->in_offset, frame->in_count);
+        }
+    }
+
+    if (frames.failed)
+    {
+        output->failed = true;
+    }
+    else
+    {
+        uint8_t header[INPUT_FRAMES_OFFSET - RZX_BLOCK_HEADER_SIZE] = { 0 };
+        bytes_write32(header + INPUT_FRAME_COUNT_OFFSET - RZX_BLOCK_HEADER_SIZE, block->frame_count);
+        bytes_write32(header + INPUT_TSTATES_OFFSET - RZX_BLOCK_HEADER_SIZE, block->tstates);
+        bytes_write32(header + INPUT_FLAGS_OFFSET - RZX_BLOCK_HEADER_SIZE, INPUT_FLAG_COMPRESSED);
+        output_packed_block(output, RZX_BLOCK_INPUT, header, sizeof(header), frames.data, frames.length);
+    }
+
+    free(frames.data);
+}
+
+static Rzx_Result write_recording(const char* file_name)
+{
+    Output output = { 0 };
+    output_bytes(&output, RZX_SIGNATURE, 4);
+    output_bytes(&output, (uint8_t[]){ RZX_VERSION_MAJOR, RZX_VERSION_MINOR }, 2);
+    output32(&output, 0);
+    output_creator(&output);
+
+    for (int i = 0; i < record_block_count; i++)
+    {
+        output_snapshot(&output, &record_blocks[i]);
+        output_input(&output, &record_blocks[i]);
+    }
+
+    Rzx_Result result = RZX_OK;
+    if (output.failed)
+    {
+        result = RZX_ERR_NO_MEMORY;
+    }
+    else
+    {
+        FILE* file = fopen(file_name, "wb");
+        if (file == NULL)
+        {
+            result = RZX_ERR_WRITE;
+        }
+        else
+        {
+            if (fwrite(output.data, 1, output.length, file) != output.length)
+            {
+                result = RZX_ERR_WRITE;
+            }
+            if (fclose(file) != 0)
+            {
+                result = RZX_ERR_WRITE;
+            }
+        }
+    }
+
+    free(output.data);
+    return result;
+}
+
+Rzx_Result Rzx_record_stop(void)
+{
+    if (!Rzx_recording)
+    {
+        return RZX_OK;
+    }
+
+    Rzx_recording = false;
+    Rzx_record_stop_reason = RZX_OK;
+
+    Rzx_Result result = RZX_OK;
+    if (record_block_count > 0)
+    {
+        // The frame until now (without memory, the file ends at the one before)
+        (void)end_record_frame();
+        result = write_recording(record_file_name);
+    }
+
+    free_record_blocks();
+    free(record_file_name);
+    record_file_name = NULL;
+    Rzx_record_block_pending = false;
+    Rzx_record_write_result = result;
+    return result;
 }
 #pragma endregion
 

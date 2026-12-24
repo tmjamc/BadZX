@@ -508,17 +508,28 @@ static size_t build(const Snapshot_Z80* s, uint8_t* buffer)
     return length;
 }
 
-Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name)
+uint8_t* Snapshot_z80_write_to_buffer(const Snapshot_Z80* snapshot, size_t* length)
 {
     const size_t buffer_size = SNAP_HEADER_EXTENDED_SIZE + EXTENDED_LENGTH_VERSION_3B +
                                SNAPSHOT_BANKS_MAX * (SNAP_BLOCK_HEADER_SIZE + SNAPSHOT_BANK_SIZE);
     uint8_t* buffer = calloc(1, buffer_size);
+    if (buffer != NULL)
+    {
+        *length = build(snapshot, buffer);
+    }
+
+    return buffer;
+}
+
+Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name)
+{
+    size_t length;
+    uint8_t* buffer = Snapshot_z80_write_to_buffer(snapshot, &length);
     if (buffer == NULL)
     {
         return SNAPSHOT_Z80_ERR_NO_MEMORY;
     }
 
-    const size_t length = build(snapshot, buffer);
     const Snapshot_Z80Result result = Snapshot_write_file(file_name, buffer, length);
 
     free(buffer);

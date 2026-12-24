@@ -15,6 +15,8 @@
 //           RESAVESNA does the same with .sna.
 //           ROM loads the file (16K, any name) as the first ROM of the model, instead of a tape or a snapshot, and the
 //           machine starts from it as after a reset.
+//           RECORD records the test as RZX (in the output folder) from the start, and after the last frame plays the file back
+//           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
 // Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
 // don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
@@ -76,6 +78,7 @@ typedef struct
 {
     int frame;
     bool shot;
+    bool reset;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
 
@@ -123,6 +126,7 @@ static bool no_instant;
 static bool resave;
 static bool resave_sna;
 static bool custom_rom;
+static bool record;
 
 void Keyboard_update(void)
 {
@@ -251,6 +255,12 @@ static int parse_events(char* text, Event* events)
             continue;
         }
 
+        if (_stricmp(token, "RECORD") == 0)
+        {
+            record = true;
+            continue;
+        }
+
         char* colon = strchr(token, ':');
         if (colon == NULL || count == MAX_EVENTS)
         {
@@ -265,6 +275,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(colon + 1, "SHOT") == 0)
         {
             event->shot = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "RESET") == 0)
+        {
+            event->reset = true;
             continue;
         }
 
@@ -519,17 +535,8 @@ static bool load_rom(const char* path)
 
 static bool rzx_test; // The test plays an RZX recording, and stops at its end
 
-// Lists the RZX blocks and starts the playback
-static bool load_rzx(const char* path)
+static void print_rzx_blocks(const Rzx_Recording* recording)
 {
-    Rzx_Result result;
-    Rzx_Recording* recording = Rzx_read_from_file(path, &result);
-    if (recording == NULL)
-    {
-        printf("    RZX error %d\n", (int)result);
-        return false;
-    }
-
     printf("    RZX by %s %d.%d, %d input block(s)\n", recording->creator, recording->creator_major, recording->creator_minor,
         recording->block_count);
 
@@ -547,7 +554,20 @@ static bool load_rzx(const char* path)
         printf("    block %d: %s, T-state %u, %u frames, %u fetches, %u INs\n", i,
             block->snapshot != NULL ? block->snapshot->model->name : "no snapshot", block->tstates, block->frame_count, fetches, ins);
     }
+}
 
+// Lists the RZX blocks and starts the playback
+static bool load_rzx(const char* path)
+{
+    Rzx_Result result;
+    Rzx_Recording* recording = Rzx_read_from_file(path, &result);
+    if (recording == NULL)
+    {
+        printf("    RZX error %d\n", (int)result);
+        return false;
+    }
+
+    print_rzx_blocks(recording);
     Rzx_playback_start(recording);
     rzx_test = true;
     return true;
@@ -567,6 +587,61 @@ static void print_rzx_end(void)
         default:
             printf("    RZX still playing: %u of %u frames\n", Rzx_frames_played, Rzx_frames_total);
             break;
+    }
+}
+
+static void rzx_file_name(char* name, size_t size, const char* output_folder, int index, const char* path)
+{
+    snprintf(name, size, "%s\\%02d %s.rzx", output_folder, index, Paths_get_file_name(path));
+}
+
+// Whether two states are the same: the registers that a snapshot keeps, the T-state, the paging and the RAM
+static bool same_state(const Snapshot_Z80* a, const Snapshot_Z80* b)
+{
+    const Z80_Registers* x = &a->registers;
+    const Z80_Registers* y = &b->registers;
+    return x->af.w == y->af.w && x->bc.w == y->bc.w && x->de.w == y->de.w && x->hl.w == y->hl.w &&
+           x->af_.w == y->af_.w && x->bc_.w == y->bc_.w && x->de_.w == y->de_.w && x->hl_.w == y->hl_.w &&
+           x->ix.w == y->ix.w && x->iy.w == y->iy.w && x->sp.w == y->sp.w && x->pc.w == y->pc.w && x->mem_ptr.w == y->mem_ptr.w &&
+           x->i == y->i && x->r == y->r && x->r7 == y->r7 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
+           a->ula_tact == b->ula_tact && a->border == b->border && a->port_7ffd_value == b->port_7ffd_value &&
+           a->port_1ffd_value == b->port_1ffd_value && a->model == b->model && memcmp(a->ram, b->ram, sizeof(a->ram)) == 0;
+}
+
+// Plays the recording just made and compares the state it ends in with the one the recorded run ended in
+static void check_recording(const char* name, const Snapshot_Z80* recorded)
+{
+    Rzx_Result result;
+    Rzx_Recording* recording = Rzx_read_from_file(name, &result);
+    if (recording == NULL)
+    {
+        printf("    RZX recorded but not read: error %d\n", (int)result);
+        return;
+    }
+
+    print_rzx_blocks(recording);
+    Rzx_playback_start(recording);
+    Spectrum_set_throttle(false);
+
+    // The run stopped at the end of a frame of the ULA, inside the last frame of the recording: the playback stops there too
+    while (Rzx_playing)
+    {
+        if (Rzx_frames_played + 1 == Rzx_frames_total && Z80_fetch_count >= Rzx_frame_fetches)
+        {
+            Rzx_playback_frame_end();
+            break;
+        }
+
+        Spectrum_emulate_frame();
+    }
+
+    print_rzx_end();
+
+    Snapshot_Z80* played = Snapshot_z80_capture();
+    if (played != NULL)
+    {
+        printf("    RZX replayed state %s\n", same_state(recorded, played) ? "identical" : "DIFFERENT");
+        Snapshot_z80_free(played);
     }
 }
 
@@ -728,13 +803,34 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         return;
     }
 
+    char rzx_name[MAX_PATH];
+    rzx_file_name(rzx_name, sizeof(rzx_name), output_folder, index, path);
+    if (record)
+    {
+        const Rzx_Result started = Rzx_record_start(rzx_name);
+        if (started != RZX_OK)
+        {
+            printf("%02d FAILED TO RECORD (error %d)  %s\n", index, (int)started, path);
+            Spectrum_clean_up();
+            return;
+        }
+    }
+
     for (int frame = 1; frame <= frames; frame++)
     {
         memset(keyboard_rows, 0, sizeof(keyboard_rows));
 
         for (int i = 0; i < event_count; i++)
         {
-            if (!events[i].shot && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            if (events[i].reset && events[i].frame == frame)
+            {
+                Spectrum_reset();
+            }
+        }
+
+        for (int i = 0; i < event_count; i++)
+        {
+            if (!events[i].shot && !events[i].reset && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
             {
                 for (int row = 0; row < KEYBOARD_ROWS; row++)
                 {
@@ -783,6 +879,26 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     if (rzx_test)
     {
         print_rzx_end();
+    }
+
+    if (record)
+    {
+        const bool recording = Rzx_recording;
+        Snapshot_Z80* recorded = Snapshot_z80_capture();
+        const Rzx_Result written = Rzx_record_stop();
+        if (!recording)
+        {
+            printf("    RZX recording stopped by the core: error %d\n", (int)Rzx_record_stop_reason);
+        }
+        else if (written != RZX_OK)
+        {
+            printf("    RZX not written: error %d\n", (int)written);
+        }
+        else if (recorded != NULL)
+        {
+            check_recording(rzx_name, recorded);
+        }
+        Snapshot_z80_free(recorded);
     }
     printf("%02d %-8s %6d frames %5.1f s %6.0f fps  PC %04x  %s\n", index, Model_current->name, frames, seconds, seconds > 0 ? frames / seconds : 0.0, Z80_registers.pc.w, path);
 
@@ -856,6 +972,7 @@ int main(int argc, char** argv)
         resave = false;
         resave_sna = false;
         custom_rom = false;
+        record = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

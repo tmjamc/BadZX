@@ -20,7 +20,9 @@ typedef enum
     RZX_ERR_ENCRYPTED,          // Input recorded for a competition, protected with a key
     RZX_ERR_EXTERNAL_SNAPSHOT,  // The snapshot is a file outside the .rzx
     RZX_ERR_SNAPSHOT,           // The embedded snapshot could not be read
-    RZX_ERR_NO_INPUT            // No input recording block
+    RZX_ERR_NO_INPUT,           // No input recording block
+    RZX_ERR_WRITE,
+    RZX_ERR_UNSUPPORTED_MODEL   // The Inves can't be recorded: the snapshot formats keep it as a 48K
 } Rzx_Result;
 
 // One frame: the opcode fetches (R increments, the interrupt acknowledge excluded) until the interrupt, and the bytes that the INs
@@ -67,6 +69,13 @@ extern Rzx_PlaybackEnd Rzx_playback_end;    // Why the last playback ended
 extern uint32_t Rzx_desync_ins_read;        // On a desync: the INs of the frame, and the recorded ones
 extern uint32_t Rzx_desync_ins_recorded;
 
+// Recording. The INs of each frame and its fetches until the next interrupt signal are kept in memory, in input blocks that start with a
+// snapshot (when the recording starts, and after a reset or a snapshot load), and written when it stops.
+extern bool Rzx_recording;
+extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
+extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
+extern Rzx_Result Rzx_record_write_result;  // Of the last recording
+
 Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result);
 void Rzx_free(Rzx_Recording* recording);
 
@@ -77,5 +86,17 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end);
 bool Rzx_playback_in(uint8_t* value);
 // Called when Z80_fetch_count reaches Rzx_frame_fetches: checks the frame, starts the next one and takes its interrupt
 void Rzx_playback_frame_end(void);
+
+// Starts recording to the file (written when it stops). Stops a playback.
+Rzx_Result Rzx_record_start(const char* file_name);
+// Ends the recording and writes it. Returns the result of the write (RZX_OK when nothing was recorded).
+Rzx_Result Rzx_record_stop(void);
+void Rzx_record_in(uint8_t value);
+// At each instruction during the interrupt signal: returns true at the first one, where the frame ends and the interrupt is taken
+bool Rzx_record_interrupt_signal(void);
+// Outside the signal, while a block is pending: starts it, unless the CPU is in a state that a snapshot can't hold
+void Rzx_record_start_block(void);
+// After a reset or a snapshot load: ends the block and starts another one with the new state
+void Rzx_record_break(void);
 
 #endif

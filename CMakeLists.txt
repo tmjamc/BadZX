@@ -31,6 +31,8 @@ set(badzx_core_sources
     src/libs/miniz/miniz.c
     src/spectrum/spectrum.c
     src/spectrum/snapshot.c
+    src/spectrum/snapshot_sna.c
+    src/spectrum/snapshot_z80.c
     src/spectrum/core/models.c
     src/spectrum/core/ula.c
     src/spectrum/core/memory.c

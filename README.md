@@ -72,6 +72,8 @@ The following features are implemented in the current version.
 | Disk images | `.trd`, `.scl`, `.dsk` |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
+Snapshots are saved as `.sna` when the file name ends with `.sna`, otherwise as `.z80`, which keeps more of the state (both interrupt flip-flops, the +2A/+3 paging and the position in the frame).
+
 Tapes and disks can be loaded automatically when they're opened (auto-load). Tapes can load at normal speed, Fast (the emulator runs at full speed, muted if you like) or Fastest (also with the blocks read by the ROM loaded at once). The tape manager shows the archive info of TZX files (title, publisher, authors...).
 
 ### Controllers

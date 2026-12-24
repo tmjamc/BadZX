@@ -243,6 +243,18 @@ bool Memory_is_paging_locked(void)
     return Model_current->paging_enabled && !paging_enabled;
 }
 
+// The banks point into the ROM buffer, so the new data is seen at once
+bool Memory_set_rom_page(int page, const uint8_t* data, size_t size)
+{
+    if (page < 0 || page >= Model_current->rom_pages_count || size != PAGE_SIZE)
+    {
+        return false;
+    }
+
+    memcpy(rom + page * PAGE_SIZE, data, PAGE_SIZE);
+    return true;
+}
+
 void Memory_set_paging_7ffd(uint8_t data)
 {
     ULA_render_catch_up();

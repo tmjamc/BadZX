@@ -12,6 +12,8 @@
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
 //           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
 //           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer.
+//           ROM loads the file (16K, any name) as the first ROM of the model, instead of a tape or a snapshot, and the
+//           machine starts from it as after a reset.
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
 // Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
 // don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
@@ -59,6 +61,7 @@
 #define SCR_CT_ADDRESS   23692
 #define TRANSCRIPT_FRAMES 10
 #define TRANSCRIPT_LINES 8192
+#define ROM_SIZE         0x4000
 
 typedef struct
 {
@@ -116,6 +119,7 @@ static bool no_scroll;
 static bool kempston;
 static bool no_instant;
 static bool resave;
+static bool custom_rom;
 
 void Keyboard_update(void)
 {
@@ -228,6 +232,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "RESAVE") == 0)
         {
             resave = true;
+            continue;
+        }
+
+        if (_stricmp(token, "ROM") == 0)
+        {
+            custom_rom = true;
             continue;
         }
 
@@ -481,8 +491,29 @@ static void save_transcript(const char* output_folder, int index, const char* pa
     fclose(file);
 }
 
+// After Spectrum_init the CPU is at its reset state, so the machine starts from the new ROM
+static bool load_rom(const char* path)
+{
+    uint8_t* data = NULL;
+    size_t length = 0;
+
+    if (File_read(path, ROM_SIZE, &data, &length) != FILE_READ_OK)
+    {
+        return false;
+    }
+
+    const bool loaded = Memory_set_rom_page(0, data, length);
+    free(data);
+    return loaded;
+}
+
 static bool load_test(const ModelName* model, const char* path)
 {
+    if (custom_rom)
+    {
+        return load_rom(path);
+    }
+
     if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx"))
     {
         Tape_LoadResult result;
@@ -733,6 +764,7 @@ int main(int argc, char** argv)
         kempston = false;
         no_instant = false;
         resave = false;
+        custom_rom = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

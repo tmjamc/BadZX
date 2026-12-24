@@ -37,6 +37,9 @@ void Memory_set_beta_disk_rom(bool enable);
 bool Memory_is_48k_basic_rom_paged(void);
 bool Memory_is_paging_locked(void);
 
+// Replaces a ROM page of the model with 16K of data (for the test runner). Returns false if the page or the size is wrong.
+bool Memory_set_rom_page(int page, const uint8_t* data, size_t size);
+
 static __forceinline uint8_t Memory_read(uint16_t addr)
 {
     return Memory_map.read[addr >> 14][addr];

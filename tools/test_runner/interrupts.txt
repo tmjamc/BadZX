@@ -17,6 +17,10 @@
 48k | 6000 | INT Tester (2005-03-05)(Woodmass, Mark)[!].tzx
 48k | 6000 | Interrupt Retriggering Test (2021-12-17)(Woodmass, Mark)[!].tap
 
+# Gimeno's TSTR, a 16K ROM: R (and I) after a reset, shown at the top left (0003, as in its reference). Its interrupt and NMI
+# results need keys and have no reference
+48k | 200 | TSTR (1998)(Gimeno Fortea, Pedro)[!].zip\TSTR.BIN | ROM
+
 # Frame length
 48k | 6000 | Frame Test (2005-03-06)(Woodmass, Mark)[!].tzx
 128k | 6000 | Frame Test (2005-03-06)(Woodmass, Mark)[!].tzx

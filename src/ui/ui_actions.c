@@ -45,7 +45,8 @@ static void on_select_file(const char* file_name)
         UI_window_disk_manager_beta_insert(0, file_name);
     }
 
-    if (Paths_has_file_extension(file_name, "z80") || Paths_has_file_extension(file_name, "sna"))
+    if (Paths_has_file_extension(file_name, "z80") || Paths_has_file_extension(file_name, "sna") ||
+        Paths_has_file_extension(file_name, "szx"))
     {
         Main_load_snapshot(file_name);
     }
@@ -85,7 +86,7 @@ static inline void close_context(void)
 void UI_action_open_media(void)
 {
     close_context();
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_select_file);
+    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX, on_select_file);
 }
 
 void UI_action_save_media(void)

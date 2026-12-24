@@ -68,7 +68,7 @@ The following features are implemented in the current version.
 | Type | Supported formats |
 | --- | --- |
 | Tape images | `.tap`, `.tzx` |
-| Snapshots | `.z80` and `.sna` (load and save) |
+| Snapshots | `.z80` and `.sna` (load and save), `.szx` (load) |
 | Disk images | `.trd`, `.scl`, `.dsk` |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 

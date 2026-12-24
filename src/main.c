@@ -92,6 +92,10 @@ static void snapshot_load_work(void* data)
     {
         job->snapshot = Snapshot_sna_read_from_file(job->file_name, &job->result);
     }
+    else if (Paths_has_file_extension(job->file_name, "szx"))
+    {
+        job->snapshot = Snapshot_szx_read_from_file(job->file_name, &job->result);
+    }
     else
     {
         job->snapshot = Snapshot_z80_read_from_file(job->file_name, &job->result);

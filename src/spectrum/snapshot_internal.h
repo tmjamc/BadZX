@@ -1,7 +1,7 @@
 #ifndef SNAPSHOT_INTERNAL_H
 #define SNAPSHOT_INTERNAL_H
 
-// Shared by the snapshot formats: snapshot.c (loading, applying, capturing), snapshot_z80.c and snapshot_sna.c
+// Shared by the snapshot formats: snapshot.c (loading, applying, capturing), snapshot_z80.c, snapshot_sna.c and snapshot_szx.c
 
 #include <stddef.h>
 #include <stdint.h>
@@ -17,5 +17,6 @@ Snapshot_Z80Result Snapshot_write_file(const char* file_name, const uint8_t* buf
 
 Snapshot_Z80Result Snapshot_parse_z80(const uint8_t* buffer, size_t length, Snapshot_Z80* s);
 Snapshot_Z80Result Snapshot_parse_sna(const uint8_t* buffer, size_t length, Snapshot_Z80* s);
+Snapshot_Z80Result Snapshot_parse_szx(const uint8_t* buffer, size_t length, Snapshot_Z80* s);
 
 #endif

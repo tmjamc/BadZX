@@ -22,7 +22,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list can be UTF-
 to ANSI, the encoding of BadZX's paths.
 
 - **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
-  `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. `.z80` and `.sna` files use their own model.
+  `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. `.z80`, `.sna` and `.szx` files use their own model.
 - **events** (optional, separated by spaces):
   - `frame:KEY` holds a key for 5 frames. Keys joined with `+` are pressed together (`100:CS+SPACE`). Keys: `A`-`Z`,
     `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).

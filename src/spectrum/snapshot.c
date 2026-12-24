@@ -47,7 +47,14 @@ int Snapshot_model_for_48k(void)
     return Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID;
 }
 
-static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, bool sna, Snapshot_Z80Result* result)
+typedef enum
+{
+    FORMAT_Z80,
+    FORMAT_SNA,
+    FORMAT_SZX
+} Format;
+
+static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Format format, Snapshot_Z80Result* result)
 {
     Snapshot_Z80* s = calloc(1, sizeof(Snapshot_Z80));
     if (s == NULL)
@@ -56,7 +63,12 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, bool
         return NULL;
     }
 
-    *result = sna ? Snapshot_parse_sna(buffer, length, s) : Snapshot_parse_z80(buffer, length, s);
+    switch (format)
+    {
+        case FORMAT_SNA: *result = Snapshot_parse_sna(buffer, length, s); break;
+        case FORMAT_SZX: *result = Snapshot_parse_szx(buffer, length, s); break;
+        default:         *result = Snapshot_parse_z80(buffer, length, s); break;
+    }
 
     if (*result != SNAPSHOT_Z80_OK)
     {
@@ -66,7 +78,7 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, bool
     return s;
 }
 
-static Snapshot_Z80* load_from_file(const char* file_name, bool sna, Snapshot_Z80Result* result)
+static Snapshot_Z80* load_from_file(const char* file_name, Format format, Snapshot_Z80Result* result)
 {
     uint8_t* buffer = NULL;
     size_t length = 0;
@@ -77,7 +89,7 @@ static Snapshot_Z80* load_from_file(const char* file_name, bool sna, Snapshot_Z8
         return NULL;
     }
 
-    Snapshot_Z80* s = load_from_buffer(buffer, length, sna, result);
+    Snapshot_Z80* s = load_from_buffer(buffer, length, format, result);
     free(buffer);
 
     return s;
@@ -85,12 +97,17 @@ static Snapshot_Z80* load_from_file(const char* file_name, bool sna, Snapshot_Z8
 
 Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result)
 {
-    return load_from_file(file_name, false, result);
+    return load_from_file(file_name, FORMAT_Z80, result);
 }
 
 Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result)
 {
-    return load_from_file(file_name, true, result);
+    return load_from_file(file_name, FORMAT_SNA, result);
+}
+
+Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+{
+    return load_from_file(file_name, FORMAT_SZX, result);
 }
 
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result)
@@ -103,7 +120,7 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
         return NULL;
     }
 
-    return load_from_buffer(data, size, false, result);
+    return load_from_buffer(data, size, FORMAT_Z80, result);
 }
 
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)

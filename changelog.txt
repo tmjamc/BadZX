@@ -19,6 +19,16 @@ Display
 - Softer defaults for the analog effects: jailbars 2, bus noise 2, and the power
   ripple off. Settings already saved keep their values.
 
+User interface
+--------------
+- On-screen keyboard: a window with the Spectrum keyboard, which can stay open
+  like the managers (top menu or context menu). Click a key to press it; it's
+  held while the mouse button is down. CAPS SHIFT and SYMBOL SHIFT stay pressed
+  until they are clicked again, so the shifted symbols and keywords can be typed
+  with the mouse. Clicking one while the other is pressed releases both and
+  enters the extended mode.
+- Saving a snapshot over an existing file asks before replacing it.
+
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================
 

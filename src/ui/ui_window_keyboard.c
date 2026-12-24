@@ -94,14 +94,29 @@ static void release_keys(void)
     update_virtual_keys();
 }
 
+// Releases the key held with the mouse. The shifts stay latched, except after both were pressed together (the extended mode)
+static void release_held_key(void)
+{
+    const uint8_t virtual_key = KEYS[held_key].virtual_key;
+
+    if (virtual_key == VK_SHIFT || virtual_key == VK_CONTROL)
+    {
+        caps_shift_latched = false;
+        symbol_shift_latched = false;
+    }
+
+    held_key = NO_KEY;
+    update_virtual_keys();
+}
+
 static void on_close(void)
 {
     release_keys();
     UI_window_save_layout(&UI_window_keyboard, &Settings_current.windows.keyboard);
 }
 
-// CAPS SHIFT and SYMBOL SHIFT stay pressed until another key is pressed and released, then both are released. A shift clicked
-// while the other one is latched is that other key: both are released with it (both shifts together are the extended mode).
+// CAPS SHIFT and SYMBOL SHIFT stay pressed while the other keys are typed, until they are clicked again. A shift clicked while the other
+// one is latched is held with the mouse, and then both are released: the Spectrum sees both together and enters the extended mode.
 static void key_click(void)
 {
     if (hovered_key == NO_KEY)
@@ -139,7 +154,7 @@ static void render(UI_Window* window)
     // The key is released with the mouse button, also outside the window
     if (held_key != NO_KEY && !UI_mouse_button_pressed[0])
     {
-        release_keys();
+        release_held_key();
     }
 
     if (!UI_window_render(window))

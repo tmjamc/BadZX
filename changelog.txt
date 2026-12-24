@@ -3,9 +3,9 @@ BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 
 Emulation
 ---------
-- About 1.7 to 2 times faster: the screen is only drawn when something is about
-  to change it, and the clock advances in runs of T-states instead of one at a
-  time.
+- Faster emulation, up to about 2 times: the screen is only drawn when
+  something is about to change it, and the clock advances in runs of T-states
+  instead of one at a time.
 - Flash bug of the ULA (16K, 48K, 128K, +2): the last pixel of a cell follows the
   flash of the next cell, as on the real machines.
 - Snow on the 128K and +2 too, when the I register points to a contended bank.
@@ -48,7 +48,7 @@ Tapes
 - Each loading speed shows a short description when the mouse is over it.
 - The archive info of TZX files (title, publisher, authors, year...) is shown in
   a box above the block list that can be expanded and collapsed, instead of as
-  a block in the list.
+  a block in the list. The tape manager remembers whether it's expanded.
 
 Display
 -------

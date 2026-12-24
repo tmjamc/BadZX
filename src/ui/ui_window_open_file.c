@@ -177,6 +177,14 @@ static char* file_icon(const char* name, uint16_t filter)
     {
         return UI_TEXT_ICON_MEMORY;
     }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_SP) && Paths_has_file_extension(name, "sp"))
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
+    if ((filter & UI_FILE_FILTER_SNAPSHOT_SEM) && Paths_has_file_extension(name, "sem"))
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
     return NULL;
 }
 

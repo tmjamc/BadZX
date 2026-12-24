@@ -145,6 +145,14 @@ static bool load_file(const ModelName* model, const char* path)
     {
         snapshot = Snapshot_szx_read_from_file(path, &result);
     }
+    else if (Paths_has_file_extension(path, "sp"))
+    {
+        snapshot = Snapshot_sp_read_from_file(path, &result);
+    }
+    else if (Paths_has_file_extension(path, "sem"))
+    {
+        snapshot = Snapshot_sem_read_from_file(path, &result);
+    }
 
     if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
     {

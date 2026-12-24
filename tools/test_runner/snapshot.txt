@@ -30,3 +30,10 @@
 48k | 200 | Snap Test (2021-09-29)(Woodmass, Mark)[!].zip\snaptest.szx
 48k | 200 | Snap Test (2021-09-29)(Woodmass, Mark)[!].zip\snaptest.szx | RESAVE
 48k | 2000 | +2A-+3 Screen Switching Test (2024-11-30)(Weiv)[!].szx
+
+# .sp (also the old version without signature) and .sem: the Snap Test, the same screen as its .sna
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.sp
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.sp | RESAVE
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.old.sp
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.sem
+48k | 200 | Snap Test (2023-03-15)(Woodmass, Mark)[!].zip\snaptest.sem | RESAVE

@@ -43,6 +43,9 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
 Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 // .szx of the 16K, 48K, 128K, +2, +2A, +3 and Pentagon 128K (the other machines return SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE)
 Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Result* result);
+// .sp (48K or 16K) and .sem (48K)
+Snapshot_Z80* Snapshot_sp_read_from_file(const char* file_name, Snapshot_Z80Result* result);
+Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
 // Reads an embedded .z80 snapshot and applies it, on the given model or the snapshot's one if model is NULL.

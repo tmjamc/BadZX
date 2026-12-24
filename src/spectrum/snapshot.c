@@ -51,7 +51,9 @@ typedef enum
 {
     FORMAT_Z80,
     FORMAT_SNA,
-    FORMAT_SZX
+    FORMAT_SZX,
+    FORMAT_SP,
+    FORMAT_SEM
 } Format;
 
 static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Format format, Snapshot_Z80Result* result)
@@ -67,6 +69,8 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Form
     {
         case FORMAT_SNA: *result = Snapshot_parse_sna(buffer, length, s); break;
         case FORMAT_SZX: *result = Snapshot_parse_szx(buffer, length, s); break;
+        case FORMAT_SP:  *result = Snapshot_parse_sp(buffer, length, s); break;
+        case FORMAT_SEM: *result = Snapshot_parse_sem(buffer, length, s); break;
         default:         *result = Snapshot_parse_z80(buffer, length, s); break;
     }
 
@@ -108,6 +112,16 @@ Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Res
 Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Result* result)
 {
     return load_from_file(file_name, FORMAT_SZX, result);
+}
+
+Snapshot_Z80* Snapshot_sp_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+{
+    return load_from_file(file_name, FORMAT_SP, result);
+}
+
+Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+{
+    return load_from_file(file_name, FORMAT_SEM, result);
 }
 
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result)

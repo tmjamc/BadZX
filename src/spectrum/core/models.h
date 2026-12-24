@@ -45,6 +45,7 @@ typedef struct
     const uint8_t* default_bank_pages;
     int active_screen_page;
     const int* rom_resource_ids;
+    bool has_bus_noise;          // Lines from the noise of the CPU's accesses to the lower 16K of RAM, diagonal in the border (jailbars.frag)
     bool has_jailbars;           // Vertical bands on the screen from the noise of the ULA's memory reads (jailbars.frag)
     bool has_snow;
     bool has_flash_bug;          // The flash signal of the ULA is one pixel late (see render_screen_cell in ula.c)

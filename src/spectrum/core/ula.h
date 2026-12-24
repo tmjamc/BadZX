@@ -12,7 +12,13 @@
 #define ULAPLUS_PORT_REGISTER 0xbf3b
 #define ULAPLUS_PORT_DATA     0xff3b
 
+// The noise of the CPU's bus cycles (bus_noise in Model_Info): one byte per T-state (2 pixels) of the frame, the number of
+// accesses to 0x4000-0x7fff made there. ULA_bus_noise is the last drawn frame's, NULL when it has none. Drawn by jailbars.frag
+#define ULA_BUS_NOISE_WIDTH (ULA_FRAME_WIDTH / 2)
+#define ULA_BUS_NOISE_SIZE  (ULA_BUS_NOISE_WIDTH * ULA_FRAME_HEIGHT)
+
 extern uint32_t* ULA_frame;
+extern const uint8_t* ULA_bus_noise;
 extern int ULA_current_tact;
 extern int64_t ULA_tacts;
 extern int ULA_current_frame;
@@ -41,6 +47,7 @@ void ULA_ulaplus_data_write(uint8_t value);
 uint8_t ULA_ulaplus_data_read(void);
 void ULA_set_keyboard_rows(const uint8_t* rows);
 void ULA_update_render_skipping(bool throttle);
+void ULA_start_bus_noise(void);
 void ULA_render_catch_up(void);
 
 #endif

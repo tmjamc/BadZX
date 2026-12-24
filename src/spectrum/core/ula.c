@@ -31,6 +31,9 @@
 #define NO_FLOATING_BUS_ADDRESS         -1
 
 #define BORDER_CELL_TACTS               4
+#define NO_SCREEN_BUFFER_INDEX          -1
+#define BUS_NOISE_ADDRESS_MASK          0xc000
+#define BUS_NOISE_ADDRESS               0x4000  // The lower 16K of RAM
 #define NO_BORDER_SNOW_TACT             (-BORDER_CELL_TACTS)
 
 #define ULAPLUS_PALETTE_SIZE            64
@@ -99,6 +102,7 @@ typedef struct
 } TactInfo;
 
 uint32_t* ULA_frame = NULL;
+const uint8_t* ULA_bus_noise = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
 int ULA_current_frame = 0;
@@ -128,6 +132,9 @@ static int snow_pixel_addr;
 static int snow_attr_addr;
 static int snow_active_phase = 0;
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
+static uint8_t bus_noise_buffer[2][ULA_BUS_NOISE_SIZE];
+static int bus_noise_buffer_index = 0;
+static bool bus_noise_on;              // The bus noise of this frame is being stored: on, and the frame is drawn
 
 static bool plus_on;
 static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
@@ -148,6 +155,13 @@ static inline void end_frame(void)
 
     ULA_current_tact = 0;
     ULA_current_frame++;
+
+    if (bus_noise_on)
+    {
+        ULA_bus_noise = bus_noise_buffer[bus_noise_buffer_index];
+        bus_noise_buffer_index = 1 - bus_noise_buffer_index;
+        memset(bus_noise_buffer[bus_noise_buffer_index], 0, ULA_BUS_NOISE_SIZE);
+    }
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
 
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
@@ -336,6 +350,7 @@ static void build_tact_info(void)
         tact_info[tact].kind = TACT_KIND_NONE;
         tact_info[tact].contended_tacts = 0;
         tact_info[tact].floating_bus_address = NO_FLOATING_BUS_ADDRESS;
+        tact_info[tact].screen_buffer_index = NO_SCREEN_BUFFER_INDEX;
 
         // Two pixels per T-state
         const int x_tact = tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte % tacts_per_line;
@@ -588,6 +603,8 @@ void ULA_init(void)
     ULA_port_data = 0xff;
     ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
     ULA_border_snow_data = 0x00;
+    ULA_bus_noise = NULL;
+    bus_noise_on = false;
     skip_drawn_tacts();
 }
 
@@ -626,8 +643,28 @@ void ULA_internal_tacts(uint16_t addr, int tacts)
     }
 }
 
+// Counts an access to the lower 16K of RAM at the T-state where it happens, after its contention
+static inline void store_bus_noise(uint16_t addr)
+{
+    const int tact = ULA_current_tact + (tact_info[ULA_current_tact].contended_tacts & -(int)Memory_contended_bank[addr >> 14]);
+    if (tact < tacts_per_frame)
+    {
+        const int index = tact_info[tact].screen_buffer_index;
+        if (index != NO_SCREEN_BUFFER_INDEX)
+        {
+            uint8_t* count = &bus_noise_buffer[bus_noise_buffer_index][index >> 1];
+            *count = (uint8_t)(*count + (*count < UINT8_MAX));
+        }
+    }
+}
+
 void ULA_memory_access_tacts(uint16_t addr, int tacts)
 {
+    if (bus_noise_on && (addr & BUS_NOISE_ADDRESS_MASK)/* == BUS_NOISE_ADDRESS*/)
+    {
+        store_bus_noise(addr);
+    }
+
     // The contention of the first T-state, then the rest of the cycle
     contended_tacts(addr, 1 + tacts, true, false);
 }
@@ -843,4 +880,23 @@ void ULA_update_render_skipping(bool throttle)
     {
         disable_render_counter = THROTTLE_SKIPPED_RENDER_FRAMES;
     }
+}
+
+// Called before each frame. The bus noise is only stored for the frames that are drawn: the others keep the last picture and its noise
+void ULA_start_bus_noise(void)
+{
+    if (!Settings_current.display.bus_noise || !Model_current->has_bus_noise)
+    {
+        ULA_bus_noise = NULL;
+        bus_noise_on = false;
+        return;
+    }
+
+    // The buffer is cleared at the end of each stored frame, or here when storing starts again
+    const bool on = !disable_render_counter;
+    if (on && !bus_noise_on)
+    {
+        memset(bus_noise_buffer[bus_noise_buffer_index], 0, ULA_BUS_NOISE_SIZE);
+    }
+    bus_noise_on = on;
 }

@@ -20,6 +20,7 @@
 #define TEXTURE_WIDTH       ((float)ULA_FRAME_WIDTH)
 #define TEXTURE_HEIGHT      ((float)ULA_FRAME_HEIGHT)
 #define JAILBARS_VERTEX_COUNT   4
+#define BUS_NOISE_TEXTURE_UNIT  1
 
 enum
 {
@@ -56,6 +57,9 @@ static GLuint texture;
 static GLuint jailbars_frame_texture;      // The frame with the jailbars applied, drawn by jailbars_shader_id
 static GLuint jailbars_framebuffer;
 static GLuint jailbars_shader_id;
+static GLint u_jailbars_on;
+static GLint u_bus_noise_on;
+static GLuint bus_noise_texture;           // The noise of the CPU's bus (ULA_bus_noise), one texel per T-state
 static GLuint VAO;
 static GLuint VBO;
 static GLuint EBO;
@@ -215,9 +219,14 @@ static GLuint create_texture(GLint filter)
     return id;
 }
 
-// The jailbars are drawn on the GPU into a copy of the frame that the display shader then reads
+// The jailbars and the bus noise are drawn on the GPU into a copy of the frame that the display shader then reads
 static void init_jailbars(void)
 {
+    bus_noise_texture = create_texture(GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
     jailbars_frame_texture = create_texture(GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 
@@ -229,14 +238,29 @@ static void init_jailbars(void)
     jailbars_shader_id = Shader_compile(IDR_SHADER_JAILBARS_VERT, IDR_SHADER_JAILBARS_FRAG);
     glUseProgram(jailbars_shader_id);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_frame"), 0);
+    glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_bus_noise"), BUS_NOISE_TEXTURE_UNIT);
+    u_jailbars_on = glGetUniformLocation(jailbars_shader_id, "u_jailbars_on");
+    u_bus_noise_on = glGetUniformLocation(jailbars_shader_id, "u_bus_noise_on");
 }
 
 // Returns the texture to show: the frame with the jailbars applied (the frame texture is bound to unit 0)
-static GLuint apply_jailbars(void)
+static GLuint apply_jailbars(bool jailbars, bool bus_noise)
 {
+    if (bus_noise)
+    {
+        glActiveTexture(GL_TEXTURE0 + BUS_NOISE_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, bus_noise_texture);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, GL_RED, GL_UNSIGNED_BYTE, ULA_bus_noise);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
     glBindFramebuffer(GL_FRAMEBUFFER, jailbars_framebuffer);
     glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
     glUseProgram(jailbars_shader_id);
+    glUniform1i(u_jailbars_on, jailbars);
+    glUniform1i(u_bus_noise_on, bus_noise);
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -429,9 +453,12 @@ void Display_in_thread_render(void)
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, ULA_frame);
 
     // Not with the sharp pixels, which show the frame as it is
-    if (Settings_current.display.jailbars && Model_current->has_jailbars && Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP)
+    const bool shaded = Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP;
+    const bool jailbars = shaded && Settings_current.display.jailbars && Model_current->has_jailbars;
+    const bool bus_noise = shaded && ULA_bus_noise != NULL;
+    if (jailbars || bus_noise)
     {
-        glBindTexture(GL_TEXTURE_2D, apply_jailbars());
+        glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise));
     }
 
     if (update_screen_parameters)
@@ -456,6 +483,7 @@ void Display_in_thread_clean_up(void)
 {
     glDeleteTextures(1, &texture);
     glDeleteTextures(1, &jailbars_frame_texture);
+    glDeleteTextures(1, &bus_noise_texture);
     glDeleteFramebuffers(1, &jailbars_framebuffer);
     glDeleteProgram(jailbars_shader_id);
     glDeleteBuffers(1, &EBO);

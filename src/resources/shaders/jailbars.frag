@@ -3,11 +3,19 @@
 // Draws the jailbars on the frame of the Spectrum before the display shader: faint vertical lines over the screen (not the
 // border), from the noise of the ULA's memory reads on the power rails, which leaks into the analog video. The ULA reads the
 // screen in groups of 8 T-states, 16 pixels, the same on every line, so the lines stay still. Photos of a 48K and a 128K show
-// two thin lines in each group, and some groups darker than others
+// two thin lines in each group, and some groups darker than others.
+//
+// Also draws the bus noise (16K, 48K): the noise of the CPU's accesses to the lower 16K of RAM, faint lines at the T-states where
+// they happen. In the border a loop whose length isn't a multiple of the line moves a little on each line, so the lines are diagonal,
+// and they change with the code the CPU runs. Only what stands out from the accesses around it on the same line is drawn, so a busy
+// loop shows its shape instead of an even shade
 
 out vec4 frag_color;
 
 uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform sampler2D u_bus_noise;    // the accesses to the lower 16K of RAM: one texel per T-state (2 pixels), their count
+uniform bool u_jailbars_on;
+uniform bool u_bus_noise_on;
 
 #define JAILBARS_STRENGTH   0.04            // darkening at the centre of a line
 #define JAILBARS_PERIOD     16.0            // pixels between groups: one group of fetches of the ULA (8 T-states)
@@ -16,6 +24,11 @@ uniform sampler2D u_frame;        // the frame of the Spectrum
 #define JAILBARS_SECOND_LEVEL 0.7           // strength of the second line, against the first
 #define JAILBARS_SIGMA      1.0             // width of a line, in pixels
 #define JAILBARS_VARIATION  0.5             // how much the strength changes from one group to the next (0 to 1)
+
+#define BUS_NOISE_STRENGTH  0.05            // darkening of a lone access
+#define BUS_NOISE_RADIUS    4               // pixels on each side of the blur
+#define BUS_NOISE_SIGMA     1.5             // width of the blur, in pixels
+#define BUS_NOISE_AVERAGE   16              // T-states on each side for the average of the accesses around
 
 #define SCREEN_LEFT         48.0
 #define SCREEN_RIGHT        304.0
@@ -33,16 +46,42 @@ float line(float distance)
     return exp(-(distance * distance) / (2.0 * JAILBARS_SIGMA * JAILBARS_SIGMA));
 }
 
-void main()
+// 1 where the CPU accessed the lower 16K of RAM in the T-state
+float bus_access(int tact, int y, int last_tact)
 {
-    ivec2 pixel = ivec2(gl_FragCoord.xy);
-    vec4 color = texelFetch(u_frame, pixel, 0);
-    vec2 position = gl_FragCoord.xy;
+    return min(texelFetch(u_bus_noise, ivec2(clamp(tact, 0, last_tact), y), 0).r * 255.0, 1.0);
+}
 
+float bus_noise(ivec2 pixel)
+{
+    int last_tact = textureSize(u_bus_noise, 0).x - 1;
+
+    float blurred = 0.0;
+    float total = 0.0;
+    for (int i = -BUS_NOISE_RADIUS; i <= BUS_NOISE_RADIUS; i++)
+    {
+        float weight = exp(-float(i * i) / (2.0 * BUS_NOISE_SIGMA * BUS_NOISE_SIGMA));
+        blurred += weight * bus_access((pixel.x + i) >> 1, pixel.y, last_tact);
+        total += weight;
+    }
+
+    float average = 0.0;
+    int tact = pixel.x >> 1;
+    for (int i = -BUS_NOISE_AVERAGE; i <= BUS_NOISE_AVERAGE; i++)
+    {
+        average += bus_access(tact + i, pixel.y, last_tact);
+    }
+    average /= float(2 * BUS_NOISE_AVERAGE + 1);
+
+    // A lone access covers 2 pixels: its centre gets about half of the blur, scaled up to reach the strength
+    return clamp((blurred / total - average) * 2.0, 0.0, 1.0);
+}
+
+float jailbars(vec2 position)
+{
     if (position.x < SCREEN_LEFT || position.x >= SCREEN_RIGHT || position.y < SCREEN_TOP || position.y >= SCREEN_BOTTOM)
     {
-        frag_color = color;
-        return;
+        return 0.0;
     }
 
     // Position inside the group, from its first line; the nearest copy of each line, also from the groups on each side
@@ -52,7 +91,23 @@ void main()
 
     float amount = max(line(offset), line(offset - JAILBARS_PERIOD))
         + JAILBARS_SECOND_LEVEL * max(line(offset - JAILBARS_SECOND), line(offset + JAILBARS_PERIOD - JAILBARS_SECOND));
-    amount *= 1.0 - JAILBARS_VARIATION * group_level(group);
+    return amount * (1.0 - JAILBARS_VARIATION * group_level(group));
+}
 
-    frag_color = vec4(color.rgb * (1.0 - JAILBARS_STRENGTH * amount), color.a);
+void main()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec4 color = texelFetch(u_frame, pixel, 0);
+
+    float darkening = 0.0;
+    if (u_jailbars_on)
+    {
+        darkening += JAILBARS_STRENGTH * jailbars(gl_FragCoord.xy);
+    }
+    if (u_bus_noise_on)
+    {
+        darkening += BUS_NOISE_STRENGTH * bus_noise(pixel);
+    }
+
+    frag_color = vec4(color.rgb * (1.0 - darkening), color.a);
 }

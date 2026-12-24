@@ -164,5 +164,6 @@ void Spectrum_set_throttle(bool throttle)
 bool Spectrum_update_throttling(void)
 {
     ULA_update_render_skipping(Spectrum_throttle);
+    ULA_start_bus_noise();
     return Spectrum_throttle;
 }

@@ -30,12 +30,15 @@ The following features are implemented in the current version.
 - **Floating-bus behaviour.**
 - **ULA snow effect**, on machine/ULA combinations where the original hardware exhibits it.
 - **Inves Spectrum+ quirks**: its RAM ANDed with the data written to port 0xFE, EAR xor MIC, RAM corruption during the interrupt acknowledge, and its border snow.
-- **Analogue video-interference simulation.** BadZX can model noise associated with the +12 V supply rail feeding the lower RAM, producing image artefacts such as banding/jailbars and diagonal patterns.
+- **Analogue video-interference simulation**, each effect with its own level (0 to 10) in the display settings:
+  - **Jailbars**: faint vertical lines over the screen area, from the noise of the ULA's regular memory reads.
+  - **Bus noise** (16K, 48K): faint lines at the moments the CPU accesses the memory, diagonal in the border. They follow the real timing of the running code, so they change with what the program does.
+  - **Power ripple**: thin diagonal lines and broad bands that roll slowly, from a noisy power supply.
 
 ### Video and display
 
 - Display shaders that reproduce several ways of connecting a Spectrum to a television, including:
-  - RF
+  - RF (the default)
   - Composite
   - S-Video
   - RGB

@@ -245,6 +245,8 @@ bool Memory_is_paging_locked(void)
 
 void Memory_set_paging_7ffd(uint8_t data)
 {
+    ULA_render_catch_up();
+
     if (!paging_enabled)
     {
         return;
@@ -261,6 +263,8 @@ void Memory_set_paging_7ffd(uint8_t data)
 
 void Memory_set_paging_1ffd(uint8_t data)
 {
+    ULA_render_catch_up();
+
     if (!paging_enabled)
     {
         return;

@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "ula.h"
+
+// Pixels and attributes of the screen: a write there makes the ULA draw the frame up to now first
+#define MEMORY_SCREEN_DATA_SIZE 0x1b00
 
 // Memory map used by the inline accessors below, one pointer per 16K bank.
 // The pointers are pre-biased by the start address of their bank, so a bank is indexed with the whole
@@ -40,7 +44,13 @@ static __forceinline uint8_t Memory_read(uint16_t addr)
 
 static __forceinline void Memory_write(uint16_t addr, uint8_t data)
 {
-    Memory_map.write[addr >> 14][addr] = data;
+    uint8_t* ptr = &Memory_map.write[addr >> 14][addr];
+    if ((uintptr_t)ptr - (uintptr_t)Memory_screen < MEMORY_SCREEN_DATA_SIZE)
+    {
+        ULA_render_catch_up();
+    }
+
+    *ptr = data;
 }
 
 // RAM at any address in the Inves, also under the ROM

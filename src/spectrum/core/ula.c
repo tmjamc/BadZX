@@ -122,6 +122,9 @@ static uint8_t jailbars_buffer[2][ULA_JAILBARS_SIZE];      // Indexed like scree
 static bool jailbars_drawn[2];
 static bool jailbars_clear_pending;          // The jailbars of the current buffer are cleared when its frame starts being drawn
 static TactInfo* tact_info;
+static int* draw_tacts;                 // The T-states of the frame that draw something, in order
+static int draw_tact_count;
+static int next_draw;                   // Index in draw_tacts of the first one not drawn yet in this frame
 static uint32_t attr_ink[0x100];
 static uint32_t attr_paper[0x100];
 static uint32_t border_color[0x100][0x08];
@@ -166,8 +169,14 @@ static void clear_jailbars(void)
     }
 }
 
+static void render_up_to(int last_tact);
+static void skip_drawn_tacts(void);
+
 static inline void end_frame(void)
 {
+    render_up_to(tacts_per_frame - 1);
+    next_draw = 0;
+
     ULA_current_tact = 0;
     ULA_current_frame++;
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
@@ -278,17 +287,11 @@ static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_
     }
 }
 
-static inline void render_tact(void)
+// Draws the cell (or the 2 pixels of a hires border) of a T-state, with the state of the ULA and the memory at the moment the drawing
+// catches up with it: nothing that changes the picture has happened since that T-state
+static inline void render_draw_tact(int tact, int64_t frame_start_tacts)
 {
-    const TactInfo* t = &tact_info[ULA_current_tact];
-
-    // Most T-states draw nothing: 3 of every 4 on the screen and the border, and all the ones outside the frame.
-    // Only the jailbars can still mark them
-    if (t->kind == TACT_KIND_NONE && !jailbars_requested && !jailbars_cooldown)
-    {
-        return;
-    }
-
+    const TactInfo* t = &tact_info[tact];
     uint32_t* ptr = screen_buffer_ptr + t->screen_buffer_index;
 
     if (t->kind == TACT_KIND_SCREEN)
@@ -309,19 +312,59 @@ static inline void render_tact(void)
     }
     else
     {
-        if (t->kind != TACT_KIND_NONE)
-        {
-            const uint32_t* border = border_color[ULA_port_data];
-            memcpy(ptr, border, t->kind == TACT_KIND_BORDER ? 32 : 8);
+        const uint32_t* border = border_color[ULA_port_data];
+        memcpy(ptr, border, t->kind == TACT_KIND_BORDER ? 32 : 8);
 
-            // Inves border snow: the data written to the port is visible for a moment, before it's combined with the RAM.
-            // Only in the cell that follows the write, so the writes outside the visible border don't leave any dot
-            if (t->kind == TACT_KIND_BORDER && ULA_tacts - ULA_border_snow_tact <= BORDER_CELL_TACTS)
-            {
-                memcpy(ptr, border_color[ULA_border_snow_data], 8);
-            }
+        // Inves border snow: the data written to the port is visible for a moment, before it's combined with the RAM.
+        // Only in the cell that follows the write, so the writes outside the visible border don't leave any dot
+        if (t->kind == TACT_KIND_BORDER && frame_start_tacts + tact - ULA_border_snow_tact <= BORDER_CELL_TACTS)
+        {
+            memcpy(ptr, border_color[ULA_border_snow_data], 8);
         }
     }
+}
+
+// Catch-up rendering: the frame is drawn up to a T-state (included) only before something changes the picture (a write to the
+// screen or to the ULA port, the paging of the screen, ULAplus, snow) and at the end of the frame, not at every T-state.
+// On the frames that aren't drawn the T-states are skipped
+static void render_up_to(int last_tact)
+{
+    if (disable_render_counter)
+    {
+        while (next_draw < draw_tact_count && draw_tacts[next_draw] <= last_tact)
+        {
+            next_draw++;
+        }
+
+        return;
+    }
+
+    const int64_t frame_start_tacts = ULA_tacts - ULA_current_tact;
+    while (next_draw < draw_tact_count && draw_tacts[next_draw] <= last_tact)
+    {
+        render_draw_tact(draw_tacts[next_draw++], frame_start_tacts);
+    }
+}
+
+// After the clock moves to a T-state without drawing (reset, snapshot), the T-states up to it stay as they are
+static void skip_drawn_tacts(void)
+{
+    next_draw = 0;
+    while (next_draw < draw_tact_count && draw_tacts[next_draw] <= ULA_current_tact)
+    {
+        next_draw++;
+    }
+}
+
+void ULA_render_catch_up(void)
+{
+    render_up_to(ULA_current_tact);
+}
+
+// The jailbars still follow each T-state while one is requested or cooling down
+static inline void jailbars_tact(void)
+{
+    const TactInfo* t = &tact_info[ULA_current_tact];
 
     if (jailbars_cooldown)
     {
@@ -329,7 +372,7 @@ static inline void render_tact(void)
     }
 
     const bool jailbars_here = (jailbars_mode == MODEL_JAILBARS_MODE_ALWAYS) || (jailbars_mode == MODEL_JAILBARS_MODE_SCREEN && t->floating_bus_address != NO_FLOATING_BUS_ADDRESS);
-    if (jailbars_requested && !jailbars_cooldown && jailbars_here && ptr < screen_buffer_ptr + ULA_FRAME_SIZE)
+    if (jailbars_requested && !jailbars_cooldown && jailbars_here && t->screen_buffer_index < ULA_FRAME_SIZE)
     {
         jailbars_buffer[screen_buffer_index][t->screen_buffer_index >> 1] = JAILBAR;
         jailbars_drawn[screen_buffer_index] = true;
@@ -462,6 +505,22 @@ static void build_tact_info(void)
             tact_info[extra_fetch_tacts[i]].floating_bus_address = extra_fetch_addresses[i];
         }
     }
+
+    draw_tact_count = 0;
+    for (int tact = 0; tact < tacts_per_frame; tact++)
+    {
+        draw_tact_count += tact_info[tact].kind != TACT_KIND_NONE;
+    }
+
+    draw_tacts = malloc(draw_tact_count * sizeof(int));
+    int count = 0;
+    for (int tact = 0; tact < tacts_per_frame; tact++)
+    {
+        if (tact_info[tact].kind != TACT_KIND_NONE)
+        {
+            draw_tacts[count++] = tact;
+        }
+    }
 }
 
 static uint32_t grb_to_color(uint8_t grb)
@@ -546,9 +605,14 @@ static inline void advance(int tacts)
 
         tacts -= run;
 
-        if (disable_render_counter)
+        if (!disable_render_counter && jailbars_clear_pending)
         {
-            // Nothing to draw: the whole run at once
+            clear_jailbars();
+        }
+
+        // The drawing catches up later (render_up_to): without jailbars to follow, the whole run at once
+        if (disable_render_counter || (!jailbars_requested && !jailbars_cooldown))
+        {
             ULA_tacts += run;
             ULA_current_tact += run;
 
@@ -562,11 +626,6 @@ static inline void advance(int tacts)
             continue;
         }
 
-        if (jailbars_clear_pending)
-        {
-            clear_jailbars();
-        }
-
         while (run--)
         {
             ULA_tacts++;
@@ -576,7 +635,7 @@ static inline void advance(int tacts)
                 end_frame();
             }
 
-            render_tact();
+            jailbars_tact();
         }
     }
 }
@@ -617,11 +676,17 @@ void ULA_init(void)
     ULA_port_data = 0xff;
     ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
     ULA_border_snow_data = 0x00;
+    skip_drawn_tacts();
 }
 
 void ULA_clean_up(void)
 {
     free(tact_info);
+    free(draw_tacts);
+    tact_info = NULL;
+    draw_tacts = NULL;
+    draw_tact_count = 0;
+    next_draw = 0;
 }
 
 void ULA_tact(void)
@@ -670,6 +735,8 @@ void ULA_m1_t4_tact(uint16_t addr)
     // Snow when the refresh address (I) points to contended memory: 0x40-0x7f, or on the 128K also 0xc0-0xff with bank 1, 3, 5 or 7 paged
     if (Model_current->has_snow && !disable_render_counter && Memory_contended_bank[Z80_registers.i >> 6])
     {
+        ULA_render_catch_up();
+
         if (tact_info[ULA_current_tact].contended_tacts == 4)
         {
             for (int i = ULA_current_tact - 1; i >= 0; i -= 8)
@@ -786,6 +853,7 @@ uint8_t ULA_read_gate_array_bus(void)
 
 void ULA_port_write(uint8_t data)
 {
+    ULA_render_catch_up();
     ULA_port_data = data;
 }
 
@@ -797,6 +865,8 @@ void ULA_ulaplus_register_write(uint8_t value)
 
 void ULA_ulaplus_data_write(uint8_t value)
 {
+    ULA_render_catch_up();
+
     const uint8_t group = plus_register & ULAPLUS_GROUP_MASK;
 
     if (group == ULAPLUS_GROUP_PALETTE)
@@ -840,6 +910,7 @@ uint8_t ULA_ulaplus_data_read(void)
 void ULA_set_current_tact(int tact)
 {
     ULA_current_tact = tact;
+    skip_drawn_tacts();
 }
 
 void ULA_set_keyboard_rows(const uint8_t* rows)
@@ -852,6 +923,8 @@ void ULA_set_keyboard_rows(const uint8_t* rows)
 
 void ULA_update_render_skipping(bool throttle)
 {
+    ULA_render_catch_up();
+
     if (!throttle)
     {
         disable_render_counter = 0;

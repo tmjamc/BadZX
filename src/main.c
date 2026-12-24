@@ -54,7 +54,7 @@ bool Main_paused = false;
 float Main_frame_time = 0.0f;
 
 static HANDLE thread_handle = NULL;
-static bool thread_running = false;
+static volatile bool thread_running = false; // Written by the window thread, read by the emulation thread
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
@@ -359,7 +359,6 @@ static DWORD WINAPI thread_run(void* param)
     Display_in_thread_init();
     UI_init();
 
-    thread_running = true;
     while (thread_running)
     {
         const int64_t frame_start_tick = get_tick();
@@ -510,6 +509,9 @@ bool Main_start(void)
         UI_window_error_show("Error setting priority class");
     }
 
+    // Set before the thread starts: the window can be closed while the thread is still creating the display and the UI
+    thread_running = true;
+
     thread_handle = CreateThread(NULL, 0, thread_run, NULL, 0, NULL);
     if (thread_handle == NULL)
     {
@@ -523,8 +525,16 @@ void Main_stop(void)
 {
     thread_running = false;
 
-    WaitForSingleObject(thread_handle, INFINITE);
+    // Waits for the thread to end, answering the messages sent to the windows meanwhile: while it changes a window (full screen), the
+    // thread is blocked until they are answered
+    while (MsgWaitForMultipleObjectsEx(1, &thread_handle, INFINITE, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1)
+    {
+        MSG msg;
+        PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+    }
+
     CloseHandle(thread_handle);
+    thread_handle = NULL;
 }
 
 void Main_set_paused(bool paused)

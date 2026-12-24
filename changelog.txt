@@ -1,6 +1,12 @@
 BadZX v0.4.0-alpha - changes since v0.3.0-alpha (24 December 2026)
 ===================================================================
 
+Emulation
+---------
+- Flash bug of the ULA: the last pixel of a cell only follows the flash of the
+  next cell where its pixel changes between the two cells. The flashing cursor
+  was drawn one pixel to the left.
+
 Snapshots
 ---------
 - Save .sna snapshots: end the file name with .sna in the save dialog (any

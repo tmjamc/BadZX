@@ -36,6 +36,7 @@ static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
 static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
 static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
+static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
 static void set_shader_list_index(int shader_id)
 {
@@ -54,6 +55,7 @@ static void button_defaults_click(void)
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
     jailbars_slider.value = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
     bus_noise_slider.value = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
+    power_ripple_slider.value = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
@@ -71,6 +73,7 @@ static void button_ok_click(void)
 
     Settings_current.display.jailbars = (int)roundf(jailbars_slider.value);
     Settings_current.display.bus_noise = (int)roundf(bus_noise_slider.value);
+    Settings_current.display.power_ripple = (int)roundf(power_ripple_slider.value);
 
     int horizontal_border_size = (int)roundf(horizontal_border_slider.value);
     int vertical_border_size = (int)roundf(vertical_border_slider.value);
@@ -126,7 +129,7 @@ static void check_full_screen_click(void)
     full_screen = !full_screen;
 }
 
-// A slider of the jailbars or the bus noise: 0 (off) to 10. Disabled and shown at 0 with the sharp pixels, keeping its value
+// A slider of the jailbars, the bus noise or the power ripple: 0 (off) to 10. Disabled and shown at 0 with the sharp pixels, keeping its value
 static void render_level_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
 {
     UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
@@ -201,6 +204,11 @@ static void render(UI_Window* window)
     render_level_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
     #pragma endregion
 
+    #pragma region Power ripple
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    render_level_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
+    #pragma endregion
+
     #pragma region full screen
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
@@ -235,7 +243,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_display_settings =
 {
-    "Display settings", 0.0f, 0.0f, 536.0f, 326.0f,
+    "Display settings", 0.0f, 0.0f, 536.0f, 358.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
     render,
     .on_accept = button_ok_click
@@ -251,6 +259,7 @@ void UI_window_display_settings_open(void)
     set_shader_list_index(Settings_current.display.shader_id);
     jailbars_slider.value = (float)Settings_current.display.jailbars;
     bus_noise_slider.value = (float)Settings_current.display.bus_noise;
+    power_ripple_slider.value = (float)Settings_current.display.power_ripple;
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = Settings_current.display.gigascreen;
@@ -261,6 +270,7 @@ void UI_window_display_settings_open(void)
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     jailbars_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     bus_noise_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+    power_ripple_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
 
     UI_window_display_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
 

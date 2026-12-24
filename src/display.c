@@ -59,6 +59,9 @@ static GLuint jailbars_framebuffer;
 static GLuint jailbars_shader_id;
 static GLint u_jailbars_level;
 static GLint u_bus_noise_level;
+static GLint u_power_ripple_level;
+static GLint u_noise_time;
+static GLint u_line_pixels;
 static GLuint bus_noise_texture;           // The noise of the CPU's bus (ULA_bus_noise), one texel per T-state
 static GLuint VAO;
 static GLuint VBO;
@@ -241,10 +244,13 @@ static void init_jailbars(void)
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_bus_noise"), BUS_NOISE_TEXTURE_UNIT);
     u_jailbars_level = glGetUniformLocation(jailbars_shader_id, "u_jailbars_level");
     u_bus_noise_level = glGetUniformLocation(jailbars_shader_id, "u_bus_noise_level");
+    u_power_ripple_level = glGetUniformLocation(jailbars_shader_id, "u_power_ripple_level");
+    u_noise_time = glGetUniformLocation(jailbars_shader_id, "u_time");
+    u_line_pixels = glGetUniformLocation(jailbars_shader_id, "u_line_pixels");
 }
 
 // Returns the texture to show: the frame with the jailbars applied (the frame texture is bound to unit 0)
-static GLuint apply_jailbars(bool jailbars, bool bus_noise)
+static GLuint apply_jailbars(bool jailbars, bool bus_noise, bool power_ripple)
 {
     if (bus_noise)
     {
@@ -261,6 +267,9 @@ static GLuint apply_jailbars(bool jailbars, bool bus_noise)
     glUseProgram(jailbars_shader_id);
     glUniform1f(u_jailbars_level, jailbars ? (float)Settings_current.display.jailbars / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
     glUniform1f(u_bus_noise_level, bus_noise ? (float)Settings_current.display.bus_noise / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+    glUniform1f(u_power_ripple_level, power_ripple ? (float)Settings_current.display.power_ripple / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+    glUniform1f(u_noise_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
+    glUniform1f(u_line_pixels, (float)(Model_current->tacts_per_line * 2));
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -456,9 +465,10 @@ void Display_in_thread_render(void)
     const bool shaded = Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP;
     const bool jailbars = shaded && Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
     const bool bus_noise = shaded && ULA_bus_noise != NULL;
-    if (jailbars || bus_noise)
+    const bool power_ripple = shaded && Settings_current.display.power_ripple > 0;
+    if (jailbars || bus_noise || power_ripple)
     {
-        glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise));
+        glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise, power_ripple));
     }
 
     if (update_screen_parameters)

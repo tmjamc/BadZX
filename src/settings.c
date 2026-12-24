@@ -49,6 +49,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.display.shader_id = SETTINGS_DEFAULT_DISPLAY_SHADER_ID;
     Settings_current.display.jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
     Settings_current.display.bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
+    Settings_current.display.power_ripple = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
     Settings_current.display.gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
     Settings_current.display.full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
@@ -219,6 +220,7 @@ void Settings_init(void)
             read_int(display, "shaderId", (int*)&d->shader_id, INT_MIN, INT_MAX);
             read_int(display, "jailbars", &d->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "busNoise", &d->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
+            read_int(display, "powerRipple", &d->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "gigascreen", (int*)&d->gigascreen, INT_MIN, INT_MAX);
             read_bool(display, "fullScreen", &d->full_screen);
             read_bool(display, "checkRefreshRate", &d->check_refresh_rate);
@@ -304,6 +306,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(display, "shaderId", Settings_current.display.shader_id);
     cJSON_AddNumberToObject(display, "jailbars", Settings_current.display.jailbars);
     cJSON_AddNumberToObject(display, "busNoise", Settings_current.display.bus_noise);
+    cJSON_AddNumberToObject(display, "powerRipple", Settings_current.display.power_ripple);
     cJSON_AddNumberToObject(display, "gigascreen", Settings_current.display.gigascreen);
     cJSON_AddBoolToObject(display, "fullScreen", Settings_current.display.full_screen);
     cJSON_AddBoolToObject(display, "checkRefreshRate", Settings_current.display.check_refresh_rate);

@@ -8,7 +8,11 @@
 // Also draws the bus noise (16K, 48K): the noise of the CPU's accesses outside the ROM, faint lines at the T-states where
 // they happen. In the border a loop whose length isn't a multiple of the line moves a little on each line, so the lines are diagonal,
 // and they change with the code the CPU runs. Only what stands out from the accesses around it on the same line is drawn, so a busy
-// loop shows its shape instead of an even shade
+// loop shows its shape instead of an even shade.
+//
+// And the power ripple (any model): the ripple of a switching power adapter or of dried smoothing capacitors added to the video.
+// Its frequency isn't locked to the lines, so each line starts a little further on the wave: thin diagonal lines that roll slowly,
+// and the broad bands of the mains ripple (100 Hz, two per frame)
 
 out vec4 frag_color;
 
@@ -16,6 +20,9 @@ uniform sampler2D u_frame;        // the frame of the Spectrum
 uniform sampler2D u_bus_noise;    // the accesses outside the ROM: one texel per T-state (2 pixels), their count
 uniform float u_jailbars_level;  // 0 (off) to 1, from the display settings
 uniform float u_bus_noise_level;
+uniform float u_power_ripple_level;
+uniform float u_time;             // seconds
+uniform float u_line_pixels;      // pixels of a whole line of the model, borders and retrace included (2 per T-state)
 
 #define JAILBARS_STRENGTH   0.08            // darkening at the centre of a line, at the highest level
 #define JAILBARS_PERIOD     16.0            // pixels between groups: one group of fetches of the ULA (8 T-states)
@@ -29,6 +36,17 @@ uniform float u_bus_noise_level;
 #define BUS_NOISE_RADIUS    4               // pixels on each side of the blur
 #define BUS_NOISE_SIGMA     1.5             // width of the blur, in pixels
 #define BUS_NOISE_AVERAGE   16              // T-states on each side for the average of the accesses around
+
+#define RIPPLE_STRENGTH     0.08            // darkening at the centre of a ripple line, at the highest level
+#define RIPPLE_PERIOD       44.5            // pixels of the beam between two ripples: on the 48K (448 per line) each line starts 3 pixels later
+#define RIPPLE_SHARPNESS    8.0             // 1 is a plain wave; higher makes the lines thinner
+#define RIPPLE_ROLL         30.0            // pixels per second the lines move along the beam
+#define RIPPLE_WANDER       0.0005          // the frequency wanders with the load: part of the period
+#define HUM_LEVEL           0.3             // part of the strength in the broad bands of the mains ripple
+#define HUM_LINES           156.0           // lines between two bands: 100 Hz in a frame of 312 lines
+#define HUM_ROLL            0.05            // bands per second that roll down the screen
+
+#define PI                  3.14159265
 
 #define SCREEN_LEFT         48.0
 #define SCREEN_RIGHT        304.0
@@ -77,6 +95,16 @@ float bus_noise(ivec2 pixel)
     return clamp((blurred / total - average) * 2.0, 0.0, 1.0);
 }
 
+float power_ripple(vec2 position)
+{
+    float period = RIPPLE_PERIOD * (1.0 + RIPPLE_WANDER * sin(u_time * 0.7));
+    float beam = floor(position.y) * u_line_pixels + position.x + RIPPLE_ROLL * u_time;
+    float lines = pow(0.5 + 0.5 * cos(2.0 * PI * beam / period), RIPPLE_SHARPNESS);
+    float hum = 0.5 + 0.5 * cos(2.0 * PI * (position.y / HUM_LINES - HUM_ROLL * u_time));
+
+    return (1.0 - HUM_LEVEL) * lines + HUM_LEVEL * hum;
+}
+
 float jailbars(vec2 position)
 {
     if (position.x < SCREEN_LEFT || position.x >= SCREEN_RIGHT || position.y < SCREEN_TOP || position.y >= SCREEN_BOTTOM)
@@ -107,6 +135,10 @@ void main()
     if (u_bus_noise_level > 0.0)
     {
         darkening += u_bus_noise_level * BUS_NOISE_STRENGTH * bus_noise(pixel);
+    }
+    if (u_power_ripple_level > 0.0)
+    {
+        darkening += u_power_ripple_level * RIPPLE_STRENGTH * power_ripple(gl_FragCoord.xy);
     }
 
     frag_color = vec4(color.rgb * (1.0 - darkening), color.a);

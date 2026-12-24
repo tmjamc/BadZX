@@ -30,6 +30,7 @@ set(badzx_core_sources
     src/archive.c
     src/libs/miniz/miniz.c
     src/spectrum/spectrum.c
+    src/spectrum/rzx.c
     src/spectrum/snapshot.c
     src/spectrum/snapshot_sna.c
     src/spectrum/snapshot_sem.c

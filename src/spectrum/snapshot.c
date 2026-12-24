@@ -124,6 +124,33 @@ Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Res
     return load_from_file(file_name, FORMAT_SEM, result);
 }
 
+Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result)
+{
+    static const struct
+    {
+        const char* extension;
+        Format format;
+    } FORMATS[] =
+    {
+        { "z80", FORMAT_Z80 },
+        { "sna", FORMAT_SNA },
+        { "szx", FORMAT_SZX },
+        { "sp",  FORMAT_SP },
+        { "sem", FORMAT_SEM }
+    };
+
+    for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++)
+    {
+        if (_stricmp(extension, FORMATS[i].extension) == 0)
+        {
+            return load_from_buffer(buffer, length, FORMATS[i].format, result);
+        }
+    }
+
+    *result = SNAPSHOT_Z80_ERR_BAD_HEADER;
+    return NULL;
+}
+
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result)
 {
     size_t size;

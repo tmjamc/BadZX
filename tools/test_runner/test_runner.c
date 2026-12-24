@@ -34,6 +34,7 @@
 #include "spectrum.h"
 #include "models.h"
 #include "snapshot.h"
+#include "rzx.h"
 #include "ula.h"
 #include "z80.h"
 #include "beeper.h"
@@ -516,6 +517,45 @@ static bool load_rom(const char* path)
     return loaded;
 }
 
+// For now only the RZX blocks are listed, and the snapshot of the first input block is applied (no playback yet)
+static bool load_rzx(const char* path)
+{
+    Rzx_Result result;
+    Rzx_Recording* recording = Rzx_read_from_file(path, &result);
+    if (recording == NULL)
+    {
+        printf("    RZX error %d\n", (int)result);
+        return false;
+    }
+
+    printf("    RZX by %s %d.%d, %d input block(s)\n", recording->creator, recording->creator_major, recording->creator_minor,
+        recording->block_count);
+
+    for (int i = 0; i < recording->block_count; i++)
+    {
+        const Rzx_InputBlock* block = &recording->blocks[i];
+        uint32_t fetches = 0;
+        uint32_t ins = 0;
+        for (uint32_t j = 0; j < block->frame_count; j++)
+        {
+            fetches += block->frames[j].fetch_count;
+            ins += block->frames[j].in_count;
+        }
+
+        printf("    block %d: %s, T-state %u, %u frames, %u fetches, %u INs\n", i,
+            block->snapshot != NULL ? block->snapshot->model->name : "no snapshot", block->tstates, block->frame_count, fetches, ins);
+    }
+
+    const bool applied = recording->blocks[0].snapshot != NULL;
+    if (applied)
+    {
+        Snapshot_z80_apply(recording->blocks[0].snapshot);
+    }
+
+    Rzx_free(recording);
+    return applied;
+}
+
 static bool load_test(const ModelName* model, const char* path)
 {
     if (custom_rom)
@@ -542,6 +582,11 @@ static bool load_test(const ModelName* model, const char* path)
 
         Tape_player_play(true);
         return true;
+    }
+
+    if (Paths_has_file_extension(path, "rzx"))
+    {
+        return load_rzx(path);
     }
 
     Snapshot_Z80Result result = SNAPSHOT_Z80_OK;

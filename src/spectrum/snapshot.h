@@ -1,6 +1,8 @@
 #ifndef SNAPSHOT_H
 #define SNAPSHOT_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include "z80.h"
 #include "models.h"
 
@@ -46,6 +48,8 @@ Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Res
 // .sp (48K or 16K) and .sem (48K)
 Snapshot_Z80* Snapshot_sp_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Result* result);
+// A snapshot in memory, in the format of its extension (z80, sna, szx, sp or sem, any case; an RZX file holds its snapshot)
+Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
 // Reads an embedded .z80 snapshot and applies it, on the given model or the snapshot's one if model is NULL.

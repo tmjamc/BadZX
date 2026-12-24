@@ -177,7 +177,7 @@ static void render(UI_Window* window)
         const float width = KEYS[i].width + KEY_MARGIN * 2.0f;
         const float height = KEYS[i].height + KEY_MARGIN * 2.0f;
 
-        if (UI_button_render(window, &(UI_Button){ NULL, width, height, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, key_click }, &x, &y))
+        if (UI_button_render(window, &(UI_Button){ NULL, width, height, UI_BUTTON_INVISIBLE, key_click }, &x, &y))
         {
             hovered_key = i;
         }

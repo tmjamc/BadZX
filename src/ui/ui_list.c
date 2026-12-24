@@ -65,7 +65,12 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     list->hover_index = -1;
     if (parent_window == UI_window_under_mouse && (~list->flags & UI_LIST_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + list->width && UI_mouse_y >= *y && UI_mouse_y <= *y + list->height - title_height)
     {
-        list->hover_index = (int)floorf((UI_mouse_y - *y) / UI_theme_current->LIST_ROW_HEIGHT);
+        // The list can be taller than its rows
+        const int row = (int)floorf((UI_mouse_y - *y) / UI_theme_current->LIST_ROW_HEIGHT);
+        if (row < list->count)
+        {
+            list->hover_index = row;
+        }
     }
 
     if (list->active && ~list->flags & UI_LIST_DISABLED)

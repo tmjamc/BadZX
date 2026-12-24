@@ -123,48 +123,6 @@ char* Paths_get_known_folder(const KNOWNFOLDERID* const id)
     return result;
 }
 
-bool Paths_set_file_extension(char *file_name, const char *extension)
-{
-    char *dot;
-    size_t len;
-    size_t extension_len;
-
-    if (!file_name || !extension)
-    {
-        return false;
-    }
-
-    dot = strrchr(file_name, '.');
-    if (dot)
-    {
-        *dot = '\0';
-    }
-
-    len = strlen(file_name);
-
-    if (*extension != '.')
-    {
-        if (len + 1 > MAX_PATH)
-        {
-            return false;
-        }
-
-        file_name[len++] = '.';
-        file_name[len] = '\0';
-    }
-
-    extension_len = strlen(extension);
-
-    if (len + extension_len > MAX_PATH)
-    {
-        return false;
-    }
-
-    strcat(file_name, (*extension == '.') ? extension + 1 : extension);
-
-    return true;
-}
-
 bool Paths_file_exists(const char* path)
 {
     const DWORD attributes = GetFileAttributesA(path);

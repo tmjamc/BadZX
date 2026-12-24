@@ -80,15 +80,13 @@ static void on_save_snapshot_file(const char* file_name)
         return;
     }
 
-    char path[MAX_PATH + 1];
-    if (strlen(file_name) >= sizeof(path))
-    {
-        return;
-    }
+    // .z80 is added to any name that doesn't end in .z80 or .sna: its other dots are part of the name ("dizzy v1.2")
+    const char* extension = Paths_get_file_extension(file_name);
+    const bool has_extension = extension != NULL && (_stricmp(extension, "z80") == 0 || _stricmp(extension, "sna") == 0);
 
-    // .sna if the name says so, otherwise .z80
-    strcpy(path, file_name);
-    if (!Paths_has_file_extension(path, "sna") && !Paths_set_file_extension(path, "z80"))
+    char path[MAX_PATH + 1];
+    const int length = snprintf(path, sizeof(path), "%s%s", file_name, has_extension ? "" : ".z80");
+    if (length < 0 || length >= (int)sizeof(path))
     {
         return;
     }

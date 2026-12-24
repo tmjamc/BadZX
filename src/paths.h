@@ -15,7 +15,6 @@ bool Paths_has_file_extension(const char* file_name, const char* extension); // 
 void Paths_create_folders(const char* path);
 const char* Paths_get_file_name(const char* file_name); // The part after the last separator, or the whole name if it has none
 char* Paths_get_known_folder(const KNOWNFOLDERID* const id);
-bool Paths_set_file_extension(char *file_name, const char* extension);
 bool Paths_file_exists(const char* path); // A file, not a folder
 
 #endif

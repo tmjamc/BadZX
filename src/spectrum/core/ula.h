@@ -9,10 +9,16 @@
 #define ULA_FRAME_HEIGHT (ULA_FRAME_BORDER + 192 + ULA_FRAME_BORDER)
 #define ULA_FRAME_SIZE   (ULA_FRAME_WIDTH * ULA_FRAME_HEIGHT)
 
+// The jailbars of a frame: one byte per T-state (2 pixels), 0xff where the ULA draws one. ULA_jailbars is NULL when the last
+// frame has none. The display applies them to the frame on the GPU (jailbars shader)
+#define ULA_JAILBARS_WIDTH (ULA_FRAME_WIDTH / 2)
+#define ULA_JAILBARS_SIZE  (ULA_JAILBARS_WIDTH * ULA_FRAME_HEIGHT)
+
 #define ULAPLUS_PORT_REGISTER 0xbf3b
 #define ULAPLUS_PORT_DATA     0xff3b
 
 extern uint32_t* ULA_frame;
+extern const uint8_t* ULA_jailbars;
 extern int ULA_current_tact;
 extern int64_t ULA_tacts;
 extern int ULA_current_frame;

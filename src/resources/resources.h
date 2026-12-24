@@ -30,6 +30,9 @@
 #define IDR_SHADER_CRT_TV_RF_VERT            1050
 #define IDR_SHADER_CRT_TV_RF_FRAG            1051
 
+#define IDR_SHADER_JAILBARS_VERT             1100
+#define IDR_SHADER_JAILBARS_FRAG             1101
+
 #define IDR_SNAPSHOT_48K_LOAD                2000
 #define IDR_SNAPSHOT_48K_LOAD_CODE           2001
 #define IDR_SNAPSHOT_128K_LOAD               2002

@@ -32,6 +32,9 @@ IDR_SHADER_CRT_TV_COMPOSITE_FRAG     SHADER "shaders/crt_tv_composite.frag"
 IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/crt_tv_rf.vert"
 IDR_SHADER_CRT_TV_RF_FRAG            SHADER "shaders/crt_tv_rf.frag"
 
+IDR_SHADER_JAILBARS_VERT             SHADER "shaders/jailbars.vert"
+IDR_SHADER_JAILBARS_FRAG             SHADER "shaders/jailbars.frag"
+
 IDR_SNAPSHOT_16K_LOAD                SNAPSHOT "snapshots/16k_load.z80"
 IDR_SNAPSHOT_16K_LOAD_CODE           SNAPSHOT "snapshots/16k_load_code.z80"
 IDR_SNAPSHOT_48K_LOAD                SNAPSHOT "snapshots/48k_load.z80"

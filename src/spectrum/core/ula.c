@@ -20,8 +20,7 @@
 
 #define FLASH_FRAME_BIT                 0x10
 
-#define JAILBARS_LEFT_MASK              0xfdf9f9
-#define JAILBARS_RIGHT_MASK             0xf9f9fd
+#define JAILBAR                         0xff
 
 #define SNOW_R_BITS                     0x7f
 
@@ -102,6 +101,7 @@ typedef struct
 } TactInfo;
 
 uint32_t* ULA_frame = NULL;
+const uint8_t* ULA_jailbars = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
 int ULA_current_frame = 0;
@@ -118,6 +118,9 @@ static int first_byte_pixel_tact_index;
 static uint32_t screen_buffer[3][ULA_FRAME_SIZE];
 static int screen_buffer_index = 0;
 static uint32_t* screen_buffer_ptr = screen_buffer[0];
+static uint8_t jailbars_buffer[2][ULA_JAILBARS_SIZE];      // Indexed like screen_buffer: the frame being drawn and the last one
+static bool jailbars_drawn[2];
+static bool jailbars_clear_pending;          // The jailbars of the current buffer are cleared when its frame starts being drawn
 static TactInfo* tact_info;
 static uint32_t attr_ink[0x100];
 static uint32_t attr_paper[0x100];
@@ -145,6 +148,17 @@ static void read_jailbars_setting(void)
     if (!jailbars_enabled)
     {
         jailbars_requested = false;
+    }
+}
+
+static void clear_jailbars(void)
+{
+    jailbars_clear_pending = false;
+
+    if (jailbars_drawn[screen_buffer_index])
+    {
+        memset(jailbars_buffer[screen_buffer_index], 0, ULA_JAILBARS_SIZE);
+        jailbars_drawn[screen_buffer_index] = false;
     }
 }
 
@@ -196,8 +210,13 @@ static inline void end_frame(void)
         ULA_frame = screen_buffer[2];        
     }
 
+    ULA_jailbars = jailbars_drawn[screen_buffer_index] ? jailbars_buffer[screen_buffer_index] : NULL;
+
     screen_buffer_index = 1 - screen_buffer_index;
     screen_buffer_ptr = screen_buffer[screen_buffer_index];
+
+    // Cleared when the frame starts being drawn: a frame that isn't drawn keeps the picture of this buffer, and its jailbars
+    jailbars_clear_pending = true;
 }
 
 static inline void attribute_colors(uint8_t attr, uint32_t* ink, uint32_t* paper)
@@ -281,8 +300,8 @@ static inline void render_tact(void)
     const bool jailbars_here = (jailbars_mode == MODEL_JAILBARS_MODE_ALWAYS) || (jailbars_mode == MODEL_JAILBARS_MODE_SCREEN && t->floating_bus_address != NO_FLOATING_BUS_ADDRESS);
     if (jailbars_requested && !jailbars_cooldown && jailbars_here && ptr < screen_buffer_ptr + ULA_FRAME_SIZE)
     {
-        ptr[0] &= JAILBARS_LEFT_MASK;
-        ptr[1] &= JAILBARS_RIGHT_MASK;
+        jailbars_buffer[screen_buffer_index][t->screen_buffer_index >> 1] = JAILBAR;
+        jailbars_drawn[screen_buffer_index] = true;
         jailbars_requested = false;
         jailbars_cooldown = t->contended_tacts;
     }
@@ -512,6 +531,11 @@ static inline void advance(int tacts)
             continue;
         }
 
+        if (jailbars_clear_pending)
+        {
+            clear_jailbars();
+        }
+
         while (run--)
         {
             ULA_tacts++;
@@ -547,6 +571,11 @@ void ULA_init(void)
     build_color_tables();
 
     snow_active_phase = 0;
+
+    memset(jailbars_buffer, 0, sizeof(jailbars_buffer));
+    jailbars_drawn[0] = jailbars_drawn[1] = false;
+    jailbars_clear_pending = false;
+    ULA_jailbars = NULL;
 
     ULA_current_tact = 0;
     ULA_tacts = 0;

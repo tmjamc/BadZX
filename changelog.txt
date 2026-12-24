@@ -14,6 +14,11 @@ Snapshots
   .sem snapshots (48K).
 - The open dialog shows the .szx, .sp and .sem files, also inside zips.
 
+Display
+-------
+- Softer defaults for the analog effects: jailbars 2, bus noise 2, and the power
+  ripple off. Settings already saved keep their values.
+
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================
 

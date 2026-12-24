@@ -21,6 +21,7 @@
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
 #include "ui_window_sound_manager.h"
+#include "ui_window_keyboard.h"
 #include "ui_window_confirm.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -171,6 +172,11 @@ void UI_action_disk_manager(void)
 void UI_action_sound_manager(void)
 {
     toggle_manager(&UI_window_sound_manager, UI_window_sound_manager_open);
+}
+
+void UI_action_keyboard(void)
+{
+    toggle_manager(&UI_window_keyboard, UI_window_keyboard_open);
 }
 
 void UI_action_toggle_full_screen(void)

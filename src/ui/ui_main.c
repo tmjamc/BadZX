@@ -19,6 +19,7 @@
 #include "ui_window_tape_manager.h"
 #include "ui_window_disk_manager.h"
 #include "ui_window_sound_manager.h"
+#include "ui_window_keyboard.h"
 #include "ui_window_notification.h"
 #include "ui_window_context_menu.h"
 #include "win_app.h"
@@ -545,6 +546,11 @@ void UI_init(void)
         UI_window_sound_manager_open();
     }
 
+    if (Settings_current.windows.keyboard.open)
+    {
+        UI_window_keyboard_open();
+    }
+
     UI_window_optimal_refresh_rate_check();
 
     QueryPerformanceFrequency(&UI_ticks_per_second);
@@ -571,6 +577,9 @@ void UI_clean_up(void)
     
     Settings_current.windows.sound_manager.open = UI_window_find_index(&UI_window_sound_manager) != -1;
     UI_window_close(&UI_window_sound_manager, true);
+
+    Settings_current.windows.keyboard.open = UI_window_find_index(&UI_window_keyboard) != -1;
+    UI_window_close(&UI_window_keyboard, true);
 
     UI_window_close(&UI_window_open_file, true);
     UI_window_close(&UI_window_top_menu, true);

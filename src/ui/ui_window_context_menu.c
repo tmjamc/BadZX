@@ -63,6 +63,7 @@ static void render(UI_Window* window)
     render_item(window, "      Tape manager", UI_action_tape_manager, "F8", left_x, &y);
     render_item(window, "      Floppy disk manager", UI_action_disk_manager, NULL, left_x, &y);
     render_item(window, "      Sound manager", UI_action_sound_manager, NULL, left_x, &y);
+    render_item(window, "      Keyboard", UI_action_keyboard, NULL, left_x, &y);
 
     render_separator(left_x, &y);
 

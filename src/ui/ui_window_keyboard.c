@@ -1,0 +1,195 @@
+#include "ui_window_keyboard.h"
+
+#include <windows.h>
+#include "keyboard.h"
+#include "settings.h"
+#include "ui_main.h"
+#include "ui_theme.h"
+#include "ui_text.h"
+#include "ui_rect.h"
+#include "ui_button.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+// The keyboard picture in the texture atlas
+#define IMAGE_X           0.0f
+#define IMAGE_Y           608.0f
+#define IMAGE_WIDTH       1024.0f
+#define IMAGE_HEIGHT      416.0f
+
+#define KEY_MARGIN        3.0f   // Around the grey face of a key, which the rectangles of KEYS measure
+#define KEY_CORNER_RADIUS 6.0f
+#define NO_KEY            -1
+#define WINDOW_WIDTH      (IMAGE_WIDTH + UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f)
+#define WINDOW_HEIGHT     (UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + IMAGE_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f)
+
+typedef struct
+{
+    uint8_t virtual_key;
+    float x;
+    float y;
+    float width;
+    float height;
+} Key;
+
+// The faces of the keys in the picture, row by row
+static const Key KEYS[] =
+{
+    { '1', 23.0f, 56.0f, 66.0f, 44.0f }, { '2', 117.0f, 56.0f, 65.0f, 44.0f }, { '3', 211.0f, 56.0f, 66.0f, 44.0f },
+    { '4', 305.0f, 56.0f, 65.0f, 44.0f }, { '5', 399.0f, 56.0f, 65.0f, 44.0f }, { '6', 494.0f, 56.0f, 64.0f, 44.0f },
+    { '7', 587.0f, 56.0f, 65.0f, 44.0f }, { '8', 681.0f, 56.0f, 65.0f, 44.0f }, { '9', 774.0f, 56.0f, 66.0f, 44.0f },
+    { '0', 868.0f, 56.0f, 66.0f, 44.0f },
+
+    { 'Q', 69.0f, 149.0f, 66.0f, 45.0f }, { 'W', 163.0f, 149.0f, 65.0f, 45.0f }, { 'E', 258.0f, 149.0f, 64.0f, 45.0f },
+    { 'R', 352.0f, 149.0f, 64.0f, 45.0f }, { 'T', 444.0f, 149.0f, 66.0f, 45.0f }, { 'Y', 538.0f, 149.0f, 66.0f, 45.0f },
+    { 'U', 632.0f, 149.0f, 66.0f, 45.0f }, { 'I', 726.0f, 149.0f, 66.0f, 45.0f }, { 'O', 820.0f, 149.0f, 66.0f, 45.0f },
+    { 'P', 914.0f, 149.0f, 65.0f, 45.0f },
+
+    { 'A', 92.0f, 243.0f, 65.0f, 44.0f }, { 'S', 186.0f, 243.0f, 65.0f, 44.0f }, { 'D', 280.0f, 243.0f, 65.0f, 44.0f },
+    { 'F', 374.0f, 243.0f, 65.0f, 44.0f }, { 'G', 467.0f, 243.0f, 66.0f, 44.0f }, { 'H', 561.0f, 243.0f, 66.0f, 44.0f },
+    { 'J', 655.0f, 243.0f, 66.0f, 44.0f }, { 'K', 749.0f, 243.0f, 65.0f, 44.0f }, { 'L', 843.0f, 243.0f, 65.0f, 44.0f },
+    { VK_RETURN, 937.0f, 243.0f, 65.0f, 44.0f },
+
+    { VK_SHIFT, 23.0f, 336.0f, 91.0f, 45.0f }, { 'Z', 142.0f, 336.0f, 65.0f, 45.0f }, { 'X', 237.0f, 336.0f, 64.0f, 45.0f },
+    { 'C', 331.0f, 336.0f, 64.0f, 45.0f }, { 'V', 424.0f, 336.0f, 65.0f, 45.0f }, { 'B', 519.0f, 336.0f, 64.0f, 45.0f },
+    { 'N', 611.0f, 336.0f, 66.0f, 45.0f }, { 'M', 705.0f, 336.0f, 66.0f, 45.0f }, { VK_CONTROL, 799.0f, 336.0f, 66.0f, 45.0f },
+    { VK_SPACE, 893.0f, 336.0f, 109.0f, 45.0f },
+};
+
+#define KEY_COUNT ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
+
+static const float PRESSED_KEY_COLOR[4] = { 1.0f, 1.0f, 1.0f, 0.25f };
+
+static int hovered_key = NO_KEY;   // The key under the mouse in the last frame, the one a click presses
+static int held_key = NO_KEY;      // The key held with the mouse button
+static bool caps_shift_latched;
+static bool symbol_shift_latched;
+
+static void update_virtual_keys(void)
+{
+    Keyboard_virtual_key_pressed[VK_SHIFT] = caps_shift_latched;
+    Keyboard_virtual_key_pressed[VK_CONTROL] = symbol_shift_latched;
+
+    for (int i = 0; i < KEY_COUNT; i++)
+    {
+        if (KEYS[i].virtual_key != VK_SHIFT && KEYS[i].virtual_key != VK_CONTROL)
+        {
+            Keyboard_virtual_key_pressed[KEYS[i].virtual_key] = false;
+        }
+    }
+
+    if (held_key != NO_KEY)
+    {
+        Keyboard_virtual_key_pressed[KEYS[held_key].virtual_key] = true;
+    }
+}
+
+static void release_keys(void)
+{
+    held_key = NO_KEY;
+    caps_shift_latched = false;
+    symbol_shift_latched = false;
+    update_virtual_keys();
+}
+
+static void on_close(void)
+{
+    release_keys();
+    UI_window_save_layout(&UI_window_keyboard, &Settings_current.windows.keyboard);
+}
+
+// CAPS SHIFT and SYMBOL SHIFT stay pressed until another key is pressed and released, then both are released. A shift clicked
+// while the other one is latched is that other key: both are released with it (both shifts together are the extended mode).
+static void key_click(void)
+{
+    if (hovered_key == NO_KEY)
+    {
+        return;
+    }
+
+    const uint8_t virtual_key = KEYS[hovered_key].virtual_key;
+
+    if (virtual_key == VK_SHIFT && !symbol_shift_latched)
+    {
+        caps_shift_latched = !caps_shift_latched;
+    }
+    else if (virtual_key == VK_CONTROL && !caps_shift_latched)
+    {
+        symbol_shift_latched = !symbol_shift_latched;
+    }
+    else
+    {
+        held_key = hovered_key;
+    }
+
+    update_virtual_keys();
+}
+
+static bool is_key_down(int key)
+{
+    const uint8_t virtual_key = KEYS[key].virtual_key;
+
+    return key == held_key || (virtual_key == VK_SHIFT && caps_shift_latched) || (virtual_key == VK_CONTROL && symbol_shift_latched);
+}
+
+static void render(UI_Window* window)
+{
+    // The key is released with the mouse button, also outside the window
+    if (held_key != NO_KEY && !UI_mouse_button_pressed[0])
+    {
+        release_keys();
+    }
+
+    if (!UI_window_render(window))
+    {
+        return;
+    }
+
+    const float image_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float image_y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    UI_text_render_image(IMAGE_X, IMAGE_Y, IMAGE_WIDTH, IMAGE_HEIGHT, image_x, image_y, UI_THEME_COLOR_WHITE);
+
+    hovered_key = NO_KEY;
+
+    for (int i = 0; i < KEY_COUNT; i++)
+    {
+        float x = image_x + KEYS[i].x - KEY_MARGIN;
+        float y = image_y + KEYS[i].y - KEY_MARGIN;
+        const float width = KEYS[i].width + KEY_MARGIN * 2.0f;
+        const float height = KEYS[i].height + KEY_MARGIN * 2.0f;
+
+        if (is_key_down(i))
+        {
+            UI_rect_render(x, y, width, height, KEY_CORNER_RADIUS, 0.0f, 0.0f, PRESSED_KEY_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        }
+
+        if (UI_button_render(window, &(UI_Button){ NULL, width, height, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, key_click }, &x, &y))
+        {
+            hovered_key = i;
+        }
+    }
+}
+
+UI_Window UI_window_keyboard =
+{
+    "Keyboard", 0.0f, 0.0f, 0.0f, 0.0f,
+    UI_WINDOW_FIXED_SIZE,
+    render, on_close
+};
+
+void UI_window_keyboard_open(void)
+{
+    if (!UI_window_restore_layout(&UI_window_keyboard, &Settings_current.windows.keyboard))
+    {
+        UI_window_keyboard.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
+    }
+
+    // The size of the picture, whatever was saved
+    UI_window_keyboard.width = WINDOW_WIDTH;
+    UI_window_keyboard.height = WINDOW_HEIGHT;
+
+    UI_window_open(&UI_window_keyboard);
+}

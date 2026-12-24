@@ -83,6 +83,7 @@ static void render(UI_Window* window)
     render_tool_button(window, UI_TEXT_ICON_TAPE, UI_action_tape_manager, "Tape manager", Tape_player_is_playing, &x, y);
     render_tool_button(window, UI_TEXT_ICON_FLOPPY, UI_action_disk_manager, "Floppy disk manager", WD_led || UPD_led, &x, y);
     render_tool_button(window, UI_TEXT_ICON_SPEAKER, UI_action_sound_manager, "Sound manager", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_KEYBOARD, UI_action_keyboard, "Keyboard", false, &x, y);
 
     render_divider(&x, y);
 

@@ -37,6 +37,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.tape_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.disk_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.keyboard = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file_path[0] = '\0';
     for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
@@ -190,6 +191,7 @@ void Settings_init(void)
             read_layout(windows, "tapeManager", &w->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
             read_layout(windows, "diskManager", &w->disk_manager, LAYOUT_STATE);
             read_layout(windows, "soundManager", &w->sound_manager, LAYOUT_STATE);
+            read_layout(windows, "keyboard", &w->keyboard, LAYOUT_STATE);
             read_layout(windows, "openFile", &w->open_file, LAYOUT_HEIGHT);
             read_string(cJSON_GetObjectItemCaseSensitive(windows, "openFilePath"), w->open_file_path, sizeof(w->open_file_path));
 
@@ -288,6 +290,7 @@ void Settings_save(void)
     write_layout(windows, "tapeManager", &Settings_current.windows.tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
     write_layout(windows, "diskManager", &Settings_current.windows.disk_manager, LAYOUT_STATE);
     write_layout(windows, "soundManager", &Settings_current.windows.sound_manager, LAYOUT_STATE);
+    write_layout(windows, "keyboard", &Settings_current.windows.keyboard, LAYOUT_STATE);
     write_layout(windows, "openFile", &Settings_current.windows.open_file, LAYOUT_HEIGHT);
     cJSON_AddStringToObject(windows, "openFilePath", Settings_current.windows.open_file_path);
 

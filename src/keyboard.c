@@ -32,6 +32,8 @@ static const KeyMapping KEY_MAPPINGS[] =
     { VK_SPACE, 7, 0 }, { VK_CONTROL, 7, 1 }, { 'M', 7, 2 }, { 'N', 7, 3 }, { 'B', 7, 4 },
 };
 
+bool Keyboard_virtual_key_pressed[0x100];
+
 void Keyboard_update(void)
 {
     uint8_t rows[KEYBOARD_ROWS] = { 0 };
@@ -39,7 +41,9 @@ void Keyboard_update(void)
 
     for (size_t i = 0; i < sizeof(KEY_MAPPINGS) / sizeof(KEY_MAPPINGS[0]); i++)
     {
-        if ((UI_key_pressed[KEY_MAPPINGS[i].key] && !blocked) || Joystick_key_pressed[KEY_MAPPINGS[i].key])
+        const uint8_t key = KEY_MAPPINGS[i].key;
+
+        if ((UI_key_pressed[key] && !blocked) || Joystick_key_pressed[key] || Keyboard_virtual_key_pressed[key])
         {
             rows[KEY_MAPPINGS[i].row] |= (uint8_t)(1 << KEY_MAPPINGS[i].bit);
         }

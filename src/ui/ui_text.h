@@ -55,11 +55,14 @@
 #define UI_TEXT_ICON_WARNING              UI_TEXT_FONT_ICONS "\x33" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_SPEAKER              UI_TEXT_FONT_ICONS "\x34" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_FOLDER_ZIP           UI_TEXT_FONT_ICONS "\x35" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_KEYBOARD             "K" // Placeholder until the icon is in the atlas
 
 void UI_text_init(void);
 void UI_text_clean_up(void);
 void UI_text_render(const char* text, float x, float y, const float rgba[4]);
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width);
+// Draws the part of the texture atlas at (src_x, src_y) at (x, y), at its own size, multiplied by rgba
+void UI_text_render_image(float src_x, float src_y, float width, float height, float x, float y, const float rgba[4]);
 float UI_text_line_height(void);
 float UI_text_width(const char* text);
 float UI_text_height(const char* text);

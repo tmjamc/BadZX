@@ -1132,6 +1132,26 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
     font_index = 0;
 }
 
+void UI_text_render_image(float src_x, float src_y, float width, float height, float x, float y, const float rgba[4])
+{
+    const float s0 = src_x / texture_width;
+    const float s1 = (src_x + width) / texture_width;
+    const float t0 = src_y / texture_height;
+    const float t1 = (src_y + height) / texture_height;
+    const float x1 = x + width;
+    const float y1 = y + height;
+
+    scratch[0] = (GlyphVertex){ x, y, s0, t0 };
+    scratch[1] = (GlyphVertex){ x1, y, s1, t0 };
+    scratch[2] = (GlyphVertex){ x1, y1, s1, t1 };
+    scratch[3] = (GlyphVertex){ x, y, s0, t0 };
+    scratch[4] = (GlyphVertex){ x1, y1, s1, t1 };
+    scratch[5] = (GlyphVertex){ x, y1, s0, t1 };
+
+    begin_render(rgba);
+    flush_glyphs(1);
+}
+
 float UI_text_line_height(void)
 {
     return font_line_height[font_index];

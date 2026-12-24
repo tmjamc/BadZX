@@ -13,7 +13,7 @@
 #define ULAPLUS_PORT_DATA     0xff3b
 
 // The noise of the CPU's bus cycles (bus_noise in Model_Info): one byte per T-state (2 pixels) of the frame, the number of
-// accesses to 0x4000-0x7fff made there. ULA_bus_noise is the last drawn frame's, NULL when it has none. Drawn by jailbars.frag
+// accesses outside the ROM (0x4000-0xffff) made there. ULA_bus_noise is the last drawn frame's, NULL when it has none. Drawn by jailbars.frag
 #define ULA_BUS_NOISE_WIDTH (ULA_FRAME_WIDTH / 2)
 #define ULA_BUS_NOISE_SIZE  (ULA_BUS_NOISE_WIDTH * ULA_FRAME_HEIGHT)
 

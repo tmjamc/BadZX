@@ -5,7 +5,7 @@
 // screen in groups of 8 T-states, 16 pixels, the same on every line, so the lines stay still. Photos of a 48K and a 128K show
 // two thin lines in each group, and some groups darker than others.
 //
-// Also draws the bus noise (16K, 48K): the noise of the CPU's accesses to the lower 16K of RAM, faint lines at the T-states where
+// Also draws the bus noise (16K, 48K): the noise of the CPU's accesses outside the ROM, faint lines at the T-states where
 // they happen. In the border a loop whose length isn't a multiple of the line moves a little on each line, so the lines are diagonal,
 // and they change with the code the CPU runs. Only what stands out from the accesses around it on the same line is drawn, so a busy
 // loop shows its shape instead of an even shade
@@ -13,7 +13,7 @@
 out vec4 frag_color;
 
 uniform sampler2D u_frame;        // the frame of the Spectrum
-uniform sampler2D u_bus_noise;    // the accesses to the lower 16K of RAM: one texel per T-state (2 pixels), their count
+uniform sampler2D u_bus_noise;    // the accesses outside the ROM: one texel per T-state (2 pixels), their count
 uniform float u_jailbars_level;  // 0 (off) to 1, from the display settings
 uniform float u_bus_noise_level;
 
@@ -46,7 +46,7 @@ float line(float distance)
     return exp(-(distance * distance) / (2.0 * JAILBARS_SIGMA * JAILBARS_SIGMA));
 }
 
-// 1 where the CPU accessed the lower 16K of RAM in the T-state
+// 1 where the CPU accessed memory outside the ROM in the T-state
 float bus_access(int tact, int y, int last_tact)
 {
     return min(texelFetch(u_bus_noise, ivec2(clamp(tact, 0, last_tact), y), 0).r * 255.0, 1.0);

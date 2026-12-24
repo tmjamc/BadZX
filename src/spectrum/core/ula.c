@@ -32,8 +32,7 @@
 
 #define BORDER_CELL_TACTS               4
 #define NO_SCREEN_BUFFER_INDEX          -1
-#define BUS_NOISE_ADDRESS_MASK          0xc000
-#define BUS_NOISE_ADDRESS               0x4000  // The lower 16K of RAM
+#define ROM_ADDRESS_MASK                0xc000  // Zero for the addresses of the ROM, 0x0000-0x3fff
 #define NO_BORDER_SNOW_TACT             (-BORDER_CELL_TACTS)
 
 #define ULAPLUS_PALETTE_SIZE            64
@@ -643,7 +642,7 @@ void ULA_internal_tacts(uint16_t addr, int tacts)
     }
 }
 
-// Counts an access to the lower 16K of RAM at the T-state where it happens, after its contention
+// Counts an access outside the ROM at the T-state where it happens, after its contention
 static inline void store_bus_noise(uint16_t addr)
 {
     const int tact = ULA_current_tact + (tact_info[ULA_current_tact].contended_tacts & -(int)Memory_contended_bank[addr >> 14]);
@@ -660,7 +659,7 @@ static inline void store_bus_noise(uint16_t addr)
 
 void ULA_memory_access_tacts(uint16_t addr, int tacts)
 {
-    if (bus_noise_on && (addr & BUS_NOISE_ADDRESS_MASK)/* == BUS_NOISE_ADDRESS*/)
+    if (bus_noise_on && (addr & ROM_ADDRESS_MASK))
     {
         store_bus_noise(addr);
     }

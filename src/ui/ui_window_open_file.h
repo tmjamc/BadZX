@@ -23,5 +23,7 @@ extern UI_Window UI_window_open_file;
 
 void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
+// Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file
+void UI_window_open_file_keep_open(void);
 
 #endif

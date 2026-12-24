@@ -134,6 +134,7 @@ static UI_Edit edit_file_name =
 };
 
 static void(*on_select_file)(const char*);
+static bool keep_open = false;
 
 static void free_rows(UI_TableRow* rows, int count)
 {
@@ -467,8 +468,12 @@ static void select_file(const char* file_name)
     strcpy(Settings_current.windows.open_file_recent_paths[0], folder);
 
     UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
+    keep_open = false;
     on_select_file(file_name);
-    UI_window_close(&UI_window_open_file, true);
+    if (!keep_open)
+    {
+        UI_window_close(&UI_window_open_file, true);
+    }
 }
 
 static void update_column_widths(const UI_TableRow* rows, int count)
@@ -1095,4 +1100,9 @@ void UI_window_open_file_clean_up(void)
     user_folders_clean_up();
     UI_table_clean_up(&files_table);
     UI_table_clean_up(&recent_folders_table);
+}
+
+void UI_window_open_file_keep_open(void)
+{
+    keep_open = true;
 }

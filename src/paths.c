@@ -164,3 +164,9 @@ bool Paths_set_file_extension(char *file_name, const char *extension)
 
     return true;
 }
+
+bool Paths_file_exists(const char* path)
+{
+    const DWORD attributes = GetFileAttributesA(path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}

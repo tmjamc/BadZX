@@ -41,6 +41,7 @@
 #define FADE_TICKS                  2000000.0f
 #define CLICK_REPEAT_INTERVAL       5
 #define INPUT_QUEUE_SIZE            256
+#define CLOSING_WINDOWS_MAX         8
 
 typedef enum
 {
@@ -127,8 +128,9 @@ static int dragging_y;
 static bool mouse_hovering_resizing;
 static UI_Window* dragging_window = NULL;
 static UI_Window* resizing_window = NULL;
-static UI_Window* closing_window = NULL;
-static bool closing_window_active = false;
+// Windows closed while rendering (a button can close its window and the one under it), closed after it
+static UI_Window* closing_windows[CLOSING_WINDOWS_MAX];
+static int closing_window_count = 0;
 #ifdef NDEBUG
 static bool show_debug = false;
 #else
@@ -610,15 +612,17 @@ void UI_render(void)
         resizing_window = NULL;
     }
 
-    const int latest_window_index = window_count - 1;
-
     rendering_windows = true;
 
     bool alpha_blend_enabled = false;
 
+    // Only the windows open when the frame starts: one opened while rendering (a double click on a row of the open dialog) is drawn from
+    // the next frame, so the darkening stays under the latest window in every frame
+    const int render_count = window_count;
+
     for (int pass = 0; pass < RENDER_PASS_COUNT; pass++)
     {
-        for (int i = 0; i < window_count; i++)
+        for (int i = 0; i < render_count; i++)
         {
             if (get_render_pass(window_list[i]) != pass)
             {
@@ -632,9 +636,12 @@ void UI_render(void)
                 alpha_blend_enabled = true;
             }
 
-            if (pass == RENDER_PASS_MODAL && i == latest_window_index)
+            // The navigation keys are only for the lists and tables of the latest window, not for those of the modal windows under it
+            if (pass == RENDER_PASS_MODAL && i == render_count - 1)
             {
                 UI_rect_darken_screen(0.3f);
+                UI_key_sender = NULL;
+                UI_key_action = NULL;
             }
 
             window_list[i]->render(window_list[i]);
@@ -643,10 +650,11 @@ void UI_render(void)
 
     rendering_windows = false;
 
-    if (closing_window_active)
+    const int closing_count = closing_window_count;
+    closing_window_count = 0;
+    for (int i = 0; i < closing_count; i++)
     {
-        closing_window_active = false;
-        UI_window_close(closing_window, true);
+        UI_window_close(closing_windows[i], true);
     }
 
     if (UI_click_repeat_count && !--UI_click_repeat_count && hover_action_repeat != NULL)
@@ -861,6 +869,9 @@ void UI_window_open(UI_Window* window)
         if (window->flags & UI_WINDOW_MODAL)
         {
             UI_modal_count++;
+
+            // A text being edited in the window under it no longer receives the keys
+            UI_active_editor = NULL;
         }
     }
 }
@@ -869,8 +880,10 @@ void UI_window_close(UI_Window* window, bool force)
 {
     if (rendering_windows)
     {
-        closing_window = window;
-        closing_window_active = true;
+        if (closing_window_count < CLOSING_WINDOWS_MAX)
+        {
+            closing_windows[closing_window_count++] = window;
+        }
         return;
     }
 

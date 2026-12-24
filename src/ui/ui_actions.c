@@ -18,6 +18,7 @@
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
 #include "ui_window_sound_manager.h"
+#include "ui_window_replace_file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -53,6 +54,12 @@ static void on_select_file(const char* file_name)
     }
 }
 
+static void replace_snapshot_file(const char* path)
+{
+    UI_window_close(&UI_window_open_file, true);
+    Main_save_snapshot(path);
+}
+
 static void on_save_snapshot_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
@@ -70,6 +77,14 @@ static void on_save_snapshot_file(const char* file_name)
     strcpy(path, file_name);
     if (!Paths_has_file_extension(path, "sna") && !Paths_set_file_extension(path, "z80"))
     {
+        return;
+    }
+
+    // Asked over the save dialog, which stays open until the answer
+    if (Paths_file_exists(path))
+    {
+        UI_window_open_file_keep_open();
+        UI_window_replace_file_ask(path, replace_snapshot_file);
         return;
     }
 

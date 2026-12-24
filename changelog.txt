@@ -1,3 +1,19 @@
+BadZX v0.4.0-alpha - changes since v0.3.0-alpha (24 December 2026)
+===================================================================
+
+Snapshots
+---------
+- Save .sna snapshots: end the file name with .sna in the save dialog (any
+  other name is saved as .z80). 48K for the 16K, 48K and Inves, 128K for the
+  others. The format can't keep IFF1 apart from IFF2, port 1ffd or the T-state,
+  so a +2A or +3 loads back as a 128K. A 48K state with the stack in the ROM
+  can't be saved as .sna.
+- Load .szx snapshots of the 16K, 48K, 128K, +2, +2A, +3 and Pentagon 128K,
+  with their registers, T-state, paging, AY and memory (raw or compressed).
+- Load .sp snapshots (48K and 16K, also the old version without signature) and
+  .sem snapshots (48K).
+- The open dialog shows the .szx, .sp and .sem files, also inside zips.
+
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================
 

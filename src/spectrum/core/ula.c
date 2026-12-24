@@ -620,7 +620,9 @@ void ULA_memory_access_tacts(uint16_t addr, int tacts)
 {
     contended_tacts(addr, 1, true, false);
 
-    if (jailbars_enabled)
+    // 16K and 48K: only the accesses to the lower 16K of RAM, whose 4116 chips put noise on the +12 V rail. In the border this
+    // draws the sparse diagonal lines of a real 48K. The 128K and +2 have their jailbars on the screen only, from every access
+    if (jailbars_enabled && (jailbars_mode != MODEL_JAILBARS_MODE_ALWAYS || Memory_contended_bank[addr >> 14]))
     {
         jailbars_requested = true;
     }

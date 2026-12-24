@@ -141,8 +141,7 @@ endif()
 set(badzx_compile_definitions
     WIN32_LEAN_AND_MEAN
     _CRT_SECURE_NO_WARNINGS     # standard C fopen/strcpy on purpose
-    MINIZ_NO_DEFLATE_APIS       # only unpacking is needed
-    MINIZ_NO_ZLIB_APIS
+    MINIZ_NO_ZLIB_APIS          # the tinfl and tdefl functions are enough (zip reading, RZX packing)
     $<$<CONFIG:Debug>:_CRTDBG_MAP_ALLOC>
 )
 

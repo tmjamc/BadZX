@@ -1,6 +1,39 @@
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================
 
+Emulation
+---------
+- About 1.7 to 2 times faster: the screen is only drawn when something is about
+  to change it, and the clock advances in runs of T-states instead of one at a
+  time.
+- Flash bug of the ULA (16K, 48K, 128K, +2): the last pixel of a cell follows the
+  flash of the next cell, as on the real machines.
+- Snow on the 128K and +2 too, when the I register points to a contended bank.
+- +2A and +3 floating bus: the ports 0x0ffd... return the last byte read by the
+  gate array, until the paging is locked.
+- The gate array (+2A, +3) contends 129 T-states of each screen line, one more
+  than the ULA.
+- A write to the ULA port changes the border at the end of its contention.
+- On the 128K and +2, reading the paging port also writes the value read to it.
+- The EAR input also sees the speaker output, as on an Issue 3 48K, while no
+  tape is playing (not on the +2A and +3).
+- ULAplus is enabled by the first write to its register port. Before, its ports
+  were always active, which changed their contention and floating bus.
+- The Kempston and Fuller ports only answer when a joystick uses them; otherwise
+  they return the floating bus.
+- AY-3-8912: the registers keep only their valid bits, and register numbers of
+  16 or more deselect the chip. Detection programs now find an AY-3-891x instead
+  of a YM2149.
+- Z80 fixes:
+  - IN F,(C) took the carry flag from the value read.
+  - Block instructions interrupted while repeating set flags 5 and 3 (and H and
+    P/V for the I/O ones) as on a real Z80.
+  - INIR, INDR, OTIR and OTDR set MEMPTR when they repeat.
+  - A long chain of DD/FD prefixes no longer freezes the emulator, and an
+    interrupt can't arrive between them.
+  - While halted, the fetches (and their contention) are at the address after
+    the HALT.
+
 Tapes
 -----
 - Loading at Fast and Fastest is about 2.5 times faster.
@@ -16,6 +49,23 @@ Tapes
 - The archive info of TZX files (title, publisher, authors, year...) is shown in
   a box above the block list that can be expanded and collapsed, instead of as
   a block in the list.
+
+Display
+-------
+- Jailbars redrawn as on photos of a real 48K and 128K: faint vertical lines,
+  two in each group of 16 pixels, on the screen area only (not the border).
+- New bus noise effect on the 16K and 48K: faint lines where the CPU reads and
+  writes the memory, diagonal in the border. They come from the real timing of
+  the program, so they change with what it does (a key press, PAUSE 0, BEEP...).
+- New power ripple effect: the thin diagonal lines and broad bands of a noisy
+  power supply, which roll slowly. On by default at a low level (2).
+- The display settings have a slider from 0 (off) to 10 for each of the three
+  effects, instead of the jailbars check. They are off with the "Sharp pixels"
+  filter, which shows the picture as it is.
+- The CRT TV (RF) filter was rewritten to look more like an aerial input: soft
+  picture with sharpened edges, colour that bleeds and lags a little, the PAL
+  colour averaging between lines, and a faint ghost. It's now the default
+  filter.
 
 User interface
 --------------

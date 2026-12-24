@@ -92,6 +92,8 @@ static void ui_detach_change(HWND hwnd)
     }
 }
 
+// The keys pressed with Alt arrive as WM_SYSKEYDOWN and WM_SYSKEYUP. The WM_SYSCHAR between them is ignored: it brings a character,
+// not a key, and the lowercase letters have the codes of the function keys ('t' is VK_F5)
 static LRESULT keyboard_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_param)
 {
     (void)hwnd;
@@ -104,7 +106,6 @@ static LRESULT keyboard_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_p
                 break;
             }
 
-        case WM_SYSCHAR:
             UI_process_input_keyboard(w_param & 0xff, true, HIWORD(l_param));
             break;
 

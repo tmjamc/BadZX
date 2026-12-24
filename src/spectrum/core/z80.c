@@ -9,6 +9,7 @@
 #include <crtdbg.h>
 #endif
 
+#pragma region Flags and registers
 #define FLAG_C 0x01
 #define FLAG_N 0x02
 #define FLAG_P 0x04
@@ -83,7 +84,9 @@
 #define IM Z80_registers.im
 
 #define IS_CMOS 0
+#pragma endregion
 
+#pragma region State and tables
 Z80_Registers Z80_registers;
 
 static uint8_t sz53[0x100];
@@ -111,7 +114,9 @@ static void _0xed(void);
 static void _0xfd(void);
 static void _0xddcb(void);
 static void _0xfdcb(void);
+#pragma endregion
 
+#pragma region Memory and contention
 static inline uint8_t read_byte(uint16_t addr)
 {
     ULA_memory_access_tacts(addr, 2);
@@ -134,7 +139,9 @@ static inline void internal_tacts(uint16_t addr, int tacts)
 {
     ULA_internal_tacts(addr, tacts);
 }
+#pragma endregion
 
+#pragma region Stack and jumps
 static inline uint16_t pop16(void)
 {
     const uint8_t low = read_byte(SP++);
@@ -182,7 +189,9 @@ static inline void jr(void)
     PC = (uint16_t)(PC + offset + 1);
     MP = PC;
 }
+#pragma endregion
 
+#pragma region Input, 16-bit loads and exchanges
 static inline uint8_t in_c(void)
 {
     MP = (uint16_t)(BC + 1);
@@ -218,49 +227,9 @@ static inline void swap16(uint16_t *a, uint16_t *b)
     *a = *b;
     *b = t;
 }
+#pragma endregion
 
-// A block instruction that repeats copies bits 13 and 11 of its address (PC, already moved back) to flags 5 and 3.
-// They're only seen if an interrupt comes before the next repetition (David Banks' research).
-static inline void block_repeat_flags(void)
-{
-    F = (uint8_t)((F & ~(FLAG_3 | FLAG_5)) | ((PC >> 8) & (FLAG_3 | FLAG_5)));
-}
-
-// INIR, INDR, OTIR and OTDR also change H and P/V when they repeat. data is the byte transferred, B already decremented.
-static inline void block_io_repeat_flags(uint8_t data)
-{
-    block_repeat_flags();
-
-    if (F & FLAG_C)
-    {
-        F &= (uint8_t)~FLAG_H;
-
-        if (data & 0x80)
-        {
-            F ^= parity[(B - 1) & 0x07] ^ FLAG_P;
-
-            if ((B & 0x0f) == 0x00)
-            {
-                F |= FLAG_H;
-            }
-        }
-        else
-        {
-            F ^= parity[(B + 1) & 0x07] ^ FLAG_P;
-
-            if ((B & 0x0f) == 0x0f)
-            {
-                F |= FLAG_H;
-            }
-        }
-    }
-    else
-    {
-        F ^= parity[B & 0x07] ^ FLAG_P;
-    }
-}
-
-
+#pragma region Arithmetic and logic
 static inline void add_a(uint8_t value)
 {
     uint16_t temp = A + value;
@@ -373,7 +342,9 @@ static inline uint8_t dec8(uint8_t value)
     Q = F;
     return value;
 }
+#pragma endregion
 
+#pragma region Rotations, shifts and bits
 static inline uint8_t rlc(uint8_t value)
 {
     value = (uint8_t)((value << 1) | (value >> 7));
@@ -473,7 +444,52 @@ static inline void bit_memptr(int n, uint8_t value)
     }
     Q = F;
 }
+#pragma endregion
 
+#pragma region Block instructions
+// A block instruction that repeats copies bits 13 and 11 of its address (PC, already moved back) to flags 5 and 3.
+// They're only seen if an interrupt comes before the next repetition (David Banks' research).
+static inline void block_repeat_flags(void)
+{
+    F = (uint8_t)((F & ~(FLAG_3 | FLAG_5)) | ((PC >> 8) & (FLAG_3 | FLAG_5)));
+}
+
+// INIR, INDR, OTIR and OTDR also change H and P/V when they repeat. data is the byte transferred, B already decremented.
+static inline void block_io_repeat_flags(uint8_t data)
+{
+    block_repeat_flags();
+
+    if (F & FLAG_C)
+    {
+        F &= (uint8_t)~FLAG_H;
+
+        if (data & 0x80)
+        {
+            F ^= parity[(B - 1) & 0x07] ^ FLAG_P;
+
+            if ((B & 0x0f) == 0x00)
+            {
+                F |= FLAG_H;
+            }
+        }
+        else
+        {
+            F ^= parity[(B + 1) & 0x07] ^ FLAG_P;
+
+            if ((B & 0x0f) == 0x0f)
+            {
+                F |= FLAG_H;
+            }
+        }
+    }
+    else
+    {
+        F ^= parity[B & 0x07] ^ FLAG_P;
+    }
+}
+#pragma endregion
+
+#pragma region Opcodes without prefix
 static void _NOP_(void) /* NOP          */ { };
 static void _0x01(void) /* LD BC,nnnn   */ { C = read_byte(PC++); B = read_byte(PC++); };
 static void _0x02(void) /* LD (BC),A    */ { MPL = (uint8_t)(BC + 1); MPH = A; write_byte(BC, A); };
@@ -719,7 +735,9 @@ static void _0xfb(void) /* EI           */ { IFF1 = true; IFF2 = true; interrupt
 static void _0xfc(void) /* CALL M,nnnn  */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_S) { call(); } else { ++PC; } };
 static void _0xfe(void) /* CP nn        */ { uint8_t v = read_byte(PC++); cp_a(v); };
 static void _0xff(void) /* RST 38       */ { internal_tacts(IR, 1); rst(0x38); };
+#pragma endregion
 
+#pragma region CB opcodes
 static void _0xcb00(void) /* RLC B      */ { B = rlc(B); };
 static void _0xcb01(void) /* RLC C      */ { C = rlc(C); };
 static void _0xcb02(void) /* RLC D      */ { D = rlc(D); };
@@ -976,7 +994,9 @@ static void _0xcbfc(void) /* SET 7,H    */ { H |= 0x80; };
 static void _0xcbfd(void) /* SET 7,L    */ { L |= 0x80; };
 static void _0xcbfe(void) /* SET 7,(HL) */ { uint8_t t = read_byte(HL); internal_tacts(HL, 1); write_byte(HL, t | 0x80); };
 static void _0xcbff(void) /* SET 7,A    */ { A |= 0x80; };
+#pragma endregion
 
+#pragma region DD opcodes (_RETRY_ is also used by the FD ones)
 static void _RETRY_(void) /*               */ { --PC; --R; retry_opcode = true; };
 
 static void _0xdd09(void) /* ADD IX,BC     */ { internal_tacts(IR, 7); IX = add16(IX, BC); };
@@ -1062,7 +1082,9 @@ static void _0xdde3(void) /* EX (SP),IX    */ { uint8_t tl, th; tl = read_byte(S
 static void _0xdde5(void) /* PUSH IX       */ { internal_tacts(IR, 1); push16(IX); };
 static void _0xdde9(void) /* JP IX         */ { PC = IX; };
 static void _0xddf9(void) /* LD SP,IX      */ { internal_tacts(IR, 2); SP = IX; };
+#pragma endregion
 
+#pragma region FD opcodes
 static void _0xfd09(void) /* ADD IY,BC     */ { internal_tacts(IR, 7); IY = add16(IY, BC); };
 static void _0xfd19(void) /* ADD IY,DE     */ { internal_tacts(IR, 7); IY = add16(IY, DE); };
 static void _0xfd21(void) /* LD IY,nnnn    */ { IYL = read_byte(PC++); IYH = read_byte(PC++); };
@@ -1146,7 +1168,71 @@ static void _0xfde3(void) /* EX (SP),IY    */ { uint8_t tl, th; tl = read_byte(S
 static void _0xfde5(void) /* PUSH IY       */ { internal_tacts(IR, 1); push16(IY); };
 static void _0xfde9(void) /* JP IY         */ { PC = IY; };
 static void _0xfdf9(void) /* LD SP,IY      */ { internal_tacts(IR, 2); SP = IY; };
+#pragma endregion
 
+#pragma region ED opcodes
+static void _0xed40(void) /* IN B,(C)      */ { B = in_c(); };
+static void _0xed41(void) /* OUT (C),B     */ { IO_write(BC, B); MP = BC + 1; };
+static void _0xed42(void) /* SBC HL,BC     */ { internal_tacts(IR, 7); sbc_hl(BC); };
+static void _0xed43(void) /* LD (nnnn),BC  */ { store16_nn(BC); };
+static void _0xed7c(void) /* NEG           */ { uint8_t v = A; A = 0; sub_a(v); };
+static void _0xed7d(void) /* RETN          */ { IFF1=IFF2; ret(); };
+static void _0xed6e(void) /* IM 0          */ { IM = 0; };
+static void _0xed47(void) /* LD I,A        */ { internal_tacts(IR, 1); I = A; };
+static void _0xed48(void) /* IN C,(C)      */ { C = in_c(); };
+static void _0xed49(void) /* OUT (C),C     */ { IO_write(BC, C); MP = BC + 1; };
+static void _0xed4a(void) /* ADC HL,BC     */ { internal_tacts(IR, 7); adc_hl(BC); };
+static void _0xed4b(void) /* LD BC,(nnnn)  */ { BC = load16_nn(); };
+static void _0xed4f(void) /* LD R,A        */ { internal_tacts(IR, 1); R = R7 = A; };
+static void _0xed50(void) /* IN D,(C)      */ { D = in_c(); };
+static void _0xed51(void) /* OUT (C),D     */ { IO_write(BC, D); MP = BC + 1; };
+static void _0xed52(void) /* SBC HL,DE     */ { internal_tacts(IR, 7); sbc_hl(DE); };
+static void _0xed53(void) /* LD (nnnn),DE  */ { store16_nn(DE); };
+static void _0xed76(void) /* IM 1          */ { IM = 1; };
+static void _0xed57(void) /* LD A,I        */ { internal_tacts(IR, 1); A = I; F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
+static void _0xed58(void) /* IN E,(C)      */ { E = in_c(); };
+static void _0xed59(void) /* OUT (C),E     */ { IO_write(BC, E); MP = BC + 1; };
+static void _0xed5a(void) /* ADC HL,DE     */ { internal_tacts(IR, 7); adc_hl(DE); };
+static void _0xed5b(void) /* LD DE,(nnnn)  */ { DE = load16_nn(); };
+static void _0xed7e(void) /* IM 2          */ { IM = 2; };
+static void _0xed5f(void) /* LD A,R        */ { internal_tacts(IR, 1); A = (R & 0x7f) | (R7 & 0x80); F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
+static void _0xed60(void) /* IN H,(C)      */ { H = in_c(); };
+static void _0xed61(void) /* OUT (C),H     */ { IO_write(BC, H); MP = BC + 1; };
+static void _0xed62(void) /* SBC HL,HL     */ { internal_tacts(IR, 7); sbc_hl(HL); };
+static void _0xed63(void) /* LD (nnnn),HL  */ { store16_nn(HL); };
+static void _0xed67(void) /* RRD           */ { uint8_t v = read_byte(HL); internal_tacts(HL, 4); write_byte(HL, (uint8_t)((A << 4) | (v >> 4))); A = (A & 0xf0) | (v & 0x0f); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
+static void _0xed68(void) /* IN L,(C)      */ { L = in_c(); };
+static void _0xed69(void) /* OUT (C),L     */ { IO_write(BC, L); MP = BC + 1; };
+static void _0xed6a(void) /* ADC HL,HL     */ { internal_tacts(IR, 7); adc_hl(HL); };
+static void _0xed6b(void) /* LD HL,(nnnn)  */ { HL = load16_nn(); };
+static void _0xed6f(void) /* RLD           */ { uint8_t v = read_byte(HL); internal_tacts(HL, 4); write_byte(HL, (uint8_t)((v << 4) | (A & 0x0f))); A = (A & 0xf0) | (v >> 4 ); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
+static void _0xed70(void) /* IN F,(C)      */ { uint8_t t; MP = BC + 1; t = IO_read(BC); F = (F & FLAG_C) | sz53p[t]; Q = F; }; // Only the flags change, the value is discarded
+static void _0xed71(void) /* OUT (C),0     */ { IO_write(BC, IS_CMOS ? 0xff : 0); MP = BC + 1; };
+static void _0xed72(void) /* SBC HL,SP     */ { internal_tacts(IR, 7); sbc_hl(SP); };
+static void _0xed73(void) /* LD (nnnn),SP  */ { store16_nn(SP); };
+static void _0xed78(void) /* IN A,(C)      */ { A = in_c(); };
+static void _0xed79(void) /* OUT (C),A     */ { IO_write(BC, A); MP = BC + 1; };
+static void _0xed7a(void) /* ADC HL,SP     */ { internal_tacts(IR, 7); adc_hl(SP); };
+static void _0xed7b(void) /* LD SP,(nnnn)  */ { SP = load16_nn(); };
+static void _0xeda0(void) /* LDI           */ { uint8_t v = read_byte(HL); BC--; write_byte(DE, v); internal_tacts(DE, 2); ++DE; ++HL; v += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (v & FLAG_3) | ((v & 0x02) ? FLAG_5 : 0); Q = F; };;
+static void _0xeda1(void) /* CPI           */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); internal_tacts(HL, 5); ++HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) t--; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; ++MP; };
+static void _0xeda2(void) /* INI           */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC + 1; --B; ++HL; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | ( parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
+static void _0xeda3(void) /* OUTI          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) |((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
+static void _0xeda8(void) /* LDD           */ { uint8_t t = read_byte(HL); --BC; write_byte(DE, t); internal_tacts(DE, 2); --DE; --HL; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; };
+static void _0xeda9(void) /* CPD           */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2 ) | ((t & 0x08) >> 1); internal_tacts(HL, 5); --HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; --MP; };
+static void _0xedaa(void) /* IND           */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC - 1; --B; --HL; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
+static void _0xedab(void) /* OUTD          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
+static void _0xedb0(void) /* LDIR          */ { uint8_t t = read_byte(HL); write_byte(DE, t); internal_tacts(DE, 2); --BC; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { internal_tacts(DE, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } ++HL; ++DE; };
+static void _0xedb1(void) /* CPIR          */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); internal_tacts(HL, 5); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { ++MP; } ++HL; };
+static void _0xedb2(void) /* INIR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 =IO_read(BC); write_byte(HL, t1); MP = BC + 1; --B; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } ++HL; };
+static void _0xedb3(void) /* OTIR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(BC, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } };
+static void _0xedb8(void) /* LDDR          */ { uint8_t b = read_byte(HL); write_byte(DE, b); internal_tacts(DE, 2); --BC; b += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { internal_tacts(DE, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } --HL; --DE; };
+static void _0xedb9(void) /* CPDR          */ { uint8_t v = read_byte(HL), b = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((b & 0x08) >> 1); internal_tacts(HL, 5); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (b ? 0 : FLAG_Z) | (b & FLAG_S); if (F & FLAG_H) --b; F |= (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { --MP; } --HL; };
+static void _0xedba(void) /* INDR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC - 1; --B; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } --HL; };
+static void _0xedbb(void) /* OTDR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(BC, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } };
+#pragma endregion
+
+#pragma region DD CB and FD CB opcodes: REG is IX or IY, its address plus the offset is in MP
 static void _0xxxcb00(void) /* LD B,RLC (REG+dd)   */ { B = read_byte(MP); internal_tacts(MP, 1); B = rlc(B); write_byte(MP, B); };
 static void _0xxxcb01(void) /* LD C,RLC (REG+dd)   */ { C = read_byte(MP); internal_tacts(MP, 1); C = rlc(C); write_byte(MP, C); };
 static void _0xxxcb02(void) /* LD D,RLC (REG+dd)   */ { D = read_byte(MP); internal_tacts(MP, 1); D = rlc(D); write_byte(MP, D); };
@@ -1347,67 +1433,9 @@ static void _0xxxcbfc(void) /* LD H,SET 7,(REG+dd) */ { H = read_byte(MP) | 0x80
 static void _0xxxcbfd(void) /* LD L,SET 7,(REG+dd) */ { L = read_byte(MP) | 0x80; internal_tacts(MP, 1); write_byte(MP, L); };
 static void _0xxxcbfe(void) /* SET 7,(REG+dd)      */ { uint8_t t = read_byte(MP); internal_tacts(MP, 1); write_byte(MP, t | 0x80); };
 static void _0xxxcbff(void) /* LD A,SET 7,(REG+dd) */ { A = read_byte(MP) | 0x80; internal_tacts(MP, 1); write_byte(MP, A); };
+#pragma endregion
 
-static void _0xed40(void) /* IN B,(C)      */ { B = in_c(); };
-static void _0xed41(void) /* OUT (C),B     */ { IO_write(BC, B); MP = BC + 1; };
-static void _0xed42(void) /* SBC HL,BC     */ { internal_tacts(IR, 7); sbc_hl(BC); };
-static void _0xed43(void) /* LD (nnnn),BC  */ { store16_nn(BC); };
-static void _0xed7c(void) /* NEG           */ { uint8_t v = A; A = 0; sub_a(v); };
-static void _0xed7d(void) /* RETN          */ { IFF1=IFF2; ret(); };
-static void _0xed6e(void) /* IM 0          */ { IM = 0; };
-static void _0xed47(void) /* LD I,A        */ { internal_tacts(IR, 1); I = A; };
-static void _0xed48(void) /* IN C,(C)      */ { C = in_c(); };
-static void _0xed49(void) /* OUT (C),C     */ { IO_write(BC, C); MP = BC + 1; };
-static void _0xed4a(void) /* ADC HL,BC     */ { internal_tacts(IR, 7); adc_hl(BC); };
-static void _0xed4b(void) /* LD BC,(nnnn)  */ { BC = load16_nn(); };
-static void _0xed4f(void) /* LD R,A        */ { internal_tacts(IR, 1); R = R7 = A; };
-static void _0xed50(void) /* IN D,(C)      */ { D = in_c(); };
-static void _0xed51(void) /* OUT (C),D     */ { IO_write(BC, D); MP = BC + 1; };
-static void _0xed52(void) /* SBC HL,DE     */ { internal_tacts(IR, 7); sbc_hl(DE); };
-static void _0xed53(void) /* LD (nnnn),DE  */ { store16_nn(DE); };
-static void _0xed76(void) /* IM 1          */ { IM = 1; };
-static void _0xed57(void) /* LD A,I        */ { internal_tacts(IR, 1); A = I; F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
-static void _0xed58(void) /* IN E,(C)      */ { E = in_c(); };
-static void _0xed59(void) /* OUT (C),E     */ { IO_write(BC, E); MP = BC + 1; };
-static void _0xed5a(void) /* ADC HL,DE     */ { internal_tacts(IR, 7); adc_hl(DE); };
-static void _0xed5b(void) /* LD DE,(nnnn)  */ { DE = load16_nn(); };
-static void _0xed7e(void) /* IM 2          */ { IM = 2; };
-static void _0xed5f(void) /* LD A,R        */ { internal_tacts(IR, 1); A = (R & 0x7f) | (R7 & 0x80); F = (F & FLAG_C) | sz53[A] | (IFF2 ? FLAG_V : 0); Q = F; iff2_read = true; };
-static void _0xed60(void) /* IN H,(C)      */ { H = in_c(); };
-static void _0xed61(void) /* OUT (C),H     */ { IO_write(BC, H); MP = BC + 1; };
-static void _0xed62(void) /* SBC HL,HL     */ { internal_tacts(IR, 7); sbc_hl(HL); };
-static void _0xed63(void) /* LD (nnnn),HL  */ { store16_nn(HL); };
-static void _0xed67(void) /* RRD           */ { uint8_t v = read_byte(HL); internal_tacts(HL, 4); write_byte(HL, (uint8_t)((A << 4) | (v >> 4))); A = (A & 0xf0) | (v & 0x0f); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
-static void _0xed68(void) /* IN L,(C)      */ { L = in_c(); };
-static void _0xed69(void) /* OUT (C),L     */ { IO_write(BC, L); MP = BC + 1; };
-static void _0xed6a(void) /* ADC HL,HL     */ { internal_tacts(IR, 7); adc_hl(HL); };
-static void _0xed6b(void) /* LD HL,(nnnn)  */ { HL = load16_nn(); };
-static void _0xed6f(void) /* RLD           */ { uint8_t v = read_byte(HL); internal_tacts(HL, 4); write_byte(HL, (uint8_t)((v << 4) | (A & 0x0f))); A = (A & 0xf0) | (v >> 4 ); F = (F & FLAG_C) | sz53p[A]; Q = F; MP = HL + 1; };
-static void _0xed70(void) /* IN F,(C)      */ { uint8_t t; MP = BC + 1; t = IO_read(BC); F = (F & FLAG_C) | sz53p[t]; Q = F; }; // Only the flags change, the value is discarded
-static void _0xed71(void) /* OUT (C),0     */ { IO_write(BC, IS_CMOS ? 0xff : 0); MP = BC + 1; };
-static void _0xed72(void) /* SBC HL,SP     */ { internal_tacts(IR, 7); sbc_hl(SP); };
-static void _0xed73(void) /* LD (nnnn),SP  */ { store16_nn(SP); };
-static void _0xed78(void) /* IN A,(C)      */ { A = in_c(); };
-static void _0xed79(void) /* OUT (C),A     */ { IO_write(BC, A); MP = BC + 1; };
-static void _0xed7a(void) /* ADC HL,SP     */ { internal_tacts(IR, 7); adc_hl(SP); };
-static void _0xed7b(void) /* LD SP,(nnnn)  */ { SP = load16_nn(); };
-static void _0xeda0(void) /* LDI           */ { uint8_t v = read_byte(HL); BC--; write_byte(DE, v); internal_tacts(DE, 2); ++DE; ++HL; v += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (v & FLAG_3) | ((v & 0x02) ? FLAG_5 : 0); Q = F; };;
-static void _0xeda1(void) /* CPI           */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); internal_tacts(HL, 5); ++HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) t--; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; ++MP; };
-static void _0xeda2(void) /* INI           */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC + 1; --B; ++HL; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | ( parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
-static void _0xeda3(void) /* OUTI          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) |((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
-static void _0xeda8(void) /* LDD           */ { uint8_t t = read_byte(HL); --BC; write_byte(DE, t); internal_tacts(DE, 2); --DE; --HL; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; };
-static void _0xeda9(void) /* CPD           */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2 ) | ((t & 0x08) >> 1); internal_tacts(HL, 5); --HL; --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; --MP; };
-static void _0xedaa(void) /* IND           */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC - 1; --B; --HL; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
-static void _0xedab(void) /* OUTD          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; };
-static void _0xedb0(void) /* LDIR          */ { uint8_t t = read_byte(HL); write_byte(DE, t); internal_tacts(DE, 2); --BC; t += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { internal_tacts(DE, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } ++HL; ++DE; };
-static void _0xedb1(void) /* CPIR          */ { uint8_t v = read_byte(HL), t = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((t & 0x08) >> 1); internal_tacts(HL, 5); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (t ? 0 : FLAG_Z) | (t & FLAG_S); if (F & FLAG_H) --t; F |= (t & FLAG_3) | ((t & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { ++MP; } ++HL; };
-static void _0xedb2(void) /* INIR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 =IO_read(BC); write_byte(HL, t1); MP = BC + 1; --B; t2 = (uint8_t)(t1 + C + 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } ++HL; };
-static void _0xedb3(void) /* OTIR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC + 1; IO_write(BC, t1); ++HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(BC, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } };
-static void _0xedb8(void) /* LDDR          */ { uint8_t b = read_byte(HL); write_byte(DE, b); internal_tacts(DE, 2); --BC; b += A; F = (F & (FLAG_C | FLAG_Z | FLAG_S)) | (BC ? FLAG_V : 0) | (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if (BC) { internal_tacts(DE, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } --HL; --DE; };
-static void _0xedb9(void) /* CPDR          */ { uint8_t v = read_byte(HL), b = A - v, l = ((A & 0x08) >> 3) | ((v & 0x08) >> 2) | ((b & 0x08) >> 1); internal_tacts(HL, 5); --BC; F = (F & FLAG_C) | (BC ? (FLAG_V | FLAG_N) : FLAG_N) | halfcarry_sub[l] | (b ? 0 : FLAG_Z) | (b & FLAG_S); if (F & FLAG_H) --b; F |= (b & FLAG_3) | ((b & 0x02) ? FLAG_5 : 0); Q = F; if ((F & (FLAG_V | FLAG_Z)) == FLAG_V) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_repeat_flags(); Q = F; } else { --MP; } --HL; };
-static void _0xedba(void) /* INDR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = IO_read(BC); write_byte(HL, t1); MP = BC - 1; --B; t2 = (uint8_t)(t1 + C - 1); F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(HL, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } --HL; };
-static void _0xedbb(void) /* OTDR          */ { uint8_t t1, t2; internal_tacts(IR, 1); t1 = read_byte(HL); --B; MP = BC - 1; IO_write(BC, t1); --HL; t2 = t1 + L; F = ((t1 & 0x80) ? FLAG_N : 0) | ((t2 < t1) ? FLAG_H | FLAG_C : 0) | (parity[(t2 & 0x07) ^ B] ? FLAG_P : 0) | sz53[B]; Q = F; if (B) { internal_tacts(BC, 5); PC -= 2; MP = PC + 1; block_io_repeat_flags(t1); Q = F; } };
-
+#pragma region Dispatch tables
 static void(*const opcodes_main[0x100])(void) =
 {
     _NOP_, _0x01, _0x02, _0x03, _0x04, _0x05, _0x06, _0x07, _0x08, _0x09, _0x0a, _0x0b, _0x0c, _0x0d, _0x0e, _0x0f,
@@ -1527,14 +1555,18 @@ static void(*const opcodes_xxcb[0x100])(void) =
     _0xxxcbe0, _0xxxcbe1, _0xxxcbe2, _0xxxcbe3, _0xxxcbe4, _0xxxcbe5, _0xxxcbe6, _0xxxcbe7, _0xxxcbe8, _0xxxcbe9, _0xxxcbea, _0xxxcbeb, _0xxxcbec, _0xxxcbed, _0xxxcbee, _0xxxcbef,
     _0xxxcbf0, _0xxxcbf1, _0xxxcbf2, _0xxxcbf3, _0xxxcbf4, _0xxxcbf5, _0xxxcbf6, _0xxxcbf7, _0xxxcbf8, _0xxxcbf9, _0xxxcbfa, _0xxxcbfb, _0xxxcbfc, _0xxxcbfd, _0xxxcbfe, _0xxxcbff
 };
+#pragma endregion
 
+#pragma region Prefixes
 static void _0xcb(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_cb[opcode](); };
 static void _0xdd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_dd[opcode](); };
 static void _0xed(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_ed[opcode](); };
 static void _0xfd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_fd[opcode](); };
 static void _0xddcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IX + (int8_t) Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
 static void _0xfdcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IY + (int8_t)Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
+#pragma endregion
 
+#pragma region Public functions
 void Z80_init(void)
 {
     for (int i = 0; i < 0x100; i++)
@@ -1680,3 +1712,4 @@ void Z80_inc_byte_register(uint8_t *byte_register)
 {
     *byte_register = inc8(*byte_register);
 }
+#pragma endregion

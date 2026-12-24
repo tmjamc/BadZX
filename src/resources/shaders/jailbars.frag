@@ -14,10 +14,10 @@ out vec4 frag_color;
 
 uniform sampler2D u_frame;        // the frame of the Spectrum
 uniform sampler2D u_bus_noise;    // the accesses to the lower 16K of RAM: one texel per T-state (2 pixels), their count
-uniform bool u_jailbars_on;
-uniform bool u_bus_noise_on;
+uniform float u_jailbars_level;  // 0 (off) to 1, from the display settings
+uniform float u_bus_noise_level;
 
-#define JAILBARS_STRENGTH   0.04            // darkening at the centre of a line
+#define JAILBARS_STRENGTH   0.08            // darkening at the centre of a line, at the highest level
 #define JAILBARS_PERIOD     16.0            // pixels between groups: one group of fetches of the ULA (8 T-states)
 #define JAILBARS_PHASE      2.0             // pixels from the left edge of the screen to the first line of the first group
 #define JAILBARS_SECOND     6.0             // pixels from the first line of a group to the second
@@ -25,7 +25,7 @@ uniform bool u_bus_noise_on;
 #define JAILBARS_SIGMA      1.0             // width of a line, in pixels
 #define JAILBARS_VARIATION  0.5             // how much the strength changes from one group to the next (0 to 1)
 
-#define BUS_NOISE_STRENGTH  0.05            // darkening of a lone access
+#define BUS_NOISE_STRENGTH  0.10            // darkening of a lone access, at the highest level
 #define BUS_NOISE_RADIUS    4               // pixels on each side of the blur
 #define BUS_NOISE_SIGMA     1.5             // width of the blur, in pixels
 #define BUS_NOISE_AVERAGE   16              // T-states on each side for the average of the accesses around
@@ -100,13 +100,13 @@ void main()
     vec4 color = texelFetch(u_frame, pixel, 0);
 
     float darkening = 0.0;
-    if (u_jailbars_on)
+    if (u_jailbars_level > 0.0)
     {
-        darkening += JAILBARS_STRENGTH * jailbars(gl_FragCoord.xy);
+        darkening += u_jailbars_level * JAILBARS_STRENGTH * jailbars(gl_FragCoord.xy);
     }
-    if (u_bus_noise_on)
+    if (u_bus_noise_level > 0.0)
     {
-        darkening += BUS_NOISE_STRENGTH * bus_noise(pixel);
+        darkening += u_bus_noise_level * BUS_NOISE_STRENGTH * bus_noise(pixel);
     }
 
     frag_color = vec4(color.rgb * (1.0 - darkening), color.a);

@@ -217,8 +217,8 @@ void Settings_init(void)
             read_int(display, "horizontalBorderSize", &d->horizontal_border_size, INT_MIN, INT_MAX);
             read_int(display, "verticalBorderSize", &d->vertical_border_size, INT_MIN, INT_MAX);
             read_int(display, "shaderId", (int*)&d->shader_id, INT_MIN, INT_MAX);
-            read_bool(display, "jailbars", &d->jailbars);
-            read_bool(display, "busNoise", &d->bus_noise);
+            read_int(display, "jailbars", &d->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
+            read_int(display, "busNoise", &d->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "gigascreen", (int*)&d->gigascreen, INT_MIN, INT_MAX);
             read_bool(display, "fullScreen", &d->full_screen);
             read_bool(display, "checkRefreshRate", &d->check_refresh_rate);
@@ -302,8 +302,8 @@ void Settings_save(void)
     cJSON_AddNumberToObject(display, "horizontalBorderSize", Settings_current.display.horizontal_border_size);
     cJSON_AddNumberToObject(display, "verticalBorderSize", Settings_current.display.vertical_border_size);
     cJSON_AddNumberToObject(display, "shaderId", Settings_current.display.shader_id);
-    cJSON_AddBoolToObject(display, "jailbars", Settings_current.display.jailbars);
-    cJSON_AddBoolToObject(display, "busNoise", Settings_current.display.bus_noise);
+    cJSON_AddNumberToObject(display, "jailbars", Settings_current.display.jailbars);
+    cJSON_AddNumberToObject(display, "busNoise", Settings_current.display.bus_noise);
     cJSON_AddNumberToObject(display, "gigascreen", Settings_current.display.gigascreen);
     cJSON_AddBoolToObject(display, "fullScreen", Settings_current.display.full_screen);
     cJSON_AddBoolToObject(display, "checkRefreshRate", Settings_current.display.check_refresh_rate);

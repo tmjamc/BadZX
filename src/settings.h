@@ -9,8 +9,9 @@
 #define SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE 48
 #define SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE   40
 #define SETTINGS_DEFAULT_DISPLAY_SHADER_ID              DISPLAY_SHADER_ID_CRT_TV_COMPOSITE
-#define SETTINGS_DEFAULT_DISPLAY_JAILBARS               true
-#define SETTINGS_DEFAULT_DISPLAY_BUS_NOISE              true
+#define SETTINGS_DEFAULT_DISPLAY_JAILBARS               4
+#define SETTINGS_DEFAULT_DISPLAY_BUS_NOISE              3
+#define SETTINGS_DISPLAY_NOISE_LEVELS                   10      // Jailbars and bus noise: 0 (off) to 10
 #define SETTINGS_DEFAULT_DISPLAY_GIGASCREEN             SETTINGS_GIGASCREEN_LOW
 #define SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN            true
 #define SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE     1
@@ -87,8 +88,8 @@ typedef struct
     int horizontal_border_size;
     int vertical_border_size;
     Display_ShaderId shader_id;
-    bool jailbars;
-    bool bus_noise;
+    int jailbars;
+    int bus_noise;
     Settings_Gigascreen gigascreen;
     bool full_screen;
     bool check_refresh_rate;

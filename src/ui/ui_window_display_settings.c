@@ -20,8 +20,6 @@
 
 #define SHADER_COUNT 6
 
-static bool jailbars;
-static bool bus_noise;
 static int gigascreen;
 static bool full_screen;
 static bool check_refresh_rate;
@@ -36,16 +34,8 @@ static UI_List shader_list =
 
 static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
 static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
-
-static void check_jailbars_click(void)
-{
-    jailbars = !jailbars;
-}
-
-static void check_bus_noise_click(void)
-{
-    bus_noise = !bus_noise;
-}
+static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
+static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
 static void set_shader_list_index(int shader_id)
 {
@@ -62,8 +52,8 @@ static void set_shader_list_index(int shader_id)
 static void button_defaults_click(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
-    jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
-    bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
+    jailbars_slider.value = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
+    bus_noise_slider.value = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
@@ -79,8 +69,8 @@ static void button_ok_click(void)
         Display_set_shader(shader_ids[shader_list.selected_index]);
     }
 
-    Settings_current.display.jailbars = jailbars;
-    Settings_current.display.bus_noise = bus_noise;
+    Settings_current.display.jailbars = (int)roundf(jailbars_slider.value);
+    Settings_current.display.bus_noise = (int)roundf(bus_noise_slider.value);
 
     int horizontal_border_size = (int)roundf(horizontal_border_slider.value);
     int vertical_border_size = (int)roundf(vertical_border_slider.value);
@@ -136,6 +126,20 @@ static void check_full_screen_click(void)
     full_screen = !full_screen;
 }
 
+// A slider of the jailbars or the bus noise: 0 (off) to 10. Disabled and shown at 0 with the sharp pixels, keeping its value
+static void render_level_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
+{
+    UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += 162.0f;
+    slider->flags = (uint16_t)(disabled ? UI_SLIDER_DISABLED : 0);
+    UI_slider_render(window, slider, &x, &y);
+
+    char buffer[3];
+    sprintf(buffer, "%d", disabled ? 0 : (int)roundf(slider->value));
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+}
+
 static void render(UI_Window* window)
 {
     if (!UI_window_render(window))
@@ -183,24 +187,24 @@ static void render(UI_Window* window)
     UI_option_render(window, &(UI_Option){text, 54.0f, 0, button_gigascreen_dec_click, button_gigascreen_inc_click}, &x, &y);
     #pragma endregion
 
-    #pragma region full screen
-    x = left_x;
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
-    UI_check_render(window, &(UI_Check){"Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click}, &x, &y);
-    #pragma endregion
+    // The sharp pixels show the frame as it is, without jailbars or bus noise
+    const bool sharp = shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
 
     #pragma region Jailbars
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    // The sharp pixels show the frame as it is, without jailbars or bus noise
-    const bool sharp = shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
-    UI_check_render(window, &(UI_Check){"Simulate 'jailbars'", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(sharp ? UI_CHECK_DISABLED : 0), jailbars && !sharp, check_jailbars_click}, &x, &y);
+    render_level_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
     #pragma endregion
 
     #pragma region Bus noise
-    x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_check_render(window, &(UI_Check){"Bus noise", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(sharp ? UI_CHECK_DISABLED : 0), bus_noise && !sharp, check_bus_noise_click}, &x, &y);
+    render_level_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
+    #pragma endregion
+
+    #pragma region full screen
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
+    UI_check_render(window, &(UI_Check){"Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click}, &x, &y);
     #pragma endregion
 
     #pragma region refresh rate
@@ -245,8 +249,8 @@ void UI_window_display_settings_open(void)
     }
 
     set_shader_list_index(Settings_current.display.shader_id);
-    jailbars = Settings_current.display.jailbars;
-    bus_noise = Settings_current.display.bus_noise;
+    jailbars_slider.value = (float)Settings_current.display.jailbars;
+    bus_noise_slider.value = (float)Settings_current.display.bus_noise;
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = Settings_current.display.gigascreen;
@@ -255,6 +259,8 @@ void UI_window_display_settings_open(void)
 
     horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+    jailbars_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+    bus_noise_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
 
     UI_window_display_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
 

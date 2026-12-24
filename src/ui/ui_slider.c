@@ -77,6 +77,18 @@ static void update_dragging(UI_Slider* slider, float x)
 
 bool UI_slider_render(const UI_Window* parent_window, UI_Slider* slider, float* x, float* y)
 {
+    if (slider->flags & UI_SLIDER_DISABLED)
+    {
+        if (dragging_slider == slider)
+        {
+            dragging_slider = NULL;
+        }
+
+        UI_rect_render(*x, *y + roundf((slider->height - UI_theme_current->SLIDER_TRACK_HEIGHT) / 2.0f), slider->width, UI_theme_current->SLIDER_TRACK_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        *x += slider->width;
+        return false;
+    }
+
     slider->value = clamp_value(slider, slider->value);
     update_dragging(slider, *x);
 

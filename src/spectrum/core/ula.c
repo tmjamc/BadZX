@@ -885,7 +885,7 @@ void ULA_update_render_skipping(bool throttle)
 // Called before each frame. The bus noise is only stored for the frames that are drawn: the others keep the last picture and its noise
 void ULA_start_bus_noise(void)
 {
-    if (!Settings_current.display.bus_noise || !Model_current->has_bus_noise)
+    if (Settings_current.display.bus_noise == 0 || !Model_current->has_bus_noise)
     {
         ULA_bus_noise = NULL;
         bus_noise_on = false;

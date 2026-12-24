@@ -57,8 +57,8 @@ static GLuint texture;
 static GLuint jailbars_frame_texture;      // The frame with the jailbars applied, drawn by jailbars_shader_id
 static GLuint jailbars_framebuffer;
 static GLuint jailbars_shader_id;
-static GLint u_jailbars_on;
-static GLint u_bus_noise_on;
+static GLint u_jailbars_level;
+static GLint u_bus_noise_level;
 static GLuint bus_noise_texture;           // The noise of the CPU's bus (ULA_bus_noise), one texel per T-state
 static GLuint VAO;
 static GLuint VBO;
@@ -239,8 +239,8 @@ static void init_jailbars(void)
     glUseProgram(jailbars_shader_id);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_frame"), 0);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_bus_noise"), BUS_NOISE_TEXTURE_UNIT);
-    u_jailbars_on = glGetUniformLocation(jailbars_shader_id, "u_jailbars_on");
-    u_bus_noise_on = glGetUniformLocation(jailbars_shader_id, "u_bus_noise_on");
+    u_jailbars_level = glGetUniformLocation(jailbars_shader_id, "u_jailbars_level");
+    u_bus_noise_level = glGetUniformLocation(jailbars_shader_id, "u_bus_noise_level");
 }
 
 // Returns the texture to show: the frame with the jailbars applied (the frame texture is bound to unit 0)
@@ -259,8 +259,8 @@ static GLuint apply_jailbars(bool jailbars, bool bus_noise)
     glBindFramebuffer(GL_FRAMEBUFFER, jailbars_framebuffer);
     glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
     glUseProgram(jailbars_shader_id);
-    glUniform1i(u_jailbars_on, jailbars);
-    glUniform1i(u_bus_noise_on, bus_noise);
+    glUniform1f(u_jailbars_level, jailbars ? (float)Settings_current.display.jailbars / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+    glUniform1f(u_bus_noise_level, bus_noise ? (float)Settings_current.display.bus_noise / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -454,7 +454,7 @@ void Display_in_thread_render(void)
 
     // Not with the sharp pixels, which show the frame as it is
     const bool shaded = Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP;
-    const bool jailbars = shaded && Settings_current.display.jailbars && Model_current->has_jailbars;
+    const bool jailbars = shaded && Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
     const bool bus_noise = shaded && ULA_bus_noise != NULL;
     if (jailbars || bus_noise)
     {

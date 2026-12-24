@@ -90,6 +90,7 @@
 #define SNA_128K_SCREEN_BANK       5
 #define SNA_128K_FIXED_BANK        2
 #define PORT_7FFD_RAM_PAGE         0x07
+#define SNA_128K_MAX_SIZE          (SNA_128K_MIN_SIZE + 6 * SNAPSHOT_BANK_SIZE)
 
 static bool decompress(const uint8_t* src, size_t src_size, uint8_t* dst, size_t dst_size, bool has_end_marker)
 {
@@ -857,6 +858,7 @@ Snapshot_Z80* Snapshot_z80_capture(void)
     s->registers = Z80_registers;
     s->border = ULA_port_data & BORDER_MASK;
     s->ula_tact = (ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame;
+    s->trdos_paged = Memory_beta_disk_rom_enabled;
 
     if (s->model->paging_enabled)
     {
@@ -895,18 +897,8 @@ Snapshot_Z80* Snapshot_z80_capture(void)
     return s;
 }
 
-Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name)
+static Snapshot_Z80Result write_file(const char* file_name, const uint8_t* buffer, size_t length)
 {
-    const size_t buffer_size = SNAP_HEADER_EXTENDED_SIZE + EXTENDED_LENGTH_VERSION_3B +
-                               SNAPSHOT_BANKS_MAX * (SNAP_BLOCK_HEADER_SIZE + SNAPSHOT_BANK_SIZE);
-    uint8_t* buffer = calloc(1, buffer_size);
-    if (buffer == NULL)
-    {
-        return SNAPSHOT_Z80_ERR_NO_MEMORY;
-    }
-
-    const size_t length = build(snapshot, buffer);
-
     Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
     FILE* file = fopen(file_name, "wb");
     if (file == NULL)
@@ -923,6 +915,125 @@ Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* 
         {
             result = SNAPSHOT_Z80_ERR_WRITE;
         }
+    }
+
+    return result;
+}
+
+Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name)
+{
+    const size_t buffer_size = SNAP_HEADER_EXTENDED_SIZE + EXTENDED_LENGTH_VERSION_3B +
+                               SNAPSHOT_BANKS_MAX * (SNAP_BLOCK_HEADER_SIZE + SNAPSHOT_BANK_SIZE);
+    uint8_t* buffer = calloc(1, buffer_size);
+    if (buffer == NULL)
+    {
+        return SNAPSHOT_Z80_ERR_NO_MEMORY;
+    }
+
+    const size_t length = build(snapshot, buffer);
+    const Snapshot_Z80Result result = write_file(file_name, buffer, length);
+
+    free(buffer);
+    return result;
+}
+
+// The opposite of parse_sna_header
+static void build_sna_header(const Snapshot_Z80* s, uint16_t sp, uint8_t* buffer)
+{
+    const Z80_Registers* r = &s->registers;
+    buffer[0] = r->i;
+    bytes_write16(buffer + 1, r->hl_.w);
+    bytes_write16(buffer + 3, r->de_.w);
+    bytes_write16(buffer + 5, r->bc_.w);
+    bytes_write16(buffer + 7, r->af_.w);
+    bytes_write16(buffer + 9, r->hl.w);
+    bytes_write16(buffer + 11, r->de.w);
+    bytes_write16(buffer + 13, r->bc.w);
+    bytes_write16(buffer + 15, r->iy.w);
+    bytes_write16(buffer + 17, r->ix.w);
+    buffer[19] = r->iff2 ? SNA_IFF2_BIT : 0;
+    buffer[20] = (uint8_t)((r->r & 0x7f) | (r->r7 & 0x80));
+    bytes_write16(buffer + 21, r->af.w);
+    bytes_write16(buffer + 23, sp);
+    buffer[25] = r->im;
+    buffer[26] = s->border & BORDER_MASK;
+}
+
+// 48K: PC is pushed on the stack, as if the snapshot was taken inside an interrupt routine that ends with RETN. The two
+// bytes under SP are overwritten, as in every .sna. A stack in the ROM can't hold it (parse_sna_48k refuses it too)
+static Snapshot_Z80Result build_sna_48k(const Snapshot_Z80* s, uint8_t* buffer, size_t* length)
+{
+    const uint16_t sp = (uint16_t)(s->registers.sp.w - 2);
+    if (sp < ADDRESS_RAM_48K || sp == 0xffff)
+    {
+        return SNAPSHOT_Z80_ERR_STACK_IN_ROM;
+    }
+
+    build_sna_header(s, sp, buffer);
+
+    uint8_t* ram = buffer + SNA_HEADER_SIZE;
+    memcpy(ram, s->ram, SNAP_RAM_48K_SIZE);
+    bytes_write16(ram + (sp - ADDRESS_RAM_48K), s->registers.pc.w);
+
+    *length = SNA_48K_SIZE;
+    return SNAPSHOT_Z80_OK;
+}
+
+// 128K: the opposite of parse_sna_128k. When the paged bank is 5 or 2, it's stored twice, and the file has one bank more
+static size_t build_sna_128k(const Snapshot_Z80* s, uint8_t* buffer)
+{
+    build_sna_header(s, s->registers.sp.w, buffer);
+
+    const int paged_bank = s->port_7ffd_value & PORT_7FFD_RAM_PAGE;
+    uint8_t* dst = buffer + SNA_HEADER_SIZE;
+
+    memcpy(dst, s->ram + (size_t)(SNA_128K_SCREEN_BANK * SNAPSHOT_BANK_SIZE), SNAPSHOT_BANK_SIZE);
+    memcpy(dst + SNAPSHOT_BANK_SIZE, s->ram + (size_t)(SNA_128K_FIXED_BANK * SNAPSHOT_BANK_SIZE), SNAPSHOT_BANK_SIZE);
+    memcpy(dst + 2 * SNAPSHOT_BANK_SIZE, s->ram + (size_t)(paged_bank * SNAPSHOT_BANK_SIZE), SNAPSHOT_BANK_SIZE);
+
+    uint8_t* extra = buffer + SNA_48K_SIZE;
+    bytes_write16(extra, s->registers.pc.w);
+    extra[2] = s->port_7ffd_value;
+    extra[3] = s->trdos_paged ? 1 : 0;
+
+    dst = buffer + SNA_128K_MIN_SIZE;
+    for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+    {
+        if (bank == SNA_128K_SCREEN_BANK || bank == SNA_128K_FIXED_BANK || bank == paged_bank)
+        {
+            continue;
+        }
+
+        memcpy(dst, s->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE), SNAPSHOT_BANK_SIZE);
+        dst += SNAPSHOT_BANK_SIZE;
+    }
+
+    return (size_t)(dst - buffer);
+}
+
+Snapshot_Z80Result Snapshot_sna_write(const Snapshot_Z80* snapshot, const char* file_name)
+{
+    uint8_t* buffer = calloc(1, SNA_128K_MAX_SIZE);
+    if (buffer == NULL)
+    {
+        return SNAPSHOT_Z80_ERR_NO_MEMORY;
+    }
+
+    size_t length = 0;
+    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
+
+    if (snapshot->model->paging_enabled)
+    {
+        length = build_sna_128k(snapshot, buffer);
+    }
+    else
+    {
+        result = build_sna_48k(snapshot, buffer, &length);
+    }
+
+    if (result == SNAPSHOT_Z80_OK)
+    {
+        result = write_file(file_name, buffer, length);
     }
 
     free(buffer);

@@ -11,7 +11,8 @@
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
 //           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
-//           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer.
+//           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer;
+//           RESAVESNA does the same with .sna.
 //           ROM loads the file (16K, any name) as the first ROM of the model, instead of a tape or a snapshot, and the
 //           machine starts from it as after a reset.
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
@@ -119,6 +120,7 @@ static bool no_scroll;
 static bool kempston;
 static bool no_instant;
 static bool resave;
+static bool resave_sna;
 static bool custom_rom;
 
 void Keyboard_update(void)
@@ -232,6 +234,13 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "RESAVE") == 0)
         {
             resave = true;
+            continue;
+        }
+
+        if (_stricmp(token, "RESAVESNA") == 0)
+        {
+            resave = true;
+            resave_sna = true;
             continue;
         }
 
@@ -558,11 +567,11 @@ static bool load_test(const ModelName* model, const char* path)
     return true;
 }
 
-// Saves the current state as .z80 in the output folder and loads it again
+// Saves the current state as .z80 (or .sna) in the output folder and loads it again
 static bool resave_snapshot(const char* output_folder, int index, const char* path)
 {
     char name[MAX_PATH];
-    snprintf(name, sizeof(name), "%s\\%02d %s.resaved.z80", output_folder, index, Paths_get_file_name(path));
+    snprintf(name, sizeof(name), "%s\\%02d %s.resaved.%s", output_folder, index, Paths_get_file_name(path), resave_sna ? "sna" : "z80");
 
     Snapshot_Z80* snapshot = Snapshot_z80_capture();
     if (snapshot == NULL)
@@ -570,7 +579,7 @@ static bool resave_snapshot(const char* output_folder, int index, const char* pa
         return false;
     }
 
-    const Snapshot_Z80Result written = Snapshot_z80_write(snapshot, name);
+    const Snapshot_Z80Result written = resave_sna ? Snapshot_sna_write(snapshot, name) : Snapshot_z80_write(snapshot, name);
     Snapshot_z80_free(snapshot);
     if (written != SNAPSHOT_Z80_OK)
     {
@@ -578,7 +587,7 @@ static bool resave_snapshot(const char* output_folder, int index, const char* pa
     }
 
     Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    snapshot = Snapshot_z80_read_from_file(name, &result);
+    snapshot = resave_sna ? Snapshot_sna_read_from_file(name, &result) : Snapshot_z80_read_from_file(name, &result);
     if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
     {
         Snapshot_z80_free(snapshot);
@@ -764,6 +773,7 @@ int main(int argc, char** argv)
         kempston = false;
         no_instant = false;
         resave = false;
+        resave_sna = false;
         custom_rom = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;

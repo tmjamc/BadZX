@@ -64,8 +64,9 @@ static void on_save_snapshot_file(const char* file_name)
         return;
     }
 
+    // .sna if the name says so, otherwise .z80
     strcpy(path, file_name);
-    if (!Paths_set_file_extension(path, "z80"))
+    if (!Paths_has_file_extension(path, "sna") && !Paths_set_file_extension(path, "z80"))
     {
         return;
     }
@@ -90,7 +91,7 @@ void UI_action_open_media(void)
 void UI_action_save_media(void)
 {
     close_context();
-    UI_window_open_file_open(SAVE, UI_FILE_FILTER_SNAPSHOT_Z80, on_save_snapshot_file);
+    UI_window_open_file_open(SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
 }
 
 void UI_action_reset(void)

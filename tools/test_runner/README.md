@@ -32,7 +32,7 @@ to ANSI, the encoding of BadZX's paths.
     the floating bus, as on a Spectrum without one.
   - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
   - `RESAVE` saves the state as `.z80` right after loading the test (into the output folder) and loads it again, to
-    test the snapshot writer.
+    test the snapshot writer. `RESAVESNA` does the same with `.sna`.
   - `ROM` loads the file (16K, any name, also inside a zip) as the first ROM of the model instead of a tape or a
     snapshot, and the machine starts from it as after a reset.
 

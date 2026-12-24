@@ -20,7 +20,8 @@ typedef enum
     SNAPSHOT_Z80_ERR_BAD_HEADER,
     SNAPSHOT_Z80_ERR_BAD_DATA,
     SNAPSHOT_Z80_ERR_MISSING_PAGE,
-    SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE
+    SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE,
+    SNAPSHOT_Z80_ERR_STACK_IN_ROM // A 48K .sna keeps PC on the stack
 } Snapshot_Z80Result;
 
 typedef struct
@@ -33,6 +34,7 @@ typedef struct
     uint8_t ay_selected_register;
     uint8_t ay_registers_values[SNAPSHOT_AY_REGISTER_COUNT];
     int ula_tact; // Since the start of the interrupt
+    bool trdos_paged; // Only saved in .sna files
     uint8_t ram[SNAPSHOT_BANKS_MAX * SNAPSHOT_BANK_SIZE];
 } Snapshot_Z80;
 
@@ -46,5 +48,8 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model);
 Snapshot_Z80* Snapshot_z80_capture(void);
 Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name);
+// 48K .sna for the models without paging (the 16K and the Inves as a 48K), 128K .sna for the others (without port 1ffd and
+// the T-state of the frame, which the format doesn't have)
+Snapshot_Z80Result Snapshot_sna_write(const Snapshot_Z80* snapshot, const char* file_name);
 
 #endif

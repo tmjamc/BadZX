@@ -20,13 +20,6 @@ typedef enum
     MODEL_PENTAGON_128K_ID = 0x30
 } Model_Id;
 
-typedef enum
-{
-    MODEL_JAILBARS_MODE_NONE = 0,
-    MODEL_JAILBARS_MODE_ALWAYS = 1,
-    MODEL_JAILBARS_MODE_SCREEN = 2
-} Model_JailbarsMode;
-
 typedef struct
 {
     Model_Id id;
@@ -52,7 +45,7 @@ typedef struct
     const uint8_t* default_bank_pages;
     int active_screen_page;
     const int* rom_resource_ids;
-    Model_JailbarsMode jailbars_mode;
+    bool has_jailbars;           // Vertical bands on the screen from the noise of the ULA's memory reads (jailbars.frag)
     bool has_snow;
     bool has_flash_bug;          // The flash signal of the ULA is one pixel late (see render_screen_cell in ula.c)
     bool ay_3_8912;

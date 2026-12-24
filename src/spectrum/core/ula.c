@@ -20,8 +20,6 @@
 
 #define FLASH_FRAME_BIT                 0x10
 
-#define JAILBAR                         0xff
-
 #define SNOW_R_BITS                     0x7f
 
 #define PORT_FE_UNUSED_BITS             0xa0
@@ -101,7 +99,6 @@ typedef struct
 } TactInfo;
 
 uint32_t* ULA_frame = NULL;
-const uint8_t* ULA_jailbars = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
 int ULA_current_frame = 0;
@@ -118,9 +115,6 @@ static int first_byte_pixel_tact_index;
 static uint32_t screen_buffer[3][ULA_FRAME_SIZE];
 static int screen_buffer_index = 0;
 static uint32_t* screen_buffer_ptr = screen_buffer[0];
-static uint8_t jailbars_buffer[2][ULA_JAILBARS_SIZE];      // Indexed like screen_buffer: the frame being drawn and the last one
-static bool jailbars_drawn[2];
-static bool jailbars_clear_pending;          // The jailbars of the current buffer are cleared when its frame starts being drawn
 static TactInfo* tact_info;
 static int* draw_tacts;                 // The T-states of the frame that draw something, in order
 static int draw_tact_count;
@@ -129,10 +123,6 @@ static uint32_t attr_ink[0x100];
 static uint32_t attr_paper[0x100];
 static uint32_t border_color[0x100][0x08];
 static int disable_render_counter = 0;
-static bool jailbars_requested = false;
-static int jailbars_cooldown = 0;
-static Model_JailbarsMode jailbars_mode;
-static bool jailbars_enabled;           // The setting, on a model with jailbars. Read once per frame
 static bool non_mreq_contention;
 static int snow_pixel_addr;
 static int snow_attr_addr;
@@ -148,27 +138,6 @@ static uint8_t plus_register;
 static uint8_t plus_palette[ULAPLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
 
-static void read_jailbars_setting(void)
-{
-    jailbars_enabled = Settings_current.display.jailbars && jailbars_mode != MODEL_JAILBARS_MODE_NONE;
-
-    if (!jailbars_enabled)
-    {
-        jailbars_requested = false;
-    }
-}
-
-static void clear_jailbars(void)
-{
-    jailbars_clear_pending = false;
-
-    if (jailbars_drawn[screen_buffer_index])
-    {
-        memset(jailbars_buffer[screen_buffer_index], 0, ULA_JAILBARS_SIZE);
-        jailbars_drawn[screen_buffer_index] = false;
-    }
-}
-
 static void render_up_to(int last_tact);
 static void skip_drawn_tacts(void);
 
@@ -180,7 +149,6 @@ static inline void end_frame(void)
     ULA_current_tact = 0;
     ULA_current_frame++;
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
-    read_jailbars_setting();
 
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
     {
@@ -224,13 +192,8 @@ static inline void end_frame(void)
         ULA_frame = screen_buffer[2];        
     }
 
-    ULA_jailbars = jailbars_drawn[screen_buffer_index] ? jailbars_buffer[screen_buffer_index] : NULL;
-
     screen_buffer_index = 1 - screen_buffer_index;
     screen_buffer_ptr = screen_buffer[screen_buffer_index];
-
-    // Cleared when the frame starts being drawn: a frame that isn't drawn keeps the picture of this buffer, and its jailbars
-    jailbars_clear_pending = true;
 }
 
 static inline void attribute_colors(uint8_t attr, uint32_t* ink, uint32_t* paper)
@@ -359,26 +322,6 @@ static void skip_drawn_tacts(void)
 void ULA_render_catch_up(void)
 {
     render_up_to(ULA_current_tact);
-}
-
-// The jailbars still follow each T-state while one is requested or cooling down
-static inline void jailbars_tact(void)
-{
-    const TactInfo* t = &tact_info[ULA_current_tact];
-
-    if (jailbars_cooldown)
-    {
-        jailbars_cooldown--;
-    }
-
-    const bool jailbars_here = (jailbars_mode == MODEL_JAILBARS_MODE_ALWAYS) || (jailbars_mode == MODEL_JAILBARS_MODE_SCREEN && t->floating_bus_address != NO_FLOATING_BUS_ADDRESS);
-    if (jailbars_requested && !jailbars_cooldown && jailbars_here && t->screen_buffer_index < ULA_FRAME_SIZE)
-    {
-        jailbars_buffer[screen_buffer_index][t->screen_buffer_index >> 1] = JAILBAR;
-        jailbars_drawn[screen_buffer_index] = true;
-        jailbars_requested = false;
-        jailbars_cooldown = t->contended_tacts;
-    }
 }
 
 static void build_tact_info(void)
@@ -586,8 +529,8 @@ static void build_color_tables(void)
     }
 }
 
-// Advances the clock. Before each T-state whose count is a multiple of 16 the devices run; then the T-state is counted, the frame
-// ends after its last one, and the new T-state is drawn. Done in runs up to the next device tick, without a call per T-state
+// Advances the clock. Before each T-state whose count is a multiple of 16 the devices run; then the T-states are counted, and the frame
+// ends after its last one. Done in runs up to the next device tick; the drawing catches up later (render_up_to)
 static inline void advance(int tacts)
 {
     while (tacts > 0)
@@ -604,38 +547,14 @@ static inline void advance(int tacts)
         }
 
         tacts -= run;
+        ULA_tacts += run;
+        ULA_current_tact += run;
 
-        if (!disable_render_counter && jailbars_clear_pending)
+        if (ULA_current_tact >= tacts_per_frame)
         {
-            clear_jailbars();
-        }
-
-        // The drawing catches up later (render_up_to): without jailbars to follow, the whole run at once
-        if (disable_render_counter || (!jailbars_requested && !jailbars_cooldown))
-        {
-            ULA_tacts += run;
-            ULA_current_tact += run;
-
-            if (ULA_current_tact >= tacts_per_frame)
-            {
-                const int next_frame_tact = ULA_current_tact - tacts_per_frame;
-                end_frame();
-                ULA_current_tact = next_frame_tact;
-            }
-
-            continue;
-        }
-
-        while (run--)
-        {
-            ULA_tacts++;
-
-            if (++ULA_current_tact == tacts_per_frame)
-            {
-                end_frame();
-            }
-
-            jailbars_tact();
+            const int next_frame_tact = ULA_current_tact - tacts_per_frame;
+            end_frame();
+            ULA_current_tact = next_frame_tact;
         }
     }
 }
@@ -652,9 +571,7 @@ void ULA_init(void)
 {
     tacts_per_frame = Model_current->tacts_per_frame;
     first_byte_pixel_tact_index = Model_current->tacts_to_first_screen_byte % 4;
-    jailbars_mode = Model_current->jailbars_mode;
     flash_bug = Model_current->has_flash_bug;
-    read_jailbars_setting();
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
     ulaplus_reset();
@@ -662,11 +579,6 @@ void ULA_init(void)
     build_color_tables();
 
     snow_active_phase = 0;
-
-    memset(jailbars_buffer, 0, sizeof(jailbars_buffer));
-    jailbars_drawn[0] = jailbars_drawn[1] = false;
-    jailbars_clear_pending = false;
-    ULA_jailbars = NULL;
 
     ULA_current_tact = 0;
     ULA_tacts = 0;
@@ -716,16 +628,8 @@ void ULA_internal_tacts(uint16_t addr, int tacts)
 
 void ULA_memory_access_tacts(uint16_t addr, int tacts)
 {
-    contended_tacts(addr, 1, true, false);
-
-    // 16K and 48K: only the accesses to the lower 16K of RAM, whose 4116 chips put noise on the +12 V rail. In the border this
-    // draws the sparse diagonal lines of a real 48K. The 128K and +2 have their jailbars on the screen only, from every access
-    if (jailbars_enabled && (jailbars_mode != MODEL_JAILBARS_MODE_ALWAYS || Memory_contended_bank[addr >> 14]))
-    {
-        jailbars_requested = true;
-    }
-
-    advance(tacts);
+    // The contention of the first T-state, then the rest of the cycle
+    contended_tacts(addr, 1 + tacts, true, false);
 }
 
 void ULA_m1_t4_tact(uint16_t addr)

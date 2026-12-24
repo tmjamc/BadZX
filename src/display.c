@@ -6,6 +6,7 @@
 #include "glad/wgl.h"
 #include "settings.h"
 #include "ula.h"
+#include "models.h"
 #include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -18,7 +19,6 @@
 #define FRAMES_PER_SECOND   50.0f
 #define TEXTURE_WIDTH       ((float)ULA_FRAME_WIDTH)
 #define TEXTURE_HEIGHT      ((float)ULA_FRAME_HEIGHT)
-#define JAILBARS_TEXTURE_UNIT   1
 #define JAILBARS_VERTEX_COUNT   4
 
 enum
@@ -53,7 +53,6 @@ static HGLRC tmp_ctx = NULL;
 static HGLRC gl_ctx = NULL;
 static int current_context = CONTEXT_MAIN;
 static GLuint texture;
-static GLuint jailbars_texture;            // The jailbars of the ULA, one texel per T-state
 static GLuint jailbars_frame_texture;      // The frame with the jailbars applied, drawn by jailbars_shader_id
 static GLuint jailbars_framebuffer;
 static GLuint jailbars_shader_id;
@@ -216,14 +215,9 @@ static GLuint create_texture(GLint filter)
     return id;
 }
 
-// The jailbars are applied on the GPU, pixel by pixel, into a copy of the frame that the display shader then reads
+// The jailbars are drawn on the GPU into a copy of the frame that the display shader then reads
 static void init_jailbars(void)
 {
-    jailbars_texture = create_texture(GL_NEAREST);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ULA_JAILBARS_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-
     jailbars_frame_texture = create_texture(GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 
@@ -235,19 +229,11 @@ static void init_jailbars(void)
     jailbars_shader_id = Shader_compile(IDR_SHADER_JAILBARS_VERT, IDR_SHADER_JAILBARS_FRAG);
     glUseProgram(jailbars_shader_id);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_frame"), 0);
-    glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_jailbars"), JAILBARS_TEXTURE_UNIT);
 }
 
 // Returns the texture to show: the frame with the jailbars applied (the frame texture is bound to unit 0)
 static GLuint apply_jailbars(void)
 {
-    glActiveTexture(GL_TEXTURE0 + JAILBARS_TEXTURE_UNIT);
-    glBindTexture(GL_TEXTURE_2D, jailbars_texture);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_JAILBARS_WIDTH, ULA_FRAME_HEIGHT, GL_RED, GL_UNSIGNED_BYTE, ULA_jailbars);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glActiveTexture(GL_TEXTURE0);
-
     glBindFramebuffer(GL_FRAMEBUFFER, jailbars_framebuffer);
     glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
     glUseProgram(jailbars_shader_id);
@@ -442,7 +428,8 @@ void Display_in_thread_render(void)
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, ULA_frame);
 
-    if (ULA_jailbars != NULL)
+    // Not with the sharp pixels, which show the frame as it is
+    if (Settings_current.display.jailbars && Model_current->has_jailbars && Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP)
     {
         glBindTexture(GL_TEXTURE_2D, apply_jailbars());
     }
@@ -468,7 +455,6 @@ void Display_in_thread_render(void)
 void Display_in_thread_clean_up(void)
 {
     glDeleteTextures(1, &texture);
-    glDeleteTextures(1, &jailbars_texture);
     glDeleteTextures(1, &jailbars_frame_texture);
     glDeleteFramebuffers(1, &jailbars_framebuffer);
     glDeleteProgram(jailbars_shader_id);

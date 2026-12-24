@@ -184,7 +184,9 @@ static void render(UI_Window* window)
     #pragma region Jailbars
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_check_render(window, &(UI_Check){"Simulate 'jailbars'", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, jailbars, check_jailbars_click}, &x, &y);
+    // The sharp pixels show the frame as it is, without jailbars
+    const bool sharp = shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
+    UI_check_render(window, &(UI_Check){"Simulate 'jailbars'", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(sharp ? UI_CHECK_DISABLED : 0), jailbars && !sharp, check_jailbars_click}, &x, &y);
     #pragma endregion
 
     #pragma region refresh rate

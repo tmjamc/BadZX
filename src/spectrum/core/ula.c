@@ -137,6 +137,10 @@ static int snow_active_phase = 0;
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
 
 static bool plus_on;
+static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
+static bool flash_bug;
+static uint32_t last_cell_ink;          // Colours of the last screen cell drawn, without its flash: the flash bug may invert its last pixel
+static uint32_t last_cell_paper;
 static uint8_t plus_register;
 static uint8_t plus_palette[ULAPLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
@@ -166,6 +170,7 @@ static inline void end_frame(void)
 {
     ULA_current_tact = 0;
     ULA_current_frame++;
+    flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
     read_jailbars_setting();
 
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
@@ -229,22 +234,48 @@ static inline void attribute_colors(uint8_t attr, uint32_t* ink, uint32_t* paper
     }
     else
     {
-        attr &= (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
+        attr &= flash_mask;
         *ink = attr_ink[attr];
         *paper = attr_paper[attr];
     }
 }
 
-static inline void render_screen_cell(uint32_t* ptr, uint16_t pixel_addr, uint16_t attr_addr)
+// cell_addr is the pixel address of the cell in the frame (its column), pixel_addr and attr_addr what the ULA reads (snow changes them)
+static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_t pixel_addr, uint16_t attr_addr)
 {
     const uint8_t* screen = Memory_screen;
+    const uint8_t pixels = screen[pixel_addr];
+    const uint8_t attr = screen[attr_addr];
     uint32_t ink, paper;
-    attribute_colors(screen[attr_addr], &ink, &paper);
+    attribute_colors(attr, &ink, &paper);
 
     const __m256i bits = _mm256_setr_epi32(0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01);
-    const __m256i is_ink = _mm256_cmpeq_epi32(_mm256_and_si256(_mm256_set1_epi32(screen[pixel_addr]), bits), bits);
+    const __m256i is_ink = _mm256_cmpeq_epi32(_mm256_and_si256(_mm256_set1_epi32(pixels), bits), bits);
     const __m256i colors = _mm256_blendv_epi8(_mm256_set1_epi32((int)paper), _mm256_set1_epi32((int)ink), is_ink);
     _mm256_storeu_si256((__m256i*)ptr, colors);
+
+    // Flash bug: the flash signal is one pixel late, so the last pixel of a cell is inverted by the flash of the next cell instead
+    // of its own. Here a flashing cell draws its last pixel without flash and inverts the last pixel of the cell before it (not in
+    // column 0, after the border). After column 31 comes the border, which never flashes. Only seen where the pixel changes between
+    // the two cells (https://sinclair.wiki.zxnet.co.uk/wiki/ZX_Spectrum_ULA)
+    if ((attr & flash_mask & 0x80) && flash_bug && !plus_on)
+    {
+        // The colours are swapped by the flash: ink holds the paper colour and paper the ink colour
+        ptr[7] = (pixels & 0x01) ? paper : ink;
+
+        if (cell_addr & 0x1f)
+        {
+            ptr[-1] = (ptr[-1] == last_cell_ink) ? last_cell_paper : last_cell_ink;
+        }
+
+        last_cell_ink = paper;
+        last_cell_paper = ink;
+    }
+    else
+    {
+        last_cell_ink = ink;
+        last_cell_paper = paper;
+    }
 }
 
 static inline void render_tact(void)
@@ -264,11 +295,11 @@ static inline void render_tact(void)
     {
         if (snow_active_phase != 1)
         {
-            render_screen_cell(ptr, t->pixel_addr, t->attr_addr);
+            render_screen_cell(ptr, t->pixel_addr, t->pixel_addr, t->attr_addr);
         }
         else
         {
-            render_screen_cell(ptr, (uint16_t)snow_pixel_addr, (uint16_t)snow_attr_addr);
+            render_screen_cell(ptr, t->pixel_addr, (uint16_t)snow_pixel_addr, (uint16_t)snow_attr_addr);
         }
 
         if (snow_active_phase)
@@ -563,6 +594,7 @@ void ULA_init(void)
     tacts_per_frame = Model_current->tacts_per_frame;
     first_byte_pixel_tact_index = Model_current->tacts_to_first_screen_byte % 4;
     jailbars_mode = Model_current->jailbars_mode;
+    flash_bug = Model_current->has_flash_bug;
     read_jailbars_setting();
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
@@ -580,6 +612,7 @@ void ULA_init(void)
     ULA_current_tact = 0;
     ULA_tacts = 0;
     ULA_current_frame = 0;
+    flash_mask = 0x7f;
     disable_render_counter = 0;
     ULA_port_data = 0xff;
     ULA_border_snow_tact = NO_BORDER_SNOW_TACT;

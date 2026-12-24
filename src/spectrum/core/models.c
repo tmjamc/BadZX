@@ -56,6 +56,7 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
+    .has_flash_bug = true,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -87,6 +88,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .rom_resource_ids = MODEL_48K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_ALWAYS,
     .has_snow = true,
+    .has_flash_bug = true,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -118,6 +120,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .rom_resource_ids = MODEL_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = true,
+    .has_flash_bug = true,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -149,6 +152,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .rom_resource_ids = MODEL_128K_PLUS2_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_SCREEN,
     .has_snow = true,
+    .has_flash_bug = true,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -180,6 +184,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .has_flash_bug = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -211,6 +216,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .rom_resource_ids = MODEL_128K_PLUS3_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .has_flash_bug = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -250,6 +256,7 @@ const Model_Info MODEL_INVES_SPECTRUM_PLUS =
     .rom_resource_ids = MODEL_INVES_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .has_flash_bug = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -281,6 +288,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .rom_resource_ids = MODEL_PENTAGON_128K_ROM_IDS,
     .jailbars_mode = MODEL_JAILBARS_MODE_NONE,
     .has_snow = false,
+    .has_flash_bug = false,
     .ay_3_8912 = true,
     .beta_disk = true
 };

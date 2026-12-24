@@ -54,6 +54,7 @@ typedef struct
     const int* rom_resource_ids;
     Model_JailbarsMode jailbars_mode;
     bool has_snow;
+    bool has_flash_bug;          // The flash signal of the ULA is one pixel late (see render_screen_cell in ula.c)
     bool ay_3_8912;
     bool beta_disk;
 } Model_Info;

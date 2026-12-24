@@ -10,6 +10,7 @@
 #define UI_BUTTON_TRANSPARENT 0x0004
 #define UI_BUTTON_DISABLED    0x0008
 #define UI_SMALL_BUTTON       0x0010
+#define UI_BUTTON_INVISIBLE   0x0020
 
 typedef struct
 {

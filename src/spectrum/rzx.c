@@ -186,6 +186,12 @@ static Rzx_Result read_snapshot(const uint8_t* block, uint32_t block_length, Sna
         return snapshot_result == SNAPSHOT_Z80_ERR_NO_MEMORY ? RZX_ERR_NO_MEMORY : RZX_ERR_SNAPSHOT;
     }
 
+    // A 48K snapshot stays in the Inves when it's the current model, but the recording was made on a 48K: the Inves would desync
+    if (s->model->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    {
+        s->model = Model_get_info(MODEL_ZX_SPECTRUM_48K_ID);
+    }
+
     // A snapshot followed by another one before any input is replaced by it
     Snapshot_z80_free(*snapshot);
     *snapshot = s;

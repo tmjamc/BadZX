@@ -52,6 +52,7 @@ WIN32
     src/main.c
     src/settings.c
     src/win_app.c
+    src/pgo_train.c
     src/shaders.c
     src/display.c
     src/audio.c

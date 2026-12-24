@@ -1,0 +1,33 @@
+# PGO training list: BadZX.exe --pgo-train tools\pgo_training.txt C:\Users\jam\Documents\Projects
+# Run it with the instrumented build (x64-release-pgo-gen), which writes BadZX!1.pgc next to its BadZX.exe when it exits:
+# move it to the pgo folder (next to BadZX.pgd, after deleting the old .pgc files there), then build x64-release-pgo-use.
+# Format: model | frames | file | speed (of a tape: normal, fast or fastest; fast by default). The games and demos run for
+# longer than the tapes take to load, so that playing weighs more than loading in the profile.
+
+# Tapes loading at Fast (throttled, muted) with different loaders, each for its load plus a few hundred frames
+48k | 11000 | tapes\edge-tests\48k\Cobra.tzx
+48k | 11500 | tapes\edge-tests\48k\Outrun - Tape 1 - Side 1.tzx
+48k | 11500 | tapes\edge-tests\48k\Green Beret.tzx
+48k | 11000 | tapes\edge-tests\48k\DoubleDash(Ultrasoft[SK]).tzx
+48k | 14500 | tapes\edge-tests\48k\The Trapdoor.tzx
+128k | 20000 | tapes\edge-tests\128k\La Abadia Del Crimen.tzx
+
+# Tapes at Fastest: the instant load of the ROM blocks
+48k | 18500 | tapes\edge-tests\48k\Bubble Bobble.tzx | fastest
+48k | 12000 | tapes\edge-tests\48k\Renegade - 48k.tzx | fastest
+
+# Games and demos saved in the action (the benchmark list of the test runner)
+128k | 11800 | BadZX_Deploy\benchmark\70908E - 11800.z80
+128k | 11500 | BadZX_Deploy\benchmark\Ganzfeld(Final) - 11500.z80
+128k | 18500 | BadZX_Deploy\benchmark\InColor - 18500.z80
+128k | 3000 | BadZX_Deploy\benchmark\amc - 3000.z80
+pentagon | 12000 | BadZX_Deploy\benchmark\atarin - 12000.z80
+128k | 5000 | BadZX_Deploy\benchmark\chaseHQ - 5000.z80
+128k | 1000 | BadZX_Deploy\benchmark\gluf - 1000.z80
+plus2 | 11500 | BadZX_Deploy\benchmark\paralactika - 11500.z80
+48k | 10000 | BadZX_Deploy\benchmark\rain - 10000.z80
+plus3 | 5200 | BadZX_Deploy\benchmark\robocop3 - 5200.z80
+pentagon | 4000 | BadZX_Deploy\benchmark\scroller - 4000.z80
+48k | 10000 | BadZX_Deploy\benchmark\starstrikeII - 10000.z80
+pentagon | 22000 | BadZX_Deploy\benchmark\uncensored - 22000.z80
+48k | 12000 | BadZX_Deploy\benchmark\vocoders - 12000.z80

@@ -10,6 +10,7 @@
 #include "ui_main.h"
 #include "game_controller.h"
 #include "audio.h"
+#include "pgo_train.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -393,6 +394,12 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
     #endif
+
+    // Hidden option to train the PGO profile: no window, and the settings are neither read nor saved
+    if (__argc == 4 && strcmp(__argv[1], PGO_TRAIN_OPTION) == 0)
+    {
+        return Pgo_train_run(__argv[2], __argv[3]);
+    }
 
     int exit_code = 1;
 

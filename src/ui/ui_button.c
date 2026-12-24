@@ -14,7 +14,10 @@ bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* 
 {
     const bool hover = parent_window == UI_window_under_mouse && (~button->flags & UI_BUTTON_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + button->width && UI_mouse_y >= *y && UI_mouse_y <= *y + button->height;
 
-    UI_rect_render(*x, *y, button->width, button->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, (hover && (~button->flags & UI_BUTTON_DISABLED)) ? (button->flags & UI_TOOL_BUTTON ? (button->flags & UI_BUTTON_TRANSPARENT ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR) : UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR) : ((button->flags & (UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT) ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->CONTROLS_BACKGROUND_COLOR)), UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+    if (~button->flags & UI_BUTTON_TRANSPARENT)
+    {
+        UI_rect_render(*x, *y, button->width, button->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, (hover && (~button->flags & UI_BUTTON_DISABLED)) ? (button->flags & UI_TOOL_BUTTON ? UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR : UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR) : (button->flags & UI_TOOL_BUTTON ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->CONTROLS_BACKGROUND_COLOR), UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+    }
 
     if (button->text != NULL)
     {

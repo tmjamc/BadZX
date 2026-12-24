@@ -19,11 +19,11 @@
 #define IMAGE_WIDTH       1024.0f
 #define IMAGE_HEIGHT      416.0f
 
-#define KEY_MARGIN        3.0f   // Around the grey face of a key, which the rectangles of KEYS measure
+#define KEY_MARGIN        0.0f   // Around the grey face of a key, which the rectangles of KEYS measure
 #define KEY_CORNER_RADIUS 6.0f
 #define NO_KEY            -1
-#define WINDOW_WIDTH      (IMAGE_WIDTH + UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f)
-#define WINDOW_HEIGHT     (UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + IMAGE_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f)
+#define WINDOW_WIDTH      (IMAGE_WIDTH)
+#define WINDOW_HEIGHT     (UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + IMAGE_HEIGHT)
 
 typedef struct
 {
@@ -61,6 +61,7 @@ static const Key KEYS[] =
 #define KEY_COUNT ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 
 static const float PRESSED_KEY_COLOR[4] = { 1.0f, 1.0f, 1.0f, 0.25f };
+static const float HOVER_KEY_COLOR[4]   = { 1.0f, 1.0f, 1.0f, 0.15f };
 
 static int hovered_key = NO_KEY;   // The key under the mouse in the last frame, the one a click presses
 static int held_key = NO_KEY;      // The key held with the mouse button
@@ -162,8 +163,8 @@ static void render(UI_Window* window)
         return;
     }
 
-    const float image_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    const float image_y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float image_x = window->x;
+    const float image_y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT;
 
     UI_text_render_image(IMAGE_X, IMAGE_Y, IMAGE_WIDTH, IMAGE_HEIGHT, image_x, image_y, UI_THEME_COLOR_WHITE);
 
@@ -176,14 +177,14 @@ static void render(UI_Window* window)
         const float width = KEYS[i].width + KEY_MARGIN * 2.0f;
         const float height = KEYS[i].height + KEY_MARGIN * 2.0f;
 
-        if (is_key_down(i))
-        {
-            UI_rect_render(x, y, width, height, KEY_CORNER_RADIUS, 0.0f, 0.0f, PRESSED_KEY_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-        }
-
         if (UI_button_render(window, &(UI_Button){ NULL, width, height, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, key_click }, &x, &y))
         {
             hovered_key = i;
+        }
+
+        if (is_key_down(i) || hovered_key == i)
+        {
+            UI_rect_render(image_x + KEYS[i].x - KEY_MARGIN, image_y + KEYS[i].y - KEY_MARGIN, width, height, KEY_CORNER_RADIUS, 0.0f, 0.0f, is_key_down(i) ? PRESSED_KEY_COLOR : HOVER_KEY_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
         }
     }
 }

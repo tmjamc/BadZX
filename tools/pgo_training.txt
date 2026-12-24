@@ -1,4 +1,5 @@
-# PGO training list: BadZX.exe --pgo-train tools\pgo_training.txt C:\Users\jam\Documents\Projects
+# PGO training list: BadZX.exe --pgo-train tools\pgo_training.txt C:\Users\jam\Documents\Projects | Out-Default
+# (in PowerShell, the pipe makes it wait for BadZX.exe, a GUI program, and shows the progress).
 # Run it with the instrumented build (x64-release-pgo-gen), which writes BadZX!1.pgc next to its BadZX.exe when it exits:
 # move it to the pgo folder (next to BadZX.pgd, after deleting the old .pgc files there), then build x64-release-pgo-use.
 # Format: model | frames | file | speed (of a tape: normal, fast or fastest; fast by default). The games and demos run for

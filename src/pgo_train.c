@@ -7,7 +7,8 @@
 //          the model, starts and stops on its own, and the emulator throttles while it loads fast, as in the app.
 // The settings are the defaults (never read nor saved), the frames run as fast as possible, and the audio device is
 // opened but paused, so the mixer and the resampler run as in the app without any sound. The progress goes to the
-// standard output if it's redirected, otherwise to the console the program was started from, if there is one.
+// standard output if it's redirected, otherwise to the console the program was started from, if there is one. PowerShell
+// doesn't wait for a GUI program: pipe its output (| Out-Default) to wait for it and see the progress.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,9 +199,11 @@ static bool run_line(int index, const ModelName* model, int frames, Speed speed,
 
 int Pgo_train_run(const char* list_file, const char* base_folder)
 {
-    // A GUI application has no console of its own: without a redirection, the output goes to the one it was started from
+    // A GUI application has no console of its own: unless the output goes to a file or a pipe, it goes to the console it was
+    // started from (a console handle inherited from it can't be written without attaching to it)
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
-    if ((output == NULL || output == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS))
+    const DWORD output_type = (output == NULL || output == INVALID_HANDLE_VALUE) ? FILE_TYPE_UNKNOWN : GetFileType(output);
+    if (output_type != FILE_TYPE_DISK && output_type != FILE_TYPE_PIPE && AttachConsole(ATTACH_PARENT_PROCESS))
     {
         freopen("CONOUT$", "w", stdout);
     }

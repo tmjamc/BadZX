@@ -3,6 +3,8 @@
 
 #include <stdbool.h>
 
+#define SPECTRUM_DEVICE_TACT_MASK 0x0f     // The devices run once every 16 T-states (Spectrum_tact)
+
 extern bool Spectrum_throttle;
 
 void Spectrum_init(void);

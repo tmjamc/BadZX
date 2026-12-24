@@ -132,10 +132,7 @@ static inline void memory_tacts(uint16_t addr, int tacts)
 // T-states without MREQ: each one is contended on its own, on the models that contend them
 static inline void internal_tacts(uint16_t addr, int tacts)
 {
-    while (tacts--)
-    {
-        ULA_internal_tacts(addr, 1);
-    }
+    ULA_internal_tacts(addr, tacts);
 }
 
 static inline uint16_t pop16(void)

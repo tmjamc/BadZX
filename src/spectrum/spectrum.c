@@ -24,7 +24,6 @@
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
 
-#define SPECTRUM_DEVICE_TACT_MASK           0x0f
 
 bool Spectrum_throttle = false;
 
@@ -139,11 +138,6 @@ void Spectrum_emulate_frame(void)
 
 void Spectrum_tact(void)
 {
-    if (ULA_tacts & SPECTRUM_DEVICE_TACT_MASK)
-    {
-        return;
-    }
-
     if (WD_enabled)
     {
         WD_tact();

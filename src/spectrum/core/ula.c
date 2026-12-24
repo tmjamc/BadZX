@@ -477,15 +477,61 @@ static void build_color_tables(void)
     }
 }
 
+// Advances the clock. Before each T-state whose count is a multiple of 16 the devices run; then the T-state is counted, the frame
+// ends after its last one, and the new T-state is drawn. Done in runs up to the next device tick, without a call per T-state
+static inline void advance(int tacts)
+{
+    while (tacts > 0)
+    {
+        if (!(ULA_tacts & SPECTRUM_DEVICE_TACT_MASK))
+        {
+            Spectrum_tact();
+        }
+
+        int run = SPECTRUM_DEVICE_TACT_MASK + 1 - (int)(ULA_tacts & SPECTRUM_DEVICE_TACT_MASK);
+        if (run > tacts)
+        {
+            run = tacts;
+        }
+
+        tacts -= run;
+
+        if (disable_render_counter)
+        {
+            // Nothing to draw: the whole run at once
+            ULA_tacts += run;
+            ULA_current_tact += run;
+
+            if (ULA_current_tact >= tacts_per_frame)
+            {
+                const int next_frame_tact = ULA_current_tact - tacts_per_frame;
+                end_frame();
+                ULA_current_tact = next_frame_tact;
+            }
+
+            continue;
+        }
+
+        while (run--)
+        {
+            ULA_tacts++;
+
+            if (++ULA_current_tact == tacts_per_frame)
+            {
+                end_frame();
+            }
+
+            render_tact();
+        }
+    }
+}
+
 static inline void contended_tacts(uint16_t addr, int tacts, bool allowed, bool force)
 {
     const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
     tacts += tact_info[ULA_current_tact].contended_tacts & -(int)contended;
 
-    while (tacts--)
-    {
-        ULA_tact();
-    }
+    advance(tacts);
 }
 
 void ULA_init(void)
@@ -518,19 +564,7 @@ void ULA_clean_up(void)
 
 void ULA_tact(void)
 {
-    Spectrum_tact();
-
-    ULA_tacts++;
-
-    if (++ULA_current_tact == tacts_per_frame)
-    {
-        end_frame();
-    }
-
-    if (!disable_render_counter)
-    {
-        render_tact();
-    }
+    advance(1);
 }
 
 void ULA_memory_tacts(uint16_t addr, int tacts)
@@ -538,9 +572,19 @@ void ULA_memory_tacts(uint16_t addr, int tacts)
     contended_tacts(addr, tacts, true, false);
 }
 
+// T-states without MREQ: each one is contended on its own, on the models that contend them
 void ULA_internal_tacts(uint16_t addr, int tacts)
 {
-    contended_tacts(addr, tacts, non_mreq_contention, false);
+    if (!non_mreq_contention || !Memory_contended_bank[addr >> 14])
+    {
+        advance(tacts);
+        return;
+    }
+
+    while (tacts--)
+    {
+        contended_tacts(addr, 1, true, false);
+    }
 }
 
 void ULA_memory_access_tacts(uint16_t addr, int tacts)
@@ -552,10 +596,7 @@ void ULA_memory_access_tacts(uint16_t addr, int tacts)
         jailbars_requested = true;
     }
 
-    while (tacts--)
-    {
-        ULA_tact();
-    }
+    advance(tacts);
 }
 
 void ULA_m1_t4_tact(uint16_t addr)
@@ -587,7 +628,7 @@ void ULA_m1_t4_tact(uint16_t addr)
         }
     }
 
-    ULA_tact();
+    advance(1);
 }
 
 void ULA_io_pre_tacts(uint16_t addr)
@@ -614,8 +655,7 @@ void ULA_io_post_tacts(uint16_t addr)
 {
     if (!non_mreq_contention)
     {
-        ULA_tact();
-        ULA_tact();
+        advance(2);
         return;
     }
 
@@ -634,8 +674,7 @@ void ULA_io_post_tacts(uint16_t addr)
         }
         else
         {
-            ULA_tact();
-            ULA_tact();
+            advance(2);
         }
     }
     else

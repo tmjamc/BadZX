@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include "snapshot.h"
 
 #define RZX_CREATOR_LENGTH  20
@@ -49,7 +50,32 @@ typedef struct
     Rzx_InputBlock* blocks;
 } Rzx_Recording;
 
+typedef enum
+{
+    RZX_PLAYBACK_NONE,
+    RZX_PLAYBACK_FINISHED,  // The last frame was played
+    RZX_PLAYBACK_DESYNC,    // A frame read more or fewer INs than recorded: the emulation doesn't follow the recording
+    RZX_PLAYBACK_STOPPED    // Stopped from outside (reset)
+} Rzx_PlaybackEnd;
+
+extern bool Rzx_playing;
+extern uint32_t Rzx_frame_fetches;          // Fetch count of the current frame, compared with Z80_fetch_count
+extern bool Rzx_interrupt_after_instruction; // An interrupt delayed by an EI, taken after the next instruction
+extern uint32_t Rzx_frames_played;
+extern uint32_t Rzx_frames_total;
+extern Rzx_PlaybackEnd Rzx_playback_end;    // Why the last playback ended
+extern uint32_t Rzx_desync_ins_read;        // On a desync: the INs of the frame, and the recorded ones
+extern uint32_t Rzx_desync_ins_recorded;
+
 Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result);
 void Rzx_free(Rzx_Recording* recording);
+
+// Plays a recording, which belongs to the playback from then on: applies its first snapshot and starts its first frame
+void Rzx_playback_start(Rzx_Recording* recording);
+void Rzx_playback_stop(Rzx_PlaybackEnd end);
+// The next IN byte of the frame. Returns false (and stops the playback) if the frame has no more.
+bool Rzx_playback_in(uint8_t* value);
+// Called when Z80_fetch_count reaches Rzx_frame_fetches: checks the frame, starts the next one and takes its interrupt
+void Rzx_playback_frame_end(void);
 
 #endif

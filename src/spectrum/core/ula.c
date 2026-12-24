@@ -852,6 +852,11 @@ void ULA_set_current_tact(int tact)
     skip_drawn_tacts();
 }
 
+void ULA_advance_tacts(int tacts)
+{
+    advance(tacts);
+}
+
 void ULA_set_keyboard_rows(const uint8_t* rows)
 {
     for (int row = 0; row < KEYBOARD_ROWS; row++)

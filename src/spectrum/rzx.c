@@ -6,6 +6,9 @@
 #include "file.h"
 #include "bytes.h"
 #include "miniz.h"
+#include "z80.h"
+#include "ula.h"
+#include "models.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -50,6 +53,27 @@
 
 #define FRAME_HEADER_SIZE           4
 #define FRAME_REPEAT                0xffff // IN count of a frame with the same bytes as the previous one
+
+// A frame of this many fetches or fewer is an interrupt that came again in the same frame: after an EI it waits for the next instruction,
+// as the specification suggests; a longer frame takes it at once (Fuse does the same)
+#define RETRIGGER_FETCHES           4
+
+bool Rzx_playing = false;
+uint32_t Rzx_frame_fetches;
+bool Rzx_interrupt_after_instruction = false;
+uint32_t Rzx_frames_played;
+uint32_t Rzx_frames_total;
+Rzx_PlaybackEnd Rzx_playback_end = RZX_PLAYBACK_NONE;
+uint32_t Rzx_desync_ins_read;
+uint32_t Rzx_desync_ins_recorded;
+
+static Rzx_Recording* playback;
+static int block_index;
+static uint32_t frame_index;
+static uint32_t in_index;
+static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA would give next
+
+#pragma region Reading
 
 // tinfl_decompress_mem_to_heap with a limit on the unpacked size. Returns NULL on error, or if the data is bigger than max_length.
 static uint8_t* inflate_limited(const uint8_t* src, size_t src_length, size_t max_length, size_t* length, Rzx_Result* result)
@@ -382,6 +406,166 @@ Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result)
 
     return recording;
 }
+
+#pragma endregion
+
+#pragma region Playback
+// The interrupt after the current T-state, at the interrupt_tact of this frame or the next
+static void set_next_interrupt(void)
+{
+    const int64_t frame_start = ULA_tacts - ULA_current_tact;
+    next_interrupt_tacts = frame_start + Model_current->interrupt_tact;
+    if (ULA_current_tact >= Model_current->interrupt_tact)
+    {
+        next_interrupt_tacts += Model_current->tacts_per_frame;
+    }
+}
+
+static const Rzx_Frame* current_frame(void)
+{
+    return &playback->blocks[block_index].frames[frame_index];
+}
+
+static void start_frame(void)
+{
+    Rzx_frame_fetches = current_frame()->fetch_count;
+    Z80_fetch_count = 0;
+    in_index = 0;
+}
+
+// Applies the snapshot of the block (if any) and sets the T-state it starts at
+static void start_block(void)
+{
+    const Rzx_InputBlock* block = &playback->blocks[block_index];
+    if (block->snapshot != NULL)
+    {
+        Snapshot_z80_apply(block->snapshot);
+    }
+
+    ULA_set_current_tact((int)((block->tstates + (uint32_t)Model_current->interrupt_tact) % (uint32_t)Model_current->tacts_per_frame));
+    set_next_interrupt();
+    frame_index = 0;
+}
+
+// Skips the blocks without frames. Returns false at the end of the recording.
+static bool find_frame(void)
+{
+    while (frame_index >= playback->blocks[block_index].frame_count)
+    {
+        if (++block_index >= playback->block_count)
+        {
+            return false;
+        }
+        start_block();
+    }
+
+    return true;
+}
+
+void Rzx_playback_start(Rzx_Recording* recording)
+{
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+
+    playback = recording;
+    block_index = 0;
+    Rzx_frames_played = 0;
+    Rzx_frames_total = 0;
+    for (int i = 0; i < recording->block_count; i++)
+    {
+        Rzx_frames_total += recording->blocks[i].frame_count;
+    }
+
+    Rzx_playback_end = RZX_PLAYBACK_NONE;
+    Rzx_interrupt_after_instruction = false;
+
+    start_block();
+    if (!find_frame())
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
+        return;
+    }
+
+    start_frame();
+    Rzx_playing = true;
+}
+
+void Rzx_playback_stop(Rzx_PlaybackEnd end)
+{
+    if (playback == NULL)
+    {
+        return;
+    }
+
+    Rzx_free(playback);
+    playback = NULL;
+    Rzx_playing = false;
+    Rzx_interrupt_after_instruction = false;
+    Rzx_playback_end = end;
+}
+
+static void desync(uint32_t ins_read)
+{
+    Rzx_desync_ins_read = ins_read;
+    Rzx_desync_ins_recorded = current_frame()->in_count;
+    Rzx_playback_stop(RZX_PLAYBACK_DESYNC);
+}
+
+bool Rzx_playback_in(uint8_t* value)
+{
+    const Rzx_Frame* frame = current_frame();
+    if (in_index >= frame->in_count)
+    {
+        desync(in_index + 1);
+        return false;
+    }
+
+    *value = playback->blocks[block_index].data[frame->in_offset + in_index++];
+    return true;
+}
+
+void Rzx_playback_frame_end(void)
+{
+    if (in_index != current_frame()->in_count)
+    {
+        desync(in_index);
+        return;
+    }
+
+    Rzx_frames_played++;
+    frame_index++;
+
+    // A new block starts with its own snapshot and T-state, and its first interrupt comes at once
+    const int previous_block = block_index;
+    if (!find_frame())
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
+        return;
+    }
+
+    start_frame();
+
+    // The recording ends the frame by its count of fetches. If that comes before the ULA reaches the interrupt, the clock runs without
+    // the CPU up to it; if it comes later, the interrupt is late.
+    if (block_index == previous_block)
+    {
+        const int64_t wait = next_interrupt_tacts - ULA_tacts;
+        if (wait > 0)
+        {
+            ULA_advance_tacts((int)wait);
+        }
+    }
+    set_next_interrupt();
+
+    if (Z80_is_interrupt_delayed_by_ei() && Rzx_frame_fetches <= RETRIGGER_FETCHES)
+    {
+        Rzx_interrupt_after_instruction = true;
+    }
+    else
+    {
+        Z80_request_interrupt_after_ei();
+    }
+}
+#pragma endregion
 
 void Rzx_free(Rzx_Recording* recording)
 {

@@ -88,6 +88,7 @@
 
 #pragma region State and tables
 Z80_Registers Z80_registers;
+uint32_t Z80_fetch_count;
 
 static uint8_t sz53[0x100];
 static uint8_t sz53p[0x100];
@@ -997,7 +998,7 @@ static void _0xcbff(void) /* SET 7,A    */ { A |= 0x80; };
 #pragma endregion
 
 #pragma region DD opcodes (_RETRY_ is also used by the FD ones)
-static void _RETRY_(void) /*               */ { --PC; --R; retry_opcode = true; };
+static void _RETRY_(void) /*               */ { --PC; --R; --Z80_fetch_count; retry_opcode = true; };
 
 static void _0xdd09(void) /* ADD IX,BC     */ { internal_tacts(IR, 7); IX = add16(IX, BC); };
 static void _0xdd19(void) /* ADD IX,DE     */ { internal_tacts(IR, 7); IX = add16(IX, DE); };
@@ -1558,10 +1559,10 @@ static void(*const opcodes_xxcb[0x100])(void) =
 #pragma endregion
 
 #pragma region Prefixes
-static void _0xcb(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_cb[opcode](); };
-static void _0xdd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_dd[opcode](); };
-static void _0xed(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_ed[opcode](); };
-static void _0xfd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; opcodes_fd[opcode](); };
+static void _0xcb(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_cb[opcode](); };
+static void _0xdd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_dd[opcode](); };
+static void _0xed(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_ed[opcode](); };
+static void _0xfd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_fd[opcode](); };
 static void _0xddcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IX + (int8_t) Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
 static void _0xfdcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IY + (int8_t)Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
 #pragma endregion
@@ -1628,6 +1629,7 @@ void Z80_execute_instruction(void)
         interrupt_just_enabled = false;
 
         ++R;
+        ++Z80_fetch_count;
         last_q = Q;
         Q = 0;
         return;
@@ -1642,6 +1644,7 @@ void Z80_execute_instruction(void)
     }
 
     ++R;
+    ++Z80_fetch_count;
     ++PC;
     last_q = Q;
     Q = 0;
@@ -1696,6 +1699,17 @@ bool Z80_request_interrupt(void)
     Q = 0;
 
     return true;
+}
+
+bool Z80_request_interrupt_after_ei(void)
+{
+    interrupt_just_enabled = false;
+    return Z80_request_interrupt();
+}
+
+bool Z80_is_interrupt_delayed_by_ei(void)
+{
+    return IFF1 && interrupt_just_enabled;
 }
 
 void Z80_xor_byte(uint8_t byte)

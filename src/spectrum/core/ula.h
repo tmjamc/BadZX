@@ -42,6 +42,8 @@ uint8_t ULA_read_bus(void);
 uint8_t ULA_read_gate_array_bus(void);
 void ULA_port_write(uint8_t data);
 void ULA_set_current_tact(int tact);
+// Moves the clock without the CPU (RZX playback, up to an interrupt that the recording places later)
+void ULA_advance_tacts(int tacts);
 void ULA_ulaplus_register_write(uint8_t value);
 void ULA_ulaplus_data_write(uint8_t value);
 uint8_t ULA_ulaplus_data_read(void);

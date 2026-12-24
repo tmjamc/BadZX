@@ -8,6 +8,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -200,7 +201,12 @@ uint8_t IO_read(uint16_t addr)
     ULA_io_pre_tacts(addr);
     ULA_io_post_tacts(addr);
 
-    const uint8_t data = device_io_read(addr);
+    // During RZX playback the INs return the recorded bytes
+    uint8_t data;
+    if (!Rzx_playing || !Rzx_playback_in(&data))
+    {
+        data = device_io_read(addr);
+    }
 
     // The paging latch of the 128K and +2 doesn't look at RD or WR, so a read from its port also stores the byte on the data bus
     // (FloatFFD, photo of a real 128K: IN A,(0xfd) with A = 0x7f reads 0xff from the floating bus and pages bank 7)

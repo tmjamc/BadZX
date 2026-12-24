@@ -29,11 +29,15 @@ typedef struct
 } Z80_Registers;
 
 extern Z80_Registers Z80_registers;
+extern uint32_t Z80_fetch_count; // Opcode fetches (R increments, the interrupt acknowledge excluded), counted for RZX playback
 
 void Z80_init(void);
 void Z80_set_halted(bool halt);
 void Z80_execute_instruction(void);
 bool Z80_request_interrupt(void);
+// RZX playback: an interrupt that the recording places right after an EI
+bool Z80_request_interrupt_after_ei(void);
+bool Z80_is_interrupt_delayed_by_ei(void);
 
 void Z80_xor_byte(uint8_t byte);
 void Z80_cp_byte(uint8_t byte);

@@ -13,6 +13,7 @@
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -61,7 +62,8 @@ static inline void step(void)
     }
 
     // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in
-    if (Settings_current.devices.tape_instant_loading && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
+    // The trap writes the memory without INs, so the CPU would leave the recording during RZX playback
+    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
     {
         if (!Tape_player_instant_load() && !Tape_player_is_playing)
         {
@@ -70,6 +72,24 @@ static inline void step(void)
     }
 
     Z80_execute_instruction();
+}
+
+// RZX playback: the interrupts come from the recording, at the end of each frame's count of fetches
+static inline void step_rzx(void)
+{
+    if (Z80_fetch_count >= Rzx_frame_fetches)
+    {
+        Rzx_playback_frame_end();
+        return;
+    }
+
+    step();
+
+    if (Rzx_interrupt_after_instruction)
+    {
+        Rzx_interrupt_after_instruction = false;
+        Z80_request_interrupt();
+    }
 }
 
 void Spectrum_init(void)
@@ -89,6 +109,7 @@ void Spectrum_init(void)
 
 void Spectrum_clean_up(void)
 {
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
     Tape_clean_up();
     WD_clean_up();
     UPD_clean_up();
@@ -98,6 +119,8 @@ void Spectrum_clean_up(void)
 
 void Spectrum_reset(void)
 {
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+
     Audio_clear_buffers();
     
     Memory_clean_up();
@@ -125,6 +148,12 @@ void Spectrum_emulate_frame(void)
     const int frame = ULA_current_frame;
     while (frame == ULA_current_frame)
     {
+        if (Rzx_playing)
+        {
+            step_rzx();
+            continue;
+        }
+
         const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
 
         if (!interrupt_requested)

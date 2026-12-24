@@ -517,7 +517,9 @@ static bool load_rom(const char* path)
     return loaded;
 }
 
-// For now only the RZX blocks are listed, and the snapshot of the first input block is applied (no playback yet)
+static bool rzx_test; // The test plays an RZX recording, and stops at its end
+
+// Lists the RZX blocks and starts the playback
 static bool load_rzx(const char* path)
 {
     Rzx_Result result;
@@ -546,14 +548,26 @@ static bool load_rzx(const char* path)
             block->snapshot != NULL ? block->snapshot->model->name : "no snapshot", block->tstates, block->frame_count, fetches, ins);
     }
 
-    const bool applied = recording->blocks[0].snapshot != NULL;
-    if (applied)
-    {
-        Snapshot_z80_apply(recording->blocks[0].snapshot);
-    }
+    Rzx_playback_start(recording);
+    rzx_test = true;
+    return true;
+}
 
-    Rzx_free(recording);
-    return applied;
+static void print_rzx_end(void)
+{
+    switch (Rzx_playing ? RZX_PLAYBACK_NONE : Rzx_playback_end)
+    {
+        case RZX_PLAYBACK_FINISHED:
+            printf("    RZX finished: %u of %u frames\n", Rzx_frames_played, Rzx_frames_total);
+            break;
+        case RZX_PLAYBACK_DESYNC:
+            printf("    RZX DESYNC at frame %u of %u: %u INs, %u recorded\n", Rzx_frames_played, Rzx_frames_total, Rzx_desync_ins_read,
+                Rzx_desync_ins_recorded);
+            break;
+        default:
+            printf("    RZX still playing: %u of %u frames\n", Rzx_frames_played, Rzx_frames_total);
+            break;
+    }
 }
 
 static bool load_test(const ModelName* model, const char* path)
@@ -698,6 +712,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Spectrum_init();
 
     const DWORD start = GetTickCount();
+    rzx_test = false;
 
     if (!load_test(model, path))
     {
@@ -740,6 +755,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         Spectrum_emulate_frame();
         Spectrum_update_throttling();
 
+        if (rzx_test && !Rzx_playing)
+        {
+            frames = frame;
+        }
+
         if (frame % TRANSCRIPT_FRAMES == 0)
         {
             update_transcript();
@@ -760,6 +780,10 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     update_transcript();
     save_screenshot(output_folder, index, path, frames, true);
     save_transcript(output_folder, index, path);
+    if (rzx_test)
+    {
+        print_rzx_end();
+    }
     printf("%02d %-8s %6d frames %5.1f s %6.0f fps  PC %04x  %s\n", index, Model_current->name, frames, seconds, seconds > 0 ? frames / seconds : 0.0, Z80_registers.pc.w, path);
 
     Spectrum_clean_up();

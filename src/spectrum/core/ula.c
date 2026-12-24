@@ -138,8 +138,10 @@ static bool bus_noise_on;              // The bus noise of this frame is being s
 static bool plus_on;
 static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
 static bool flash_bug;
-static uint32_t last_cell_ink;          // Colours of the last screen cell drawn, without its flash: the flash bug may invert its last pixel
+static uint32_t last_cell_ink;          // The last screen cell drawn, for the flash bug: its colours as drawn (with its own flash),
 static uint32_t last_cell_paper;
+static uint8_t last_cell_flash;         // whether it was inverted by flash (0x80)
+static uint8_t last_cell_last_bit;      // and the bit of its last pixel
 static uint8_t plus_register;
 static uint8_t plus_palette[ULAPLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
@@ -239,27 +241,24 @@ static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_
     const __m256i colors = _mm256_blendv_epi8(_mm256_set1_epi32((int)paper), _mm256_set1_epi32((int)ink), is_ink);
     _mm256_storeu_si256((__m256i*)ptr, colors);
 
-    // Flash bug: the flash signal is one pixel late, so the last pixel of a cell is inverted by the flash of the next cell instead
-    // of its own. Here a flashing cell draws its last pixel without flash and inverts the last pixel of the cell before it (not in
-    // column 0, after the border). After column 31 comes the border, which never flashes. Only seen where the pixel changes between
-    // the two cells (https://sinclair.wiki.zxnet.co.uk/wiki/ZX_Spectrum_ULA)
-    if ((attr & flash_mask & 0x80) && flash_bug && !plus_on)
+    // Flash bug (https://sinclair.wiki.zxnet.co.uk/wiki/ZX_Spectrum_ULA): the flash signal is not in sync with the pixels, so where the
+    // flash of two cells differs, the last pixel of the first one takes the flash of the second, but only where the bit changes between
+    // that pixel and the first pixel of the second cell (the flashing cursor, with paper on both sides of its edges, isn't affected).
+    // Fixed here when the second cell is drawn, by inverting the last pixel of the first one. Not in column 0, after the border; after
+    // column 31 comes the border, which never flashes. Only on the frames where flash inverts the cells
+    if ((flash_mask & 0x80) && flash_bug && !plus_on)
     {
-        // The colours are swapped by the flash: ink holds the paper colour and paper the ink colour
-        ptr[7] = (pixels & 0x01) ? paper : ink;
+        const uint8_t flash = attr & flash_mask & 0x80;
 
-        if (cell_addr & 0x1f)
+        if ((cell_addr & 0x1f) && flash != last_cell_flash && (pixels >> 7) != last_cell_last_bit)
         {
             ptr[-1] = (ptr[-1] == last_cell_ink) ? last_cell_paper : last_cell_ink;
         }
 
-        last_cell_ink = paper;
-        last_cell_paper = ink;
-    }
-    else
-    {
         last_cell_ink = ink;
         last_cell_paper = paper;
+        last_cell_flash = flash;
+        last_cell_last_bit = pixels & 0x01;
     }
 }
 

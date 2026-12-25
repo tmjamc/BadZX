@@ -20,6 +20,15 @@
 #define VERTS_PER_GLYPH           6
 #define SCRATCH_GLYPHS            2048
 #define RING_VERTS                (64 * 1024)
+#define KERNED_FONT_COUNT         2 // All but the icons
+
+typedef enum
+{
+    FONT_NORMAL = 0,
+    FONT_SMALL  = 1,
+    FONT_ICONS  = 2,
+    FONT_COUNT
+} Font;
 
 typedef struct
 {
@@ -51,8 +60,8 @@ static GLint u_screen_size        = -1;
 static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLsizei ring_head          = 0;
 static GlyphVertex scratch[SCRATCH_GLYPHS * VERTS_PER_GLYPH];
-static struct { float s0, t0, s1, t1; } glyph_uv[3][256];
-static int8_t kerning_table[2][256][256];
+static struct { float s0, t0, s1, t1; } glyph_uv[FONT_COUNT][256];
+static int8_t kerning_table[KERNED_FONT_COUNT][256][256];
 
 static GLuint texture             = 0;
 static GLuint shader_id           = 0;
@@ -63,10 +72,10 @@ static float texture_height;
 static GLint u_text_rgba          = -1;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
 
-static const float font_space_width[] = { 4.0f, 3.0f, 0.0f };
-static const float font_line_height[] = { 24.0f, 19.0f, 20.0f };
+static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, 0.0f };
+static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f };
 
-static int font_index = 0;
+static Font current_font = FONT_NORMAL;
 
 static const Glyph glyphs_large[] =
 {
@@ -848,7 +857,7 @@ static const Glyph glyphs_icons[] =
     /* ff */ { 0 }
 };
 
-static const Glyph* const glyphs[] =
+static const Glyph* const glyphs[FONT_COUNT] =
 {
     glyphs_large,
     glyphs_small,
@@ -867,13 +876,13 @@ static const Kerning kernings_small[] =
     { 0, 0, 0 }
 };
 
-static const Kerning* const kernings[] =
+static const Kerning* const kernings[KERNED_FONT_COUNT] =
 {
     kernings_large,
     kernings_small
 };
 
-static const int kerning_counts[] =
+static const int kerning_counts[KERNED_FONT_COUNT] =
 {
     (int)(sizeof(kernings_large) / sizeof(kernings_large[0])),
     (int)(sizeof(kernings_small) / sizeof(kernings_small[0]))
@@ -881,13 +890,37 @@ static const int kerning_counts[] =
 
 static void build_kerning_table(void)
 {
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < KERNED_FONT_COUNT; i++)
     {
         for (int j = 0; j < kerning_counts[i]; j++)
         {
             kerning_table[i][kernings[i][j].first][kernings[i][j].second] = kernings[i][j].amount;
         }
     }
+}
+
+// Changes the current font if the character is a font code
+static bool select_font(uint8_t c)
+{
+    if (c == UI_TEXT_FONT_NORMAL[0])
+    {
+        current_font = FONT_NORMAL;
+        return true;
+    }
+
+    if (c == UI_TEXT_FONT_SMALL[0])
+    {
+        current_font = FONT_SMALL;
+        return true;
+    }
+
+    if (c == UI_TEXT_FONT_ICONS[0])
+    {
+        current_font = FONT_ICONS;
+        return true;
+    }
+
+    return false;
 }
 
 static void begin_render(const float rgba[4])
@@ -946,7 +979,7 @@ void UI_text_init(void)
 
     stbi_image_free(texture_image_data);
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < FONT_COUNT; i++)
     {
         for (int j = 0; j < 256; j++)
         {
@@ -1028,25 +1061,12 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
         {
             x = start_x;
             glyphs_end_x = x;
-            y += font_line_height[font_index];
+            y += font_line_height[current_font];
             continue;
         }
 
-        if (c == UI_TEXT_FONT_NORMAL[0])
+        if (select_font(c))
         {
-            font_index = 0;
-            continue;
-        }
-
-        if (c == UI_TEXT_FONT_SMALL[0])
-        {
-            font_index = 1;
-            continue;
-        }
-
-        if (c == UI_TEXT_FONT_ICONS[0])
-        {
-            font_index = 2;
             continue;
         }
 
@@ -1057,41 +1077,41 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
         if (c == ' ')
         {
-            x += font_space_width[font_index];
+            x += font_space_width[current_font];
             continue;
         }
 
         if (!change_dim)
         {
-            const Glyph* g = &glyphs[font_index][c];
+            const Glyph* g = &glyphs[current_font][c];
             if (g->width == 0)
             {
                 continue;
             }
 
             // The glyph is drawn if there is still room for the ellipsis after it, otherwise the ellipsis follows the last glyph
-            const float ellipsis_advance = glyphs[font_index][0x85].x_advance;
-            if (text_trim_width > 0.0f && x + (font_index < 2 ? kerning_table[font_index][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
+            const float ellipsis_advance = glyphs[current_font][0x85].x_advance;
+            if (text_trim_width > 0.0f && x + (current_font < KERNED_FONT_COUNT ? kerning_table[current_font][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
             {
                 c = 0x85;
-                g = &glyphs[font_index][c];
+                g = &glyphs[current_font][c];
                 x = glyphs_end_x;
                 trimmed = true;
             }
 
-            if (font_index < 2)
+            if (current_font < KERNED_FONT_COUNT)
             {
-                x += kerning_table[font_index][prev_c][c];
+                x += kerning_table[current_font][prev_c][c];
             }
 
             const float x0 = x + g->x_offset;
             const float x1 = x0 + g->width;
-            const float y0 = y + g->y_offset + (font_index == 1 ? 2.0f : 0.0f);
+            const float y0 = y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f);
             const float y1 = y0 + g->height;
-            const float s0 = glyph_uv[font_index][c].s0;
-            const float s1 = glyph_uv[font_index][c].s1;
-            const float t0 = glyph_uv[font_index][c].t0;
-            const float t1 = glyph_uv[font_index][c].t1;
+            const float s0 = glyph_uv[current_font][c].s0;
+            const float s1 = glyph_uv[current_font][c].s1;
+            const float t0 = glyph_uv[current_font][c].t0;
+            const float t1 = glyph_uv[current_font][c].t1;
 
             v[0] = (GlyphVertex){ x0, y0, s0, t0 };
             v[1] = (GlyphVertex){ x1, y0, s1, t0 };
@@ -1127,7 +1147,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
         flush_glyphs(glyph_count);
     }
 
-    font_index = 0;
+    current_font = FONT_NORMAL;
 }
 
 void UI_text_render_image(float src_x, float src_y, float width, float height, float x, float y, const float rgba[4])
@@ -1152,7 +1172,7 @@ void UI_text_render_image(float src_x, float src_y, float width, float height, f
 
 float UI_text_line_height(void)
 {
-    return font_line_height[font_index];
+    return font_line_height[current_font];
 }
 
 float UI_text_width(const char* text)
@@ -1172,7 +1192,7 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
         return 0;
     }
 
-    const int prev_font_index = font_index;
+    const Font previous_font = current_font;
 
     int len = 0;
     int max_length = 0;
@@ -1196,46 +1216,33 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
             continue;
         }
 
-        if (c == UI_TEXT_FONT_NORMAL[0])
+        if (select_font(c))
         {
-            font_index = 0;
-            continue;
-        }
-
-        if (c == UI_TEXT_FONT_SMALL[0])
-        {
-            font_index = 1;
-            continue;
-        }
-
-        if (c == UI_TEXT_FONT_ICONS[0])
-        {
-            font_index = 2;
             continue;
         }
 
         if (c == ' ')
         {
-            text_length += (int)font_space_width[font_index];
+            text_length += (int)font_space_width[current_font];
             len++;
             continue;
         }
 
-        if (glyphs[font_index][c].width == 0)
+        if (glyphs[current_font][c].width == 0)
         {
             continue;
         }
 
-        if (font_index < 2)
+        if (current_font < KERNED_FONT_COUNT)
         {
-            text_length += kerning_table[font_index][prev_c][c];
+            text_length += kerning_table[current_font][prev_c][c];
         }
-        text_length += (int)glyphs[font_index][c].x_advance;
+        text_length += (int)glyphs[current_font][c].x_advance;
 
         len++;
     }
 
-    font_index = prev_font_index;
+    current_font = previous_font;
 
     return (uint16_t)(length == (uint16_t)-1 ? (text_length > max_length ? text_length : max_length) : len);
 }
@@ -1247,5 +1254,5 @@ bool UI_text_is_valid_char(const char c)
 
 void UI_text_set_font(const char* font)
 {
-    font_index = (font[0] < 0 || font[0] > 2) ? 0 : font[0] - 1;
+    select_font((uint8_t)font[0]);
 }

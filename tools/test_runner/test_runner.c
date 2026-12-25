@@ -115,7 +115,7 @@ static const ModelName MODEL_NAMES[] =
 
 // The core uses these front-end symbols: the runner provides its own
 Settings Settings_current;
-Game_Controller_joystick_data Game_controller_joystick_data[2];
+Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
 static char (*transcript)[SCREEN_COLUMNS + 1];
@@ -759,7 +759,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.devices.joystick_1_type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
+    Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;
 

@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define JOYSTICK_COUNT 2
+
 typedef enum
 {
     JOYSTICK_TYPE_NONE,

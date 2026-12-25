@@ -23,7 +23,7 @@ uint8_t Joystick_fuller_data = 0xff;
 
 // Keys pressed by each direction, in the order left, right, down, up, fire
 static const char CURSOR_KEYS[] = "58670";
-static const char SINCLAIR_KEYS[2][6] = { "67890", "12345" };
+static const char SINCLAIR_KEYS[JOYSTICK_COUNT][6] = { "67890", "12345" };
 
 // A key is pressed if any joystick presses it
 static void press_keys(const char* keys, const Game_Controller_joystick_data* joystick)
@@ -81,8 +81,10 @@ void Joystick_update(void)
     Joystick_kempston_data = 0x00;
     Joystick_fuller_data = 0xff;
 
-    apply_joystick(Settings_current.devices.joystick_1_type, &Game_controller_joystick_data[0], SINCLAIR_KEYS[0]);
-    apply_joystick(Settings_current.devices.joystick_2_type, &Game_controller_joystick_data[1], SINCLAIR_KEYS[1]);
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        apply_joystick(Settings_current.devices.joysticks[i].type, &Game_controller_joystick_data[i], SINCLAIR_KEYS[i]);
+    }
 
     Keyboard_update();
 }

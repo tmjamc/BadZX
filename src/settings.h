@@ -105,6 +105,12 @@ typedef struct
 
 typedef struct
 {
+    Joystick_Type type;
+    char path[SETTINGS_DEVICE_PATH_SIZE + 1]; // Of its controller
+} Settings_Joystick;
+
+typedef struct
+{
     bool ay_3_8912;
     bool beta_disk;
     bool tape_auto_start_stop;
@@ -114,10 +120,7 @@ typedef struct
     bool tape_expand_blocks;
     bool tape_archive_info_expanded;
     bool auto_load_media;
-    Joystick_Type joystick_1_type;
-    Joystick_Type joystick_2_type;
-    char joystick_1_path[SETTINGS_DEVICE_PATH_SIZE + 1];
-    char joystick_2_path[SETTINGS_DEVICE_PATH_SIZE + 1];
+    Settings_Joystick joysticks[JOYSTICK_COUNT];
 } Settings_Devices;
 
 typedef struct

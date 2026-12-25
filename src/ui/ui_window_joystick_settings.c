@@ -75,24 +75,24 @@ static void button_ok_click(void)
 {
     if (controlers_1_list.selected_index == 0 || joystick_1_list.selected_index == 0)
     {
-        Settings_current.devices.joystick_1_path[0] = '\0';
-        Settings_current.devices.joystick_1_type = 0;
+        Settings_current.devices.joysticks[0].path[0] = '\0';
+        Settings_current.devices.joysticks[0].type = 0;
     }
     else
     {
-        strncpy(Settings_current.devices.joystick_1_path, Game_controller_devices[controlers_1_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
-        Settings_current.devices.joystick_1_type = joystick_1_list.selected_index;
+        strncpy(Settings_current.devices.joysticks[0].path, Game_controller_devices[controlers_1_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
+        Settings_current.devices.joysticks[0].type = joystick_1_list.selected_index;
     }
 
     if (controlers_2_list.selected_index == 0 || joystick_2_list.selected_index == 0)
     {
-        Settings_current.devices.joystick_2_path[0] = '\0';
-        Settings_current.devices.joystick_2_type = 0;
+        Settings_current.devices.joysticks[1].path[0] = '\0';
+        Settings_current.devices.joysticks[1].type = 0;
     }
     else
     {
-        strncpy(Settings_current.devices.joystick_2_path, Game_controller_devices[controlers_2_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
-        Settings_current.devices.joystick_2_type = joystick_2_list.selected_index;
+        strncpy(Settings_current.devices.joysticks[1].path, Game_controller_devices[controlers_2_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
+        Settings_current.devices.joysticks[1].type = joystick_2_list.selected_index;
     }
 
     UI_window_close(&UI_window_joystick_settings, true);
@@ -188,15 +188,15 @@ void UI_window_joystick_settings_refresh(void)
 
     for (int i = 1; i < controlers_1_list.count; i++)
     {
-        if (strncmp(Settings_current.devices.joystick_1_path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
+        if (strncmp(Settings_current.devices.joysticks[0].path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
         {
             controlers_1_list.selected_index = i;
-            joystick_1_list.selected_index = Settings_current.devices.joystick_1_type;
+            joystick_1_list.selected_index = Settings_current.devices.joysticks[0].type;
         }
-        if (strncmp(Settings_current.devices.joystick_2_path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
+        if (strncmp(Settings_current.devices.joysticks[1].path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
         {
             controlers_2_list.selected_index = i;
-            joystick_2_list.selected_index = Settings_current.devices.joystick_2_type;
+            joystick_2_list.selected_index = Settings_current.devices.joysticks[1].type;
         }
     }
 

@@ -67,10 +67,11 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_expand_blocks = false;
     Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
-    Settings_current.devices.joystick_1_type = JOYSTICK_TYPE_NONE;
-    Settings_current.devices.joystick_2_type = JOYSTICK_TYPE_NONE;
-    Settings_current.devices.joystick_1_path[0] = '\0';
-    Settings_current.devices.joystick_2_path[0] = '\0';
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        Settings_current.devices.joysticks[i].type = JOYSTICK_TYPE_NONE;
+        Settings_current.devices.joysticks[i].path[0] = '\0';
+    }
 
     Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
     Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
@@ -261,10 +262,10 @@ void Settings_init(void)
             read_bool(devices, "tapeExpandBlocks", &d->tape_expand_blocks);
             read_bool(devices, "tapeArchiveInfoExpanded", &d->tape_archive_info_expanded);
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
-            read_int(devices, "joystick1Type", (int*)&d->joystick_1_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
-            read_int(devices, "joystick2Type", (int*)&d->joystick_2_type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joystick_1_path, sizeof(d->joystick_1_path));
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick2Path"), d->joystick_2_path, sizeof(d->joystick_2_path));
+            read_int(devices, "joystick1Type", (int*)&d->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
+            read_int(devices, "joystick2Type", (int*)&d->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
+            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joysticks[0].path, sizeof(d->joysticks[0].path));
+            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick2Path"), d->joysticks[1].path, sizeof(d->joysticks[1].path));
         }
 
         const cJSON* sound = cJSON_GetObjectItemCaseSensitive(root, "sound");
@@ -344,10 +345,10 @@ void Settings_save(void)
     cJSON_AddBoolToObject(devices, "tapeExpandBlocks", Settings_current.devices.tape_expand_blocks);
     cJSON_AddBoolToObject(devices, "tapeArchiveInfoExpanded", Settings_current.devices.tape_archive_info_expanded);
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
-    cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joystick_1_type);
-    cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joystick_2_type);
-    cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joystick_1_path);
-    cJSON_AddStringToObject(devices, "joystick2Path", Settings_current.devices.joystick_2_path);
+    cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joysticks[0].type);
+    cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joysticks[1].type);
+    cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joysticks[0].path);
+    cJSON_AddStringToObject(devices, "joystick2Path", Settings_current.devices.joysticks[1].path);
 
     cJSON* sound = cJSON_AddObjectToObject(root, "sound");
     cJSON_AddNumberToObject(sound, "beeperVolume", Settings_current.sound.beeper_volume);

@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "hidapi.h"
+#include "joystick.h"
 
 #define GAME_CONTROLLER_MAX_DEVICES             16
 #define GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE 64
@@ -42,7 +43,7 @@ typedef struct
 
 extern Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES];
 extern int Game_controller_devices_count;
-extern Game_Controller_joystick_data Game_controller_joystick_data[2];
+extern Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
 
 void Game_controller_init(void);
 void Game_controller_clean_up(void);

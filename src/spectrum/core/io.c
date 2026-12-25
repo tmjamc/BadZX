@@ -60,7 +60,7 @@ static inline bool is_beta_disk_port(uint16_t addr)
 // Tests (36 and 37) read into B and use as the high byte of the next ports
 static inline bool has_joystick_interface(Joystick_Type type)
 {
-    return Settings_current.devices.joystick_1_type == type || Settings_current.devices.joystick_2_type == type;
+    return Settings_current.devices.joysticks[0].type == type || Settings_current.devices.joysticks[1].type == type;
 }
 
 static inline bool is_plus3_dos_disk_port(uint16_t addr)

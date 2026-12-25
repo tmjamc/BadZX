@@ -43,10 +43,10 @@ typedef struct
 {
     Game_Controller_device devices[GAME_CONTROLLER_MAX_DEVICES];
     int count;
-    int active_index[2];       // The controller of each joystick, -1 without one
-    Settings_Devices settings; // A copy, as the current ones can change meanwhile
-    bool bind_new;             // If no joystick is configured, bind a new controller to joystick 1
-    bool bound;                // One was bound
+    int active_index[JOYSTICK_COUNT]; // The controller of each joystick, -1 without one
+    Settings_Devices settings;        // A copy, as the current ones can change meanwhile
+    bool bind_new;                    // If no joystick is configured, bind a new controller to joystick 1
+    bool bound;                       // One was bound
     bool notify;
     bool open_settings;
 } Update;
@@ -54,9 +54,9 @@ typedef struct
 Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
 int Game_controller_devices_count = 0;
 
-Game_Controller_joystick_data Game_controller_joystick_data[2];
+Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
 
-static int active_device_index[2] = { -1, -1 };
+static int active_device_index[JOYSTICK_COUNT] = { -1, -1 };
 
 // Set by any thread, and cleared by the emulation thread when it starts the update
 static volatile LONG update_request = 0;
@@ -409,9 +409,10 @@ static bool bind_new_device(Update* update)
 
         if (is_new)
         {
-            strncpy(update->settings.joystick_1_path, path, SETTINGS_DEVICE_PATH_SIZE);
-            update->settings.joystick_1_path[SETTINGS_DEVICE_PATH_SIZE] = '\0';
-            update->settings.joystick_1_type = JOYSTICK_TYPE_KEMPSTON;
+            Settings_Joystick* joystick = &update->settings.joysticks[0];
+            strncpy(joystick->path, path, SETTINGS_DEVICE_PATH_SIZE);
+            joystick->path[SETTINGS_DEVICE_PATH_SIZE] = '\0';
+            joystick->type = JOYSTICK_TYPE_KEMPSTON;
             return true;
         }
     }
@@ -421,43 +422,55 @@ static bool bind_new_device(Update* update)
 
 static bool has_joystick(const Settings_Devices* settings)
 {
-    return settings->joystick_1_type != JOYSTICK_TYPE_NONE || settings->joystick_2_type != JOYSTICK_TYPE_NONE;
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        if (settings->joysticks[i].type != JOYSTICK_TYPE_NONE)
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
-static bool is_joystick_device(Joystick_Type type, const char* joystick_path, const Game_Controller_device* dev)
+static bool is_joystick_device(const Settings_Joystick* joystick, const Game_Controller_device* dev)
 {
-    return type != JOYSTICK_TYPE_NONE && strncmp(dev->path, joystick_path, SETTINGS_DEVICE_PATH_SIZE) == 0;
+    return joystick->type != JOYSTICK_TYPE_NONE && strncmp(dev->path, joystick->path, SETTINGS_DEVICE_PATH_SIZE) == 0;
 }
 
 // Opens the controllers of the joysticks. One that can't be opened is left out of the list
 static void open_joystick_devices(Update* update)
 {
-    const Settings_Devices* settings = &update->settings;
     int count = 0;
 
-    update->active_index[0] = -1;
-    update->active_index[1] = -1;
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        update->active_index[i] = -1;
+    }
 
     for (int i = 0; i < update->count; i++)
     {
         Game_Controller_device* dev = &update->devices[i];
-        const bool is_joystick_1 = is_joystick_device(settings->joystick_1_type, settings->joystick_1_path, dev);
-        const bool is_joystick_2 = is_joystick_device(settings->joystick_2_type, settings->joystick_2_path, dev);
+        bool is_joystick[JOYSTICK_COUNT];
+        bool is_used = false;
+        for (int j = 0; j < JOYSTICK_COUNT; j++)
+        {
+            is_joystick[j] = is_joystick_device(&update->settings.joysticks[j], dev);
+            is_used |= is_joystick[j];
+        }
 
-        if ((is_joystick_1 || is_joystick_2) && !open_device(dev))
+        if (is_used && !open_device(dev))
         {
             close_device(dev);
             continue;
         }
 
-        if (is_joystick_1)
+        for (int j = 0; j < JOYSTICK_COUNT; j++)
         {
-            update->active_index[0] = count;
-        }
-
-        if (is_joystick_2)
-        {
-            update->active_index[1] = count;
+            if (is_joystick[j])
+            {
+                update->active_index[j] = count;
+            }
         }
 
         update->devices[count++] = *dev;
@@ -484,9 +497,7 @@ static void update_work(void* data)
 // Called before the new list replaces the current one
 static void notify_changes(const Update* update)
 {
-    const Joystick_Type types[2] = { update->settings.joystick_1_type, update->settings.joystick_2_type };
-
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         const bool was_connected = active_device_index[i] != -1;
         const bool is_connected = update->active_index[i] != -1;
@@ -496,7 +507,7 @@ static void notify_changes(const Update* update)
             const Game_Controller_device* dev = is_connected ? &update->devices[update->active_index[i]] : &Game_controller_devices[active_device_index[i]];
 
             snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick %d %s." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s",
-                i + 1, is_connected ? "Connected" : "Disconnected", dev->description, Joystick_interface_options[types[i]]);
+                i + 1, is_connected ? "Connected" : "Disconnected", dev->description, Joystick_interface_options[update->settings.joysticks[i].type]);
             UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, notification_message);
         }
     }
@@ -509,7 +520,7 @@ static void replace_devices(const Update* update)
     memcpy(Game_controller_devices, update->devices, sizeof(Game_controller_devices));
     Game_controller_devices_count = update->count;
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         active_device_index[i] = update->active_index[i];
         Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
@@ -518,8 +529,7 @@ static void replace_devices(const Update* update)
     // Unless the user has configured a joystick meanwhile
     if (update->bound && !has_joystick(&Settings_current.devices))
     {
-        Settings_current.devices.joystick_1_type = update->settings.joystick_1_type;
-        strcpy(Settings_current.devices.joystick_1_path, update->settings.joystick_1_path);
+        Settings_current.devices.joysticks[0] = update->settings.joysticks[0];
     }
 }
 
@@ -601,7 +611,7 @@ void Game_controller_frame(void)
 {
     start_update();
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         Game_Controller_device* game_controller_device = active_device_index[i] != -1 ? &Game_controller_devices[active_device_index[i]] : NULL;
         Game_Controller_joystick_data* game_controller_data = &(Game_controller_joystick_data[i]);

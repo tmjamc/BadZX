@@ -35,6 +35,22 @@ User interface
   enters the extended mode.
 - Saving a snapshot over an existing file asks before replacing it.
 
+Fixes
+-----
+- Crashes: opening the save dialog after clicking a file in the open dialog and
+  changing the folder; choosing an empty row of the controllers in the joystick
+  settings; two or more controllers connected when one of them can't be opened;
+  a tape with nothing to play (only texts); and a shader that doesn't exist in
+  the settings file (the default one is used now).
+- Closing the emulator while it was starting could leave it hung.
+- Alt with a letter no longer acts as a function key (Alt + T was a reset).
+- Snapshot names with a dot are kept whole: "dizzy v1.2" was saved as
+  "dizzy v1.z80", and a dot in the name of the folder also cut the path.
+- The save dialog no longer shows the name of a file clicked before in the open
+  dialog.
+- In a table with two scrollbars, dragging one could move the other.
+- The controllers in use keep working while the emulator looks for new ones.
+
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================
 

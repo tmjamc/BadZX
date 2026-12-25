@@ -1013,6 +1013,10 @@ void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filte
     mode = file_mode;
     search_length = 0;
 
+    // A click that was not used before the dialog was closed: its row may not exist any more
+    files_table.row_clicked_count = 0;
+    recent_folders_table.row_clicked_count = 0;
+
     for (int i = 0; i < MODEL_COUNT; i++)
     {
         if (Model_models[i]->id == Model_current->id)

@@ -121,14 +121,33 @@ static void render_floppy(const UI_Window* window)
 
     char buffer[100];
 
-    int* led = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? &WD_led : &UPD_led;
-    int* drive = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? &WD_drive : &UPD_drive;
-    uint8_t* side = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? &WD_side : &UPD_side;
-    uint8_t* track = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? &WD_track : &UPD_track;
-    uint8_t* sector = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? &WD_sector : &UPD_sector;
-    int track_count = notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA ? (WD_disks[WD_drive] == NULL ? 0 : WD_disks[WD_drive]->track_count) : (UPD_disks[UPD_drive] == NULL ? 0 : UPD_disks[UPD_drive]->track_count - 1);
+    int led;
+    int drive;
+    uint8_t side;
+    uint8_t track;
+    uint8_t sector;
+    int track_count; // 0 without a disk
 
-    snprintf(buffer, sizeof(buffer), UI_TEXT_ICON_FLOPPY " Drive %c", *drive + 'A');
+    if (notification_type == UI_NOTIFICATION_TYPE_FLOPPY_BETA)
+    {
+        led = WD_led;
+        drive = WD_drive;
+        side = WD_side;
+        track = WD_track;
+        sector = WD_sector;
+        track_count = WD_disks[drive] != NULL ? WD_disks[drive]->track_count : 0;
+    }
+    else
+    {
+        led = UPD_led;
+        drive = UPD_drive;
+        side = UPD_side;
+        track = UPD_track;
+        sector = UPD_sector;
+        track_count = UPD_disks[drive] != NULL ? UPD_disks[drive]->track_count - 1 : 0;
+    }
+
+    snprintf(buffer, sizeof(buffer), UI_TEXT_ICON_FLOPPY " Drive %c", drive + 'A');
     UI_text_render(buffer, x, y, UI_theme_current->WINDOW_TITLE_BAR_TEXT_COLOR);
 
     y += UI_text_line_height();
@@ -139,7 +158,7 @@ static void render_floppy(const UI_Window* window)
         return;
     }
 
-    snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL "Side: %c - Track: %02d - Sector: %02d", *side + 'A', *track, *sector);
+    snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL "Side: %c - Track: %02d - Sector: %02d", side + 'A', track, sector);
     UI_text_render(buffer, x, y - 1.0f, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     y += UI_text_line_height();
 
@@ -156,10 +175,10 @@ static void render_floppy(const UI_Window* window)
         UI_line_render(cell_x, y, cell_x, y + 20.0f, UI_theme_current->CONTROLS_BORDER_COLOR);
     }
 
-    if (*led)
+    if (led)
     {
-        const float* led_color = *led == 1 ? UI_THEME_COLOR_SPECTRUM_GREEN : UI_THEME_COLOR_SPECTRUM_RED;
-        UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH + cell_width * (float)(*track % horizontal_cells), y + UI_theme_current->CONTROLS_BORDER_WIDTH + 10.0f * (float)(*track / horizontal_cells), cell_width - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 10.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, led_color);
+        const float* led_color = led == 1 ? UI_THEME_COLOR_SPECTRUM_GREEN : UI_THEME_COLOR_SPECTRUM_RED;
+        UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH + cell_width * (float)(track % horizontal_cells), y + UI_theme_current->CONTROLS_BORDER_WIDTH + 10.0f * (float)(track / horizontal_cells), cell_width - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 10.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, led_color);
     }
 }
 

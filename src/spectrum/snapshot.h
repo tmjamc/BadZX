@@ -51,6 +51,7 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
 // Reads an embedded .z80 snapshot and applies it, on the given model or the snapshot's one if model is NULL.
 // Returns false if the snapshot could not be read, leaving the machine unchanged.
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model);
+bool Snapshot_z80_apply_beta_disk_boot(int unit);
 Snapshot_Z80* Snapshot_z80_capture(void);
 Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name);
 // The .z80 file in memory (malloc), NULL without memory

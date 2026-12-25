@@ -18,6 +18,7 @@
 #include "audio.h"
 #include "snapshot_internal.h"
 #include "rzx.h"
+#include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -28,6 +29,7 @@
 
 #define PORT_1FFD_MOTOR            0x08
 #define ADDRESS_PAGED_BANK         0xc000
+#define TRD_RUN_NAME_ADDRESS       0x5d3e // The file name in the RUN command of the Beta disk snapshot
 
 static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
 {
@@ -174,6 +176,26 @@ bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
     Snapshot_z80_apply(snapshot);
     Snapshot_z80_free(snapshot);
+    return true;
+}
+
+// Applies the snapshot that runs a program of the Beta disk in a drive, chosen from its catalog
+bool Snapshot_z80_apply_beta_disk_boot(int unit)
+{
+    if (!Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, NULL))
+    {
+        return false;
+    }
+
+    uint8_t name[WD_FILE_NAME_LENGTH];
+    if (WD_get_boot_file(unit, name))
+    {
+        for (int i = 0; i < WD_FILE_NAME_LENGTH; i++)
+        {
+            Memory_write((uint16_t)(TRD_RUN_NAME_ADDRESS + i), name[i]);
+        }
+    }
+
     return true;
 }
 

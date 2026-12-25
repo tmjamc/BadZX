@@ -1,0 +1,29 @@
+# Disk tests. Run it with the folder that holds BadZX_Deploy (as benchmark.txt), and compare the screens and the checksums of the
+# "Disk:" lines with the ones of the build before the change: they must be identical. .trd and .scl run on the Pentagon, .dsk on the +3.
+# The last two write, list and format: the Beta FORMAT ends with 2544/2544 good sectors, and the +3 one with 172K free after saving a file.
+# The images are only changed in memory. "Livingstone II - Side 2" is an image without tracks: the ROM can't read it.
+# model | frames | file | events
+
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\OverRelaxed.trd
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\the_pencils_party.trd
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\OldSkoolCodingOldSchoolStyle.trd
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\InColor(Pentagon).trd
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\X_TAZ.TRD
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\STELLAR.SCL
+pentagon | 4000 | BadZX_Deploy\demos\pentagon\weed.scl
+pentagon | 4000 | BadZX_Deploy\music\ay\atarin.trd
+pentagon | 4000 | BadZX_Deploy\ulaplus\plasmula.SCL
+plus3 | 4000 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Basil_The_Great_Mouse_Detective.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Drazen Petrovic Basket.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Elevator_Action.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Hobbit128(Nugget).dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\La Abadia Del Crimen.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Licence To Kill.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Livingstone II - Side 2.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Mutant Zone.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Outrun - Side A.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Pang.dsk
+plus3 | 4000 | BadZX_Deploy\games\dsk\Paperboy2-SideB(Spectrum).dsk
+pentagon | 21000 | BadZX_Deploy\demos\pentagon\esprit.trd | 5:RESET 150:CS+6 165:CS+6 180:CS+6 195:CS+6 210:ENTER 710:S 725:SS+P 740:A 755:SS+P 770:ENTER 1200:CS+SS 1215:SS+0 1230:SS+P 1245:T 1260:SS+P 1275:ENTER 1700:A 19500:SHOT 20000:CS+SS 20015:SS+9 20030:ENTER
+plus3 | 8000 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk | 5:RESET 150:CS+6 165:ENTER 400:1 415:0 430:SPACE 445:R 460:E 475:M 490:ENTER 550:S 565:A 580:V 595:E 610:SPACE 625:SS+P 640:T 655:E 670:S 685:T 700:SS+P 715:ENTER 1200:SHOT 1210:ENTER 1280:C 1295:A 1310:T 1325:ENTER 1800:SHOT 1810:ENTER 1880:F 1895:O 1910:R 1925:M 1940:A 1955:T 1970:SPACE 1985:SS+P 2000:A 2015:SS+Z 2030:SS+P 2045:ENTER 2400:SHOT 2410:Y 5000:SHOT 5010:ENTER 5080:S 5095:A 5110:V 5125:E 5140:SPACE 5155:SS+P 5170:T 5185:E 5200:S 5215:T 5230:SS+P 5245:ENTER 5900:SHOT 5910:ENTER 5980:C 5995:A 6010:T 6025:ENTER 7000:SHOT

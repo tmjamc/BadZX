@@ -12,7 +12,6 @@
 #include "snapshot.h"
 #include "resources.h"
 #include "main.h"
-#include "memory.h"
 #include "ui_window_open_file.h"
 #include "ui_window_notification.h"
 
@@ -228,47 +227,10 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        if (!Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, NULL))
+        if (Snapshot_z80_apply_beta_disk_boot(0))
         {
-            return;
+            Main_set_paused(false);
         }
-
-        int entries = 128;
-        int entry_start = 0;
-        int entry_length = 16;
-
-        if (WD_disks[0]->scl)
-        {
-            if (WD_disks[0]->data[8] < 128)
-            {
-                entries = WD_disks[0]->data[8];
-            }
-            entry_start = 9;
-            entry_length = 14;
-        }
-
-        for (int i = 0; i < entries; i++)
-        {
-            uint8_t* ptr = WD_disks[0]->data + entry_start + i * entry_length;
-            if (ptr[0] == 0x00)
-            {
-                break;
-            }
-            if (ptr[0] == 0x01 || ptr[8] != 'B')
-            {
-                continue;
-            }
-            for (int j = 0; j < 8; j++)
-            {
-                Memory_write((uint16_t)(0x5d3e + j), *(ptr + j));
-            }
-            if (strncmp("boot    ", (const char*)ptr, 8) == 0)
-            {
-                break;
-            }
-        }
-
-        Main_set_paused(false);
     }
 }
 

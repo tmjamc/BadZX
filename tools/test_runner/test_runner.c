@@ -17,6 +17,10 @@
 //           machine starts from it as after a reset.
 //           RECORD records the test as RZX (in the output folder) from the start, and after the last frame plays the file back
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
+//           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
+//           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
+//           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
+//           the drives keep their position from one test to the next, so the checksum depends on the tests before it.
 //   Keys: A-Z, 0-9, ENTER, SPACE, CS (Caps Shift) and SS (Symbol Shift).
 // Each screenshot also has a .txt with the text of the screen, read with the font of the 48K ROM (? for the cells that
 // don't match a character), and a .log keeps every line of text that was on the screen, in the order they appeared.
@@ -46,13 +50,15 @@
 #include "file.h"
 #include "memory.h"
 #include "resources.h"
+#include "wd_1793.h"
+#include "u_pd_765_a.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
 #define LINE_SIZE        2048
-#define MAX_EVENTS       64
+#define MAX_EVENTS       128
 #define KEY_HOLD_FRAMES  5
 #define KEYBOARD_ROWS    8
 #define SAMPLE_TACT_MASK 0x0f
@@ -66,6 +72,11 @@
 #define TRANSCRIPT_FRAMES 10
 #define TRANSCRIPT_LINES 8192
 #define ROM_SIZE         0x4000
+#define RAM_PAGE_SIZE    0x4000
+#define RAM_PAGE_COUNT   8
+#define DISK_CHECK_FRAMES 50
+#define FNV_OFFSET       0xcbf29ce484222325ULL
+#define FNV_PRIME        0x100000001b3ULL
 
 typedef struct
 {
@@ -81,6 +92,21 @@ typedef struct
     bool reset;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
+
+typedef enum
+{
+    DISK_NONE,
+    DISK_BETA,
+    DISK_P3DOS
+} DiskType;
+
+// What the drive did during a test
+typedef struct
+{
+    int busy_frames;
+    int max_track;
+    uint64_t checksum;
+} DiskActivity;
 
 typedef struct
 {
@@ -127,6 +153,8 @@ static bool resave;
 static bool resave_sna;
 static bool custom_rom;
 static bool record;
+static DiskType disk_type;
+static DiskActivity disk_activity;
 
 void Keyboard_update(void)
 {
@@ -645,6 +673,60 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     }
 }
 
+static bool load_disk(const char* path, DiskType type)
+{
+    const bool loaded = type == DISK_BETA
+        ? WD_insert_disk(0, path) && Snapshot_z80_apply_beta_disk_boot(0)
+        : UPD_insert_disk(0, path) && Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL);
+    if (loaded)
+    {
+        disk_type = type;
+        disk_activity = (DiskActivity){ 0, 0, FNV_OFFSET };
+    }
+
+    return loaded;
+}
+
+static void add_to_checksum(const void* data, size_t length)
+{
+    const uint8_t* bytes = data;
+    for (size_t i = 0; i < length; i++)
+    {
+        disk_activity.checksum = (disk_activity.checksum ^ bytes[i]) * FNV_PRIME;
+    }
+}
+
+static void update_disk_activity(int frame)
+{
+    const bool beta = disk_type == DISK_BETA;
+    const int track = beta ? WD_track : UPD_track;
+    const int led = beta ? WD_led : UPD_led;
+    const int state[] =
+    {
+        led, track, beta ? WD_drive : UPD_drive, beta ? WD_side : UPD_side, beta ? WD_sector : UPD_sector,
+        beta ? WD_is_motor_on() : UPD_motor, ULA_current_tact, Z80_registers.pc.w, Z80_registers.af.w
+    };
+    add_to_checksum(state, sizeof(state));
+
+    if (led != 0)
+    {
+        disk_activity.busy_frames++;
+    }
+
+    if (track > disk_activity.max_track)
+    {
+        disk_activity.max_track = track;
+    }
+
+    if (frame % DISK_CHECK_FRAMES == 0)
+    {
+        for (int page = 0; page < RAM_PAGE_COUNT; page++)
+        {
+            add_to_checksum(Memory_get_ram_page(page), RAM_PAGE_SIZE);
+        }
+    }
+}
+
 static bool load_test(const ModelName* model, const char* path)
 {
     if (custom_rom)
@@ -671,6 +753,16 @@ static bool load_test(const ModelName* model, const char* path)
 
         Tape_player_play(true);
         return true;
+    }
+
+    if (Paths_has_file_extension(path, "trd") || Paths_has_file_extension(path, "scl"))
+    {
+        return load_disk(path, DISK_BETA);
+    }
+
+    if (Paths_has_file_extension(path, "dsk"))
+    {
+        return load_disk(path, DISK_P3DOS);
     }
 
     if (Paths_has_file_extension(path, "rzx"))
@@ -767,6 +859,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
     const DWORD start = GetTickCount();
     rzx_test = false;
+    disk_type = DISK_NONE;
 
     if (!load_test(model, path))
     {
@@ -830,6 +923,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         Spectrum_emulate_frame();
         Spectrum_update_throttling();
 
+        if (disk_type != DISK_NONE)
+        {
+            update_disk_activity(frame);
+        }
+
         if (rzx_test && !Rzx_playing)
         {
             frames = frame;
@@ -858,6 +956,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     if (rzx_test)
     {
         print_rzx_end();
+    }
+
+    if (disk_type != DISK_NONE)
+    {
+        printf("    Disk: drive busy %d frames, last track %d, checksum %016llx\n", disk_activity.busy_frames, disk_activity.max_track, disk_activity.checksum);
     }
 
     if (record)

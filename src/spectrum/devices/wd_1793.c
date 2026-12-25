@@ -16,6 +16,15 @@
 
 #define WD_MAX_FILE_SIZE           (16 * 1024 * 1024)
 
+#define CATALOG_MAX_FILES          128
+#define TRD_ENTRY_LENGTH           16
+#define SCL_FILE_COUNT_OFFSET      8
+#define SCL_ENTRIES_OFFSET         9
+#define SCL_ENTRY_LENGTH           14
+#define ENTRY_TYPE_OFFSET          8       // 'B' for a BASIC program
+#define ENTRY_END                  0x00    // First byte of the name
+#define ENTRY_DELETED              0x01
+
 #define WD_TRACKHEADER             0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
                                    0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
                                    0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
@@ -1896,4 +1905,39 @@ void WD_eject_disk(int unit)
 
         control &= ~(WD_POWER_0 << unit);
     }
+}
+
+// The BASIC program to run from a disk: "boot", or the last one of the catalog without it. Returns false if there are none
+bool WD_get_boot_file(int unit, uint8_t name[WD_FILE_NAME_LENGTH])
+{
+    const WD_Disk* disk = WD_disks[unit];
+    const uint8_t* entry = disk->data;
+    int entry_length = TRD_ENTRY_LENGTH;
+    int count = CATALOG_MAX_FILES;
+    bool found = false;
+
+    if (disk->scl)
+    {
+        entry += SCL_ENTRIES_OFFSET;
+        entry_length = SCL_ENTRY_LENGTH;
+        count = disk->data[SCL_FILE_COUNT_OFFSET];
+    }
+
+    for (int i = 0; i < count && entry[0] != ENTRY_END; i++, entry += entry_length)
+    {
+        if (entry[0] == ENTRY_DELETED || entry[ENTRY_TYPE_OFFSET] != 'B')
+        {
+            continue;
+        }
+
+        memcpy(name, entry, WD_FILE_NAME_LENGTH);
+        found = true;
+
+        if (memcmp(name, "boot    ", WD_FILE_NAME_LENGTH) == 0)
+        {
+            break;
+        }
+    }
+
+    return found;
 }

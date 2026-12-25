@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define WD_FILE_NAME_LENGTH 8
+
 typedef struct
 {
     char* file_name;
@@ -41,5 +43,6 @@ void WD_reset(void);
 void WD_clean_up(void);
 bool WD_insert_disk(int unit, const char* file_name);
 void WD_eject_disk(int unit);
+bool WD_get_boot_file(int unit, uint8_t name[WD_FILE_NAME_LENGTH]);
 
 #endif

@@ -23,6 +23,9 @@ to ANSI, the encoding of BadZX's paths.
 
 - **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
   `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. The snapshots (`.z80`, `.sna`, `.szx`, `.sp`, `.sem`) use their own model. An `.rzx` lists its blocks and plays the recording until its end (or the frames of the line), then prints whether it finished or lost sync (the frame, and the INs read and recorded).
+  Disks run on the Pentagon (`.trd`, `.scl`) or the +3 (`.dsk`), whatever the model of the line, and start as in the
+  emulator with "Auto load media". They are only changed in memory. After the run a `Disk:` line prints how many frames the
+  drive worked, the last track it reached and a checksum of the state of the controller, the CPU and the RAM along the run.
 - **events** (optional, separated by spaces):
   - `frame:KEY` holds a key for 5 frames. Keys joined with `+` are pressed together (`100:CS+SPACE`). Keys: `A`-`Z`,
     `0`-`9`, `ENTER`, `SPACE`, `CS` (Caps Shift) and `SS` (Symbol Shift).
@@ -59,6 +62,9 @@ For every test the output folder gets:
 - `sound.txt`: the AY and sound tests.
 - `tape.txt`: the tape tests.
 - `snapshot.txt`: the snapshot tests.
+- `disk.txt`: demos and games on disk, and a save, a list and a format on the Beta disk and the +3. Its paths are relative to the
+  same folder as the ones of `benchmark.txt`. To check a change, run the whole list with both builds and compare the screens and the
+  `Disk:` lines: the drives keep their position from one test to the next, so a checksum depends on the tests before it.
 - `benchmark.txt`: games and demos to compare the speed (fps) of two builds. Its paths are relative to the folder that holds
   `BadZX_Deploy` (its `benchmark` and `games` folders), not to the tests folder.
 

@@ -35,12 +35,11 @@ bool UI_collapsible_render(const UI_Window* parent_window, UI_Collapsible* colla
 
     // The whole title bar expands and collapses it
     const bool title_hover = UI_is_mouse_over(parent_window, *x, *y, collapsible->width, title_height);
-    const float* title_color = title_hover ? UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR : UI_theme_current->CONTROLS_BACKGROUND_COLOR;
     const float* text_color = title_hover ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
     const char* sign = collapsible->expanded ? "-" : "+";
     const float text_y = *y + UI_theme_current->LIST_ROW_TOP_PADDING;
 
-    UI_rect_render(*x, *y, collapsible->width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, title_height, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, title_color, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+    UI_rect_render(*x, *y, collapsible->width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, title_height, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BORDER_COLOR, false);
     UI_text_render(collapsible->title, *x + padding, text_y, text_color);
     UI_text_render(sign, *x + collapsible->width - SIGN_WIDTH + roundf((SIGN_WIDTH - UI_text_width(sign)) / 2.0f), text_y, text_color);
 

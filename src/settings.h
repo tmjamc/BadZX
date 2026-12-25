@@ -76,6 +76,7 @@ typedef struct
     int ui_width;
     int ui_height;
     bool top_menu_pinned;
+    bool rzx_info_expanded;
     Settings_WindowLayout tape_manager;
     Settings_WindowLayout disk_manager;
     Settings_WindowLayout sound_manager;

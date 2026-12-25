@@ -115,6 +115,17 @@ void UI_rect_fill(float x, float y, float width, float height, float corner_radi
     UI_rect_render(x, y, width, height, corner_radius, 0.0f, 0.0f, rgba, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
 }
 
+void UI_rect_render_progress(float x, float y, float width, float progress)
+{
+    const float border = UI_theme_current->CONTROLS_BORDER_WIDTH;
+
+    UI_rect_render(x, y, width, UI_PROGRESS_BAR_HEIGHT, 3.0f, 0.0f, border, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+    if (progress > 0.0f)
+    {
+        UI_rect_fill(x + border, y + border, (width - border * 2.0f) * progress, UI_PROGRESS_BAR_HEIGHT - border * 2.0f, 0.0f, UI_theme_current->PROGRESS_BAR_COLOR);
+    }
+}
+
 void UI_rect_darken_screen(float darken_amount)
 {
     glUseProgram(shader_darken_id);

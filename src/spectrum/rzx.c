@@ -69,6 +69,8 @@
 #define RECORD_MIN_CAPACITY         4096
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
+Rzx_Info Rzx_info;
+
 bool Rzx_playing = false;
 uint32_t Rzx_frame_fetches;
 bool Rzx_interrupt_after_instruction = false;
@@ -452,7 +454,50 @@ Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result)
 
 #pragma endregion
 
+static void add_info_model(const Model_Info* model)
+{
+    for (int i = 0; i < Rzx_info.model_count; i++)
+    {
+        if (Rzx_info.models[i] == model)
+        {
+            return;
+        }
+    }
+
+    if (Rzx_info.model_count < MODEL_COUNT)
+    {
+        Rzx_info.models[Rzx_info.model_count++] = model;
+    }
+}
+
 #pragma region Playback
+static void set_playback_info(void)
+{
+    Rzx_info = (Rzx_Info){ .creator_major = playback->creator_major, .creator_minor = playback->creator_minor, .block_count = playback->block_count, .frame_count = Rzx_frames_total };
+
+    // Any program can have written the name: without control characters, nor the spaces that some fill it with
+    int length = 0;
+    for (int i = 0; i < RZX_CREATOR_LENGTH && playback->creator[i] != '\0'; i++)
+    {
+        Rzx_info.creator[i] = (uint8_t)playback->creator[i] < ' ' ? ' ' : playback->creator[i];
+        length = Rzx_info.creator[i] != ' ' ? i + 1 : length;
+    }
+    Rzx_info.creator[length] = '\0';
+
+    // A block without a snapshot goes on in the machine of the one before
+    for (int i = 0; i < playback->block_count; i++)
+    {
+        if (playback->blocks[i].snapshot != NULL)
+        {
+            add_info_model(playback->blocks[i].snapshot->model);
+        }
+        else if (i == 0)
+        {
+            add_info_model(Model_current);
+        }
+    }
+}
+
 // The interrupt after the current T-state, at the interrupt_tact of this frame or the next
 static void set_next_interrupt(void)
 {
@@ -519,6 +564,7 @@ void Rzx_playback_start(Rzx_Recording* recording)
         Rzx_frames_total += recording->blocks[i].frame_count;
     }
 
+    set_playback_info();
     Rzx_playback_end = RZX_PLAYBACK_NONE;
     Rzx_interrupt_after_instruction = false;
 
@@ -686,6 +732,7 @@ static bool end_record_frame(void)
     record_frame_offset = block->data_length;
     Z80_fetch_count = 0;
     Rzx_frames_recorded++;
+    Rzx_info.frame_count = Rzx_frames_recorded;
     return true;
 }
 
@@ -734,6 +781,9 @@ static Rzx_Result begin_record_block(void)
     block->snapshot_length = length;
     block->tstates = (uint32_t)((ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame);
 
+    Rzx_info.block_count = record_block_count;
+    add_info_model(Model_current);
+
     record_frame_offset = 0;
     Z80_fetch_count = 0;
 
@@ -764,6 +814,7 @@ Rzx_Result Rzx_record_start(const char* file_name)
     Rzx_recording = true;
     Rzx_record_block_pending = true;
     Rzx_frames_recorded = 0;
+    Rzx_info = (Rzx_Info){ .creator = CREATOR_NAME, .creator_major = CREATOR_MAJOR, .creator_minor = CREATOR_MINOR };
     Rzx_record_stop_reason = RZX_OK;
     return RZX_OK;
 }

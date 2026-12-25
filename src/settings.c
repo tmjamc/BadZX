@@ -35,6 +35,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.ui_width = 0;
     Settings_current.windows.ui_height = 0;
     Settings_current.windows.top_menu_pinned = false;
+    Settings_current.windows.rzx_info_expanded = false;
     Settings_current.windows.tape_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.disk_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
@@ -209,6 +210,7 @@ void Settings_init(void)
             read_int(windows, "uiWidth", &w->ui_width, INT_MIN, INT_MAX);
             read_int(windows, "uiHeight", &w->ui_height, INT_MIN, INT_MAX);
             read_bool(windows, "topMenuPinned", &w->top_menu_pinned);
+            read_bool(windows, "rzxInfoExpanded", &w->rzx_info_expanded);
 
             read_layout(windows, "tapeManager", &w->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
             read_layout(windows, "diskManager", &w->disk_manager, LAYOUT_STATE);
@@ -311,6 +313,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(windows, "uiWidth", Settings_current.windows.ui_width);
     cJSON_AddNumberToObject(windows, "uiHeight", Settings_current.windows.ui_height);
     cJSON_AddBoolToObject(windows, "topMenuPinned", Settings_current.windows.top_menu_pinned);
+    cJSON_AddBoolToObject(windows, "rzxInfoExpanded", Settings_current.windows.rzx_info_expanded);
     write_layout(windows, "tapeManager", &Settings_current.windows.tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
     write_layout(windows, "diskManager", &Settings_current.windows.disk_manager, LAYOUT_STATE);
     write_layout(windows, "soundManager", &Settings_current.windows.sound_manager, LAYOUT_STATE);

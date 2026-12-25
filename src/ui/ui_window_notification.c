@@ -94,13 +94,7 @@ static void render_tape(const UI_Window* window)
     UI_text_render(block_description, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
-    UI_rect_render(x, y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f, 6.0f, 3.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-
-    const float progress = Tape_player_get_progress();
-    if (progress > 0.0f)
-    {
-        UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH, y + UI_theme_current->CONTROLS_BORDER_WIDTH, (window->width - (UI_theme_current->WINDOW_CLIENT_PADDING + UI_theme_current->CONTROLS_BORDER_WIDTH) * 2.0f) * progress, 6.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, UI_theme_current->PROGRESS_BAR_COLOR);
-    }
+    UI_rect_render_progress(x, y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f, Tape_player_get_progress());
 
     for (int i = 0 ; i < Tape_player_progress_stop_points_count; i++)
     {
@@ -109,7 +103,7 @@ static void render_tape(const UI_Window* window)
             break;
         }
         const float stop_point_x = x + UI_theme_current->CONTROLS_BORDER_WIDTH + (window->width - (UI_theme_current->WINDOW_CLIENT_PADDING + UI_theme_current->CONTROLS_BORDER_WIDTH) * 2.0f) * Tape_player_progress_stop_points[i];
-        UI_line_render(stop_point_x, y + UI_theme_current->CONTROLS_BORDER_WIDTH, stop_point_x, y + 6.0f - UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->PROGRESS_BAR_COLOR);
+        UI_line_render(stop_point_x, y + UI_theme_current->CONTROLS_BORDER_WIDTH, stop_point_x, y + UI_PROGRESS_BAR_HEIGHT - UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->PROGRESS_BAR_COLOR);
     }
 }
 

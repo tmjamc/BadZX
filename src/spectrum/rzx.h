@@ -60,6 +60,20 @@ typedef enum
     RZX_PLAYBACK_STOPPED    // Stopped from outside (reset)
 } Rzx_PlaybackEnd;
 
+// What the last recording played or recorded has (also after it ends)
+typedef struct
+{
+    char creator[RZX_CREATOR_LENGTH + 1];   // The emulator that wrote it. Empty if there is none
+    uint16_t creator_major;
+    uint16_t creator_minor;
+    int model_count;                        // Its machines, in the order they appear
+    const Model_Info* models[MODEL_COUNT];
+    int block_count;
+    uint32_t frame_count;
+} Rzx_Info;
+
+extern Rzx_Info Rzx_info;
+
 extern bool Rzx_playing;
 extern uint32_t Rzx_frame_fetches;          // Fetch count of the current frame, compared with Z80_fetch_count
 extern bool Rzx_interrupt_after_instruction; // An interrupt delayed by an EI, taken after the next instruction

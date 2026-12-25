@@ -14,6 +14,7 @@
 #include "ui_window_notification.h"
 #include "ui_window_error.h"
 #include "ui_window_confirm.h"
+#include "ui_window_rzx_manager.h"
 #include "ui_actions.h"
 #include "ui_text.h"
 #include "glad/gl.h"
@@ -125,6 +126,8 @@ static void notify_rzx_playback(void)
 
     if (Rzx_playing)
     {
+        UI_window_rzx_manager_show();
+
         const uint32_t seconds = Rzx_frames_total / FRAMES_PER_SECOND;
         snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_PLAY " Playing the recording." UI_TEXT_DETAIL "Length %u:%02u.", seconds / 60, seconds % 60);
     }

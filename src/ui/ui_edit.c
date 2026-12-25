@@ -565,9 +565,10 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
         drag_edit = NULL;
     }
 
-    const bool hover = parent_window == UI_window_under_mouse && (~edit->flags & UI_EDIT_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + edit->width && UI_mouse_y >= *y && UI_mouse_y <= *y + edit->height;
+    const bool hover = ~edit->flags & UI_EDIT_DISABLED && UI_is_mouse_over(parent_window, *x, *y, edit->width, edit->height);
 
-    UI_rect_render(*x, *y, edit->width, edit->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->WINDOW_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, (hover || UI_active_editor == edit) ? UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR : UI_theme_current->CONTROLS_BORDER_COLOR, false);
+    const float* border_color = hover || UI_active_editor == edit ? UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR : UI_theme_current->CONTROLS_BORDER_COLOR;
+    UI_rect_render(*x, *y, edit->width, edit->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->WINDOW_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, border_color, false);
 
     glEnable(GL_SCISSOR_TEST);
 
@@ -637,11 +638,11 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
         if (caret_start_x < caret_x)
         {
-            UI_rect_render(*x + caret_start_x + edit->offset_x, *y - 2, caret_x - caret_start_x, edit->height - 6.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+            UI_rect_fill(*x + caret_start_x + edit->offset_x, *y - 2, caret_x - caret_start_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
         }
         else if (caret_start_x > caret_x)
         {
-            UI_rect_render(*x + caret_x + edit->offset_x, *y - 2, caret_start_x - caret_x, edit->height - 6.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+            UI_rect_fill(*x + caret_x + edit->offset_x, *y - 2, caret_start_x - caret_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
         }
 
         UI_text_render(edit->text, *x + edit->offset_x, *y, UI_theme_current->CONTROLS_TEXT_COLOR);

@@ -927,6 +927,12 @@ void UI_set_viewport(int width, int height)
     UI_viewport_height = (float)height;
 }
 
+// True if the mouse is over this rectangle of the window, and no other window covers it there
+bool UI_is_mouse_over(const UI_Window* window, float x, float y, float width, float height)
+{
+    return window == UI_window_under_mouse && UI_mouse_x >= x && UI_mouse_x <= x + width && UI_mouse_y >= y && UI_mouse_y <= y + height;
+}
+
 void UI_set_hover(void* sender, void(*action)(void))
 {
     UI_hover_sender = sender;

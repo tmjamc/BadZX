@@ -245,7 +245,7 @@ static void render(UI_Window* window)
     for (int i = 0; i < AUDIO_WAVE_COUNT; i++)
     {
         UI_text_render(WAVE_LABELS[i], x, y + roundf((wave_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f), UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        UI_rect_render(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->CHART_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        UI_rect_fill(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CHART_BACKGROUND_COLOR);
         render_wave(Audio_waves[i], WAVE_MAX_AMPLITUDES[i], wave_x + WAVE_PADDING, y + WAVE_PADDING, (int)(wave_width - WAVE_PADDING * 2.0f), (int)(wave_height - WAVE_PADDING * 2.0f));
         y += wave_height + UI_theme_current->CONTROLS_MARGIN;
     }

@@ -98,7 +98,7 @@ static void table_wheel(int16_t delta_x, int16_t delta_y)
 
 bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, float* y)
 {
-    const bool hover = parent_window == UI_window_under_mouse && UI_mouse_x >= *x && UI_mouse_x <= *x + table->width && UI_mouse_y >= *y && UI_mouse_y <= *y + table->height;
+    const bool hover = UI_is_mouse_over(parent_window, *x, *y, table->width, table->height);
     if (hover)
     {
         UI_set_hover_wheel(table, table_wheel);
@@ -181,21 +181,21 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
                 continue;
             }
 
-            bool hover_row = false;
-            bool selected_row = false;
+            const float* text_color = table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
 
-            if (table->rows[i].id == table->selected_row_id)
+            const bool selected_row = table->rows[i].id == table->selected_row_id;
+            if (selected_row)
             {
-                UI_rect_render(left_x, *y, table->width, UI_theme_current->LIST_ROW_HEIGHT, 0.0f, 0.0f, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-                selected_row = true;
+                UI_rect_fill(left_x, *y, table->width, UI_theme_current->LIST_ROW_HEIGHT, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
+                text_color = UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR;
             }
 
             if (hover && UI_dragging_scrollbar == NULL && UI_hover_scrollbar == NULL && UI_mouse_x < left_x + table->width - 2.0f * UI_theme_current->CONTROLS_BORDER_WIDTH && UI_mouse_y >= top_y + UI_theme_current->LIST_ROW_HEIGHT && UI_mouse_y >= *y && UI_mouse_y < *y + UI_theme_current->LIST_ROW_HEIGHT)
             {
                 if (!selected_row)
                 {
-                    UI_rect_render(left_x, *y, table->width, UI_theme_current->LIST_ROW_HEIGHT, 0.0f, 0.0f, 0.0f, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-                    hover_row = true;
+                    UI_rect_fill(left_x, *y, table->width, UI_theme_current->LIST_ROW_HEIGHT, 0.0f, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR);
+                    text_color = UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR;
                 }
                 table->hover_index = i;
             }
@@ -205,20 +205,20 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
             {
                 if (*x > left_x - table->columns[j].width && *x < left_x + table->width - UI_theme_current->LIST_ROW_LEFT_PADDING)
                 {
+                    const char* text = table->rows[i].column_values[j];
+                    const float text_y = *y + UI_theme_current->LIST_ROW_TOP_PADDING;
+
                     if (table->columns[j].flags & UI_TABLE_COLUMN_ALIGN_RIGHT)
                     {
-                        UI_text_render(table->rows[i].column_values[j], *x + table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING - UI_text_width(table->rows[i].column_values[j]), *y + UI_theme_current->LIST_ROW_TOP_PADDING, selected_row ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (hover_row ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)));
+                        UI_text_render(text, *x + table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING - UI_text_width(text), text_y, text_color);
+                    }
+                    else if (table->columns[j].flags & UI_TABLE_COLUMN_NO_TRIM)
+                    {
+                        UI_text_render(text, *x + UI_theme_current->LIST_ROW_LEFT_PADDING, text_y, text_color);
                     }
                     else
                     {
-                        if (table->columns[j].flags & UI_TABLE_COLUMN_NO_TRIM)
-                        {
-                            UI_text_render(table->rows[i].column_values[j], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, selected_row ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (hover_row ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)));
-                        }
-                        else
-                        {
-                            UI_text_render_trim(table->rows[i].column_values[j], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, selected_row ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (hover_row ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)), table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f);
-                        }
+                        UI_text_render_trim(text, *x + UI_theme_current->LIST_ROW_LEFT_PADDING, text_y, text_color, table->columns[j].width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f);
                     }
                 }
                 *x += table->columns[j].width;

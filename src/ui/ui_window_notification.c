@@ -100,7 +100,7 @@ static void render_tape(const UI_Window* window)
     const float progress = Tape_player_get_progress();
     if (progress > 0.0f)
     {
-        UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, y + UI_theme_current->CONTROLS_BORDER_WIDTH, (window->width - (UI_theme_current->WINDOW_CLIENT_PADDING + UI_theme_current->CONTROLS_BORDER_WIDTH) * 2.0f) * progress, 6.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->PROGRESS_BAR_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, 0);
+        UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH, y + UI_theme_current->CONTROLS_BORDER_WIDTH, (window->width - (UI_theme_current->WINDOW_CLIENT_PADDING + UI_theme_current->CONTROLS_BORDER_WIDTH) * 2.0f) * progress, 6.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, UI_theme_current->PROGRESS_BAR_COLOR);
     }
 
     for (int i = 0 ; i < Tape_player_progress_stop_points_count; i++)
@@ -158,7 +158,8 @@ static void render_floppy(const UI_Window* window)
 
     if (*led)
     {
-        UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH + cell_width * (float)(*track % horizontal_cells), y + UI_theme_current->CONTROLS_BORDER_WIDTH + 10.0f * (float)(*track / horizontal_cells), cell_width - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 10.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, *led == 1 ? UI_THEME_COLOR_SPECTRUM_GREEN : UI_THEME_COLOR_SPECTRUM_RED, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        const float* led_color = *led == 1 ? UI_THEME_COLOR_SPECTRUM_GREEN : UI_THEME_COLOR_SPECTRUM_RED;
+        UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH + cell_width * (float)(*track % horizontal_cells), y + UI_theme_current->CONTROLS_BORDER_WIDTH + 10.0f * (float)(*track / horizontal_cells), cell_width - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 10.0f - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, led_color);
     }
 }
 

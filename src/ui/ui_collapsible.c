@@ -31,7 +31,7 @@ bool UI_collapsible_render(const UI_Window* parent_window, UI_Collapsible* colla
     const float padding = UI_theme_current->LIST_ROW_LEFT_PADDING;
     const float height = title_height + (collapsible->expanded ? collapsible->content_height + padding * 2.0f : 0.0f);
 
-    const bool hover = parent_window == UI_window_under_mouse && UI_mouse_x >= *x && UI_mouse_x <= *x + collapsible->width && UI_mouse_y >= *y && UI_mouse_y <= *y + height;
+    const bool hover = UI_is_mouse_over(parent_window, *x, *y, collapsible->width, height);
 
     UI_rect_render(*x, *y, collapsible->width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, title_height, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BORDER_COLOR, false);
     UI_text_render(collapsible->title, *x + padding, *y + UI_theme_current->LIST_ROW_TOP_PADDING, UI_theme_current->CONTROLS_TEXT_COLOR);

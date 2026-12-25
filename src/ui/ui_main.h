@@ -45,6 +45,7 @@ void UI_window_open(UI_Window* window);
 void UI_window_close(UI_Window* window, bool force);
 int UI_window_find_index(const UI_Window* window);
 void UI_set_viewport(int width, int height);
+bool UI_is_mouse_over(const UI_Window* window, float x, float y, float width, float height);
 void UI_set_hover(void* sender, void(*action)(void));
 void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delta_y));
 void UI_set_hover_action(void(*action)(void));

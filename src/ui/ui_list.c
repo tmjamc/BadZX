@@ -49,6 +49,12 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
         list->height = UI_theme_current->LIST_ROW_HEIGHT * list->count + title_height;
     }
 
+    const bool disabled = (list->flags & UI_LIST_DISABLED) != 0;
+    const bool show_selection = (list->flags & UI_LIST_SHOW_SELECTION) != 0;
+    const float text_margin = show_selection ? UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN : 0.0f;
+    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+    const float* mark_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->LIST_SELECTED_MARK_COLOR;
+
     if (title_height == 0.0f)
     {
         UI_rect_render(*x, *y, list->width, list->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
@@ -56,13 +62,13 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     else
     {
         UI_rect_render(*x, *y, list->width, list->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-        UI_text_render(list->title, *x + UI_theme_current->LIST_ROW_LEFT_PADDING + (~list->flags & UI_LIST_SHOW_SELECTION ? 0 : UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN), *y + UI_theme_current->LIST_ROW_TOP_PADDING, list->flags & UI_LIST_DISABLED ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+        UI_text_render(list->title, *x + UI_theme_current->LIST_ROW_LEFT_PADDING + text_margin, *y + UI_theme_current->LIST_ROW_TOP_PADDING, text_color);
     }
 
     *y += title_height;
 
     list->hover_index = -1;
-    if (parent_window == UI_window_under_mouse && (~list->flags & UI_LIST_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + list->width && UI_mouse_y >= *y && UI_mouse_y <= *y + list->height - title_height)
+    if (!disabled && UI_is_mouse_over(parent_window, *x, *y, list->width, list->height - title_height))
     {
         // The list can be taller than its rows
         const int row = (int)floorf((UI_mouse_y - *y) / UI_theme_current->LIST_ROW_HEIGHT);
@@ -72,7 +78,7 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
         }
     }
 
-    if (list->active && ~list->flags & UI_LIST_DISABLED)
+    if (list->active && !disabled)
     {
         UI_set_key_action(list, key_pressed);
     }
@@ -81,19 +87,20 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
 
     for (int i = 0; i < list->count; i++)
     {
-        *x = left_x + (~list->flags & UI_LIST_SHOW_SELECTION ? 0 : UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN);
+        *x = left_x + text_margin;
 
         if (list->hover_index == i)
         {
-            UI_rect_render(left_x, *y, list->width, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+            UI_rect_fill(left_x, *y, list->width, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR);
         }
 
-        if (list->flags & UI_LIST_SHOW_SELECTION && list->selected_index == i)
+        if (show_selection && list->selected_index == i)
         {
-            UI_text_render(UI_TEXT_ICON_VERTICAL_MARK, left_x + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN, *y + 2.0f, list->flags & UI_LIST_DISABLED ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->LIST_SELECTED_MARK_COLOR);
+            UI_text_render(UI_TEXT_ICON_VERTICAL_MARK, left_x + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN, *y + 2.0f, mark_color);
         }
 
-        UI_text_render(list->options[i], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, list->hover_index == i ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : (list->flags & UI_LIST_DISABLED ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR));
+        const float* row_text_color = list->hover_index == i ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : text_color;
+        UI_text_render(list->options[i], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, row_text_color);
 
         *y += UI_theme_current->LIST_ROW_HEIGHT;
     }

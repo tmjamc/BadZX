@@ -109,6 +109,12 @@ void UI_rect_render(float x, float y, float width, float height, float corner_ra
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
+// A rectangle of one color, without title bar, border or shadow
+void UI_rect_fill(float x, float y, float width, float height, float corner_radius, const float rgba[4])
+{
+    UI_rect_render(x, y, width, height, corner_radius, 0.0f, 0.0f, rgba, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+}
+
 void UI_rect_darken_screen(float darken_amount)
 {
     glUseProgram(shader_darken_id);

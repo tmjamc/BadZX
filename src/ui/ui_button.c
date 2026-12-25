@@ -12,23 +12,49 @@
 
 bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* x, float* y)
 {
-    const bool hover = parent_window == UI_window_under_mouse && (~button->flags & UI_BUTTON_DISABLED) && UI_mouse_x >= *x && UI_mouse_x <= *x + button->width && UI_mouse_y >= *y && UI_mouse_y <= *y + button->height;
+    const bool tool_button = (button->flags & UI_TOOL_BUTTON) != 0;
+    const bool transparent = (button->flags & UI_BUTTON_TRANSPARENT) != 0;
+    const bool disabled = (button->flags & UI_BUTTON_DISABLED) != 0;
+    const bool hover = !disabled && UI_is_mouse_over(parent_window, *x, *y, button->width, button->height);
 
     if (~button->flags & UI_BUTTON_INVISIBLE)
     {
-        UI_rect_render(*x, *y, button->width, button->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, (hover && (~button->flags & UI_BUTTON_DISABLED)) ? (button->flags & UI_TOOL_BUTTON ? (button->flags & UI_BUTTON_TRANSPARENT ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR) : UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR) : ((button->flags & (UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT) ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->CONTROLS_BACKGROUND_COLOR)), UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        const float* background_color = tool_button || transparent ? UI_THEME_COLOR_TRANSPARENT : UI_theme_current->CONTROLS_BACKGROUND_COLOR;
+        if (hover && !tool_button)
+        {
+            background_color = UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR;
+        }
+        else if (hover && !transparent)
+        {
+            background_color = UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR;
+        }
+
+        UI_rect_fill(*x, *y, button->width, button->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, background_color);
     }
 
     if (button->text != NULL)
     {
-        float text_offset_x = (button->flags & UI_TOOL_BUTTON || button->flags & UI_SMALL_BUTTON) ? UI_theme_current->TOOL_BUTTON_LEFT_PADDING : UI_theme_current->BUTTON_LEFT_PADDING;
+        const bool small_padding = tool_button || button->flags & UI_SMALL_BUTTON;
+        float text_offset_x = small_padding ? UI_theme_current->TOOL_BUTTON_LEFT_PADDING : UI_theme_current->BUTTON_LEFT_PADDING;
         text_offset_x += button->flags & UI_BUTTON_TEXT_CENTER ? roundf((button->width - text_offset_x * 2.0f - (float)UI_text_width(button->text)) / 2.0f) : 0.0f;
-        UI_text_render(button->text, *x + text_offset_x, *y + ((button->flags & UI_TOOL_BUTTON || button->flags & UI_SMALL_BUTTON) ? UI_theme_current->TOOL_BUTTON_TOP_PADDING : UI_theme_current->BUTTON_TOP_PADDING), button->flags & UI_BUTTON_DISABLED ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : (hover ? (button->flags & UI_TOOL_BUTTON ? UI_theme_current->TOOL_BUTTON_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR) : (button->flags & UI_TOOL_BUTTON ? UI_theme_current->TOOL_BUTTON_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR)));
+        const float text_offset_y = small_padding ? UI_theme_current->TOOL_BUTTON_TOP_PADDING : UI_theme_current->BUTTON_TOP_PADDING;
+
+        const float* text_color = tool_button ? UI_theme_current->TOOL_BUTTON_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+        if (disabled)
+        {
+            text_color = UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
+        }
+        else if (hover)
+        {
+            text_color = tool_button ? UI_theme_current->TOOL_BUTTON_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR;
+        }
+
+        UI_text_render(button->text, *x + text_offset_x, *y + text_offset_y, text_color);
     }
 
     *x += button->width;
 
-    if (hover && ~button->flags & UI_BUTTON_DISABLED)
+    if (hover)
     {
         UI_set_hover(button, button->click);
     }

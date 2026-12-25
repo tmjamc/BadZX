@@ -77,6 +77,8 @@ static void update_dragging(UI_Slider* slider, float x)
 
 bool UI_slider_render(const UI_Window* parent_window, UI_Slider* slider, float* x, float* y)
 {
+    const float track_y = *y + roundf((slider->height - UI_theme_current->SLIDER_TRACK_HEIGHT) / 2.0f);
+
     if (slider->flags & UI_SLIDER_DISABLED)
     {
         if (dragging_slider == slider)
@@ -84,7 +86,7 @@ bool UI_slider_render(const UI_Window* parent_window, UI_Slider* slider, float* 
             dragging_slider = NULL;
         }
 
-        UI_rect_render(*x, *y + roundf((slider->height - UI_theme_current->SLIDER_TRACK_HEIGHT) / 2.0f), slider->width, UI_theme_current->SLIDER_TRACK_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+        UI_rect_fill(*x, track_y, slider->width, UI_theme_current->SLIDER_TRACK_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CONTROLS_BACKGROUND_COLOR);
         *x += slider->width;
         return false;
     }
@@ -92,14 +94,15 @@ bool UI_slider_render(const UI_Window* parent_window, UI_Slider* slider, float* 
     slider->value = clamp_value(slider, slider->value);
     update_dragging(slider, *x);
 
-    const bool hover = parent_window == UI_window_under_mouse && UI_mouse_x >= *x && UI_mouse_x <= *x + slider->width && UI_mouse_y >= *y && UI_mouse_y <= *y + slider->height;
+    const bool hover = UI_is_mouse_over(parent_window, *x, *y, slider->width, slider->height);
 
     const float thumb_x = *x + roundf(get_thumb_position(slider));
     const float thumb_y = *y + roundf((slider->height - UI_theme_current->SLIDER_THUMB_HEIGHT) / 2.0f);
-    const bool hover_thumb = hover && UI_mouse_x >= thumb_x && UI_mouse_x <= thumb_x + UI_theme_current->SLIDER_THUMB_WIDTH && UI_mouse_y >= thumb_y && UI_mouse_y <= thumb_y + UI_theme_current->SLIDER_THUMB_HEIGHT;
+    const bool hover_thumb = hover && UI_is_mouse_over(parent_window, thumb_x, thumb_y, UI_theme_current->SLIDER_THUMB_WIDTH, UI_theme_current->SLIDER_THUMB_HEIGHT);
+    const float* thumb_color = hover_thumb || dragging_slider == slider ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR;
 
-    UI_rect_render(*x, *y + roundf((slider->height - UI_theme_current->SLIDER_TRACK_HEIGHT) / 2.0f), slider->width, UI_theme_current->SLIDER_TRACK_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
-    UI_rect_render(thumb_x, thumb_y, UI_theme_current->SLIDER_THUMB_WIDTH, UI_theme_current->SLIDER_THUMB_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, 0.0f, (hover_thumb || dragging_slider == slider) ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+    UI_rect_fill(*x, track_y, slider->width, UI_theme_current->SLIDER_TRACK_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CONTROLS_BACKGROUND_COLOR);
+    UI_rect_fill(thumb_x, thumb_y, UI_theme_current->SLIDER_THUMB_WIDTH, UI_theme_current->SLIDER_THUMB_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, thumb_color);
 
     *x += slider->width;
 

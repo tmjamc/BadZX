@@ -184,7 +184,8 @@ static void render(UI_Window* window)
 
         if (is_key_down(i) || hovered_key == i)
         {
-            UI_rect_render(image_x + KEYS[i].x - KEY_MARGIN, image_y + KEYS[i].y - KEY_MARGIN, width, height, KEY_CORNER_RADIUS, 0.0f, 0.0f, is_key_down(i) ? PRESSED_KEY_COLOR : HOVER_KEY_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+            const float* color = is_key_down(i) ? PRESSED_KEY_COLOR : HOVER_KEY_COLOR;
+            UI_rect_fill(image_x + KEYS[i].x - KEY_MARGIN, image_y + KEYS[i].y - KEY_MARGIN, width, height, KEY_CORNER_RADIUS, color);
         }
     }
 }

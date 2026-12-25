@@ -163,7 +163,7 @@ static void render_drive(UI_Window* window, UI_Button* open_button, UI_Button* e
     // The drive letter and the file name share a box that ends at the padding of the window
     const float box_width = window->width - x + window->x - UI_theme_current->WINDOW_CLIENT_PADDING;
     UI_rect_render(x, *y, box_width, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-    UI_rect_render(x + UI_theme_current->CONTROLS_BORDER_WIDTH, *y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, 0.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
+    UI_rect_fill(x + UI_theme_current->CONTROLS_BORDER_WIDTH, *y + UI_theme_current->CONTROLS_BORDER_WIDTH, 52.0f, UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_BORDER_WIDTH * 2.0f, 0.0f, UI_theme_current->CONTROLS_BORDER_COLOR);
     UI_text_render(buffer, x + DRIVE_TEXT_PADDING, *y, text_color);
     UI_text_render_trim(file_name == NULL ? "(Empty)" : file_name, x + FILE_NAME_OFFSET, *y, text_color, box_width - FILE_NAME_OFFSET - DRIVE_TEXT_PADDING);
 

@@ -91,11 +91,11 @@ typedef struct
     size_t snapshot_length;
     uint32_t tstates;
     uint32_t frame_count;
-    uint32_t frame_capacity;
+    size_t frame_capacity;
     Rzx_Frame* frames;
     uint8_t* data;              // The IN bytes of its frames
     uint32_t data_length;
-    uint32_t data_capacity;
+    size_t data_capacity;
 } RecordBlock;
 
 bool Rzx_recording = false;
@@ -623,20 +623,20 @@ static RecordBlock* current_record_block(void)
 }
 
 // Makes room for count items. Returns false without memory.
-static bool reserve(void** buffer, uint32_t* capacity, uint32_t count, size_t item_size)
+static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_size)
 {
     if (count <= *capacity)
     {
         return true;
     }
 
-    uint32_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
+    size_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
     while (new_capacity < count)
     {
         new_capacity *= 2;
     }
 
-    void* new_buffer = realloc(*buffer, (size_t)new_capacity * item_size);
+    void* new_buffer = realloc(*buffer, new_capacity * item_size);
     if (new_buffer == NULL)
     {
         return false;
@@ -857,28 +857,10 @@ typedef struct
 
 static uint8_t* output_reserve(Output* output, size_t length)
 {
-    if (output->failed)
+    if (output->failed || !reserve((void**)&output->data, &output->capacity, output->length + length, 1))
     {
+        output->failed = true;
         return NULL;
-    }
-
-    if (output->length + length > output->capacity)
-    {
-        size_t capacity = output->capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : output->capacity;
-        while (capacity < output->length + length)
-        {
-            capacity *= 2;
-        }
-
-        uint8_t* data = realloc(output->data, capacity);
-        if (data == NULL)
-        {
-            output->failed = true;
-            return NULL;
-        }
-
-        output->data = data;
-        output->capacity = capacity;
     }
 
     uint8_t* p = output->data + output->length;

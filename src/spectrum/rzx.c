@@ -277,7 +277,6 @@ static Rzx_Result read_frames(Rzx_InputBlock* input, size_t length)
             frame->in_offset = (uint32_t)offset;
             offset += frame->in_count;
         }
-
     }
 
     return RZX_OK;

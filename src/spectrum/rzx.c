@@ -1004,24 +1004,9 @@ static Rzx_Result write_recording(const char* file_name)
     {
         result = RZX_ERR_NO_MEMORY;
     }
-    else
+    else if (File_write(file_name, output.data, output.length) != FILE_WRITE_OK)
     {
-        FILE* file = fopen(file_name, "wb");
-        if (file == NULL)
-        {
-            result = RZX_ERR_WRITE;
-        }
-        else
-        {
-            if (fwrite(output.data, 1, output.length, file) != output.length)
-            {
-                result = RZX_ERR_WRITE;
-            }
-            if (fclose(file) != 0)
-            {
-                result = RZX_ERR_WRITE;
-            }
-        }
+        result = RZX_ERR_WRITE;
     }
 
     free(output.data);

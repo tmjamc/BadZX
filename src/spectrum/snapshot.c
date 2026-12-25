@@ -2,7 +2,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "z80.h"
@@ -319,23 +318,10 @@ Snapshot_Z80* Snapshot_z80_capture(void)
 
 Snapshot_Z80Result Snapshot_write_file(const char* file_name, const uint8_t* buffer, size_t length)
 {
-    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    FILE* file = fopen(file_name, "wb");
-    if (file == NULL)
+    switch (File_write(file_name, buffer, length))
     {
-        result = SNAPSHOT_Z80_ERR_OPEN;
+        case FILE_WRITE_OK:       return SNAPSHOT_Z80_OK;
+        case FILE_WRITE_ERR_OPEN: return SNAPSHOT_Z80_ERR_OPEN;
+        default:                  return SNAPSHOT_Z80_ERR_WRITE;
     }
-    else
-    {
-        if (fwrite(buffer, 1, length, file) != length)
-        {
-            result = SNAPSHOT_Z80_ERR_WRITE;
-        }
-        if (fclose(file) != 0)
-        {
-            result = SNAPSHOT_Z80_ERR_WRITE;
-        }
-    }
-
-    return result;
 }

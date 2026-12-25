@@ -1,5 +1,6 @@
 #include "file.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,4 +92,20 @@ File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** bu
     const File_ReadResult unpack_result = Archive_unpack_gz(packed, packed_length, max_length, buffer, length);
     free(packed);
     return unpack_result;
+}
+
+File_WriteResult File_write(const char* file_name, const void* buffer, size_t length)
+{
+    FILE* file = fopen(file_name, "wb");
+    if (file == NULL)
+    {
+        return FILE_WRITE_ERR_OPEN;
+    }
+
+    const bool written = fwrite(buffer, 1, length, file) == length;
+
+    // The last bytes are written when the file is closed
+    const bool closed = fclose(file) == 0;
+
+    return written && closed ? FILE_WRITE_OK : FILE_WRITE_ERR_WRITE;
 }

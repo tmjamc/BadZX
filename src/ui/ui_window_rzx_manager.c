@@ -1,11 +1,13 @@
 #include "ui_window_rzx_manager.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "settings.h"
 #include "main.h"
 #include "models.h"
 #include "rzx.h"
+#include "str.h"
 #include "ui_actions.h"
 #include "ui_main.h"
 #include "ui_theme.h"
@@ -13,6 +15,7 @@
 #include "ui_button.h"
 #include "ui_rect.h"
 #include "ui_collapsible.h"
+#include "ui_table.h"
 #include "ui_window_open_file.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -22,6 +25,28 @@
 #define INFO_LINE_COUNT   4
 #define INFO_LABEL_WIDTH  80.0f
 #define FRAMES_PER_SECOND 50
+#define TABLE_VISIBLE_ROWS 5
+#define TIME_COLUMN_WIDTH 80.0f
+
+enum
+{
+    COLUMN_TIME,
+    COLUMN_BOOKMARK,
+    COLUMN_COUNT
+};
+
+static UI_TableColumn columns[COLUMN_COUNT] =
+{
+    { "Time", TIME_COLUMN_WIDTH, 0 },
+    { "Bookmark", 0.0f, UI_TABLE_COLUMN_AUTO_WIDTH }
+};
+
+static UI_Table table =
+{
+    0.0f, 0.0f, 0, COLUMN_COUNT, columns
+};
+
+static uint32_t last_bookmark_frame; // Of the last row, to see when the bookmarks change
 
 static void render_info(const UI_Window* parent_window, float x, float y, float width);
 static void info_expanded_changed(void);
@@ -83,15 +108,92 @@ static void render_info(const UI_Window* parent_window, float x, float y, float 
     render_info_line("Parts:", text, x, &y, width);
 }
 
+static const char* bookmark_name(Rzx_BookmarkType type)
+{
+    switch (type)
+    {
+        case RZX_BOOKMARK_START: return "Start of the recording";
+        case RZX_BOOKMARK_BREAK: return "Reset or load";
+        default:                 return "Bookmark";
+    }
+}
+
+static bool add_row(int index)
+{
+    const Rzx_Bookmark bookmark = Rzx_get_bookmark(index);
+    const uint32_t seconds = bookmark.frame / FRAMES_PER_SECOND;
+
+    UI_TableRow* row = &table.rows[table.row_count];
+    row->id = index;
+    row->column_values = calloc(COLUMN_COUNT, sizeof(char*));
+    if (row->column_values == NULL)
+    {
+        return false;
+    }
+
+    row->column_values[COLUMN_TIME] = string_format("%u:%02u", seconds / 60, seconds % 60);
+    row->column_values[COLUMN_BOOKMARK] = string_copy(bookmark_name(bookmark.type));
+    table.row_count++;
+    last_bookmark_frame = bookmark.frame;
+    return row->column_values[COLUMN_TIME] != NULL && row->column_values[COLUMN_BOOKMARK] != NULL;
+}
+
+// The bookmarks of the recording in progress, with the last one selected
+static void update_table(void)
+{
+    const int count = Rzx_bookmark_count();
+    if (count == table.row_count && (count == 0 || Rzx_get_bookmark(count - 1).frame == last_bookmark_frame))
+    {
+        return;
+    }
+
+    UI_table_clean_up(&table);
+    if (count == 0)
+    {
+        return;
+    }
+
+    table.rows = calloc(count, sizeof(UI_TableRow));
+    if (table.rows == NULL)
+    {
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        if (!add_row(i))
+        {
+            UI_table_clean_up(&table);
+            return;
+        }
+    }
+
+    UI_table_select_row(&table, count - 1);
+}
+
+static void go_to_bookmark(int index)
+{
+    if (Rzx_record_rollback(index))
+    {
+        Main_set_paused(false);
+    }
+}
+
+static void button_rollback_click(void)
+{
+    go_to_bookmark(Rzx_bookmark_count() - 1);
+}
+
 // The height fits the contents, so only the width can be changed
 static void update_height(UI_Window* window)
 {
     const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
 
     info.content_height = UI_text_line_height() * INFO_LINE_COUNT;
+    table.height = UI_theme_current->LIST_ROW_HEIGHT * (TABLE_VISIBLE_ROWS + 1) + 2.0f;
 
     window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * 2.0f + UI_theme_current->TOOL_BUTTON_MARGIN + UI_PROGRESS_BAR_HEIGHT + UI_theme_current->CONTROLS_MARGIN +
-        UI_theme_current->TOOL_BUTTON_SIZE + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
+        UI_theme_current->TOOL_BUTTON_SIZE + padding + table.height + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
     window->min_height = window->height;
     window->max_height = window->height;
 }
@@ -119,7 +221,7 @@ static void render_state(float x, float y)
     else if (Rzx_recording)
     {
         const uint32_t recorded = Rzx_frames_recorded / FRAMES_PER_SECOND;
-        snprintf(state, sizeof(state), "Recording %u:%02u", recorded / 60, recorded % 60);
+        snprintf(state, sizeof(state), "Recording %u:%02u%s", recorded / 60, recorded % 60, Rzx_record_bookmark_pending ? " (adding a bookmark)" : "");
     }
     else if (Rzx_record_unsaved)
     {
@@ -131,6 +233,17 @@ static void render_state(float x, float y)
 
 static void render(UI_Window* window)
 {
+    if (table.row_clicked_count)
+    {
+        const bool double_click = table.row_clicked_count == 2;
+        table.row_clicked_count = 0;
+        if (double_click)
+        {
+            go_to_bookmark(table.selected_row_id);
+        }
+    }
+
+    update_table();
     update_height(window);
 
     if (!UI_window_render(window))
@@ -171,6 +284,14 @@ static void render(UI_Window* window)
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, .flags = UI_SMALL_BUTTON, .click = UI_action_pause_resume }, "Pause / Resume", &x, &y);
 
+    const bool has_bookmarks = Rzx_bookmark_count() > 0;
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_BOOKMARK, .flags = (uint16_t)(UI_SMALL_BUTTON | (has_bookmarks && !Rzx_record_bookmark_pending ? 0 : UI_BUTTON_DISABLED)), .click = Rzx_record_bookmark }, "Insert a bookmark", &x, &y);
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REWIND, .flags = (uint16_t)(UI_SMALL_BUTTON | (has_bookmarks ? 0 : UI_BUTTON_DISABLED)), .click = button_rollback_click }, "Go back to the last bookmark", &x, &y);
+
     // Only while the last recording could not be written
     if (Rzx_record_unsaved)
     {
@@ -180,6 +301,12 @@ static void render(UI_Window* window)
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float table_y = y;
+    table.width = width;
+    UI_table_render(window, &table, &x, &y);
+
+    x = left_x;
+    y = table_y + table.height + UI_theme_current->WINDOW_CLIENT_PADDING;
     info.width = width;
     UI_collapsible_render(window, &info, &x, &y);
 }
@@ -195,6 +322,7 @@ UI_Window UI_window_rzx_manager =
 void UI_window_rzx_manager_open(void)
 {
     info.expanded = Settings_current.windows.rzx_info_expanded;
+    table.row_clicked_count = 0; // A click not used before the window closed
     update_height(&UI_window_rzx_manager);
 
     if (!UI_window_restore_layout(&UI_window_rzx_manager, &Settings_current.windows.rzx_manager))
@@ -203,6 +331,11 @@ void UI_window_rzx_manager_open(void)
     }
 
     UI_window_open(&UI_window_rzx_manager);
+}
+
+void UI_window_rzx_manager_clean_up(void)
+{
+    UI_table_clean_up(&table);
 }
 
 void UI_window_rzx_manager_show(void)

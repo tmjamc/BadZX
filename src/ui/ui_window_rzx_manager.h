@@ -6,6 +6,7 @@
 extern UI_Window UI_window_rzx_manager;
 
 void UI_window_rzx_manager_open(void);
-void UI_window_rzx_manager_show(void); // Opens it if it's closed, unless there is a modal window
+void UI_window_rzx_manager_show(void);
+void UI_window_rzx_manager_clean_up(void); // Opens it if it's closed, unless there is a modal window
 
 #endif

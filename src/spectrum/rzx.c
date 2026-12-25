@@ -89,6 +89,9 @@ static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA 
 // A block being recorded
 typedef struct
 {
+    Rzx_BookmarkType type;
+    uint32_t start_frame;       // The frames recorded before it
+    const Model_Info* model;
     uint8_t* snapshot;          // The .z80 of the state at its start
     size_t snapshot_length;
     uint32_t tstates;
@@ -102,6 +105,7 @@ typedef struct
 
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
+bool Rzx_record_bookmark_pending = false;
 uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
@@ -470,6 +474,24 @@ static void add_info_model(const Model_Info* model)
     }
 }
 
+// The T-state of the frame, counted from the interrupt
+static uint32_t current_tstate(void)
+{
+    return (uint32_t)((ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame);
+}
+
+static void set_tstate(uint32_t tstate)
+{
+    ULA_set_current_tact((int)((tstate + (uint32_t)Model_current->interrupt_tact) % (uint32_t)Model_current->tacts_per_frame));
+}
+
+// The CPU as Snapshot_z80_apply leaves it: a .z80 doesn't keep MEMPTR and Q, and its loader halts the CPU at a HALT
+static void set_cpu_state(const Snapshot_Z80* snapshot)
+{
+    Z80_registers = snapshot->registers;
+    Z80_set_halted(Memory_read(Z80_registers.pc.w) == Z80_OPCODE_HALT);
+}
+
 #pragma region Playback
 static void set_playback_info(void)
 {
@@ -521,16 +543,57 @@ static void start_frame(void)
     in_index = 0;
 }
 
+// Whether the machine is already in the state of the block, as at the bookmarks of a recording. MEMPTR and Q aren't compared: the
+// snapshot doesn't have them. Bit 7 of R is in r7; the one of r is only the carry of the count.
+static bool is_block_state(const Rzx_InputBlock* block)
+{
+    const Snapshot_Z80* snapshot = block->snapshot;
+    if (snapshot->model != Model_current || Memory_beta_disk_rom_enabled || Z80_has_pending_state() || current_tstate() != block->tstates)
+    {
+        return false;
+    }
+
+    Snapshot_Z80* current = Snapshot_z80_capture();
+    if (current == NULL)
+    {
+        return false;
+    }
+
+    const Z80_Registers* a = &current->registers;
+    const Z80_Registers* b = &snapshot->registers;
+    const bool same = a->af.w == b->af.w && a->bc.w == b->bc.w && a->de.w == b->de.w && a->hl.w == b->hl.w &&
+                      a->af_.w == b->af_.w && a->bc_.w == b->bc_.w && a->de_.w == b->de_.w && a->hl_.w == b->hl_.w &&
+                      a->ix.w == b->ix.w && a->iy.w == b->iy.w && a->sp.w == b->sp.w && a->pc.w == b->pc.w &&
+                      a->i == b->i && ((a->r ^ b->r) & 0x7f) == 0 && a->r7 == b->r7 && a->iff1 == b->iff1 && a->iff2 == b->iff2 && a->im == b->im &&
+                      current->border == snapshot->border &&
+                      current->port_7ffd_value == snapshot->port_7ffd_value && current->port_1ffd_value == snapshot->port_1ffd_value &&
+                      (!Model_current->ay_3_8912 || (current->ay_selected_register == snapshot->ay_selected_register &&
+                          memcmp(current->ay_registers_values, snapshot->ay_registers_values, sizeof(current->ay_registers_values)) == 0)) &&
+                      memcmp(current->ram, snapshot->ram, sizeof(current->ram)) == 0;
+
+    Snapshot_z80_free(current);
+    return same;
+}
+
 // Applies the snapshot of the block (if any) and sets the T-state it starts at
 static void start_block(void)
 {
     const Rzx_InputBlock* block = &playback->blocks[block_index];
     if (block->snapshot != NULL)
     {
+        // Applying a snapshot cuts the picture and the sound of the frame, so a block that goes on from the current state only sets the CPU
+        if (block_index > 0 && is_block_state(block))
+        {
+            set_cpu_state(block->snapshot);
+            set_next_interrupt();
+            frame_index = 0;
+            return;
+        }
+
         Snapshot_z80_apply(block->snapshot);
     }
 
-    ULA_set_current_tact((int)((block->tstates + (uint32_t)Model_current->interrupt_tact) % (uint32_t)Model_current->tacts_per_frame));
+    set_tstate(block->tstates);
     set_next_interrupt();
     frame_index = 0;
 }
@@ -694,18 +757,24 @@ static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_s
     return true;
 }
 
-static void free_record_blocks(void)
+// Frees the blocks after the first count ones
+static void truncate_record_blocks(int count)
 {
-    for (int i = 0; i < record_block_count; i++)
+    for (int i = count; i < record_block_count; i++)
     {
         free(record_blocks[i].snapshot);
         free(record_blocks[i].frames);
         free(record_blocks[i].data);
     }
 
+    record_block_count = count;
+}
+
+static void free_record_blocks(void)
+{
+    truncate_record_blocks(0);
     free(record_blocks);
     record_blocks = NULL;
-    record_block_count = 0;
 }
 
 static void stop_recording_by_core(Rzx_Result reason)
@@ -736,8 +805,18 @@ static bool end_record_frame(void)
     return true;
 }
 
+// The recording goes on from the start of its last block, outside the interrupt signal: after the one of this frame, or before it
+static void start_record_block(void)
+{
+    record_frame_offset = 0;
+    Z80_fetch_count = 0;
+    record_signal_frame = ULA_current_tact >= Model_current->interrupt_tact ? ULA_current_frame : ULA_current_frame - 1;
+    Rzx_record_block_pending = false;
+    Rzx_record_bookmark_pending = false;
+}
+
 // Starts a block with a snapshot of the current state
-static Rzx_Result begin_record_block(void)
+static Rzx_Result begin_record_block(Rzx_BookmarkType type)
 {
     Snapshot_Z80* captured = Snapshot_z80_capture();
     if (captured == NULL)
@@ -753,8 +832,7 @@ static Rzx_Result begin_record_block(void)
         return RZX_ERR_NO_MEMORY;
     }
 
-    // The machine goes on from the state that the playback starts from: the .z80 doesn't keep MEMPTR and Q, and its loader halts the CPU
-    // at a HALT
+    // The machine goes on from the state that the playback starts from
     Snapshot_Z80Result snapshot_result;
     Snapshot_Z80* loaded = Snapshot_read_from_buffer(z80, length, SNAPSHOT_EXTENSION, &snapshot_result);
     if (loaded == NULL)
@@ -763,8 +841,7 @@ static Rzx_Result begin_record_block(void)
         return snapshot_result == SNAPSHOT_Z80_ERR_NO_MEMORY ? RZX_ERR_NO_MEMORY : RZX_ERR_SNAPSHOT;
     }
 
-    Z80_registers = loaded->registers;
-    Z80_set_halted(Memory_read(Z80_registers.pc.w) == Z80_OPCODE_HALT);
+    set_cpu_state(loaded);
     Snapshot_z80_free(loaded);
 
     RecordBlock* blocks = realloc(record_blocks, (record_block_count + 1) * sizeof(RecordBlock));
@@ -777,19 +854,17 @@ static Rzx_Result begin_record_block(void)
     record_blocks = blocks;
     RecordBlock* block = &blocks[record_block_count++];
     memset(block, 0, sizeof(RecordBlock));
+    block->type = type;
+    block->start_frame = Rzx_frames_recorded;
+    block->model = Model_current;
     block->snapshot = z80;
     block->snapshot_length = length;
-    block->tstates = (uint32_t)((ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame);
+    block->tstates = current_tstate();
 
     Rzx_info.block_count = record_block_count;
     add_info_model(Model_current);
 
-    record_frame_offset = 0;
-    Z80_fetch_count = 0;
-
-    // The block starts outside the interrupt signal: after the one of this frame, or before it
-    record_signal_frame = ULA_current_tact >= Model_current->interrupt_tact ? ULA_current_frame : ULA_current_frame - 1;
-    Rzx_record_block_pending = false;
+    start_record_block();
     return RZX_OK;
 }
 
@@ -813,6 +888,7 @@ Rzx_Result Rzx_record_start(const char* file_name)
 
     Rzx_recording = true;
     Rzx_record_block_pending = true;
+    Rzx_record_bookmark_pending = false;
     Rzx_frames_recorded = 0;
     Rzx_info = (Rzx_Info){ .creator = CREATOR_NAME, .creator_major = CREATOR_MAJOR, .creator_minor = CREATOR_MINOR };
     Rzx_record_stop_reason = RZX_OK;
@@ -821,12 +897,20 @@ Rzx_Result Rzx_record_start(const char* file_name)
 
 void Rzx_record_start_block(void)
 {
-    if (Z80_has_pending_state())
+    // The .z80 doesn't have the TR-DOS ROM, so a bookmark waits until it's not paged
+    if (Z80_has_pending_state() || (Rzx_record_bookmark_pending && Memory_beta_disk_rom_enabled))
     {
         return;
     }
 
-    const Rzx_Result result = begin_record_block();
+    // The frame until the bookmark: the rest of it goes to the new block
+    if (Rzx_record_bookmark_pending && !end_record_frame())
+    {
+        stop_recording_by_core(RZX_ERR_NO_MEMORY);
+        return;
+    }
+
+    const Rzx_Result result = begin_record_block(Rzx_record_bookmark_pending ? RZX_BOOKMARK_MANUAL : RZX_BOOKMARK_START);
     if (result != RZX_OK)
     {
         stop_recording_by_core(result);
@@ -894,11 +978,67 @@ void Rzx_record_break(void)
         ULA_advance_tacts(tacts);
     }
 
-    const Rzx_Result result = begin_record_block();
+    const Rzx_Result result = begin_record_block(RZX_BOOKMARK_BREAK);
     if (result != RZX_OK)
     {
         stop_recording_by_core(result);
     }
+}
+
+void Rzx_record_bookmark(void)
+{
+    if (Rzx_recording && !Rzx_record_block_pending)
+    {
+        Rzx_record_bookmark_pending = true;
+    }
+}
+
+int Rzx_bookmark_count(void)
+{
+    return Rzx_recording ? record_block_count : 0;
+}
+
+Rzx_Bookmark Rzx_get_bookmark(int index)
+{
+    return (Rzx_Bookmark){ record_blocks[index].type, record_blocks[index].start_frame };
+}
+
+bool Rzx_record_rollback(int index)
+{
+    if (index < 0 || index >= Rzx_bookmark_count())
+    {
+        return false;
+    }
+
+    RecordBlock* block = &record_blocks[index];
+    Snapshot_Z80Result snapshot_result;
+    Snapshot_Z80* snapshot = Snapshot_read_from_buffer(block->snapshot, block->snapshot_length, SNAPSHOT_EXTENSION, &snapshot_result);
+    if (snapshot == NULL)
+    {
+        return false;
+    }
+
+    truncate_record_blocks(index + 1);
+    block->frame_count = 0;
+    block->data_length = 0;
+
+    // While a block is pending, applying the snapshot doesn't start another one
+    Rzx_record_block_pending = true;
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+    set_tstate(block->tstates);
+    start_record_block();
+
+    Rzx_frames_recorded = block->start_frame;
+    Rzx_info.frame_count = Rzx_frames_recorded;
+    Rzx_info.block_count = record_block_count;
+    Rzx_info.model_count = 0;
+    for (int i = 0; i < record_block_count; i++)
+    {
+        add_info_model(record_blocks[i].model);
+    }
+
+    return true;
 }
 #pragma endregion
 
@@ -1095,6 +1235,7 @@ Rzx_Result Rzx_record_stop(void)
     free(record_file_name);
     record_file_name = NULL;
     Rzx_record_block_pending = false;
+    Rzx_record_bookmark_pending = false;
     Rzx_record_write_result = result;
     return result;
 }

@@ -57,6 +57,7 @@
 #define UI_TEXT_ICON_FOLDER_ZIP           UI_TEXT_FONT_ICONS "\x35" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_KEYBOARD             UI_TEXT_FONT_ICONS "\x36" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_RECORD               "R" // Until it has its own picture
+#define UI_TEXT_ICON_BOOKMARK             "B" // Until it has its own picture
 
 void UI_text_init(void);
 void UI_text_clean_up(void);

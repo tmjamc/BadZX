@@ -17,6 +17,7 @@
 //           machine starts from it as after a reset.
 //           RECORD records the test as RZX (in the output folder) from the start, and after the last frame plays the file back
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
+//           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
 //           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
@@ -90,6 +91,8 @@ typedef struct
     int frame;
     bool shot;
     bool reset;
+    bool bookmark;
+    bool rollback;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
 
@@ -309,6 +312,18 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(colon + 1, "RESET") == 0)
         {
             event->reset = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "BOOKMARK") == 0)
+        {
+            event->bookmark = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "ROLLBACK") == 0)
+        {
+            event->rollback = true;
             continue;
         }
 
@@ -898,11 +913,21 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
             {
                 Spectrum_reset();
             }
+
+            if (events[i].bookmark && events[i].frame == frame)
+            {
+                Rzx_record_bookmark();
+            }
+
+            if (events[i].rollback && events[i].frame == frame && !Rzx_record_rollback(Rzx_bookmark_count() - 1))
+            {
+                printf("    RZX rollback failed at frame %d\n", frame);
+            }
         }
 
         for (int i = 0; i < event_count; i++)
         {
-            if (!events[i].shot && !events[i].reset && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
             {
                 for (int row = 0; row < KEYBOARD_ROWS; row++)
                 {

@@ -716,6 +716,7 @@ void UI_clean_up(void)
     UI_window_close(&UI_window_error, true);
 
     UI_window_tape_manager_clean_up();
+    UI_window_rzx_manager_clean_up();
     UI_window_optimal_refresh_rate_clean_up();
     UI_window_open_file_clean_up();
 

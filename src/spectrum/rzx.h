@@ -74,6 +74,20 @@ typedef struct
 
 extern Rzx_Info Rzx_info;
 
+// Each block of the recording in progress is a bookmark: a point that it can go back to
+typedef enum
+{
+    RZX_BOOKMARK_START,     // The start of the recording
+    RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
+    RZX_BOOKMARK_MANUAL     // Rzx_record_bookmark
+} Rzx_BookmarkType;
+
+typedef struct
+{
+    Rzx_BookmarkType type;
+    uint32_t frame;         // The frames recorded before it
+} Rzx_Bookmark;
+
 extern bool Rzx_playing;
 extern uint32_t Rzx_frame_fetches;          // Fetch count of the current frame, compared with Z80_fetch_count
 extern bool Rzx_interrupt_after_instruction; // An interrupt delayed by an EI, taken after the next instruction
@@ -84,9 +98,10 @@ extern uint32_t Rzx_desync_ins_read;        // On a desync: the INs of the frame
 extern uint32_t Rzx_desync_ins_recorded;
 
 // Recording. The INs of each frame and its fetches until the next interrupt signal are kept in memory, in input blocks that start with a
-// snapshot (when the recording starts, and after a reset or a snapshot load), and written when it stops.
+// snapshot (when the recording starts, after a reset or a snapshot load, and at each bookmark), and written when it stops.
 extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
+extern bool Rzx_record_bookmark_pending;    // A bookmark waits for a state that a snapshot can hold (it needs the emulation running)
 extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
 extern Rzx_Result Rzx_record_write_result;  // Of the last recording. RZX_ERR_NO_INPUT: nothing was recorded, so there's no file
@@ -113,9 +128,15 @@ void Rzx_record_discard(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where the frame ends and the interrupt is taken
 bool Rzx_record_interrupt_signal(void);
-// Outside the signal, while a block is pending: starts it, unless the CPU is in a state that a snapshot can't hold
+// Outside the signal, while a block or a bookmark is pending: starts its block, unless the machine is in a state that a snapshot can't hold
 void Rzx_record_start_block(void);
 // After a reset or a snapshot load: ends the block and starts another one with the new state
 void Rzx_record_break(void);
+// Inserts a bookmark in the recording, a few instructions later (Rzx_record_bookmark_pending until then)
+void Rzx_record_bookmark(void);
+int Rzx_bookmark_count(void);
+Rzx_Bookmark Rzx_get_bookmark(int index);
+// Goes back to a bookmark: drops what was recorded after it and goes on recording from there. Returns false (and nothing changes) if it can't.
+bool Rzx_record_rollback(int index);
 
 #endif

@@ -28,6 +28,9 @@ static const char* const MAIN_WINDOW_TITLE = "BadZX";
 static const char* const UI_WINDOW_CLASS_NAME = "UiWindowClass";
 static const char* const UI_WINDOW_TITLE = "BadZX";
 
+// GUID_DEVINTERFACE_HID of hidclass.h
+static const GUID HID_INTERFACE_GUID = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+
 static HCURSOR cursor_arrow;
 static HCURSOR cursor_none;
 static bool mouse_tracking = false;
@@ -384,6 +387,43 @@ bool WinApp_show_error(const char* message)
     return false;
 }
 
+static bool register_window_class(HINSTANCE instance, const char* name, WNDPROC window_proc)
+{
+    WNDCLASSEX window_class = { 0 };
+    window_class.cbSize = sizeof(window_class);
+    window_class.style = CS_OWNDC | CS_DBLCLKS;
+    window_class.lpfnWndProc = window_proc;
+    window_class.hInstance = instance;
+    window_class.hCursor = cursor_none;
+    window_class.lpszClassName = name;
+
+    return RegisterClassEx(&window_class) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+}
+
+// Returns false if no monitor shows any part of the rectangle, or if it was never saved (all zeros)
+static bool is_on_monitor(int left, int top, int width, int height)
+{
+    const RECT rect = { left, top, left + width, top + height };
+
+    return MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) != NULL && (rect.left != 0 || rect.top != 0 || rect.right != 0 || rect.bottom != 0);
+}
+
+static HWND create_window(const char* class_name, const char* title, int left, int top, int width, int height)
+{
+    return CreateWindowExA(0, class_name, title, WS_OVERLAPPEDWINDOW, left, top, width, height, NULL, NULL, WinApp_instance, NULL);
+}
+
+// The main window receives a message (WM_DEVICECHANGE) when a controller is plugged in or out
+static void register_device_notification(void)
+{
+    DEV_BROADCAST_DEVICEINTERFACE filter = { 0 };
+    filter.dbcc_size = sizeof(filter);
+    filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+    filter.dbcc_classguid = HID_INTERFACE_GUID;
+
+    device_notify = RegisterDeviceNotification(WinApp_main_window, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+}
+
 // Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
 // AVX2 code of this function can run before that check.
 __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
@@ -412,58 +452,21 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     cursor_arrow = LoadCursor(NULL, IDC_ARROW);
     cursor_none = NULL;
 
-    // Register main window class
-    WNDCLASSEX main_window_class = { 0 };
-    main_window_class.cbSize = sizeof(main_window_class);
-    main_window_class.style = CS_OWNDC | CS_DBLCLKS;
-    main_window_class.lpfnWndProc = main_window_proc;
-    main_window_class.hInstance = instance;
-    main_window_class.hCursor = cursor_none;
-    main_window_class.lpszClassName = MAIN_WINDOW_CLASS_NAME;
-
-    if (!RegisterClassEx(&main_window_class))
+    if (!register_window_class(instance, MAIN_WINDOW_CLASS_NAME, main_window_proc))
     {
-        const DWORD err = GetLastError();
-        if (err != ERROR_CLASS_ALREADY_EXISTS)
-        {
-            WinApp_show_error("Error registering main window class");
-            goto exit_2;
-        }
+        WinApp_show_error("Error registering main window class");
+        goto exit_2;
     }
 
-    // Register ui window class
-    WNDCLASSEX ui_window_class = { 0 };
-    ui_window_class.cbSize = sizeof(ui_window_class);
-    ui_window_class.style = CS_OWNDC | CS_DBLCLKS;
-    ui_window_class.lpfnWndProc = ui_window_proc;
-    ui_window_class.hInstance = instance;
-    ui_window_class.hCursor = cursor_none;
-    ui_window_class.lpszClassName = UI_WINDOW_CLASS_NAME;
-
-    if (!RegisterClassEx(&ui_window_class))
+    if (!register_window_class(instance, UI_WINDOW_CLASS_NAME, ui_window_proc))
     {
-        const DWORD err = GetLastError();
-        if (err != ERROR_CLASS_ALREADY_EXISTS)
-        {
-            WinApp_show_error("Error registering ui window class");
-            goto exit_2;
-        }
+        WinApp_show_error("Error registering ui window class");
+        goto exit_2;
     }
 
-    // Normalize offscreen coordinates
+    // Default size and position of the windows without a saved one, or saved outside the monitors
 
-    RECT rc =
-    {
-        Settings_current.windows.main_left,
-        Settings_current.windows.main_top,
-        Settings_current.windows.main_left + Settings_current.windows.main_width,
-        Settings_current.windows.main_top + Settings_current.windows.main_height
-    };
-
-    HMONITOR hmon = MonitorFromRect(&rc, MONITOR_DEFAULTTONULL);
-
-    // Default size and position
-    if (hmon == NULL || (rc.left == 0 && rc.top == 0 && rc.right == 0 && rc.bottom == 0))
+    if (!is_on_monitor(Settings_current.windows.main_left, Settings_current.windows.main_top, Settings_current.windows.main_width, Settings_current.windows.main_height))
     {
         Settings_current.windows.main_left = (GetSystemMetrics(SM_CXSCREEN) - MAIN_WINDOW_DEFAULT_WIDTH) / 2;
         Settings_current.windows.main_top = (GetSystemMetrics(SM_CYSCREEN) - MAIN_WINDOW_DEFAULT_HEIGHT) / 2;
@@ -471,15 +474,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
         Settings_current.windows.main_height = MAIN_WINDOW_DEFAULT_HEIGHT;
     }
 
-    rc.left = Settings_current.windows.ui_left;
-    rc.top = Settings_current.windows.ui_top;
-    rc.right = Settings_current.windows.ui_left + Settings_current.windows.ui_width;
-    rc.bottom = Settings_current.windows.ui_top + Settings_current.windows.ui_height;
-
-    hmon = MonitorFromRect(&rc, MONITOR_DEFAULTTONULL);
-
-    // Default size and position
-    if (hmon == NULL || (rc.left == 0 && rc.top == 0 && rc.right == 0 && rc.bottom == 0))
+    if (!is_on_monitor(Settings_current.windows.ui_left, Settings_current.windows.ui_top, Settings_current.windows.ui_width, Settings_current.windows.ui_height))
     {
         Settings_current.windows.ui_left = CW_USEDEFAULT;
         Settings_current.windows.ui_top = CW_USEDEFAULT;
@@ -489,44 +484,16 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
 
     WinApp_instance = instance;
 
-    // Create the main window
-    WinApp_main_window = CreateWindowExA(
-        0,
-        MAIN_WINDOW_CLASS_NAME,
-        MAIN_WINDOW_TITLE,
-        WS_OVERLAPPEDWINDOW,
-        Settings_current.windows.main_left,
-        Settings_current.windows.main_top,
-        Settings_current.windows.main_width,
-        Settings_current.windows.main_height,
-        NULL,
-        NULL,
-        WinApp_instance,
-        NULL
-    );
-
+    WinApp_main_window = create_window(MAIN_WINDOW_CLASS_NAME, MAIN_WINDOW_TITLE,
+        Settings_current.windows.main_left, Settings_current.windows.main_top, Settings_current.windows.main_width, Settings_current.windows.main_height);
     if (WinApp_main_window == NULL)
     {
         WinApp_show_error("Error creating main window instance");
         goto exit_2;
     }
 
-    // Create the ui window
-    WinApp_ui_window = CreateWindowExA(
-        0,
-        UI_WINDOW_CLASS_NAME,
-        UI_WINDOW_TITLE,
-        WS_OVERLAPPEDWINDOW,
-        Settings_current.windows.ui_left,
-        Settings_current.windows.ui_top,
-        Settings_current.windows.ui_width,
-        Settings_current.windows.ui_height,
-        NULL,
-        NULL,
-        WinApp_instance,
-        NULL
-    );
-
+    WinApp_ui_window = create_window(UI_WINDOW_CLASS_NAME, UI_WINDOW_TITLE,
+        Settings_current.windows.ui_left, Settings_current.windows.ui_top, Settings_current.windows.ui_width, Settings_current.windows.ui_height);
     if (WinApp_ui_window == NULL)
     {
         WinApp_show_error("Error creating ui window instance");
@@ -554,23 +521,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
         UpdateWindow(WinApp_ui_window);
     }
 
-    DEV_BROADCAST_DEVICEINTERFACE filter = { 0 };
-
-    filter.dbcc_size = sizeof(filter);
-    filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
-    filter.dbcc_classguid.Data1 = 0x4D1E55B2L;
-    filter.dbcc_classguid.Data2 = 0xF16F;
-    filter.dbcc_classguid.Data3 = 0x11CF;
-    filter.dbcc_classguid.Data4[0] = 0x88;
-    filter.dbcc_classguid.Data4[1] = 0xCB;
-    filter.dbcc_classguid.Data4[2] = 0x00;
-    filter.dbcc_classguid.Data4[3] = 0x11;
-    filter.dbcc_classguid.Data4[4] = 0x11;
-    filter.dbcc_classguid.Data4[5] = 0x00;
-    filter.dbcc_classguid.Data4[6] = 0x00;
-    filter.dbcc_classguid.Data4[7] = 0x30;
-
-    device_notify = RegisterDeviceNotification(WinApp_main_window, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+    register_device_notification();
 
     // Start emulation
     if (!Main_start())

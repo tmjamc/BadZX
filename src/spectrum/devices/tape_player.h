@@ -39,6 +39,5 @@ void Tape_player_clean_up(void);
 void Tape_player_detect_loader(void);
 void Tape_player_track_ear_bit(void);
 float Tape_player_get_progress(void);
-const char* Tape_player_get_status(void);
 
 #endif

@@ -7,7 +7,6 @@
 #include "settings.h"
 #include "memory.h"
 #include "z80.h"
-#include "ui_text.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -935,14 +934,4 @@ float Tape_player_get_progress(void)
     }
 
     return progress / progress_total;
-}
-
-const char* Tape_player_get_status(void)
-{
-    if (Tape_player_is_playing)
-    {
-        return UI_TEXT_ICON_PLAY " Tape playing block (%d/%d)";
-    }
-
-    return UI_TEXT_ICON_STOP " Tape stopped";
 }

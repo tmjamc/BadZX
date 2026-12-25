@@ -80,15 +80,14 @@ static void render_tape(const UI_Window* window)
     const char* block_description;
     UI_window_tape_manager_get_block_status(&block_index, &block_count, &block_description);
 
-    const char* status = Tape_player_get_status();
-    if (status[1] == UI_TEXT_ICON_STOP[1])
+    if (Tape_player_is_playing)
     {
-        UI_text_render(status, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
-    }
-    else if (status[1] == UI_TEXT_ICON_PLAY[1])
-    {
-        snprintf(buffer, 100, status, block_index, block_count);
+        snprintf(buffer, sizeof(buffer), UI_TEXT_ICON_PLAY " Tape playing block (%d/%d)", block_index, block_count);
         UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    }
+    else
+    {
+        UI_text_render(UI_TEXT_ICON_STOP " Tape stopped", x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
     }
 
     y += UI_text_line_height();

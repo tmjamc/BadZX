@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "keyboard.h"
 #include "settings.h"
+#include "texture_atlas.h"
 #include "ui_main.h"
 #include "ui_theme.h"
 #include "ui_text.h"
@@ -14,10 +15,10 @@
 #endif
 
 // The keyboard picture in the texture atlas
-#define IMAGE_X           0.0f
-#define IMAGE_Y           608.0f
-#define IMAGE_WIDTH       1024.0f
-#define IMAGE_HEIGHT      416.0f
+#define IMAGE_X           ((float)ATLAS_KEYBOARD_X)
+#define IMAGE_Y           ((float)ATLAS_KEYBOARD_Y)
+#define IMAGE_WIDTH       ((float)ATLAS_KEYBOARD_WIDTH)
+#define IMAGE_HEIGHT      ((float)ATLAS_KEYBOARD_HEIGHT)
 
 #define KEY_MARGIN        0.0f   // Around the grey face of a key, which the rectangles of KEYS measure
 #define KEY_CORNER_RADIUS 6.0f

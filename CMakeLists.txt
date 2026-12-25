@@ -183,3 +183,24 @@ target_compile_definitions(test_runner PRIVATE ${badzx_compile_definitions})
 if(MSVC)
     set_property(SOURCE tools/test_runner/test_runner.c APPEND PROPERTY COMPILE_OPTIONS "/W4" "/arch:AVX2")
 endif()
+
+# Atlas builder (tools/atlas_builder): --target texture_atlas makes texture.png and texture_atlas.h from src/resources/images/atlas
+add_executable(atlas_builder EXCLUDE_FROM_ALL
+    tools/atlas_builder/atlas_builder.c
+    src/libs/miniz/miniz.c
+)
+
+target_include_directories(atlas_builder PRIVATE ${badzx_include_directories})
+target_compile_definitions(atlas_builder PRIVATE ${badzx_compile_definitions})
+
+if(MSVC)
+    set_property(SOURCE tools/atlas_builder/atlas_builder.c APPEND PROPERTY COMPILE_OPTIONS "/W4")
+endif()
+
+add_custom_target(texture_atlas
+    COMMAND atlas_builder "${CMAKE_CURRENT_SOURCE_DIR}/src/resources"
+    VERBATIM
+)
+
+# The resource compiler doesn't notice a change in the texture by itself, and it must match texture_atlas.h
+set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png")

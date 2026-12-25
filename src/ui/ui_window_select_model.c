@@ -4,6 +4,7 @@
 #include "ui_button.h"
 #include "ui_theme.h"
 #include "ui_list.h"
+#include "ui_actions.h"
 #include "models.h"
 #include "main.h"
 #include "settings.h"
@@ -21,11 +22,18 @@ static UI_List model_list =
     .active = true
 };
 
-static void button_ok_click(void)
+static void change_model(void)
 {
     Model_set(Model_models[model_list.selected_index]->id);
     Main_reset();
+}
+
+static void button_ok_click(void)
+{
     UI_window_close(&UI_window_select_model, true);
+
+    const bool inves = Model_models[model_list.selected_index]->id == MODEL_INVES_SPECTRUM_PLUS_ID;
+    UI_action_ask_recording("Select model", inves ? UI_RECORDING_ENDS_INVES : NULL, change_model);
 }
 
 static void button_cancel_click(void)

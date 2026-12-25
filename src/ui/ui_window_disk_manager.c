@@ -7,6 +7,7 @@
 #include "ui_rect.h"
 #include "ui_theme.h"
 #include "ui_button.h"
+#include "ui_actions.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "snapshot.h"
@@ -217,6 +218,22 @@ void UI_window_disk_manager_open(void)
     UI_window_open(&UI_window_disk_manager);
 }
 
+static void beta_auto_load(void)
+{
+    if (Snapshot_z80_apply_beta_disk_boot(0))
+    {
+        Main_set_paused(false);
+    }
+}
+
+static void p3dos_auto_load(void)
+{
+    if (Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL))
+    {
+        Main_set_paused(false);
+    }
+}
+
 void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 {
     if (!WD_insert_disk(drive, file_name))
@@ -227,10 +244,7 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        if (Snapshot_z80_apply_beta_disk_boot(0))
-        {
-            Main_set_paused(false);
-        }
+        UI_action_ask_recording("Load disk", NULL, beta_auto_load);
     }
 }
 
@@ -244,9 +258,6 @@ void UI_window_disk_manager_p3dos_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        if (Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL))
-        {
-            Main_set_paused(false);
-        }
+        UI_action_ask_recording("Load disk", NULL, p3dos_auto_load);
     }
 }

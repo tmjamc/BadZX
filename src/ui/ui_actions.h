@@ -1,6 +1,13 @@
 #ifndef UI_ACTIONS_H
 #define UI_ACTIONS_H
 
+// Why a recording can't go on after a change (reason of UI_action_ask_recording)
+#define UI_RECORDING_ENDS_INVES "The Inves Spectrum+ can't be recorded."
+
+// Calls action, which resets the machine or loads something in it. While recording it asks first whether to go on recording, to stop
+// (the recording is saved) or to cancel the action. end_reason tells why the recording can't go on, NULL if it can.
+void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void));
+
 void UI_action_open_media(void);
 void UI_action_save_media(void);
 void UI_action_pause_resume(void);

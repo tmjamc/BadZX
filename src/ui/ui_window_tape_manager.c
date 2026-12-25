@@ -17,6 +17,7 @@
 #include "ui_collapsible.h"
 #include "ui_list.h"
 #include "ui_table.h"
+#include "ui_actions.h"
 #include "ui_window_open_file.h"
 #include "ui_window_notification.h"
 #include "models.h"
@@ -392,6 +393,20 @@ static void tape_work(void* data)
     job->image = Tape_read_file(job->file_name, &job->result);
 }
 
+static int auto_load_resource_id; // Kept while it asks about the recording in progress
+
+static void apply_auto_load(void)
+{
+    // The snapshots of the Inves are saved as 48K because the format has no code for it
+    if (!Snapshot_z80_apply_resource(auto_load_resource_id, Model_get_info(UI_window_open_file_selected_model_id)))
+    {
+        return;
+    }
+
+    Tape_player_play(true);
+    Main_set_paused(false);
+}
+
 static void auto_load(void)
 {
     const Tape_Block* block = NULL;
@@ -451,14 +466,8 @@ static void auto_load(void)
             return;
     }
 
-    // The snapshots of the Inves are saved as 48K because the format has no code for it
-    if (!Snapshot_z80_apply_resource(resource_id, Model_get_info(UI_window_open_file_selected_model_id)))
-    {
-        return;
-    }
-
-    Tape_player_play(true);
-    Main_set_paused(false);
+    auto_load_resource_id = resource_id;
+    UI_action_ask_recording("Load tape", UI_window_open_file_selected_model_id == MODEL_INVES_SPECTRUM_PLUS_ID ? UI_RECORDING_ENDS_INVES : NULL, apply_auto_load);
 }
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy

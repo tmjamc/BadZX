@@ -32,9 +32,55 @@
 #include <crtdbg.h>
 #endif
 
+#define PATH_SIZE (MAX_PATH * 4) // The files inside a zip can have longer paths than the ones of Windows
+
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
+
+// What waits for the answer about the recording in progress
+static void(*recording_action)(void);
+
+static void stop_recording_and_go_on(void)
+{
+    Rzx_record_stop();
+    recording_action();
+}
+
+void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void))
+{
+    if (!Rzx_recording)
+    {
+        action();
+        return;
+    }
+
+    recording_action = action;
+
+    if (end_reason != NULL)
+    {
+        char message[256];
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s\nThe recording in progress will be stopped and saved.", end_reason);
+        UI_window_confirm_show(title, message, "Stop recording", "Cancel", stop_recording_and_go_on);
+        return;
+    }
+
+    UI_window_confirm_show_choice(title, UI_TEXT_ICON_WARNING " There is a recording in progress.\nDo you want to continue recording after this, or to stop and save it now?",
+        "Continue recording", "Stop recording", "Cancel", action, stop_recording_and_go_on);
+}
+
+// The file chosen in the open dialog, kept while it asks about the recording
+static char selected_file[PATH_SIZE];
+
+static void load_selected_snapshot(void)
+{
+    Main_load_snapshot(selected_file);
+}
+
+static void play_selected_rzx(void)
+{
+    Main_play_rzx(selected_file);
+}
 
 static void on_select_file(const char* file_name)
 {
@@ -62,12 +108,14 @@ static void on_select_file(const char* file_name)
         Paths_has_file_extension(file_name, "szx") || Paths_has_file_extension(file_name, "sp") ||
         Paths_has_file_extension(file_name, "sem"))
     {
-        Main_load_snapshot(file_name);
+        snprintf(selected_file, sizeof(selected_file), "%s", file_name);
+        UI_action_ask_recording("Load snapshot", NULL, load_selected_snapshot);
     }
 
     if (Paths_has_file_extension(file_name, "rzx"))
     {
-        Main_play_rzx(file_name);
+        snprintf(selected_file, sizeof(selected_file), "%s", file_name);
+        UI_action_ask_recording("Play recording", "A recording can't be played while recording.", play_selected_rzx);
     }
 }
 
@@ -207,7 +255,7 @@ void UI_action_pause_resume(void)
 void UI_action_reset(void)
 {
     close_context();
-    Main_reset();
+    UI_action_ask_recording("Reset", NULL, Main_reset);
 }
 
 void UI_action_select_model(void)

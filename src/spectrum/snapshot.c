@@ -29,7 +29,8 @@
 
 #define PORT_1FFD_MOTOR            0x08
 #define ADDRESS_PAGED_BANK         0xc000
-#define TRD_RUN_NAME_ADDRESS       0x5d3e // The file name in the RUN command of the Beta disk snapshot
+#define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshot, at 0x5d3e
+#define TRD_RUN_NAME_OFFSET        0x1d3e
 
 static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
 {
@@ -157,13 +158,20 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
     return load_from_buffer(data, size, FORMAT_Z80, result);
 }
 
+// Applies the snapshot of a tape or disk auto-load, which replaces the machine that a recording plays on, and frees it
+static void apply_auto_load(Snapshot_Z80* snapshot)
+{
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+}
+
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
 {
     Snapshot_Z80Result result;
     Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(resource_id, &result);
-    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
+    if (snapshot == NULL)
     {
-        Snapshot_z80_free(snapshot);
         return false;
     }
 
@@ -172,30 +180,28 @@ bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
         snapshot->model = model;
     }
 
-    // The tape and disk auto-loads replace the machine that a recording plays on
-    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
+    apply_auto_load(snapshot);
     return true;
 }
 
 // Applies the snapshot that runs a program of the Beta disk in a drive, chosen from its catalog
 bool Snapshot_z80_apply_beta_disk_boot(int unit)
 {
-    if (!Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, NULL))
+    Snapshot_Z80Result result;
+    Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, &result);
+    if (snapshot == NULL)
     {
         return false;
     }
 
+    // In the snapshot, not in the memory after applying it: an RZX recording keeps the state that is applied
     uint8_t name[WD_FILE_NAME_LENGTH];
     if (WD_get_boot_file(unit, name))
     {
-        for (int i = 0; i < WD_FILE_NAME_LENGTH; i++)
-        {
-            Memory_write((uint16_t)(TRD_RUN_NAME_ADDRESS + i), name[i]);
-        }
+        memcpy(snapshot->ram + TRD_RUN_NAME_BANK * SNAPSHOT_BANK_SIZE + TRD_RUN_NAME_OFFSET, name, WD_FILE_NAME_LENGTH);
     }
 
+    apply_auto_load(snapshot);
     return true;
 }
 

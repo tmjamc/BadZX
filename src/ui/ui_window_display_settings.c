@@ -8,6 +8,7 @@
 #include "ui_text.h"
 #include "settings.h"
 #include "display.h"
+#include "ula.h"
 #include "ui_main.h"
 #include "ui_check.h"
 #include "ui_list.h"
@@ -32,8 +33,8 @@ static UI_List shader_list =
     "Screen filter (shader)", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SHADER_COUNT, shader_options
 };
 
-static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
-static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, 48.0f, 0.0f };
+static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
+static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
 static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };

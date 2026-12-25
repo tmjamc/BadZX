@@ -6,6 +6,7 @@
 #include "paths.h"
 #include "file.h"
 #include "models.h"
+#include "ula.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -96,6 +97,25 @@ static void read_int(const cJSON* object, const char* key, int* value, int min_v
     if (cJSON_IsNumber(item))
     {
         *value = min(max(item->valueint, min_value), max_value);
+    }
+}
+
+// A shader that doesn't exist also leaves the value unchanged.
+static void read_shader_id(const cJSON* object, const char* key, Display_ShaderId* shader_id)
+{
+    int value = *shader_id;
+    read_int(object, key, &value, INT_MIN, INT_MAX);
+
+    switch (value)
+    {
+        case DISPLAY_SHADER_ID_SHARP:
+        case DISPLAY_SHADER_ID_BILINEAR:
+        case DISPLAY_SHADER_ID_CRT_MONITOR_RGB:
+        case DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO:
+        case DISPLAY_SHADER_ID_CRT_TV_COMPOSITE:
+        case DISPLAY_SHADER_ID_CRT_TV_RF:
+            *shader_id = value;
+            break;
     }
 }
 
@@ -217,13 +237,13 @@ void Settings_init(void)
         if (display)
         {
             Settings_Display* d = &Settings_current.display;
-            read_int(display, "horizontalBorderSize", &d->horizontal_border_size, INT_MIN, INT_MAX);
-            read_int(display, "verticalBorderSize", &d->vertical_border_size, INT_MIN, INT_MAX);
-            read_int(display, "shaderId", (int*)&d->shader_id, INT_MIN, INT_MAX);
+            read_int(display, "horizontalBorderSize", &d->horizontal_border_size, 0, ULA_FRAME_BORDER);
+            read_int(display, "verticalBorderSize", &d->vertical_border_size, 0, ULA_FRAME_BORDER);
+            read_shader_id(display, "shaderId", &d->shader_id);
             read_int(display, "jailbars", &d->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "busNoise", &d->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "powerRipple", &d->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
-            read_int(display, "gigascreen", (int*)&d->gigascreen, INT_MIN, INT_MAX);
+            read_int(display, "gigascreen", (int*)&d->gigascreen, SETTINGS_GIGASCREEN_OFF, SETTINGS_GIGASCREEN_HIGH);
             read_bool(display, "fullScreen", &d->full_screen);
             read_bool(display, "checkRefreshRate", &d->check_refresh_rate);
         }

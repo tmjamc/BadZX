@@ -15,6 +15,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "file.h"
+#include "paths.h"
 #include "audio.h"
 #include "snapshot_internal.h"
 #include "rzx.h"
@@ -55,6 +56,21 @@ typedef enum
     FORMAT_SP,
     FORMAT_SEM
 } Format;
+
+static const struct
+{
+    const char* extension;
+    Format format;
+} FORMATS[] =
+{
+    { "z80", FORMAT_Z80 },
+    { "sna", FORMAT_SNA },
+    { "szx", FORMAT_SZX },
+    { "sp",  FORMAT_SP },
+    { "sem", FORMAT_SEM }
+};
+
+#define FORMAT_COUNT (sizeof(FORMATS) / sizeof(FORMATS[0]))
 
 static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Format format, Snapshot_Z80Result* result)
 {
@@ -99,47 +115,23 @@ static Snapshot_Z80* load_from_file(const char* file_name, Format format, Snapsh
     return s;
 }
 
-Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result)
+Snapshot_Z80* Snapshot_read_from_file(const char* file_name, Snapshot_Z80Result* result)
 {
-    return load_from_file(file_name, FORMAT_Z80, result);
-}
+    for (size_t i = 0; i < FORMAT_COUNT; i++)
+    {
+        if (Paths_has_file_extension(file_name, FORMATS[i].extension))
+        {
+            return load_from_file(file_name, FORMATS[i].format, result);
+        }
+    }
 
-Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result)
-{
-    return load_from_file(file_name, FORMAT_SNA, result);
-}
-
-Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Result* result)
-{
-    return load_from_file(file_name, FORMAT_SZX, result);
-}
-
-Snapshot_Z80* Snapshot_sp_read_from_file(const char* file_name, Snapshot_Z80Result* result)
-{
-    return load_from_file(file_name, FORMAT_SP, result);
-}
-
-Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Result* result)
-{
-    return load_from_file(file_name, FORMAT_SEM, result);
+    *result = SNAPSHOT_Z80_ERR_BAD_HEADER;
+    return NULL;
 }
 
 Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result)
 {
-    static const struct
-    {
-        const char* extension;
-        Format format;
-    } FORMATS[] =
-    {
-        { "z80", FORMAT_Z80 },
-        { "sna", FORMAT_SNA },
-        { "szx", FORMAT_SZX },
-        { "sp",  FORMAT_SP },
-        { "sem", FORMAT_SEM }
-    };
-
-    for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++)
+    for (size_t i = 0; i < FORMAT_COUNT; i++)
     {
         if (_stricmp(extension, FORMATS[i].extension) == 0)
         {

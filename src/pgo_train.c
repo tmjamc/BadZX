@@ -131,28 +131,7 @@ static bool load_file(const ModelName* model, const char* path)
     }
 
     Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    Snapshot_Z80* snapshot = NULL;
-
-    if (Paths_has_file_extension(path, "z80"))
-    {
-        snapshot = Snapshot_z80_read_from_file(path, &result);
-    }
-    else if (Paths_has_file_extension(path, "sna"))
-    {
-        snapshot = Snapshot_sna_read_from_file(path, &result);
-    }
-    else if (Paths_has_file_extension(path, "szx"))
-    {
-        snapshot = Snapshot_szx_read_from_file(path, &result);
-    }
-    else if (Paths_has_file_extension(path, "sp"))
-    {
-        snapshot = Snapshot_sp_read_from_file(path, &result);
-    }
-    else if (Paths_has_file_extension(path, "sem"))
-    {
-        snapshot = Snapshot_sem_read_from_file(path, &result);
-    }
+    Snapshot_Z80* snapshot = Snapshot_read_from_file(path, &result);
 
     if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
     {

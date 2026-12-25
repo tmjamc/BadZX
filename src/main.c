@@ -180,26 +180,7 @@ static void snapshot_load_work(void* data)
 {
     SnapshotJob* job = data;
 
-    if (Paths_has_file_extension(job->file_name, "sna"))
-    {
-        job->snapshot = Snapshot_sna_read_from_file(job->file_name, &job->result);
-    }
-    else if (Paths_has_file_extension(job->file_name, "szx"))
-    {
-        job->snapshot = Snapshot_szx_read_from_file(job->file_name, &job->result);
-    }
-    else if (Paths_has_file_extension(job->file_name, "sp"))
-    {
-        job->snapshot = Snapshot_sp_read_from_file(job->file_name, &job->result);
-    }
-    else if (Paths_has_file_extension(job->file_name, "sem"))
-    {
-        job->snapshot = Snapshot_sem_read_from_file(job->file_name, &job->result);
-    }
-    else
-    {
-        job->snapshot = Snapshot_z80_read_from_file(job->file_name, &job->result);
-    }
+    job->snapshot = Snapshot_read_from_file(job->file_name, &job->result);
 }
 
 static void snapshot_load_done(void* data, bool completed)

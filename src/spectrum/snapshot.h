@@ -40,15 +40,11 @@ typedef struct
     uint8_t ram[SNAPSHOT_BANKS_MAX * SNAPSHOT_BANK_SIZE];
 } Snapshot_Z80;
 
-Snapshot_Z80* Snapshot_z80_read_from_file(const char* file_name, Snapshot_Z80Result* result);
+// A snapshot in the format of the extension of the file (z80, sna, szx, sp or sem). The machines that a .szx can have and BadZX does not
+// emulate return SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE
+Snapshot_Z80* Snapshot_read_from_file(const char* file_name, Snapshot_Z80Result* result);
 Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Result* result);
-Snapshot_Z80* Snapshot_sna_read_from_file(const char* file_name, Snapshot_Z80Result* result);
-// .szx of the 16K, 48K, 128K, +2, +2A, +3 and Pentagon 128K (the other machines return SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE)
-Snapshot_Z80* Snapshot_szx_read_from_file(const char* file_name, Snapshot_Z80Result* result);
-// .sp (48K or 16K) and .sem (48K)
-Snapshot_Z80* Snapshot_sp_read_from_file(const char* file_name, Snapshot_Z80Result* result);
-Snapshot_Z80* Snapshot_sem_read_from_file(const char* file_name, Snapshot_Z80Result* result);
-// A snapshot in memory, in the format of its extension (z80, sna, szx, sp or sem, any case; an RZX file holds its snapshot)
+// A snapshot in memory, in the format of that extension, any case (an RZX file holds its snapshot)
 Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);

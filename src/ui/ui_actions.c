@@ -25,10 +25,13 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_confirm.h"
+#include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
 static void on_select_file(const char* file_name)
 {
@@ -66,7 +69,7 @@ static void on_select_file(const char* file_name)
 }
 
 // The snapshot that waits for the user to confirm that it replaces the file
-static char replace_snapshot_path[MAX_PATH + 1];
+static char replace_snapshot_path[MAX_PATH];
 
 static void replace_snapshot_file(void)
 {
@@ -85,10 +88,11 @@ static void on_save_snapshot_file(const char* file_name)
     const char* extension = Paths_get_file_extension(file_name);
     const bool has_extension = extension != NULL && (_stricmp(extension, "z80") == 0 || _stricmp(extension, "sna") == 0);
 
-    char path[MAX_PATH + 1];
+    char path[MAX_PATH]; // The limit of Windows, which includes the final zero
     const int length = snprintf(path, sizeof(path), "%s%s", file_name, has_extension ? "" : ".z80");
     if (length < 0 || length >= (int)sizeof(path))
     {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_SNAPSHOT_PATH_TOO_LONG);
         return;
     }
 

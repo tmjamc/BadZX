@@ -43,7 +43,10 @@ Fixes
   a tape with nothing to play (only texts); and a shader that doesn't exist in
   the settings file (the default one is used now).
 - Closing the emulator while it was starting could leave it hung.
-- Alt with a letter no longer acts as a function key (Alt + T was a reset).
+- Alt with a letter no longer acts as a function key (Alt + T was a reset), and
+  the keys pressed with Alt held reach the Spectrum.
+- Alt + Space, which opens the menu of the window, no longer leaves SPACE pressed
+  on the Spectrum.
 - Snapshot names with a dot are kept whole: "dizzy v1.2" was saved as
   "dizzy v1.z80", and a dot in the name of the folder also cut the path.
 - Saving a snapshot with a path that is too long for Windows shows a warning.

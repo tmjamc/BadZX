@@ -104,16 +104,17 @@ static LRESULT keyboard_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_p
     switch (message)
     {
         case WM_SYSKEYDOWN:
-            if (w_param == VK_F4 && (HIWORD(l_param) & KF_ALTDOWN))
+            // Alt + F4 and Alt + Space (the menu of the window, which takes the release of the key) are for Windows
+            if ((w_param == VK_F4 || w_param == VK_SPACE) && (HIWORD(l_param) & KF_ALTDOWN))
             {
                 break;
             }
 
-            UI_process_input_keyboard(w_param & 0xff, true, HIWORD(l_param));
+            UI_process_input_keyboard(w_param & 0xff, true, HIWORD(l_param) & KF_REPEAT);
             break;
 
         case WM_SYSKEYUP:
-            UI_process_input_keyboard(w_param & 0xff, false, HIWORD(l_param));
+            UI_process_input_keyboard(w_param & 0xff, false, HIWORD(l_param) & KF_REPEAT);
             break;
 
         case WM_KEYDOWN:

@@ -141,7 +141,8 @@ static void render_level_slider(const UI_Window* window, const char* text, UI_Sl
 
     char buffer[3];
     sprintf(buffer, "%d", disabled ? 0 : (int)roundf(slider->value));
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, text_color);
 }
 
 static void render(UI_Window* window)

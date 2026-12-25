@@ -12,12 +12,13 @@
 bool UI_option_render(const UI_Window* parent_window, UI_Option* option, float* x, float* y)
 {
     const float size = UI_theme_current->TOOL_BUTTON_SIZE;
-    const uint16_t button_flags = (option->flags & UI_OPTION_DISABLED) ? UI_BUTTON_DISABLED : 0;
     const bool disabled = (option->flags & UI_OPTION_DISABLED) != 0;
+    const uint16_t button_flags = disabled ? UI_BUTTON_DISABLED : 0;
+    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
 
     bool hover = UI_button_render(parent_window, &(UI_Button){ UI_TEXT_ICON_LEFT_ARROW, size, size, button_flags, option->dec }, x, y);
 
-    UI_text_render(option->text, *x + roundf((option->text_width - UI_text_width(option->text)) / 2.0f), *y, disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(option->text, *x + roundf((option->text_width - UI_text_width(option->text)) / 2.0f), *y, text_color);
     *x += option->text_width;
 
     hover |= UI_button_render(parent_window, &(UI_Button){ UI_TEXT_ICON_RIGHT_ARROW, size, size, button_flags, option->inc }, x, y);

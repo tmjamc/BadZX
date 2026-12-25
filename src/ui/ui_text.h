@@ -56,6 +56,8 @@
 #define UI_TEXT_ICON_SPEAKER              UI_TEXT_FONT_ICONS "\x34" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_FOLDER_ZIP           UI_TEXT_FONT_ICONS "\x35" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_KEYBOARD             UI_TEXT_FONT_ICONS "\x36" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_UP_ARROW             UI_TEXT_FONT_ICONS "\x37" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_DOWN_ARROW           UI_TEXT_FONT_ICONS "\x38" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_RECORD               "R" // Until it has its own picture
 #define UI_TEXT_ICON_BOOKMARK             "B" // Until it has its own picture
 

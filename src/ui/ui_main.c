@@ -229,6 +229,12 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
         return;
     }
 
+    if (pressed && key == VK_F1)
+    {
+        UI_action_help();
+        return;
+    }
+
     if (pressed && key == VK_F2)
     {
         UI_action_save_media();
@@ -788,6 +794,12 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
     // RETURN accepts the modal windows, so the Spectrum must not see it when they close, and holding it must not accept twice
     const bool return_pressed = key == VK_RETURN && pressed;
     if (return_pressed && repeat)
+    {
+        return;
+    }
+
+    // Holding F1 must not open the manual many times
+    if (key == VK_F1 && pressed && repeat)
     {
         return;
     }

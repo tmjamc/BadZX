@@ -173,6 +173,14 @@ PRIVATE
     XInput
 )
 
+# The manual goes next to the exe, where the Help command looks for it
+add_custom_target(manual
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/docs/manual.html" "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/docs/images" "${CMAKE_CURRENT_BINARY_DIR}/images"
+    VERBATIM
+)
+add_dependencies(BadZX manual)
+
 # Headless test runner (tools/test_runner): only built on request, with --target test_runner
 add_executable(test_runner EXCLUDE_FROM_ALL
     tools/test_runner/test_runner.c

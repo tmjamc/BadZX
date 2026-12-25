@@ -1,10 +1,13 @@
 #include "ui_actions.h"
 
 #include <windows.h>
+#include <shellapi.h>
+#include <objbase.h>
 #include <stdio.h>
 #include <string.h>
 #include "memory.h"
 #include "main.h"
+#include "jobs.h"
 #include "settings.h"
 #include "snapshot.h"
 #include "rzx.h"
@@ -37,6 +40,10 @@
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
+
+#define MANUAL_FILE_NAME       L"manual.html" // Next to the exe
+#define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX.exe."
+#define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "Windows could not open manual.html."
 
 // What waits for the answer about the recording in progress
 static void(*recording_action)(void);
@@ -345,6 +352,64 @@ void UI_action_joystick_settings(void)
 {
     close_context();
     UI_window_joystick_settings_open();
+}
+
+// Returns the message of the error, or NULL
+static const char* open_manual(void)
+{
+    wchar_t path[MAX_PATH + 1];
+    const DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH + 1);
+    wchar_t* separator = length > 0 && length <= MAX_PATH ? wcsrchr(path, L'\\') : NULL;
+    if (separator == NULL || separator + 1 - path + wcslen(MANUAL_FILE_NAME) > MAX_PATH)
+    {
+        return MESSAGE_MANUAL_MISSING;
+    }
+
+    wcscpy(separator + 1, MANUAL_FILE_NAME);
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES)
+    {
+        return MESSAGE_MANUAL_MISSING;
+    }
+
+    return (INT_PTR)ShellExecuteW(NULL, L"open", path, NULL, NULL, SW_SHOWNORMAL) > 32 ? NULL : MESSAGE_MANUAL_ERROR;
+}
+
+static void help_work(void* data)
+{
+    const char** message = data;
+    const HRESULT result = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    *message = open_manual();
+    if (SUCCEEDED(result))
+    {
+        CoUninitialize();
+    }
+}
+
+static void help_done(void* data, bool completed)
+{
+    const char* message = *(const char**)data;
+
+    if (!completed)
+    {
+        return;
+    }
+
+    if (message != NULL)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, message);
+        return;
+    }
+
+    Main_set_paused(true); // The browser is over the emulator now
+}
+
+// In a job, because Windows can take a while to start the browser
+void UI_action_help(void)
+{
+    static const char* message;
+
+    close_context();
+    Jobs_run(help_work, help_done, &message);
 }
 
 void UI_action_quit(void)

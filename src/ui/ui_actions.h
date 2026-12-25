@@ -26,6 +26,7 @@ void UI_action_toggle_detach_ui(void);
 void UI_action_change_giga_screen(void);
 void UI_action_display_settings(void);
 void UI_action_joystick_settings(void);
+void UI_action_help(void); // Opens the manual in the browser
 void UI_action_quit(void);
 
 #endif

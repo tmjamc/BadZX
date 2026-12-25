@@ -187,7 +187,7 @@ void Audio_start_frame(void)
 {
     in_buffer_index = 0;
 
-    // Optional while a tape loads fast: without the sound the emulation runs about 50 % faster. F1 alone keeps it
+    // Optional while a tape loads fast: without the sound the emulation runs about 50 % faster. F6 alone keeps it
     muted = Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading();
 }
 

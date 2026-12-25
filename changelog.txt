@@ -55,6 +55,9 @@ User interface
   until they are clicked again, so the shifted symbols and keywords can be typed
   with the mouse. Clicking one while the other is pressed releases both and
   enters the extended mode.
+- User manual (manual.html): F1, or Help in the context menu, opens it in the
+  browser and pauses the emulator.
+- Fast forward is now F6 instead of F1.
 - Saving a snapshot over an existing file asks before replacing it.
 - The archive info of the tape manager expands and collapses with a click on any
   part of its title bar, and collapsing it no longer makes the window shorter.

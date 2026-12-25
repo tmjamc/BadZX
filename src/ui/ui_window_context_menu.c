@@ -14,7 +14,7 @@
 #endif
 
 #define BUTTON_WIDTH      250.0f
-#define MENU_HEIGHT       538.0f // Without the item that stops a playback; render sets the height of the items drawn
+#define MENU_HEIGHT       566.0f // Without the item that stops a playback; render sets the height of the items drawn
 
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
@@ -87,6 +87,7 @@ static void render(UI_Window* window)
 
     render_separator(left_x, &y);
 
+    render_item(window, "      Help", UI_action_help, "F1", left_x, &y);
     render_item(window, "      Exit emulator", UI_action_quit, "Alt + F4", left_x, &y);
 
     // The items change with the RZX playback, also while the menu is open

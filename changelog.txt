@@ -78,6 +78,8 @@ Fixes
   dialog.
 - In a table with two scrollbars, dragging one could move the other.
 - The controllers in use keep working while the emulator looks for new ones.
+- BadZX.exe no longer needs the Microsoft Visual C++ Redistributable: on a PC
+  without it, the emulator didn't start (VCRUNTIME140.dll was not found).
 
 BadZX v0.3.0-alpha - changes since v0.2.0-alpha (22 December 2026)
 ===================================================================

@@ -13,86 +13,64 @@
 #include <crtdbg.h>
 #endif
 
-static const char* controlers_options[GAME_CONTROLLER_MAX_DEVICES + 1];
-static void controlers_1_list_click(void);
-static void controlers_2_list_click(void);
-static void joystick_1_list_click(void);
-static void joystick_2_list_click(void);
+static const char* controller_options[GAME_CONTROLLER_MAX_DEVICES + 1];
+static void controller_list_click(void);
+static void interface_list_click(void);
 
-static UI_List controlers_1_list =
+static UI_List controller_lists[JOYSTICK_COUNT] =
 {
-    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, NULL, 0, controlers_1_list_click
+    { "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controller_options, NULL, 0, controller_list_click },
+    { "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controller_options, NULL, 0, controller_list_click }
 };
 
-static UI_List controlers_2_list =
+static UI_List interface_lists[JOYSTICK_COUNT] =
 {
-    "Connected controllers", 200.0f, 0.0f, UI_LIST_SHOW_SELECTION, 0, controlers_options, NULL, 0, controlers_2_list_click
+    { "Joystick 1", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, interface_list_click },
+    { "Joystick 2", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, interface_list_click }
 };
 
-static UI_List joystick_1_list =
+// If both joysticks have the same row selected, the one that wasn't clicked goes back to (None)
+static void clear_other_list(UI_List* lists)
 {
-    "Joystick 1", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, joystick_1_list_click
-};
-
-static UI_List joystick_2_list =
-{
-    "Joystick 2", 140.0f, 0.0f, UI_LIST_SHOW_SELECTION, JOYSTICK_TYPE_COUNT, Joystick_interface_options, NULL, 0, joystick_2_list_click
-};
-
-static void controlers_1_list_click(void)
-{
-    if (controlers_1_list.selected_index == controlers_2_list.selected_index && controlers_1_list.selected_index != 0)
+    if (lists[0].selected_index == lists[1].selected_index)
     {
-        controlers_2_list.selected_index = 0;
+        UI_List* other = UI_hover_sender == &lists[0] ? &lists[1] : &lists[0];
+        other->selected_index = 0;
     }
 }
 
-static void controlers_2_list_click(void)
+static void controller_list_click(void)
 {
-    if (controlers_1_list.selected_index == controlers_2_list.selected_index && controlers_1_list.selected_index != 0)
-    {
-        controlers_1_list.selected_index = 0;
-    }
+    clear_other_list(controller_lists);
 }
 
-static void joystick_1_list_click(void)
+static void interface_list_click(void)
 {
-    if (joystick_1_list.selected_index == joystick_2_list.selected_index && joystick_1_list.selected_index != JOYSTICK_TYPE_NONE && joystick_2_list.selected_index != JOYSTICK_TYPE_NONE && joystick_1_list.selected_index != JOYSTICK_TYPE_SINCLAIR && joystick_2_list.selected_index != JOYSTICK_TYPE_SINCLAIR)
+    // There are two Sinclair interfaces, one for each joystick
+    if (interface_lists[0].selected_index != JOYSTICK_TYPE_SINCLAIR)
     {
-        joystick_2_list.selected_index = JOYSTICK_TYPE_NONE;
-    }
-}
-
-static void joystick_2_list_click(void)
-{
-    if (joystick_1_list.selected_index == joystick_2_list.selected_index && joystick_1_list.selected_index != JOYSTICK_TYPE_NONE && joystick_2_list.selected_index != JOYSTICK_TYPE_NONE && joystick_1_list.selected_index != JOYSTICK_TYPE_SINCLAIR && joystick_2_list.selected_index != JOYSTICK_TYPE_SINCLAIR)
-    {
-        joystick_1_list.selected_index = JOYSTICK_TYPE_NONE;
+        clear_other_list(interface_lists);
     }
 }
 
 static void button_ok_click(void)
 {
-    if (controlers_1_list.selected_index == 0 || joystick_1_list.selected_index == 0)
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
-        Settings_current.devices.joysticks[0].path[0] = '\0';
-        Settings_current.devices.joysticks[0].type = 0;
-    }
-    else
-    {
-        strncpy(Settings_current.devices.joysticks[0].path, Game_controller_devices[controlers_1_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
-        Settings_current.devices.joysticks[0].type = joystick_1_list.selected_index;
-    }
+        Settings_Joystick* joystick = &Settings_current.devices.joysticks[i];
+        const int controller = controller_lists[i].selected_index;
+        const int type = interface_lists[i].selected_index;
 
-    if (controlers_2_list.selected_index == 0 || joystick_2_list.selected_index == 0)
-    {
-        Settings_current.devices.joysticks[1].path[0] = '\0';
-        Settings_current.devices.joysticks[1].type = 0;
-    }
-    else
-    {
-        strncpy(Settings_current.devices.joysticks[1].path, Game_controller_devices[controlers_2_list.selected_index - 1].path, SETTINGS_DEVICE_PATH_SIZE);
-        Settings_current.devices.joysticks[1].type = joystick_2_list.selected_index;
+        if (controller == 0 || type == JOYSTICK_TYPE_NONE)
+        {
+            joystick->path[0] = '\0';
+            joystick->type = JOYSTICK_TYPE_NONE;
+        }
+        else
+        {
+            strncpy(joystick->path, Game_controller_devices[controller - 1].path, SETTINGS_DEVICE_PATH_SIZE);
+            joystick->type = type;
+        }
     }
 
     UI_window_close(&UI_window_joystick_settings, true);
@@ -114,32 +92,24 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    float left_x = x;
-    float top_y = y;
+    const float left_x = x;
 
-    UI_list_render(window, &controlers_1_list, &x, &y);
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        const float top_y = y;
 
-    x += controlers_1_list.width + UI_theme_current->CONTROLS_MARGIN;
-    y = top_y;
-    UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, x, y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
+        x = left_x;
+        UI_list_render(window, &controller_lists[i], &x, &y);
 
-    x += 30.0f;
-    y = top_y;
-    UI_list_render(window, &joystick_1_list, &x, &y);
+        x += controller_lists[i].width + UI_theme_current->CONTROLS_MARGIN;
+        y = top_y;
+        UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, x, y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
 
-    top_y = y + UI_theme_current->WINDOW_CLIENT_PADDING;
+        x += 30.0f;
+        UI_list_render(window, &interface_lists[i], &x, &y);
 
-    x = left_x;
-    y = top_y;
-    UI_list_render(window, &controlers_2_list, &x, &y);
-
-    x += controlers_2_list.width + UI_theme_current->CONTROLS_MARGIN;
-    y = top_y;
-    UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, x, y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    x += 30.0f;
-    y = top_y;
-    UI_list_render(window, &joystick_2_list, &x, &y);
+        y += UI_theme_current->WINDOW_CLIENT_PADDING;
+    }
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
@@ -160,9 +130,7 @@ UI_Window UI_window_joystick_settings =
 void UI_window_joystick_settings_refresh(void)
 {
     float width = 200.0f;
-    controlers_1_list.count = Game_controller_devices_count + 1;
-    controlers_2_list.count = controlers_1_list.count;
-    controlers_options[0] = "(None)";
+    controller_options[0] = "(None)";
     for (int i = 0; i < Game_controller_devices_count; i++)
     {
         const float option_width = UI_text_width(Game_controller_devices[i].description);
@@ -170,33 +138,32 @@ void UI_window_joystick_settings_refresh(void)
         {
             width = option_width;
         }
-        controlers_options[i + 1] = Game_controller_devices[i].description;
+        controller_options[i + 1] = Game_controller_devices[i].description;
     }
-    controlers_1_list.width = width + (UI_theme_current->LIST_ROW_LEFT_PADDING + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN) * 2.0f;
-    controlers_2_list.width = controlers_1_list.width;
 
-    float height = max(UI_theme_current->LIST_ROW_HEIGHT * (float)(controlers_1_list.count + 1), UI_theme_current->LIST_ROW_HEIGHT * (float)(joystick_1_list.count + 1));
-    controlers_1_list.height = height;
-    controlers_2_list.height = height;
-    joystick_1_list.height = height;
-    joystick_2_list.height = height;
+    const int controller_count = Game_controller_devices_count + 1;
+    const float height = UI_theme_current->LIST_ROW_HEIGHT * (float)(max(controller_count, JOYSTICK_TYPE_COUNT) + 1);
 
-    controlers_1_list.selected_index = 0;
-    controlers_2_list.selected_index = 0;
-    joystick_1_list.selected_index = 0;
-    joystick_2_list.selected_index = 0;
-
-    for (int i = 1; i < controlers_1_list.count; i++)
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
-        if (strncmp(Settings_current.devices.joysticks[0].path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
+        const Settings_Joystick* joystick = &Settings_current.devices.joysticks[i];
+        UI_List* controllers = &controller_lists[i];
+        UI_List* interfaces = &interface_lists[i];
+
+        controllers->count = controller_count;
+        controllers->width = width + (UI_theme_current->LIST_ROW_LEFT_PADDING + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN) * 2.0f;
+        controllers->height = height;
+        controllers->selected_index = 0;
+        interfaces->height = height;
+        interfaces->selected_index = JOYSTICK_TYPE_NONE;
+
+        for (int j = 0; j < Game_controller_devices_count; j++)
         {
-            controlers_1_list.selected_index = i;
-            joystick_1_list.selected_index = Settings_current.devices.joysticks[0].type;
-        }
-        if (strncmp(Settings_current.devices.joysticks[1].path, Game_controller_devices[i - 1].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
-        {
-            controlers_2_list.selected_index = i;
-            joystick_2_list.selected_index = Settings_current.devices.joysticks[1].type;
+            if (strncmp(joystick->path, Game_controller_devices[j].path, SETTINGS_DEVICE_PATH_SIZE) == 0)
+            {
+                controllers->selected_index = j + 1;
+                interfaces->selected_index = joystick->type;
+            }
         }
     }
 

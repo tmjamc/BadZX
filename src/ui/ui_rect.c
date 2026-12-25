@@ -121,7 +121,7 @@ void UI_rect_darken_screen(float darken_amount)
 
     if (darken_amount != cached_darken_amount)
     {
-        glUniform1f(glGetUniformLocation(shader_darken_id, "u_darken_amount"), darken_amount);
+        glUniform1f(u_darken_amount, darken_amount);
         cached_darken_amount = darken_amount;
     }
 

@@ -25,12 +25,8 @@
 #include "ui_window_context_menu.h"
 #include "win_app.h"
 #include "ula.h"
-#include "tape.h"
-#include "tape_player.h"
-#include "audio.h"
 #include "ui_scrollbar.h"
 #include "settings.h"
-#include "display.h"
 #include "jobs.h"
 
 #ifdef _CRTDBG_MAP_ALLOC

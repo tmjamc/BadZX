@@ -14,10 +14,10 @@
 #include <crtdbg.h>
 #endif
 
-DEVMODE current_mode;
-DEVMODE* optimal_modes = NULL;
-UI_Check* optimal_mode_checks = NULL;
-int optimal_modes_count = 0;
+static DEVMODE current_mode;
+static DEVMODE* optimal_modes = NULL;
+static UI_Check* optimal_mode_checks = NULL;
+static int optimal_modes_count = 0;
 
 static bool change_back = true;
 static bool dont_show_again = false;

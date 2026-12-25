@@ -12,6 +12,7 @@
 #include "u_pd_765_a.h"
 #include "paths.h"
 #include "win_app.h"
+#include "display.h"
 #include "ui_main.h"
 #include "ui_text.h"
 #include "ui_window_context_menu.h"

@@ -140,6 +140,31 @@ static void notify_rzx_playback(void)
     UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
 }
 
+static void free_rzx_job(RzxJob* job)
+{
+    Rzx_free(job->recording);
+    free(job->file_name);
+    free(job);
+}
+
+static RzxJob* new_rzx_job(const char* file_name)
+{
+    RzxJob* job = calloc(1, sizeof(RzxJob));
+    if (job == NULL)
+    {
+        return NULL;
+    }
+
+    job->file_name = string_copy(file_name);
+    if (job->file_name == NULL)
+    {
+        free_rzx_job(job);
+        return NULL;
+    }
+
+    return job;
+}
+
 static void rzx_load_work(void* data)
 {
     RzxJob* job = data;
@@ -154,19 +179,14 @@ static void rzx_load_done(void* data, bool completed)
     {
         Rzx_free(rzx_ready);
         rzx_ready = job->recording;
+        job->recording = NULL;
     }
-    else
+    else if (completed)
     {
-        Rzx_free(job->recording);
-
-        if (completed)
-        {
-            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_result_message(job->result));
-        }
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_result_message(job->result));
     }
 
-    free(job->file_name);
-    free(job);
+    free_rzx_job(job);
 }
 
 static inline int64_t get_tick(void)
@@ -174,6 +194,31 @@ static inline int64_t get_tick(void)
     LARGE_INTEGER tick;
     QueryPerformanceCounter(&tick);
     return tick.QuadPart;
+}
+
+static void free_snapshot_job(SnapshotJob* job)
+{
+    Snapshot_z80_free(job->snapshot);
+    free(job->file_name);
+    free(job);
+}
+
+static SnapshotJob* new_snapshot_job(const char* file_name)
+{
+    SnapshotJob* job = calloc(1, sizeof(SnapshotJob));
+    if (job == NULL)
+    {
+        return NULL;
+    }
+
+    job->file_name = string_copy(file_name);
+    if (job->file_name == NULL)
+    {
+        free_snapshot_job(job);
+        return NULL;
+    }
+
+    return job;
 }
 
 static void snapshot_load_work(void* data)
@@ -191,19 +236,14 @@ static void snapshot_load_done(void* data, bool completed)
     {
         Snapshot_z80_free(snapshot_ready);
         snapshot_ready = job->snapshot;
+        job->snapshot = NULL;
     }
-    else
+    else if (completed)
     {
-        Snapshot_z80_free(job->snapshot);
-
-        if (completed)
-        {
-            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(true, job->result));
-        }
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(true, job->result));
     }
 
-    free(job->file_name);
-    free(job);
+    free_snapshot_job(job);
 }
 
 static void snapshot_save_work(void* data)
@@ -228,27 +268,7 @@ static void snapshot_save_done(void* data, bool completed)
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->result));
     }
 
-    Snapshot_z80_free(job->snapshot);
-    free(job->file_name);
-    free(job);
-}
-
-static SnapshotJob* new_snapshot_job(const char* file_name)
-{
-    SnapshotJob* job = calloc(1, sizeof(SnapshotJob));
-    if (job == NULL)
-    {
-        return NULL;
-    }
-
-    job->file_name = string_copy(file_name);
-    if (job->file_name == NULL)
-    {
-        free(job);
-        return NULL;
-    }
-
-    return job;
+    free_snapshot_job(job);
 }
 
 static inline void process_requests(void)
@@ -455,8 +475,7 @@ void Main_save_snapshot(const char* file_name)
     job->snapshot = Snapshot_z80_capture();
     if (job->snapshot == NULL)
     {
-        free(job->file_name);
-        free(job);
+        free_snapshot_job(job);
         return;
     }
 
@@ -465,16 +484,9 @@ void Main_save_snapshot(const char* file_name)
 
 void Main_play_rzx(const char* file_name)
 {
-    RzxJob* job = calloc(1, sizeof(RzxJob));
+    RzxJob* job = new_rzx_job(file_name);
     if (job == NULL)
     {
-        return;
-    }
-
-    job->file_name = string_copy(file_name);
-    if (job->file_name == NULL)
-    {
-        free(job);
         return;
     }
 

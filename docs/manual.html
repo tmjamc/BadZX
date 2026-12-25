@@ -6,34 +6,40 @@
 <title>BadZX manual</title>
 <style>
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
+    --bar: 2.75rem;
     --page: #ffffff; --panel: #f3f4f7; --text: #22252b; --dim: #5b616e; --line: #d5d8e0; --link: #1f5fbf;
 }
+/* Dark if the system is, unless the button of the title bar chose the other one */
 @media (prefers-color-scheme: dark) {
-    :root { --page: #1d1f25; --panel: #282b34; --text: #e2e4ea; --dim: #a3a9b8; --line: #3c404c; --link: #8ab4f8; }
+    :root:not([data-theme="light"]) { color-scheme: dark; --page: #1d1f25; --panel: #282b34; --text: #e2e4ea; --dim: #a3a9b8; --line: #3c404c; --link: #8ab4f8; }
 }
+:root[data-theme="dark"] { color-scheme: dark; --page: #1d1f25; --panel: #282b34; --text: #e2e4ea; --dim: #a3a9b8; --line: #3c404c; --link: #8ab4f8; }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
+html { scroll-padding-top: calc(var(--bar) + 1rem); }
 body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
 a { color: var(--link); }
-.stripes { height: 6px; background: linear-gradient(90deg, #d00000 25%, #d0c800 25% 50%, #00c020 50% 75%, #00c8d0 75%); }
+header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: var(--bar); padding: 0 0.75rem 0 1.5rem; overflow: hidden; background: #4d546b; color: #e6edf2; }
+header h1 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 600; white-space: nowrap; }
+.stripes { width: 7.25rem; height: 100%; margin-right: 1.5rem; transform: skewX(-33deg); background: linear-gradient(90deg, #cf0000 25%, #cfcf14 25% 50%, #00cf14 50% 75%, #00cfcf 75%); }
+header button { display: flex; padding: 0.4rem; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; }
+header button:hover { background: #333847; }
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 46rem); gap: 3rem; max-width: 66rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-nav { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; font-size: 0.93rem; }
+nav { position: sticky; top: calc(var(--bar) + 1.5rem); align-self: start; max-height: calc(100vh - var(--bar) - 3rem); overflow-y: auto; scrollbar-width: thin; font-size: 0.93rem; }
 nav p { margin: 0 0 0.5rem; font-weight: 600; }
 nav ul { margin: 0; padding: 0; list-style: none; }
 nav ul ul { padding-left: 1rem; }
 nav li { margin: 0.25rem 0; }
 nav a { color: var(--dim); text-decoration: none; }
 nav a:hover, nav a:focus { color: var(--link); text-decoration: underline; }
-h1 { margin: 0; font-size: 2.1rem; line-height: 1.2; }
 h2 { margin: 3rem 0 0.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 1.5rem; line-height: 1.3; }
 h3 { margin: 1.75rem 0 0.5rem; font-size: 1.12rem; }
-.version { margin: 0.25rem 0 1.5rem; color: var(--dim); }
+.version { margin: 0 0 1.5rem; color: var(--dim); }
 dt { margin-top: 1rem; font-weight: 600; }
 dd { margin: 0.15rem 0 0; }
 figure { margin: 1.25rem 0; }
-img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
-figcaption { margin-top: 0.4rem; color: var(--dim); font-size: 0.9rem; }
+img { display: block; max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / 35%); }
+figcaption { margin-top: 0.7rem; color: var(--dim); font-size: 0.9rem; }
 table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
 .scroll { overflow-x: auto; }
 th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -46,14 +52,34 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 }
 @media print {
     .layout { display: block; padding: 0; }
-    nav { display: none; }
+    nav, header button, .stripes { display: none; }
+    header { position: static; padding: 0; background: none; color: inherit; }
+    img { box-shadow: none; }
     h2, h3 { break-after: avoid; }
     tr, figure { break-inside: avoid; }
 }
 </style>
+<script>
+// The theme chosen with the button, kept for the next time if the browser allows it
+try { document.documentElement.dataset.theme = localStorage.getItem("badzx-manual-theme") || ""; } catch (e) { }
+
+function toggleTheme()
+{
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("badzx-manual-theme", root.dataset.theme); } catch (e) { }
+}
+</script>
 </head>
 <body>
-<div class="stripes"></div>
+<header>
+    <h1>BadZX manual</h1>
+    <div class="stripes"></div>
+    <button type="button" onclick="toggleTheme()" title="Dark or light mode" aria-label="Dark or light mode">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 3C13.866 3 17 6.13401 17 10C17 13.866 13.866 17 10 17V3ZM10 2C5.58172 2 2 5.58172 2 10C2 14.4183 5.58172 18 10 18C14.4183 18 18 14.4183 18 10C18 5.58172 14.4183 2 10 2Z"/></svg>
+    </button>
+</header>
 <div class="layout">
 
 <nav aria-label="Contents">
@@ -104,7 +130,6 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 </nav>
 
 <main>
-<h1>BadZX manual</h1>
 <p class="version">For BadZX v0.4.0-alpha</p>
 
 <p>BadZX is a ZX Spectrum emulator for Windows. It runs the games, demos and programs of the original machines, and reproduces their quirks too.</p>
@@ -133,7 +158,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 
 <h3 id="interface">Finding your way around</h3>
 <figure>
-    <img src="images/main-window.jpg" width="736" height="569" alt="A blue Spectrum screen with a diagonal rainbow, and a bar of small buttons at the top">
+    <img src="images/main-window.png" width="705" height="545" alt="A white Spectrum screen with a diagonal rainbow, and a bar of small buttons at the top">
     <figcaption>The top menu, over a small BASIC program.</figcaption>
 </figure>
 <ul>
@@ -163,7 +188,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <h3 id="open-dialog">The open window</h3>
 <p>Your drives, personal folders and recent folders are on the left, and the files on the right. Only folders, zip files and the files that BadZX can open are listed. While the window is open the Spectrum is paused, unless the interface is detached.</p>
 <figure>
-    <img src="images/open-window.png" width="824" height="584" alt="The open window: drives and folders on the left, and a list of tapes, disks and snapshots on the right">
+    <img src="images/open-window.png" width="800" height="600" alt="The open window: drives and folders on the left, and a list of tapes, disks and snapshots on the right">
     <figcaption>The open window. Auto load and its model are at the bottom.</figcaption>
 </figure>
 <p>It can be used without the mouse:</p>
@@ -253,7 +278,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <h3 id="tape-manager">Tape manager</h3>
 <p>Press <kbd>F8</kbd>. It shows the tape's blocks and which one is playing.</p>
 <figure>
-    <img src="images/tape-manager.png" width="444" height="584" alt="The tape manager: buttons, the three loading speeds and a list of four blocks">
+    <img src="images/tape-manager.png" width="420" height="560" alt="The tape manager: buttons, the three loading speeds and a list of four blocks">
     <figcaption>The tape manager. The highlighted block is where the tape is.</figcaption>
 </figure>
 <ul>
@@ -305,7 +330,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <h3 id="rzx-bookmarks">Go back when you lose a life</h3>
 <p>Bookmarks are points of the recording that you can return to. The table lists them with their time.</p>
 <figure>
-    <img src="images/rzx-manager.png" width="384" height="437" alt="The RZX Recording manager: the time recorded, the buttons and a table of bookmarks">
+    <img src="images/rzx-manager.png" width="360" height="413" alt="The RZX Recording manager: the time recorded, the buttons and a table of bookmarks">
     <figcaption>A recording in progress. The bookmark at 0:13 was added by hand.</figcaption>
 </figure>
 <ul>

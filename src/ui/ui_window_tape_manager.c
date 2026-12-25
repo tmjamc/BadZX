@@ -95,18 +95,20 @@ static UI_Collapsible archive_info =
 
 static void archive_info_expanded_changed(void)
 {
+    static float spare_height = 0.0f; // What the last collapse left to the table
+
     Settings_current.devices.tape_archive_info_expanded = archive_info.expanded;
 
-    UI_window_tape_manager.height += archive_info.expanded ? archive_info.content_height : -archive_info.content_height;
+    // Collapsing doesn't change the height of the window, and expanding again only adds what doesn't fit in that space
+    if (!archive_info.expanded)
+    {
+        spare_height = archive_info.content_height;
+        return;
+    }
 
-    if (UI_window_tape_manager.height > UI_window_tape_manager.max_height)
-    {
-        UI_window_tape_manager.height = UI_window_tape_manager.max_height;
-    }
-    else if (UI_window_tape_manager.height < UI_window_tape_manager.min_height)
-    {
-        UI_window_tape_manager.height = UI_window_tape_manager.min_height;
-    }
+    UI_window_tape_manager.height += max(archive_info.content_height - spare_height, 0.0f);
+    UI_window_tape_manager.height = min(UI_window_tape_manager.height, UI_window_tape_manager.max_height);
+    spare_height = 0.0f;
 }
 
 static void speed_list_click(void)

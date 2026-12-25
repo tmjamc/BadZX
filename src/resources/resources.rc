@@ -14,22 +14,22 @@ IDR_SHADER_RECT_FRAG                 SHADER "shaders/rect.frag"
 IDR_SHADER_LINE_VERT                 SHADER "shaders/line.vert"
 IDR_SHADER_LINE_FRAG                 SHADER "shaders/line.frag"
 
-IDR_SHADER_SHARP_VERT                SHADER "shaders/sharp.vert"
+IDR_SHADER_SHARP_VERT                SHADER "shaders/display.vert"
 IDR_SHADER_SHARP_FRAG                SHADER "shaders/sharp.frag"
 
-IDR_SHADER_BILINEAR_VERT             SHADER "shaders/bilinear.vert"
+IDR_SHADER_BILINEAR_VERT             SHADER "shaders/display.vert"
 IDR_SHADER_BILINEAR_FRAG             SHADER "shaders/bilinear.frag"
 
 IDR_SHADER_CRT_MONITOR_RGB_VERT      SHADER "shaders/crt_monitor_rgb.vert"
 IDR_SHADER_CRT_MONITOR_RGB_FRAG      SHADER "shaders/crt_monitor_rgb.frag"
 
-IDR_SHADER_CRT_MONITOR_S_VIDEO_VERT  SHADER "shaders/crt_monitor_s_video.vert"
+IDR_SHADER_CRT_MONITOR_S_VIDEO_VERT  SHADER "shaders/display.vert"
 IDR_SHADER_CRT_MONITOR_S_VIDEO_FRAG  SHADER "shaders/crt_monitor_s_video.frag"
 
-IDR_SHADER_CRT_TV_COMPOSITE_VERT     SHADER "shaders/crt_tv_composite.vert"
+IDR_SHADER_CRT_TV_COMPOSITE_VERT     SHADER "shaders/display.vert"
 IDR_SHADER_CRT_TV_COMPOSITE_FRAG     SHADER "shaders/crt_tv_composite.frag"
 
-IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/crt_tv_rf.vert"
+IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/display.vert"
 IDR_SHADER_CRT_TV_RF_FRAG            SHADER "shaders/crt_tv_rf.frag"
 
 IDR_SHADER_JAILBARS_VERT             SHADER "shaders/jailbars.vert"

@@ -527,28 +527,16 @@ static void render(UI_Window* window)
     const uint16_t stopped_with_tape = (!Tape_player_is_playing && Tape_block_count) ? 0 : UI_BUTTON_DISABLED;
 
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_FOLDER_OPEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), button_beta_open_click }, &x, &y))
-    {
-        UI_set_tooltip("Open tape file");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), .click = button_beta_open_click }, "Open tape file", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_EJECT, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_beta_eject_click }, &x, &y))
-    {
-        UI_set_tooltip("Eject tape");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_EJECT, .flags = UI_SMALL_BUTTON | stopped_with_tape, .click = button_beta_eject_click }, "Eject tape", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_REWIND, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_rewind_click }, &x, &y))
-    {
-        UI_set_tooltip("Rewind tape");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REWIND, .flags = UI_SMALL_BUTTON | stopped_with_tape, .click = button_rewind_click }, "Rewind tape", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ Tape_player_is_playing ? UI_TEXT_ICON_STOP : UI_TEXT_ICON_PLAY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_block_count ? 0 : UI_BUTTON_DISABLED), button_play_stop_click }, &x, &y))
-    {
-        UI_set_tooltip(Tape_player_is_playing ? "Stop tape" : "Start tape");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = Tape_player_is_playing ? UI_TEXT_ICON_STOP : UI_TEXT_ICON_PLAY, .flags = UI_SMALL_BUTTON | (Tape_block_count ? 0 : UI_BUTTON_DISABLED), .click = button_play_stop_click }, Tape_player_is_playing ? "Stop tape" : "Start tape", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_check_render(window, &(UI_Check){ "Auto play", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (Tape_player_is_playing || Settings_current.devices.tape_instant_loading) ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_auto_start_stop, auto_start_stop_click }, &x, &y);

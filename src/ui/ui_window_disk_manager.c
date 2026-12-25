@@ -141,21 +141,11 @@ static void render_drive(UI_Window* window, UI_Button* open_button, UI_Button* e
     const float* text_color = enabled ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
 
     open_button->flags = UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED);
-    open_button->width = UI_theme_current->TOOL_BUTTON_SIZE;
-    open_button->height = UI_theme_current->TOOL_BUTTON_SIZE;
-    if (UI_button_render(window, open_button, &x, y))
-    {
-        UI_set_tooltip("Open disk file");
-    }
+    UI_tool_button_render(window, open_button, "Open disk file", &x, y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     eject_button->flags = UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED);
-    eject_button->width = UI_theme_current->TOOL_BUTTON_SIZE;
-    eject_button->height = UI_theme_current->TOOL_BUTTON_SIZE;
-    if (UI_button_render(window, eject_button, &x, y))
-    {
-        UI_set_tooltip("Eject disk");
-    }
+    UI_tool_button_render(window, eject_button, "Eject disk", &x, y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     char buffer[16];

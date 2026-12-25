@@ -22,5 +22,6 @@ typedef struct
 } UI_Button;
 
 bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* x, float* y);
+bool UI_tool_button_render(const UI_Window* parent_window, UI_Button* button, const char* tooltip, float* x, float* y);
 
 #endif

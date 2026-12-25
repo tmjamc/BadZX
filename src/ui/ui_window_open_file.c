@@ -831,16 +831,10 @@ static void render(UI_Window* window)
 
     x = left_x;
     y = top_y;
-    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_ENTER_UP, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_parent_click }, &x, &y))
-    {
-        UI_set_tooltip("Go to parent folder");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ENTER_UP, .flags = UI_SMALL_BUTTON, .click = button_parent_click }, "Go to parent folder", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_REFRESH, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_refresh_click }, &x, &y))
-    {
-        UI_set_tooltip("Refresh");
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REFRESH, .flags = UI_SMALL_BUTTON, .click = button_refresh_click }, "Refresh", &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + files_table.width - x);

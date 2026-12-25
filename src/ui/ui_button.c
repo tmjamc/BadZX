@@ -61,3 +61,18 @@ bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* 
 
     return hover;
 }
+
+// A square button with an icon and a tooltip. The size of the button is set here
+bool UI_tool_button_render(const UI_Window* parent_window, UI_Button* button, const char* tooltip, float* x, float* y)
+{
+    button->width = UI_theme_current->TOOL_BUTTON_SIZE;
+    button->height = UI_theme_current->TOOL_BUTTON_SIZE;
+
+    const bool hover = UI_button_render(parent_window, button, x, y);
+    if (hover)
+    {
+        UI_set_tooltip(tooltip);
+    }
+
+    return hover;
+}

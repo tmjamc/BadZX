@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadZX manual</title>
+<style>
+:root {
+    color-scheme: light dark;
+    --page: #ffffff; --panel: #f3f4f7; --text: #22252b; --dim: #5b616e; --line: #d5d8e0; --link: #1f5fbf;
+}
+@media (prefers-color-scheme: dark) {
+    :root { --page: #1d1f25; --panel: #282b34; --text: #e2e4ea; --dim: #a3a9b8; --line: #3c404c; --link: #8ab4f8; }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--link); }
+.stripes { height: 6px; background: linear-gradient(90deg, #d00000 25%, #d0c800 25% 50%, #00c020 50% 75%, #00c8d0 75%); }
+.layout { display: grid; grid-template-columns: 15rem minmax(0, 46rem); gap: 3rem; max-width: 66rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+nav { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; font-size: 0.93rem; }
+nav p { margin: 0 0 0.5rem; font-weight: 600; }
+nav ul { margin: 0; padding: 0; list-style: none; }
+nav ul ul { padding-left: 1rem; }
+nav li { margin: 0.25rem 0; }
+nav a { color: var(--dim); text-decoration: none; }
+nav a:hover, nav a:focus { color: var(--link); text-decoration: underline; }
+h1 { margin: 0; font-size: 2.1rem; line-height: 1.2; }
+h2 { margin: 3rem 0 0.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 1.5rem; line-height: 1.3; }
+h3 { margin: 1.75rem 0 0.5rem; font-size: 1.12rem; }
+.version { margin: 0.25rem 0 1.5rem; color: var(--dim); }
+table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
+.scroll { overflow-x: auto; }
+th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--dim); font-size: 0.9rem; font-weight: 600; }
+kbd { padding: 0.08em 0.45em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); font: 0.88em "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font: 0.9em Consolas, monospace; overflow-wrap: anywhere; }
+@media (max-width: 52rem) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    nav { position: static; max-height: none; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+}
+@media print {
+    .layout { display: block; padding: 0; }
+    nav { display: none; }
+    h2, h3 { break-after: avoid; }
+    tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="stripes"></div>
+<div class="layout">
+
+<nav aria-label="Contents">
+<p>Contents</p>
+<ul>
+    <li><a href="#start">Getting started</a>
+        <ul>
+            <li><a href="#requirements">What you need</a></li>
+            <li><a href="#first-run">The first time</a></li>
+            <li><a href="#first-game">Load your first game</a></li>
+            <li><a href="#interface">Finding your way around</a></li>
+        </ul></li>
+    <li><a href="#files">Opening files</a>
+        <ul>
+            <li><a href="#formats">Supported files</a></li>
+            <li><a href="#open-dialog">The open window</a></li>
+            <li><a href="#auto-load">Auto load</a></li>
+            <li><a href="#second-tape">Games with a second tape</a></li>
+            <li><a href="#zip">Zip and gz files</a></li>
+        </ul></li>
+    <li><a href="#models">Choosing a model</a></li>
+    <li><a href="#running">Pause, reset and speed</a></li>
+    <li><a href="#saving">Saving your game</a></li>
+    <li><a href="#keyboard">Keyboard</a>
+        <ul>
+            <li><a href="#shortcuts">Emulator shortcuts</a></li>
+            <li><a href="#spectrum-keys">Spectrum keys</a></li>
+        </ul></li>
+    <li><a href="#settings-file">Where the settings are</a></li>
+    <li><a href="#philosophy">The philosophy behind BadZX</a></li>
+</ul>
+</nav>
+
+<main>
+<h1>BadZX manual</h1>
+<p class="version">For BadZX v0.4.0-alpha</p>
+
+<p>BadZX is a ZX Spectrum emulator for Windows. It runs the games, demos and programs of the original machines, and reproduces their quirks too.</p>
+
+<h2 id="start">Getting started</h2>
+
+<h3 id="requirements">What you need</h3>
+<ul>
+    <li>Windows 10 or 11, 64-bit.</li>
+    <li>A processor with AVX2: Intel Core 4th generation, AMD Ryzen, or newer. Without it, BadZX shows a message and closes.</li>
+    <li>The Microsoft Visual C++ runtime. Most PCs already have it. If Windows says that <code>VCRUNTIME140.dll</code> was not found, install the <a href="https://aka.ms/vc14/vc_redist.x64.exe">x64 version from Microsoft</a>.</li>
+</ul>
+<p>There is nothing to install: unzip BadZX into any folder and run <code>BadZX.exe</code>. The Spectrum ROMs are included.</p>
+
+<h3 id="first-run">The first time</h3>
+<p>BadZX starts in full screen, as a 48K Spectrum. Press <kbd>F11</kbd> to change to a window.</p>
+<p>It may offer to change the refresh rate of your monitor. The Spectrum draws about 50 pictures per second, so scrolling is smoother at 50 Hz, 100 Hz or another multiple of 50. By default, the previous refresh rate comes back when you exit. Choose <b>Cancel</b> to leave the monitor as it is: BadZX works at any refresh rate.</p>
+
+<h3 id="first-game">Load your first game</h3>
+<ol>
+    <li>Press <kbd>F3</kbd>.</li>
+    <li>Go to the folder of the game and double-click its file. Zip files work too.</li>
+    <li>Wait while it loads. Tapes load much faster than on a real Spectrum.</li>
+</ol>
+<p>If the game asks for a 128K Spectrum, or has no music when it should, see <a href="#auto-load">Auto load</a> to load it on another model.</p>
+
+<h3 id="interface">Finding your way around</h3>
+<ul>
+    <li><b>Top menu.</b> Move the mouse and a bar of buttons appears at the top of the screen. Hold the mouse still over a button to see its name.</li>
+    <li><b>Context menu.</b> Right-click anywhere for the main commands, with their keyboard shortcuts.</li>
+    <li><b>Hiding.</b> The menu and the windows disappear when the mouse has been still for about 3 seconds, and come back when you move it. To keep one always visible, click the pin at its top right.</li>
+    <li><b>A separate window.</b> <b>Detach UI</b>, in the top menu, moves the menus and windows out of the Spectrum's screen, for example to a second monitor. The same button, now <b>Attach UI</b>, brings them back.</li>
+</ul>
+<p>To exit, press <kbd>Alt</kbd> + <kbd>F4</kbd> or use <b>Exit emulator</b> in either menu.</p>
+
+<h2 id="files">Opening files</h2>
+<p>Press <kbd>F3</kbd>, or choose <b>Open media</b> in either menu. The same window opens every kind of file. Files can't be dragged onto BadZX.</p>
+
+<h3 id="formats">Supported files</h3>
+<div class="scroll">
+<table>
+    <tr><th>Type</th><th>Files</th><th>What happens</th></tr>
+    <tr><td>Tapes</td><td><code>.tap</code> <code>.tzx</code></td><td>The tape is inserted and, with auto load, starts loading.</td></tr>
+    <tr><td>Beta Disk (TR-DOS) disks</td><td><code>.trd</code> <code>.scl</code></td><td>The disk is inserted in drive A and, with auto load, runs on the Pentagon.</td></tr>
+    <tr><td>+3 disks</td><td><code>.dsk</code></td><td>The disk is inserted in drive A and, with auto load, runs on the +3.</td></tr>
+    <tr><td>Snapshots</td><td><code>.z80</code> <code>.sna</code> <code>.szx</code> <code>.sp</code> <code>.sem</code></td><td>The game continues from the moment it was saved, on the model of the snapshot.</td></tr>
+    <tr><td>Recordings</td><td><code>.rzx</code></td><td>The recorded game is played back.</td></tr>
+</table>
+</div>
+
+<h3 id="open-dialog">The open window</h3>
+<p>Your drives, personal folders and recent folders are on the left, and the files on the right. Only folders, zip files and the files that BadZX can open are listed. While the window is open the Spectrum is paused, unless the interface is detached.</p>
+<p>It can be used without the mouse:</p>
+<div class="scroll">
+<table>
+    <tr><th>Key</th><th>What it does</th></tr>
+    <tr><td>Letters and numbers</td><td>Go to the file or folder that starts with what you type. Repeat a letter to go through all the names that start with it.</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>Move through the list.</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Open the selected file or folder.</td></tr>
+    <tr><td><kbd>Backspace</kbd></td><td>Go to the parent folder.</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Change the model for auto load.</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close the window.</td></tr>
+</table>
+</div>
+
+<h3 id="auto-load">Auto load</h3>
+<p>With <b>Auto load media</b> checked, at the bottom of the open window, BadZX restarts the Spectrum and loads the tape or disk for you. It's on by default.</p>
+<ul>
+    <li><b>Tapes</b> load on the model shown next to the check. It starts as the current model, and you can change it with the arrows. Choose a 128K model for games with 128K music or extra levels.</li>
+    <li><b>Disks</b> always use the machine they were made for: the Pentagon for <code>.trd</code> and <code>.scl</code>, and the +3 for <code>.dsk</code>. On a TR-DOS disk, BadZX runs the program called <code>boot</code>. If there is none, it runs the last BASIC program on the disk.</li>
+</ul>
+<p>Auto load discards whatever was running, because it restarts the machine.</p>
+
+<h3 id="second-tape">Games with a second tape</h3>
+<p>Some games load their levels from a second tape, usually side B. When the game asks for it:</p>
+<ol>
+    <li>Press <kbd>F3</kbd> and <b>uncheck Auto load media</b>. If you leave it checked, BadZX can restart the machine to load the new tape from the beginning, and you lose the game in progress.</li>
+    <li>Open the file of the second tape. It replaces the first one, and the game goes on running.</li>
+    <li>Follow the instructions of the game to load the level.</li>
+</ol>
+<p>Many of these tapes don't begin with a standard header, the block that <code>LOAD ""</code> looks for, because only the game can read them. BadZX notices it and inserts them without restarting, even with auto load checked. Other second tapes do have that header, so it's safer to uncheck it always. The same applies to a second disk, which always restarts the machine with auto load.</p>
+<p>Remember to check auto load again for the next game.</p>
+
+<h3 id="zip">Zip and gz files</h3>
+<ul>
+    <li>A <code>.zip</code> opens like a folder. If it has only one file that BadZX can use, that file opens directly.</li>
+    <li>Files compressed with gzip, such as <code>game.tap.gz</code>, open like any other.</li>
+    <li>Zips with a password, and zips inside other zips, can't be opened.</li>
+</ul>
+
+<h2 id="models">Choosing a model</h2>
+<p>Press <kbd>F9</kbd>, or choose <b>Select model</b>, pick a model and choose <b>Reset</b>. The machine restarts, so save your game first if you want to keep it. BadZX remembers the model for the next time.</p>
+<div class="scroll">
+<table>
+    <tr><th>Model</th><th>Memory</th><th>Sound</th><th>Disk drives</th></tr>
+    <tr><td>ZX Spectrum 16K</td><td>16K</td><td>Beeper</td><td>None</td></tr>
+    <tr><td>ZX Spectrum 48K</td><td>48K</td><td>Beeper</td><td>None</td></tr>
+    <tr><td>ZX Spectrum 128K</td><td>128K</td><td>Beeper and AY</td><td>None</td></tr>
+    <tr><td>ZX Spectrum +2</td><td>128K</td><td>Beeper and AY</td><td>None</td></tr>
+    <tr><td>ZX Spectrum +2A</td><td>128K</td><td>Beeper and AY</td><td>None</td></tr>
+    <tr><td>ZX Spectrum +3</td><td>128K</td><td>Beeper and AY</td><td>+3 disks</td></tr>
+    <tr><td>Inves Spectrum+</td><td>48K</td><td>Beeper</td><td>None</td></tr>
+    <tr><td>Pentagon 128K</td><td>128K</td><td>Beeper and AY</td><td>Beta Disk (TR-DOS)</td></tr>
+</table>
+</div>
+<p>If you don't know which one to use:</p>
+<ul>
+    <li><b>48K</b> for most games.</li>
+    <li><b>128K</b> for games with AY music or marked as 128K.</li>
+    <li><b>Pentagon</b> for Russian games and many modern demos.</li>
+</ul>
+<p>If a game made for the 48K fails on a 128K model, try it on the 48K. The Inves, a Spanish clone, also has small differences that some games don't expect.</p>
+
+<h2 id="running">Pause, reset and speed</h2>
+<ul>
+    <li><b>Pause / Resume</b> is a button of the top menu.</li>
+    <li><b>Reset</b> (<kbd>F5</kbd>) restarts the machine at once, without asking. It asks only while you are making an RZX recording.</li>
+    <li><b>Fast forward:</b> hold <kbd>F1</kbd> to run at full speed, and release it to go back to normal.</li>
+</ul>
+
+<h2 id="saving">Saving your game</h2>
+<p>You can save at any moment, even if the game has no save option. The file, called a snapshot, keeps the whole state of the Spectrum.</p>
+<ol>
+    <li>Press <kbd>F2</kbd>, or choose <b>Save snapshot</b>.</li>
+    <li>Type a name and press <kbd>Enter</kbd>. If the file exists, BadZX asks before replacing it.</li>
+</ol>
+<p>To continue, open the file with <kbd>F3</kbd>.</p>
+<ul>
+    <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
+    <li>Snapshots of the Inves are saved as 48K ones, because the formats have no code for it. If the Inves is the current model when you open one, it stays on the Inves.</li>
+    <li>A snapshot doesn't include the tape or the disks. If the game still needs them, insert them again with auto load unchecked.</li>
+</ul>
+
+<h2 id="keyboard">Keyboard</h2>
+
+<h3 id="shortcuts">Emulator shortcuts</h3>
+<div class="scroll">
+<table>
+    <tr><th>Key</th><th>What it does</th></tr>
+    <tr><td><kbd>F1</kbd> (hold)</td><td>Fast forward</td></tr>
+    <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
+    <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
+    <tr><td><kbd>F5</kbd></td><td>Reset</td></tr>
+    <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
+    <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
+    <tr><td><kbd>F11</kbd></td><td>Full screen or window</td></tr>
+    <tr><td><kbd>F12</kbd></td><td>Show the time and number of each frame</td></tr>
+    <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Exit</td></tr>
+</table>
+</div>
+<p>In the windows that wait for an answer, <kbd>Enter</kbd> accepts and <kbd>Esc</kbd> cancels. The Spectrum doesn't receive the keyboard while one of them is open.</p>
+
+<h3 id="spectrum-keys">Spectrum keys</h3>
+<p>Letters, numbers, <kbd>Enter</kbd> and <kbd>Space</kbd> are the same keys on your PC. These are the others:</p>
+<div class="scroll">
+<table>
+    <tr><th>On your PC</th><th>On the Spectrum</th></tr>
+    <tr><td><kbd>Shift</kbd></td><td>CAPS SHIFT</td></tr>
+    <tr><td><kbd>Ctrl</kbd></td><td>SYMBOL SHIFT</td></tr>
+    <tr><td><kbd>Shift</kbd> + <kbd>Ctrl</kbd></td><td>Extended mode (E cursor)</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd></td><td>Cursor keys: CAPS SHIFT with 5, 6, 7 and 8</td></tr>
+    <tr><td><kbd>Backspace</kbd></td><td>DELETE: CAPS SHIFT with 0</td></tr>
+    <tr><td><kbd>Caps Lock</kbd></td><td>CAPS LOCK: CAPS SHIFT with 2</td></tr>
+    <tr><td><kbd>Shift</kbd> + <kbd>Space</kbd></td><td>BREAK</td></tr>
+</table>
+</div>
+<p>The punctuation keys of your PC do nothing on the Spectrum. Type those symbols as on the real machine, with SYMBOL SHIFT: for example, <kbd>Ctrl</kbd> + <kbd>P</kbd> for <code>"</code>.</p>
+<p>A 48K Spectrum in BASIC types whole words with one key: <kbd>J</kbd> is <code>LOAD</code> and <kbd>P</kbd> is <code>PRINT</code>. To see what each key does, open <b>Keyboard</b> in either menu. It shows the Spectrum's keyboard, and you can also click its keys.</p>
+
+<h2 id="settings-file">Where the settings are</h2>
+<p>BadZX saves its settings when you exit, in this file:</p>
+<p><code>%APPDATA%\BadZX\settings.json</code></p>
+<p>To go back to the original settings, close BadZX, delete that file and start it again. Your games and snapshots aren't touched.</p>
+
+<h2 id="philosophy">The philosophy behind BadZX</h2>
+<p>The ZX Spectrum was born from engineering compromises. Designed to make home computing affordable, it relied on clever hardware integration and shared resources, resulting in some unusual limitations: no hardware sprites or scrolling, a simple one-bit sound output, and a video system that competed with the CPU for memory access.</p>
+<p>These limitations helped shape a generation of resourceful programmers, graphics designers and musicians. They learned to deal with 8×8 pixel blocks that shared just two colours, count processor cycles, manage every byte, optimize assembly code and find creative solutions that pushed the hardware beyond its apparent capabilities.</p>
+<p><b>The Spectrum didn't always make programming easy. It made programmers think.</b></p>
+<p>BadZX embraces this philosophy. Its goal is to reproduce the machine as faithfully as possible, including the quirks, limitations and unexpected behaviours that made it so interesting.</p>
+<p><b>Because sometimes, the limitations are what make a machine special.</b></p>
+</main>
+
+</div>
+</body>
+</html>

@@ -408,15 +408,7 @@ void Display_in_thread_init(void)
     glVertexAttribPointer(ATTRIB_UV, 2, GL_FLOAT, GL_FALSE, (int)sizeof(vertices[0]), (const void*)offsetof(Vertex, u));
     glEnableVertexAttribArray(ATTRIB_UV);
 
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
+    texture = create_texture(GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 
     init_jailbars();

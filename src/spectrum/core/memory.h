@@ -22,7 +22,6 @@ extern Memory_Map Memory_map;
 
 extern uint8_t* Memory_screen;
 extern int Memory_active_rom_page;
-extern int Memory_active_ram_page;
 extern bool Memory_beta_disk_rom_enabled;
 extern bool Memory_contended_bank[4];
 

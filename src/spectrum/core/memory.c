@@ -48,7 +48,6 @@ static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
 
 uint8_t* Memory_screen;
 int Memory_active_rom_page;
-int Memory_active_ram_page;
 bool Memory_beta_disk_rom_enabled;
 bool Memory_contended_bank[BANK_COUNT];
 
@@ -137,7 +136,6 @@ static void update_contended_banks(void)
 static void update_banks(void)
 {
     Memory_screen = ram + ((port_7ffd & PAGING_SCREEN) ? SCREEN_PAGE_SHADOW : SCREEN_PAGE_NORMAL) * PAGE_SIZE;
-    Memory_active_ram_page = port_7ffd & PAGING_RAM_PAGE;
 
     if (Model_current->has_port_1ffd && (port_1ffd & PAGING_SPECIAL))
     {
@@ -153,7 +151,7 @@ static void update_banks(void)
         set_rom_bank(Memory_active_rom_page);
         set_ram_bank(1, PAGED_BANK_1_PAGE);
         set_ram_bank(2, PAGED_BANK_2_PAGE);
-        set_ram_bank(3, Memory_active_ram_page);
+        set_ram_bank(3, port_7ffd & PAGING_RAM_PAGE);
     }
 
     update_contended_banks();
@@ -223,7 +221,6 @@ void Memory_init(void)
                 set_ram_bank(bank, page);
             }
         }
-        Memory_active_ram_page = Model_current->default_bank_pages[3];
         Memory_screen = ram + Model_current->active_screen_page * PAGE_SIZE;
         update_contended_banks();
     }

@@ -315,17 +315,15 @@ const Model_Info* Model_models[MODEL_COUNT] =
 
 const Model_Info* Model_get_info(Model_Id id)
 {
-    switch (id)
+    for (int i = 0; i < MODEL_COUNT; i++)
     {
-        case MODEL_ZX_SPECTRUM_16K_ID:         return &MODEL_ZX_SPECTRUM_16K;
-        case MODEL_ZX_SPECTRUM_128K_ID:        return &MODEL_ZX_SPECTRUM_128K;
-        case MODEL_INVES_SPECTRUM_PLUS_ID:     return &MODEL_INVES_SPECTRUM_PLUS;
-        case MODEL_PENTAGON_128K_ID:           return &MODEL_PENTAGON_128K;
-        case MODEL_ZX_SPECTRUM_128K_PLUS2_ID:  return &MODEL_ZX_SPECTRUM_128K_PLUS2;
-        case MODEL_ZX_SPECTRUM_128K_PLUS2A_ID: return &MODEL_ZX_SPECTRUM_128K_PLUS2A;
-        case MODEL_ZX_SPECTRUM_128K_PLUS3_ID:  return &MODEL_ZX_SPECTRUM_128K_PLUS3;
-        default:                               return &MODEL_ZX_SPECTRUM_48K;
+        if (Model_models[i]->id == id)
+        {
+            return Model_models[i];
+        }
     }
+
+    return &MODEL_ZX_SPECTRUM_48K;
 }
 
 void Model_set(Model_Id id)

@@ -8,6 +8,7 @@
 #include "ula.h"
 #include "models.h"
 #include "resources.h"
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -68,9 +69,10 @@ static GLuint VBO;
 static GLuint EBO;
 static GLuint shader_id;
 static int shader_resource_id;
-static bool viewport_changed = false;
 static bool shader_changed = false;
-static bool full_screen_changed = false;
+// Set by the window thread too, after the values that changed
+static Platform_Atomic viewport_changed;
+static Platform_Atomic full_screen_changed;
 static int u_time = -1;
 static WINDOWPLACEMENT wp;
 
@@ -162,7 +164,7 @@ static void update_shader(void)
     u_viewport_size = glGetUniformLocation(shader_id, "u_viewport_size");
     u_time = glGetUniformLocation(shader_id, "u_time");
 
-    viewport_changed = true;
+    Platform_atomic_store(&viewport_changed, true);
 }
 
 static void update_screen_quad(void)
@@ -416,17 +418,17 @@ void Display_in_thread_init(void)
     glClear(GL_COLOR_BUFFER_BIT);
     glFlush();
 
-    viewport_changed = true;
+    Platform_atomic_store(&viewport_changed, true);
 
     Display_set_shader(Settings_current.display.shader_id);
 }
 
 void Display_in_thread_render(void)
 {
-    if (full_screen_changed)
+    // Cleared before reading the values, so a change that arrives meanwhile is applied in the next frame
+    if (Platform_atomic_exchange(&full_screen_changed, false))
     {
         update_full_screen();
-        full_screen_changed = false;
     }
 
     if (shader_changed)
@@ -437,10 +439,8 @@ void Display_in_thread_render(void)
 
     bool update_screen_parameters = false;
 
-    if (viewport_changed || Settings_current.windows.ui_detached)
+    if (Platform_atomic_exchange(&viewport_changed, false) || Settings_current.windows.ui_detached)
     {
-        viewport_changed = false;
-
         glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
         glUniform2f(u_viewport_size, Display_viewport_width, Display_viewport_height);
 
@@ -499,7 +499,7 @@ void Display_set_viewport(float width, float height)
 {
     Display_viewport_width = width;
     Display_viewport_height = height;
-    viewport_changed = true;
+    Platform_atomic_store(&viewport_changed, true);
 }
 
 void Display_set_shader(int resource_id)
@@ -511,7 +511,7 @@ void Display_set_shader(int resource_id)
 void Display_set_full_screen(bool full_screen)
 {
     Settings_current.display.full_screen = full_screen;
-    full_screen_changed = true;
+    Platform_atomic_store(&full_screen_changed, true);
 }
 
 void Display_set_main_gl_context(void)

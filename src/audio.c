@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "spectrum.h"
 #include "win_app.h"
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -56,8 +57,10 @@ static ma_resampler resampler;
 static ma_hpf tv_speaker_high_pass;
 static ma_lpf tv_speaker_low_pass;
 
-static volatile bool next_frame_requested = false;
-static volatile bool paused = false;
+// Shared with the thread of miniaudio
+static Platform_Atomic next_frame_requested;
+static Platform_Atomic paused;
+
 static bool muted = false;
 
 static void data_callback(ma_device* device_ptr, void* output, const void* input, uint32_t frame_count)
@@ -65,14 +68,13 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
     (void)device_ptr;
     (void)input;
 
-    next_frame_requested = true;
-
-    if (paused)
+    if (!Platform_atomic_load(&paused))
     {
-        return;
+        memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
     }
 
-    memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
+    // After the copy, as the emulation thread writes the next frame in the same buffer
+    Platform_atomic_store(&next_frame_requested, true);
 }
 
 bool Audio_init(void)
@@ -169,18 +171,12 @@ void Audio_clean_up(void)
 
 void Audio_set_paused(bool value)
 {
-    paused = value;
+    Platform_atomic_store(&paused, value);
 }
 
 bool Audio_take_next_frame_request(void)
 {
-    if (!next_frame_requested)
-    {
-        return false;
-    }
-
-    next_frame_requested = false;
-    return true;
+    return Platform_atomic_exchange(&next_frame_requested, false);
 }
 
 void Audio_start_frame(void)

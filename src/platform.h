@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// What the emulator needs from the operating system: clock, waits, threads and locks. Each system has its own .c file (platform_windows.c)
+// What the emulator needs from the operating system: clock, waits, threads, locks and atomic values. Each system has its own .c file (platform_windows.c)
 
 #define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
 #define PLATFORM_TICKS_PER_MILLISECOND (PLATFORM_TICKS_PER_SECOND / 1000)
@@ -24,6 +24,13 @@ typedef struct
 {
     void* value;
 } Platform_Condition;
+
+// A flag, or several in its bits, that a thread sets for another one. What a thread wrote before setting it is visible to the thread that sees it
+// set, on every processor (volatile doesn't guarantee it on ARM)
+typedef struct
+{
+    volatile long value;
+} Platform_Atomic;
 
 #define PLATFORM_LOCK_INIT      { NULL }
 #define PLATFORM_CONDITION_INIT { NULL }
@@ -54,5 +61,12 @@ void Platform_unlock(Platform_Lock* lock);
 // Releases the lock while it waits, and takes it again before returning. It can also return without a signal
 void Platform_condition_wait(Platform_Condition* condition, Platform_Lock* lock);
 void Platform_condition_signal(Platform_Condition* condition);
+
+long Platform_atomic_load(const Platform_Atomic* atomic);
+void Platform_atomic_store(Platform_Atomic* atomic, long value);
+
+// Both return the value it had
+long Platform_atomic_exchange(Platform_Atomic* atomic, long value);
+long Platform_atomic_or(Platform_Atomic* atomic, long bits);
 
 #endif

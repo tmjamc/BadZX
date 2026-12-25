@@ -12,6 +12,7 @@
 #include "ui_text.h"
 #include "spectrum.h"
 #include "jobs.h"
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -59,7 +60,7 @@ Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 static int active_device_index[JOYSTICK_COUNT] = { -1, -1 };
 
 // Set by any thread, and cleared by the emulation thread when it starts the update
-static volatile LONG update_request = 0;
+static Platform_Atomic update_request;
 
 // One update at a time, so the current list doesn't change while a job compares the new one with it
 static bool updating = false;
@@ -570,7 +571,7 @@ static void update_done(void* data, bool completed)
 // Starts the update that was asked for, unless another one is running
 static void start_update(void)
 {
-    if (update_request == 0 || updating)
+    if (updating || Platform_atomic_load(&update_request) == 0)
     {
         return;
     }
@@ -581,7 +582,7 @@ static void start_update(void)
         return;
     }
 
-    const LONG request = InterlockedExchange(&update_request, 0);
+    const long request = Platform_atomic_exchange(&update_request, 0);
 
     update->settings = Settings_current.devices;
     update->notify = (request & UPDATE_NOTIFY) != 0;
@@ -701,5 +702,5 @@ void Game_controller_frame(void)
 
 void Game_controller_update_devices(bool notify, bool open_settings)
 {
-    InterlockedOr(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0) | (open_settings ? UPDATE_OPEN_SETTINGS : 0));
+    Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0) | (open_settings ? UPDATE_OPEN_SETTINGS : 0));
 }

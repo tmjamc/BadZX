@@ -60,7 +60,7 @@ float Main_frame_time = 0.0f;
 char Main_rzx_name[MAX_PATH] = "";
 
 static Platform_Thread* thread = NULL;
-static volatile bool thread_running = false; // Written by the window thread, read by the emulation thread
+static Platform_Atomic thread_running; // Written by the window thread, read by the emulation thread
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
@@ -405,7 +405,7 @@ static inline void render_frame(void)
 
 static inline void wait_for_next_frame(int64_t spin_start_tick)
 {
-    while (thread_running)
+    while (Platform_atomic_load(&thread_running))
     {
         if (Audio_take_next_frame_request())
         {
@@ -432,7 +432,7 @@ static void thread_run(void* data)
     Display_in_thread_init();
     UI_init();
 
-    while (thread_running)
+    while (Platform_atomic_load(&thread_running))
     {
         const int64_t frame_start_tick = Platform_get_ticks();
         const int64_t frame_start_spin_tick = frame_start_tick + PLATFORM_TICKS_PER_MILLISECOND * FRAME_START_SPIN_MILLISECONDS;
@@ -597,7 +597,7 @@ bool Main_start(void)
     }
 
     // Set before the thread starts: the window can be closed while the thread is still creating the display and the UI
-    thread_running = true;
+    Platform_atomic_store(&thread_running, true);
 
     thread = Platform_thread_start(thread_run, NULL);
     if (thread == NULL)
@@ -610,7 +610,7 @@ bool Main_start(void)
 
 void Main_stop(void)
 {
-    thread_running = false;
+    Platform_atomic_store(&thread_running, false);
 
     Platform_thread_wait_from_window(thread);
     thread = NULL;

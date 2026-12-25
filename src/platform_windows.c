@@ -132,3 +132,23 @@ void Platform_condition_signal(Platform_Condition* condition)
 {
     WakeConditionVariable((CONDITION_VARIABLE*)condition);
 }
+
+long Platform_atomic_load(const Platform_Atomic* atomic)
+{
+    return ReadAcquire(&atomic->value);
+}
+
+void Platform_atomic_store(Platform_Atomic* atomic, long value)
+{
+    InterlockedExchange(&atomic->value, value);
+}
+
+long Platform_atomic_exchange(Platform_Atomic* atomic, long value)
+{
+    return InterlockedExchange(&atomic->value, value);
+}
+
+long Platform_atomic_or(Platform_Atomic* atomic, long bits)
+{
+    return InterlockedOr(&atomic->value, bits);
+}

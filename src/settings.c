@@ -232,6 +232,7 @@ void Settings_init(void)
         if (hardware)
         {
             read_int(hardware, "modelId", (int*)&Settings_current.hardware.model_id, INT_MIN, INT_MAX);
+            Settings_current.hardware.model_id = Model_get_info(Settings_current.hardware.model_id)->id; // The 48K if it doesn't exist
         }
 
         const cJSON* display = cJSON_GetObjectItemCaseSensitive(root, "display");
@@ -361,6 +362,11 @@ void Settings_save(void)
     char* json_string = cJSON_Print(root);
 
     cJSON_Delete(root);
+
+    if (json_string == NULL)
+    {
+        return; // Without memory the file stays as it was
+    }
 
     Paths_create_folders(Paths_settings);
 

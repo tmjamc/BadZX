@@ -157,10 +157,8 @@ static void update_banks(void)
     update_contended_banks();
 }
 
-void Memory_init(void)
+static void init_ram(void)
 {
-    memset(no_memory_page, 0xff, PAGE_SIZE);
-
     ram_count = Model_current->ram_pages_count * PAGE_SIZE;
     ram = malloc(ram_count);
 
@@ -176,7 +174,10 @@ void Memory_init(void)
             ram[addr] = (uint8_t)(((rand() % 5) == 0) ? rand() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
         }
     }
+}
 
+static void init_rom(void)
+{
     rom_count = Model_current->rom_pages_count * PAGE_SIZE;
 
     if (Settings_current.devices.beta_disk)
@@ -196,6 +197,37 @@ void Memory_init(void)
     {
         load_rom_page(beta_disk_rom_page, IDR_ROM_TRDOS);
     }
+}
+
+// The banks of the models without paging
+static void set_default_banks(void)
+{
+    Memory_active_rom_page = Model_current->default_bank_pages[0];
+    set_rom_bank(Memory_active_rom_page);
+
+    for (int bank = 1; bank < BANK_COUNT; bank++)
+    {
+        const int page = Model_current->default_bank_pages[bank];
+        if (page == MODEL_NO_PAGE)
+        {
+            set_empty_bank(bank);
+        }
+        else
+        {
+            set_ram_bank(bank, page);
+        }
+    }
+
+    Memory_screen = ram + Model_current->active_screen_page * PAGE_SIZE;
+    update_contended_banks();
+}
+
+void Memory_init(void)
+{
+    memset(no_memory_page, 0xff, PAGE_SIZE);
+
+    init_ram();
+    init_rom();
 
     paging_enabled = Model_current->paging_enabled;
     port_7ffd = 0;
@@ -207,22 +239,7 @@ void Memory_init(void)
     }
     else
     {
-        Memory_active_rom_page = Model_current->default_bank_pages[0];
-        set_rom_bank(Memory_active_rom_page);
-        for (int bank = 1; bank < BANK_COUNT; bank++)
-        {
-            const int page = Model_current->default_bank_pages[bank];
-            if (page == MODEL_NO_PAGE)
-            {
-                set_empty_bank(bank);
-            }
-            else
-            {
-                set_ram_bank(bank, page);
-            }
-        }
-        Memory_screen = ram + Model_current->active_screen_page * PAGE_SIZE;
-        update_contended_banks();
+        set_default_banks();
     }
 
     Memory_beta_disk_rom_enabled = false;

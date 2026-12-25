@@ -247,6 +247,14 @@ else()
     target_link_libraries(test_runner PRIVATE Threads::Threads)
 endif()
 
+# A few tests with files of the repository, whose screens must be the same on every system
+add_custom_target(quick_check
+    COMMAND ${CMAKE_COMMAND} "-DRUNNER=$<TARGET_FILE:test_runner>" "-DRESOURCES=${CMAKE_CURRENT_SOURCE_DIR}/src/resources" "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/quick_check" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_runner/quick_check.cmake"
+    USES_TERMINAL
+    VERBATIM
+)
+add_dependencies(quick_check test_runner)
+
 # Atlas builder (tools/atlas_builder): --target texture_atlas makes texture.png and texture_atlas.h from src/resources/images/atlas
 add_executable(atlas_builder EXCLUDE_FROM_ALL
     tools/atlas_builder/atlas_builder.c

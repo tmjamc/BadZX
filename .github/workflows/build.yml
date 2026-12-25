@@ -1,0 +1,60 @@
+# Builds the emulated machine on the three systems, and BadZX on Windows, and runs the quick check of the test runner
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build BadZX and run the quick check
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --preset x64-release || exit /b 1
+          cmake --build build/x64-release --parallel || exit /b 1
+          cmake --build build/x64-release --target quick_check || exit /b 1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screens-windows
+          path: build/x64-release/quick_check
+          if-no-files-found: ignore
+
+  unix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64 (GCC), image: ubuntu-24.04, preset: linux-release, compiler: gcc }
+          - { name: Linux x64 (Clang), image: ubuntu-24.04, preset: linux-release, compiler: clang }
+          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang }
+    env:
+      CC: ${{ matrix.compiler }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the test runner
+        run: |
+          cmake --preset ${{ matrix.preset }}
+          cmake --build build/${{ matrix.preset }} --parallel --target test_runner
+      - name: Quick check
+        run: cmake --build build/${{ matrix.preset }} --target quick_check
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screens-${{ matrix.preset }}-${{ matrix.compiler }}
+          path: build/${{ matrix.preset }}/quick_check
+          if-no-files-found: ignore

@@ -1,0 +1,15 @@
+# Quick check, less than 10 seconds: it only uses files of the repository, so it can run anywhere (GitHub runs it on every push).
+# The files are relative to src/resources. Run it with the target quick_check, which compares the screens with quick_expected.txt.
+
+# Types and runs a BASIC program that prints RND and draws a sine wave, changing the border
+48k | 3500 | roms\48.rom | ROM 150:1 162:0 174:F 186:N 198:SS+L 210:0 222:SS+F 234:2 246:5 258:5 270:ENTER 282:2 294:0 306:B 318:N 330:SS+V 342:4 354:0 366:ENTER 378:3 390:0 402:Q 414:N 426:SS+N 438:8 450:8 462:SS+K 474:8 486:0 498:SS+B 510:CS+SS 522:Q 534:SS+8 546:N 558:SS+V 570:4 582:0 594:SS+M 606:7 618:SS+9 630:ENTER 642:4 654:0 666:N 678:N 690:ENTER 702:5 714:0 726:P 738:CS+SS 750:T 762:ENTER 774:R 786:ENTER
+
+# Every other model starts
+16k | 200 | snapshots\16k_load.z80
+inves | 200 | roms\inves.rom | ROM
+128k | 200 | roms\128-0.rom | ROM
+plus2 | 200 | roms\plus2-0.rom | ROM
+plus2a | 200 | snapshots\128k_p2a_load.z80
+plus3 | 200 | roms\plus3-0.rom | ROM
+pentagon | 200 | roms\128p-0.rom | ROM
+pentagon | 400 | snapshots\128k_pentagon_trd_run.z80

@@ -82,7 +82,7 @@ void UI_scrollbar_render(const UI_Window* parent_window, UI_Scrollbar* scrollbar
         }
 
         const float thumb_y = scrollbar->y + scrollbar->thumb_position;
-        hover_thumb = UI_dragging_scrollbar == scrollbar || (UI_hover_scrollbar != NULL && UI_mouse_y > thumb_y && UI_mouse_y < thumb_y + scrollbar->thumb_size);
+        hover_thumb = UI_dragging_scrollbar == scrollbar || (UI_hover_scrollbar == scrollbar && UI_mouse_y > thumb_y && UI_mouse_y < thumb_y + scrollbar->thumb_size);
         const float* color = hover_thumb ? UI_theme_current->SCROLLBAR_HOVER_COLOR : UI_theme_current->SCROLLBAR_COLOR;
         UI_rect_fill(scrollbar->x, thumb_y, UI_theme_current->SCROLLBAR_WIDTH, scrollbar->thumb_size, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, color);
     }
@@ -95,7 +95,7 @@ void UI_scrollbar_render(const UI_Window* parent_window, UI_Scrollbar* scrollbar
         }
 
         const float thumb_x = scrollbar->x + scrollbar->thumb_position;
-        hover_thumb = UI_dragging_scrollbar == scrollbar || (UI_hover_scrollbar != NULL && UI_mouse_x > thumb_x && UI_mouse_x < thumb_x + scrollbar->thumb_size);
+        hover_thumb = UI_dragging_scrollbar == scrollbar || (UI_hover_scrollbar == scrollbar && UI_mouse_x > thumb_x && UI_mouse_x < thumb_x + scrollbar->thumb_size);
         const float* color = hover_thumb ? UI_theme_current->SCROLLBAR_HOVER_COLOR : UI_theme_current->SCROLLBAR_COLOR;
         UI_rect_fill(thumb_x, scrollbar->y, scrollbar->thumb_size, UI_theme_current->SCROLLBAR_WIDTH, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, color);
     }

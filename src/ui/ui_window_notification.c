@@ -89,28 +89,7 @@ static void render_tape(const UI_Window* window)
     {
         snprintf(buffer, 100, status, block_index, block_count);
         UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-        // const float left_x = x;
-
-        // x += UI_text_width(buffer) + 10.0f;
-        // if (Tape_edge_detected)
-        // {
-        //     UI_text_render("EDGE", x, y, UI_THEME_COLOR_ORANGE);
-        // }
-
-        // x += 46.0f;
-        // if (Tape_delay_detected)
-        // {
-        //     UI_text_render("DELAY", x, y, UI_THEME_COLOR_ORANGE);
-        // }
-
-        // x = left_x;
     }
-    // else if (status[1] == UI_TEXT_ICON_PAUSE[1])
-    // {
-    //     snprintf(buffer, 100, status, Tape_player_get_seconds_to_next_edge());
-    //     UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
-    // }
 
     y += UI_text_line_height();
     UI_text_render(block_description, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);

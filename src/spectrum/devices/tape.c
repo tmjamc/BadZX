@@ -7,7 +7,6 @@
 #include "tape_player.h"
 #include "bytes.h"
 #include "file.h"
-#include "ui_text.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -89,13 +88,6 @@ static void describe(Tape_Block* block, int indentation, const char* format, ...
     va_start(args, format);
     vsnprintf(block->description + spaces, TAPE_DESCRIPTION_SIZE - spaces, format, args);
     va_end(args);
-
-    // if (block->type != TAPE_BLOCK_PAUSE && block->pause_ms)
-    // {
-    //     char pause_suffix[64];
-    //     snprintf(pause_suffix, 63, UI_TEXT_FONT_SMALL UI_TEXT_DIM " (pause %d ms)", block->pause_ms);
-    //     strcat_s(block->description, TAPE_DESCRIPTION_SIZE, pause_suffix);
-    // }
 }
 
 static bool holds_rom_header(const Tape_Block* block)

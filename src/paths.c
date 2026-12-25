@@ -14,7 +14,6 @@
 
 char* Paths_roaming_app_data;
 char* Paths_settings;
-char* Paths_app;
 
 static const char* APP_FOLDER_NAME = "\\BadZX";
 static const char* SETTINGS_FILE_NAME = "\\settings.json";
@@ -32,10 +31,6 @@ void Paths_init(void)
     Paths_roaming_app_data = string_format("%.*s%s", app_data_length, app_data, APP_FOLDER_NAME);
     Paths_settings = string_format("%s%s", Paths_roaming_app_data, SETTINGS_FILE_NAME);
 
-    char buffer[MAX_PATH + 1];
-    const DWORD length = GetCurrentDirectory(MAX_PATH, buffer);
-    Paths_app = string_copy_n(buffer, length);
-
     free(app_data);
 }
 
@@ -43,7 +38,6 @@ void Paths_clean_up(void)
 {
     free(Paths_roaming_app_data);
     free(Paths_settings);
-    free(Paths_app);
 }
 
 const char* Paths_get_file_extension(const char* file_name)

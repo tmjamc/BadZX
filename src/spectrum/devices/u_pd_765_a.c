@@ -185,7 +185,6 @@ static uint32_t last_sector_read;
 
 static uint32_t tact_counter;
 static int64_t last_sync;
-static uint64_t total_tacts;
 static int led_off_count;
 
 static struct
@@ -198,7 +197,7 @@ static struct
     bool write;
     bool scan;
     uint8_t unit, head;
-    uint8_t c, h, r, n, eot, gpl, dtl;
+    uint8_t c, h, r, n, eot, dtl;
     uint8_t st1, st2;
     int revs;
     bool wc, bc;
@@ -214,7 +213,7 @@ static struct
     bool crc_bad;
     bool tc;
     int scan_cmp;
-    int rt_index, rt_count;
+    int rt_index;
     uint8_t fmt_sc;
     int fmt_i;
     uint8_t fmt_ids[UPD_MAX_SECTORS][4];
@@ -992,8 +991,7 @@ static void execute_data_command(void)
     op.r = cmd[4];
     op.n = cmd[5];
     op.eot = cmd[6];
-    op.gpl = cmd[7];
-    op.dtl = cmd[8];
+    op.dtl = cmd[8]; // cmd[7] is the length of gap 3 (GPL), not needed
     op.st1 = op.st2 = 0;
     op.tc = false;
     op.trk = NULL;
@@ -1055,7 +1053,6 @@ static void execute_data_command(void)
     if (op.code == CMD_READ_TRACK)
     {
         op.rt_index = 0;
-        op.rt_count = 0;
         start_exec(EX_WAIT_INDEX);
     }
     else
@@ -1901,7 +1898,6 @@ void UPD_set_motor(bool on)
 
 static void advance(int64_t tacts)
 {
-    total_tacts += (uint64_t)tacts;
     tact_counter += (uint32_t)tacts;
 
     while (tact_counter >= UPD_BYTE_TACTS)

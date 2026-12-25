@@ -568,7 +568,6 @@ static void get_files(const char* path, const char* selected_file)
     strcpy(listing->previous_path, current_path);
     snprintf(listing->selected_file, sizeof(listing->selected_file), "%s", selected_file != NULL ? selected_file : ""); // It can be part of current_path
     strcpy(current_path, new_path);
-    // UI_table_clean_up(&files_table);
     min_column_name_width = 0.0f;
     min_column_size_width = 0.0f;
     min_column_date_width = 0.0f;
@@ -730,16 +729,6 @@ static void button_ok_click(void)
     }
 
     free(path);
-    // }
-    // else
-    // {
-    //     if (edit_file_name.text == NULL || !edit_file_name.text[0])
-    //     {
-    //         return;
-    //     }
-
-    //     on_select_file(edit_file_name.text);
-    // }
 }
 
 static void button_cancel_click(void)

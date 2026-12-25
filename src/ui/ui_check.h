@@ -5,8 +5,7 @@
 #include <stdbool.h>
 #include "ui_window.h"
 
-#define UI_CHECK_ALIGN_RIGHT 0x0001
-#define UI_CHECK_DISABLED    0x0002
+#define UI_CHECK_DISABLED 0x0002
 
 typedef struct
 {

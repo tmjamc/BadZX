@@ -15,7 +15,6 @@
 
 #define PAGE_SIZE           0x4000
 #define PAGE_SHIFT          14
-#define PAGE_OFFSET_MASK    0x3fff
 #define BANK_COUNT          4
 
 #define ROM_RESOURCE_TYPE   "ROM"

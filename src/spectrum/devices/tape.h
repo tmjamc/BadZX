@@ -75,8 +75,7 @@ typedef enum
     TAPE_LOAD_ERR_TOO_BIG,
     TAPE_LOAD_ERR_EMPTY,
     TAPE_LOAD_ERR_BAD_HEADER,
-    TAPE_LOAD_ERR_TRUNCATED,
-    TAPE_LOAD_ERR_LIST
+    TAPE_LOAD_ERR_TRUNCATED
 } Tape_LoadResult;
 
 typedef struct

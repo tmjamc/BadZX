@@ -96,9 +96,7 @@
 #define WD_DIRE                    0x000040
 #define WD_WRITING                 0x000080
 #define WD_DRQ                     0x000100
-#define WD_COMMAND_TYPE            0x000200
 #define WD_FINTRQ                  0x000400
-#define WD_ONE                     0x000800
 #define WD_POWER_0                 0x001000
 #define WD_POWER_1                 0x002000
 #define WD_POWER_2                 0x004000

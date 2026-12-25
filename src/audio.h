@@ -6,7 +6,6 @@
 
 #define AY_MAX_AMPLITUDE     7000
 #define BEEPER_MAX_AMPLITUDE 7000
-#define TAPE_MAX_AMPLITUDE   4000
 
 #define AUDIO_WAVE_SIZE      9000
 

@@ -962,11 +962,6 @@ const char* Tape_player_get_status(void)
 {
     if (Tape_player_is_playing)
     {
-        // if (current_step == STEP_PREPARE_BLOCK && Tape_player_block_index > 0 && Tape_player_blocks[Tape_player_block_index - 1].block->pause_ms > 1000)
-        // {
-        //     return UI_TEXT_ICON_PAUSE " Tape paused (%.1f s)";
-        // }
-
         return UI_TEXT_ICON_PLAY " Tape playing block (%d/%d)";
     }
 

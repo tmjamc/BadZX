@@ -47,7 +47,6 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     if (list->flags & UI_LIST_AUTO_HEIGHT)
     {
         list->height = UI_theme_current->LIST_ROW_HEIGHT * list->count + title_height;
-        // list->flags &= ~UI_LIST_AUTO_HEIGHT;
     }
 
     if (title_height == 0.0f)

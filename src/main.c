@@ -364,7 +364,6 @@ static DWORD WINAPI thread_run(void* param)
         const int64_t frame_start_tick = get_tick();
         const int64_t frame_start_spin_tick = frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS;
 
-        // Spectrum_set_throttle(UI_key_pressed[VK_F1]);
         Spectrum_set_throttle(UI_key_pressed[VK_F1] || Tape_player_is_fast_loading());
 
         process_requests();

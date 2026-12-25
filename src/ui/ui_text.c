@@ -1109,7 +1109,6 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
         if (change_dim || glyph_count == SCRATCH_GLYPHS)
         {
-            // begin_render(dim_color ? rgba : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
             begin_render(dim_color ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : rgba);
             flush_glyphs(glyph_count);
             glyph_count = 0;
@@ -1124,7 +1123,6 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
     if (glyph_count > 0)
     {
-        // begin_render(dim_color ? rgba : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         begin_render(dim_color ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : rgba);
         flush_glyphs(glyph_count);
     }

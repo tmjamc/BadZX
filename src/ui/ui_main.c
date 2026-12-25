@@ -32,7 +32,6 @@
 #include "settings.h"
 #include "display.h"
 #include "jobs.h"
-#include "game_controller.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -41,7 +40,6 @@
 #define UI_HIDE_WINDOWS_DELAY_TICKS (3 * UI_ticks_per_second.QuadPart)
 #define UI_TOOLTIP_DELAY_TICKS      (2 * UI_ticks_per_second.QuadPart)
 #define FADE_TICKS                  2000000.0f
-#define CLICK_REPEAT_INTERVAL       5
 #define INPUT_QUEUE_SIZE            256
 #define CLOSING_WINDOWS_MAX         8
 
@@ -90,7 +88,6 @@ int UI_modal_count = 0;
 bool UI_initialized = false;
 float UI_visibility_factor = 0.0f;
 UI_Window* UI_window_under_mouse = NULL;
-int UI_click_repeat_count = 0;
 float UI_viewport_width = 0.0f;
 float UI_viewport_height = 0.0f;
 
@@ -107,8 +104,6 @@ static void(*tooltip_action)(void) = NULL;
 static void(*last_tooltip_action)(void) = NULL;
 static const char* last_tooltip = NULL;
 static bool tooltip_shown = false;
-
-static void(*hover_action_repeat)(void) = NULL;
 
 static int window_count = 0;
 static UI_Window** window_list = NULL;
@@ -222,14 +217,6 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
         {
             UI_window_close(NULL, true);
         }
-        // else
-        // {
-        //     Main_set_paused(!Main_paused);
-        //     if (Main_paused)
-        //     {
-        //         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_PAUSE " The emulation is paused.\n" UI_TEXT_DIM UI_TEXT_FONT_SMALL "Press ESC again or click in the spectrum screen to resume.\nYou can also click " UI_TEXT_ICON_PLAY UI_TEXT_FONT_SMALL " in the top bar menu.");
-        //     }
-        // }
         return;
     }
 
@@ -312,9 +299,6 @@ static void process_mouse_button(uint8_t button, bool pressed)
         return;
     }
 
-    UI_click_repeat_count = 0;
-    hover_action_repeat = NULL;
-
     update_window_under_mouse();
 
     if (!pressed)
@@ -365,10 +349,6 @@ static void process_mouse_button(uint8_t button, bool pressed)
     else
     {
         UI_hover_action();
-        if (UI_click_repeat_count)
-        {
-            hover_action_repeat = UI_hover_action;
-        }
     }
 }
 
@@ -667,12 +647,6 @@ void UI_render(void)
         UI_window_close(closing_windows[i], true);
     }
 
-    if (UI_click_repeat_count && !--UI_click_repeat_count && hover_action_repeat != NULL)
-    {
-        hover_action_repeat();
-        UI_click_repeat_count = CLICK_REPEAT_INTERVAL;
-    }
-
     if (hide_windows_delay_ticks > 0)
     {
         if (UI_visibility_factor < 1.0f)
@@ -716,18 +690,6 @@ void UI_render(void)
         UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 2.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
         char str_buffer[1024];
         snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nFrame count %d", Main_frame_time, ULA_current_frame);
-        // snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nJoy 1: %c%c%c%c%c\nJoy 2: %c%c%c%c%c", Main_frame_time,
-        //     Game_controller_joystick_data[0].fire ? 'F' : '-',
-        //     Game_controller_joystick_data[0].left ? 'L' : '-',
-        //     Game_controller_joystick_data[0].right ? 'R' : '-',
-        //     Game_controller_joystick_data[0].up ? 'U' : '-',
-        //     Game_controller_joystick_data[0].down ? 'D' : '-',
-        //     Game_controller_joystick_data[1].fire ? 'F' : '-',
-        //     Game_controller_joystick_data[1].left ? 'L' : '-',
-        //     Game_controller_joystick_data[1].right ? 'R' : '-',
-        //     Game_controller_joystick_data[1].up ? 'U' : '-',
-        //     Game_controller_joystick_data[1].down ? 'D' : '-'
-        // );
         UI_text_render(str_buffer, 20.0f, 16.0f, UI_THEME_COLOR_ORANGE);
         UI_theme_set_alpha(1.0f);
     }
@@ -1029,11 +991,6 @@ void UI_set_tooltip(const char* tooltip)
 {
     UI_tooltip = tooltip;
     tooltip_action = UI_hover_action;
-}
-
-void UI_start_click_repeat(void)
-{
-    UI_click_repeat_count = UI_CLICK_REPEAT_FRAMES;
 }
 
 void UI_set_visibility_factor(float visibility_factor)

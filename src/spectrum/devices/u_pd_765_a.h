@@ -50,9 +50,7 @@ extern uint8_t UPD_track;
 extern uint8_t UPD_side;
 extern uint8_t UPD_sector;
 
-extern bool UPD_enabled;
 extern bool UPD_motor;
-extern bool UPD_overrun_check;
 extern bool UPD_speedlock_hack;
 extern UPD_Disk* UPD_disks[4];
 

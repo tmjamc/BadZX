@@ -67,7 +67,6 @@ typedef struct
 #define UI_THEME_COLOR_SPECTRUM_CYAN          (float[]){0.00f, 0.81f, 0.81f, 1.00f}
 #define UI_THEME_COLOR_WHITE                  (float[]){1.00f, 1.00f, 1.00f, 1.00f}
 #define UI_THEME_COLOR_BLACK                  (float[]){0.00f, 0.00f, 0.00f, 1.00f}
-#define UI_THEME_COLOR_DARK_GRAY              (float[]){0.20f, 0.20f, 0.20f, 1.00f}
 #define UI_THEME_COLOR_ORANGE                 (float[]){0.90f, 0.70f, 0.00f, 1.00f}
 #define UI_THEME_COLOR_TRANSPARENT            (float[]){0.00f, 0.00f, 0.00f, 0.00f}
 

@@ -7,8 +7,6 @@
 #include "ui_window.h"
 #include "ui_edit.h"
 
-#define UI_CLICK_REPEAT_FRAMES 25
-
 extern bool UI_key_pressed[0x100];
 extern bool UI_mouse_button_pressed[3];
 extern int UI_mouse_x;
@@ -18,7 +16,6 @@ extern bool UI_dbl_click;
 extern int UI_modal_count;
 extern float UI_visibility_factor;
 extern UI_Window* UI_window_under_mouse;
-extern int UI_click_repeat_count;
 extern float UI_viewport_width;
 extern float UI_viewport_height;
 extern void(*UI_hover_action)(void);
@@ -54,7 +51,6 @@ void UI_set_hover_action(void(*action)(void));
 void UI_set_key_action(void* sender, void(*action)(uint8_t key));
 int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows);
 void UI_set_tooltip(const char* tooltip);
-void UI_start_click_repeat(void);
 void UI_set_visibility_factor(float visibility_factor);
 void UI_editor_click(void);
 

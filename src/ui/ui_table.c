@@ -241,7 +241,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
 
 void UI_table_clean_up(UI_Table* table)
 {
-    if (table->rows != NULL && table->row_count)
+    if (table->rows != NULL)
     {
         for (int i = 0; i < table->row_count; i++)
         {

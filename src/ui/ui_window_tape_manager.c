@@ -291,13 +291,25 @@ static void fill_table(void)
     }
 }
 
+// The tape block where the player is, or the last one it played when the tape has finished. -1 if nothing in the tape plays (only texts)
+static int get_playing_block_index(void)
+{
+    if (Tape_player_block_count == 0)
+    {
+        return -1;
+    }
+
+    return Tape_player_blocks[min(Tape_player_block_index, Tape_player_block_count - 1)].block_index;
+}
+
 static void select_playing_row(void)
 {
-    if (Tape_player_block_count == 0 || Tape_player_blocks[Tape_player_block_index].block_index == shown_block_index)
+    const int block_index = get_playing_block_index();
+    if (block_index == shown_block_index)
     {
         return;
     }
-    shown_block_index = Tape_player_block_index < Tape_player_block_count ? Tape_player_blocks[Tape_player_block_index].block_index : Tape_player_blocks[Tape_player_block_index - 1].block_index;
+    shown_block_index = block_index;
 
     int row_id = -1;
     for (int i = 0; i < table.row_count && table.rows[i].id <= shown_block_index; i++)
@@ -377,23 +389,21 @@ static void auto_load(void)
 {
     const Tape_Block* block = NULL;
 
-    for (int i = 0; i < Tape_block_count; i++)
+    for (int i = 0; i < Tape_block_count && block == NULL; i++)
     {
-        block = &Tape_blocks[i];
-        if (!Tape_block_loads_bytes(block))
+        if (Tape_block_loads_bytes(&Tape_blocks[i]))
         {
-            continue;
+            block = &Tape_blocks[i];
         }
+    }
 
-        if (Tape_block_is_rom_loader_header(block))
-        {
-            break;
-        }
-        
+    // LOAD needs a header first, and a tape with only texts has nothing to load
+    if (block == NULL || !Tape_block_is_rom_loader_header(block))
+    {
         return;
     }
 
-    const bool code = (block != NULL && block->data[1] == ROM_HEADER_TYPE_BYTES);
+    const bool code = block->data[1] == ROM_HEADER_TYPE_BYTES;
     int resource_id;
 
     switch (UI_window_open_file_selected_model_id)
@@ -494,7 +504,7 @@ static void render(UI_Window* window)
     {
         table.row_clicked_count = 0;
         Tape_player_set_index(table.selected_row_id);
-        shown_block_index = Tape_player_blocks[Tape_player_block_index].block_index;
+        shown_block_index = get_playing_block_index();
         Tape_player_stop();
     }
 
@@ -669,11 +679,12 @@ void UI_window_tape_manager_get_block_status(int *index, int *count, const char*
     *count = table.row_count;
     *index = 0;
 
-    if (Tape_player_block_count == 0)
+    // The table can be empty: the blocks of a loop are only listed when they are expanded
+    if (Tape_player_block_count == 0 || table.row_count == 0)
     {
         return;
     }
-    
+
     if (Tape_player_block_index >= Tape_player_block_count)
     {
         *index = table.row_count;

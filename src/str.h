@@ -5,7 +5,6 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <windows.h>
 #include <string.h>
 #include "compiler.h"
 
@@ -56,30 +55,6 @@ static inline char* string_format(const char* format, ...)
         va_end(args);
     }
     return text;
-}
-
-static inline char* string_wchar_to_cp1252(const wchar_t* wide_str)
-{
-    if (!wide_str)
-    {
-        return NULL;
-    }
-
-    int size = WideCharToMultiByte(1252, 0, wide_str, -1, NULL, 0, NULL, NULL);
-    if (size == 0)
-    {
-        return NULL;
-    }
-
-    char* multi_byte_str = (char*)malloc(size);
-    if (!multi_byte_str)
-    {
-        return NULL;
-    }
-
-    WideCharToMultiByte(1252, 0, wide_str, -1, multi_byte_str, size, NULL, NULL);
-
-    return multi_byte_str;
 }
 
 static inline int string_count_char_occurrences(const char* text, char c)

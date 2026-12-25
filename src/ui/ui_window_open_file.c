@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "paths.h"
 #include "platform.h"
+#include "code_page.h"
 #include "str.h"
 #include "jobs.h"
 #include "archive.h"
@@ -970,6 +971,15 @@ static void on_close(void)
     strcpy(Settings_current.windows.open_file_path, current_path);
 }
 
+static char* get_known_folder(const KNOWNFOLDERID* id)
+{
+    PWSTR path;
+    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
+    char* result = Code_page_wide_to_cp1252(path);
+    CoTaskMemFree(path);
+    return result;
+}
+
 static void user_folders_clean_up(void)
 {
     for (int i = 0; i < 7; i++)
@@ -1050,13 +1060,13 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     }
 
     user_folders_clean_up();
-    user_folders_paths[0] = Paths_get_known_folder(&FOLDERID_Profile);
-    user_folders_paths[1] = Paths_get_known_folder(&FOLDERID_Desktop);
-    user_folders_paths[2] = Paths_get_known_folder(&FOLDERID_Documents);
-    user_folders_paths[3] = Paths_get_known_folder(&FOLDERID_Downloads);
-    user_folders_paths[4] = Paths_get_known_folder(&FOLDERID_Pictures);
-    user_folders_paths[5] = Paths_get_known_folder(&FOLDERID_Music);
-    user_folders_paths[6] = Paths_get_known_folder(&FOLDERID_Videos);
+    user_folders_paths[0] = get_known_folder(&FOLDERID_Profile);
+    user_folders_paths[1] = get_known_folder(&FOLDERID_Desktop);
+    user_folders_paths[2] = get_known_folder(&FOLDERID_Documents);
+    user_folders_paths[3] = get_known_folder(&FOLDERID_Downloads);
+    user_folders_paths[4] = get_known_folder(&FOLDERID_Pictures);
+    user_folders_paths[5] = get_known_folder(&FOLDERID_Music);
+    user_folders_paths[6] = get_known_folder(&FOLDERID_Videos);
 
     UI_table_clean_up(&recent_folders_table);
 

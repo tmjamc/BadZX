@@ -2,6 +2,8 @@
 
 #include <stdlib.h>
 #include <windows.h>
+#include <shlobj.h>
+#include "code_page.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -151,4 +153,41 @@ long Platform_atomic_exchange(Platform_Atomic* atomic, long value)
 long Platform_atomic_or(Platform_Atomic* atomic, long bits)
 {
     return InterlockedOr(&atomic->value, bits);
+}
+
+bool Platform_is_file(const char* path)
+{
+    const DWORD attributes = GetFileAttributesA(path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+void Platform_create_folder(const char* path)
+{
+    CreateDirectoryA(path, NULL);
+}
+
+char* Platform_get_app_data_folder(void)
+{
+    PWSTR path;
+    SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, NULL, &path);
+    char* result = Code_page_wide_to_cp1252(path);
+    CoTaskMemFree(path);
+    return result;
+}
+
+const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* size)
+{
+    *size = 0;
+
+    const HMODULE module = GetModuleHandleA(NULL);
+    const HRSRC resource = FindResourceA(module, MAKEINTRESOURCEA(resource_id), type);
+    const HGLOBAL loaded = resource != NULL ? LoadResource(module, resource) : NULL;
+    const uint8_t* data = loaded != NULL ? LockResource(loaded) : NULL;
+
+    if (data != NULL)
+    {
+        *size = SizeofResource(module, resource);
+    }
+
+    return data;
 }

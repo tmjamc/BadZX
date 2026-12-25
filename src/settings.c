@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include <stdlib.h>
+#include <windows.h>
 #include <stdio.h>
 #include <limits.h>
 #include "cJSON.h"

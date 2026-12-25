@@ -1,0 +1,17 @@
+#ifndef CODE_PAGE_H
+#define CODE_PAGE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+// Conversions to cp1252, the code page of the texts and the file names, with the tables of Windows. A character that cp1252 doesn't
+// have becomes a similar one, or ?
+
+// Both return false if the text doesn't fit
+bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size);
+bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size);
+
+// The caller frees the result. NULL if the text is NULL, or without memory
+char* Code_page_wide_to_cp1252(const wchar_t* text);
+
+#endif

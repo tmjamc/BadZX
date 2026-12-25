@@ -3,9 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 #include "bytes.h"
+#include "code_page.h"
 #include "miniz.h"
+#include "paths.h"
 #include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -15,8 +16,6 @@
 #define ZIP_EXTENSION        ".zip"
 #define ZIP_EXTENSION_LENGTH 4
 #define ZIP_FLAG_UTF8_NAME   0x0800
-#define ZIP_CODE_PAGE        437 // Names without the UTF-8 flag
-#define ANSI_CODE_PAGE       1252
 #define ENTRY_NAME_SIZE      MZ_ZIP_MAX_ARCHIVE_FILENAME_SIZE
 
 #define GZ_HEADER_SIZE       10
@@ -45,10 +44,10 @@ const char* Archive_get_zip_entry(const char* path)
             return NULL;
         }
 
-        const DWORD attributes = GetFileAttributesA(zip_name);
+        const bool is_file = Paths_file_exists(zip_name);
         free(zip_name);
 
-        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+        if (is_file)
         {
             return path + i + 1;
         }
@@ -60,11 +59,12 @@ const char* Archive_get_zip_entry(const char* path)
 // Converts the name of an entry to the code page and path separator used by the emulator
 static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
 {
-    wchar_t wide_name[ENTRY_NAME_SIZE];
-    const UINT code_page = (stat->m_bit_flag & ZIP_FLAG_UTF8_NAME) != 0 ? CP_UTF8 : ZIP_CODE_PAGE;
+    // The names without the UTF-8 flag are in code page 437
+    const bool converted = (stat->m_bit_flag & ZIP_FLAG_UTF8_NAME) != 0
+        ? Code_page_utf8_to_cp1252(stat->m_filename, name, ENTRY_NAME_SIZE)
+        : Code_page_cp437_to_cp1252(stat->m_filename, name, ENTRY_NAME_SIZE);
 
-    if (MultiByteToWideChar(code_page, 0, stat->m_filename, -1, wide_name, ENTRY_NAME_SIZE) == 0
-        || WideCharToMultiByte(ANSI_CODE_PAGE, 0, wide_name, -1, name, ENTRY_NAME_SIZE, NULL, NULL) == 0)
+    if (!converted)
     {
         return false;
     }

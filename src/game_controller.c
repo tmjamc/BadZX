@@ -5,6 +5,7 @@
 #include <Xinput.h>
 #include "str.h"
 #include "bytes.h"
+#include "code_page.h"
 #include "settings.h"
 #include "ui_main.h"
 #include "ui_window_joystick_settings.h"
@@ -182,7 +183,7 @@ static void get_hidapi_devices(Update* update)
 
         if (dev->product_string != NULL)
         {
-            char* desc = string_wchar_to_cp1252(dev->product_string);
+            char* desc = Code_page_wide_to_cp1252(dev->product_string);
             if (desc != NULL)
             {
                 strncpy(d->description, desc, GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE);

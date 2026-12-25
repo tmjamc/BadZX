@@ -1,9 +1,9 @@
 #include "paths.h"
 
-#include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include "str.h"
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -20,7 +20,7 @@ static const char* SETTINGS_FILE_NAME = "\\settings.json";
 
 void Paths_init(void)
 {
-    char* app_data = Paths_get_known_folder(&FOLDERID_RoamingAppData);
+    char* app_data = Platform_get_app_data_folder();
 
     int app_data_length = (int)strlen(app_data);
     if (app_data_length > 0 && app_data[app_data_length - 1] == '\\')
@@ -83,11 +83,7 @@ void Paths_create_folders(const char* path)
         if (separator == '\\' || separator == '/')
         {
             folder[i] = '\0';
-            DWORD attr = GetFileAttributesA(folder);
-            if ((attr == INVALID_FILE_ATTRIBUTES) || !(attr & FILE_ATTRIBUTE_DIRECTORY))
-            {
-                CreateDirectoryA(folder, NULL);
-            }
+            Platform_create_folder(folder);
             folder[i] = separator;
         }
     }
@@ -108,17 +104,7 @@ const char* Paths_get_file_name(const char* file_name)
     return file_name;
 }
 
-char* Paths_get_known_folder(const KNOWNFOLDERID* const id)
-{
-    PWSTR path;
-    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
-    char* result = string_wchar_to_cp1252(path);
-    CoTaskMemFree(path);
-    return result;
-}
-
 bool Paths_file_exists(const char* path)
 {
-    const DWORD attributes = GetFileAttributesA(path);
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+    return Platform_is_file(path);
 }

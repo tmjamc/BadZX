@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// What the emulator needs from the operating system: clock, waits, threads, locks and atomic values. Each system has its own .c file (platform_windows.c)
+// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files and resources. Each system has its own .c file (platform_windows.c)
 
 #define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
 #define PLATFORM_TICKS_PER_MILLISECOND (PLATFORM_TICKS_PER_SECOND / 1000)
@@ -68,5 +68,17 @@ void Platform_atomic_store(Platform_Atomic* atomic, long value);
 // Both return the value it had
 long Platform_atomic_exchange(Platform_Atomic* atomic, long value);
 long Platform_atomic_or(Platform_Atomic* atomic, long bits);
+
+// False for a folder
+bool Platform_is_file(const char* path);
+
+// Does nothing if it already exists
+void Platform_create_folder(const char* path);
+
+// The folder where the applications keep their settings. The caller frees it
+char* Platform_get_app_data_folder(void);
+
+// Called by File_get_resource. Returns NULL if it's missing
+const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* size);
 
 #endif

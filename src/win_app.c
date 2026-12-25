@@ -1,6 +1,7 @@
 #include "win_app.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include <windowsx.h>
 #include <Dbt.h>
 #include "settings.h"

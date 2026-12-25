@@ -21,10 +21,6 @@
 #define NO_FLAG_BYTE           0x40
 #define LAST_EAR_LEVEL         0x20
 
-#define ADD_TACTS(t)           (next_edge += scaled ? ((int64_t)(t) * cpu_hz) / TAPE_HZ : (int64_t)(t))
-#define ADVANCE_BLOCK()        do { bidx++; if (bidx < count) block = list[bidx].block; } while (0)
-#define SAVE_STATE()           do { next_edge_tact = next_edge; signal = sig; current_step = step; pulses_count = pn; data_index = didx; data_bits_mask = dmask; Tape_player_block_index = bidx; } while (0)
-
 typedef struct
 {
     Tape_PlayerBlock* blocks;
@@ -164,236 +160,219 @@ static inline bool next_block_is_stop_or_end(int block_index)
     return next_player_block_index >= Tape_player_block_count || block_stops_tape(Tape_player_blocks[next_player_block_index].block);
 }
 
+// Moves the next edge, by a time in T-states of a 3.5 MHz CPU
+static inline void add_tacts(int64_t tape_tacts)
+{
+    const int64_t cpu_hz = Model_current->cpu_hz;
+    next_edge_tact += cpu_hz == TAPE_HZ ? tape_tacts : (tape_tacts * cpu_hz) / TAPE_HZ;
+}
+
+static inline void add_edge(int64_t tape_tacts)
+{
+    signal = !signal;
+    add_tacts(tape_tacts);
+}
+
+// Returns the first step of the block. The blocks without edges are skipped
+static Step prepare_block(const Tape_Block* block)
+{
+    switch (block->type)
+    {
+        case TAPE_BLOCK_STANDARD:
+        case TAPE_BLOCK_TURBO:
+            pulses_count = signal ? 0 : 1;
+            return STEP_PULSES;
+
+        case TAPE_BLOCK_PURE_TONE:
+            pulses_count = 0;
+            return STEP_PURE_TONE;
+
+        case TAPE_BLOCK_PULSE_SEQUENCE:
+            for (int i = 0; i < block->value; i++)
+            {
+                pulses[i] = bytes_read16(block->data + i * 2);
+            }
+            pulses_count = 0;
+            return STEP_PULSE_SEQUENCE;
+
+        case TAPE_BLOCK_PURE_DATA:
+            pulses_count = 0;
+            data_index = 0;
+            data_bits_mask = 0x80;
+            return STEP_DATA;
+
+        case TAPE_BLOCK_PAUSE:
+        case TAPE_BLOCK_STOP_48K:
+            if (block_stops_tape(block))
+            {
+                return STEP_STOP;
+            }
+            if (block->type == TAPE_BLOCK_PAUSE)
+            {
+                return STEP_PAUSE_END;
+            }
+            break;
+    }
+
+    Tape_player_block_index++;
+    return STEP_PREPARE_BLOCK;
+}
+
+// Runs the steps of the tape up to the current T-state
 static __declspec(noinline) bool process_edges(void)
 {
     const int64_t now = ULA_tacts;
-    const Tape_PlayerBlock* const list = Tape_player_blocks;
-    const int count = Tape_player_block_count;
-    const int64_t cpu_hz = Model_current->cpu_hz;
-    const bool scaled = cpu_hz != TAPE_HZ;
 
-    int64_t next_edge = next_edge_tact;
-    bool sig = signal;
-    Step step = current_step;
-    int pn = pulses_count;
-    uint32_t didx = data_index;
-    uint8_t dmask = data_bits_mask;
-    int bidx = Tape_player_block_index;
-    const Tape_Block* block = bidx < count ? list[bidx].block : NULL;
-
-    while (now >= next_edge)
+    while (Tape_player_is_playing && now >= next_edge_tact)
     {
-        if (bidx >= count)
+        if (Tape_player_block_index >= Tape_player_block_count)
         {
-            sig = !sig;
-            SAVE_STATE();
+            signal = !signal;
             Tape_player_stop();
-            goto done;
+            break;
         }
 
-        Tape_player_is_loading = step != STEP_PREPARE_BLOCK;
+        const Tape_Block* block = Tape_player_blocks[Tape_player_block_index].block;
+        Tape_player_is_loading = current_step != STEP_PREPARE_BLOCK;
 
-        switch (step)
+        switch (current_step)
         {
             case STEP_PREPARE_BLOCK:
-
                 if (Settings_current.devices.tape_auto_start_stop && !Tape_player_loader_active)
                 {
-                    SAVE_STATE();
                     Tape_player_stop();
-                    goto done;
                 }
-
-                switch (block->type)
+                else
                 {
-                    case TAPE_BLOCK_STANDARD:
-                    case TAPE_BLOCK_TURBO:
-                        pn = sig ? 0 : 1;
-                        step = STEP_PULSES;
-                        break;
-
-                    case TAPE_BLOCK_PURE_TONE:
-                        pn = 0;
-                        step = STEP_PURE_TONE;
-                        break;
-
-                    case TAPE_BLOCK_PULSE_SEQUENCE:
-                        for (int i = 0, j = 0; i < block->value; i++, j += 2)
-                        {
-                            pulses[i] = bytes_read16(block->data + j);
-                        }
-                        pn = 0;
-                        step = STEP_PULSE_SEQUENCE;
-                        break;
-
-                    case TAPE_BLOCK_PURE_DATA:
-                        pn = 0;
-                        didx = 0;
-                        dmask = 0x80;
-                        step = STEP_DATA;
-                        break;
-
-                    case TAPE_BLOCK_PAUSE:
-                        step = block->pause_ms == 0 ? STEP_STOP : STEP_PAUSE_END;
-                        break;
-
-                    case TAPE_BLOCK_STOP_48K:
-                        if (!Model_current->paging_enabled)
-                        {
-                            step = STEP_STOP;
-                        }
-                        else
-                        {
-                            ADVANCE_BLOCK();
-                        }
-                        break;
-
-                    default:
-                        ADVANCE_BLOCK();
-                        break;
+                    current_step = prepare_block(block);
                 }
-
                 break;
 
             case STEP_PULSES:
-                if (pn != block->pilot_count)
+                if (pulses_count != block->pilot_count)
                 {
-                    sig = !sig;
-                    ADD_TACTS(block->pilot_pulse);
-                    pn++;
+                    add_edge(block->pilot_pulse);
+                    pulses_count++;
                     break;
                 }
 
-                pn = 0;
-                step = STEP_SYNC1;
+                pulses_count = 0;
+                current_step = STEP_SYNC1;
                 // fall through
 
             case STEP_SYNC1:
-                if (pn != 1)
+                if (pulses_count != 1)
                 {
-                    sig = !sig;
-                    ADD_TACTS(block->sync1_pulse);
-                    pn++;
+                    add_edge(block->sync1_pulse);
+                    pulses_count++;
                     break;
                 }
 
-                pn = 0;
-                step = STEP_SYNC2;
+                pulses_count = 0;
+                current_step = STEP_SYNC2;
                 // fall through
 
             case STEP_SYNC2:
-                if (pn != 1)
+                if (pulses_count != 1)
                 {
-                    sig = !sig;
-                    ADD_TACTS(block->sync2_pulse);
-                    pn++;
+                    add_edge(block->sync2_pulse);
+                    pulses_count++;
                     break;
                 }
 
-                pn = 0;
-                didx = 0;
-                dmask = 0x80;
-                step = STEP_DATA;
+                pulses_count = 0;
+                data_index = 0;
+                data_bits_mask = 0x80;
+                current_step = STEP_DATA;
                 // fall through
 
             case STEP_DATA:
-                if (pn == 2)
+                if (pulses_count == 2)
                 {
-                    pn = 0;
-                    dmask >>= 1;
-                    if (dmask == 0)
+                    pulses_count = 0;
+                    data_bits_mask >>= 1;
+                    if (data_bits_mask == 0)
                     {
-                        dmask = 0x80;
-                        didx++;
+                        data_bits_mask = 0x80;
+                        data_index++;
                     }
-                    if (didx == block->data_length || (block->used_bits_mask && didx == block->data_length - 1 && (dmask & block->used_bits_mask)))
+                    if (data_index == block->data_length || (block->used_bits_mask && data_index == block->data_length - 1 && (data_bits_mask & block->used_bits_mask)))
                     {
-                        step = STEP_PAUSE_START;
+                        current_step = STEP_PAUSE_START;
                     }
                     if (!Tape_player_loader_active)
                     {
-                        step = STEP_STOP;
+                        current_step = STEP_STOP;
                     }
-                    if (step != STEP_DATA)
+                    if (current_step != STEP_DATA)
                     {
                         break;
                     }
                 }
 
-                sig = !sig;
-                ADD_TACTS((block->data[didx] & dmask) ? block->one_pulse : block->zero_pulse);
-                pn++;
+                add_edge((block->data[data_index] & data_bits_mask) ? block->one_pulse : block->zero_pulse);
+                pulses_count++;
                 break;
 
             case STEP_PAUSE_START:
                 if (block->pause_ms == 0)
                 {
-                    ADVANCE_BLOCK();
-                    step = STEP_PREPARE_BLOCK;
+                    Tape_player_block_index++;
+                    current_step = STEP_PREPARE_BLOCK;
+                }
+                else if (next_block_is_stop_or_end(Tape_player_block_index))
+                {
+                    Tape_player_block_index++;
+                    current_step = STEP_STOP;
                 }
                 else
                 {
-                    if (next_block_is_stop_or_end(bidx))
-                    {
-                        ADVANCE_BLOCK();
-                        step = STEP_STOP;
-                    }
-                    else
-                    {
-                        sig = !sig;
-                        ADD_TACTS(TAPE_HZ / 1000);
-                        step = STEP_PAUSE_END;
-                    }
+                    add_edge(TAPE_HZ / 1000);
+                    current_step = STEP_PAUSE_END;
                 }
                 break;
 
             case STEP_PAUSE_END:
-                sig = false;
-                ADD_TACTS((int64_t)block->pause_ms * TAPE_HZ / 1000);
+                signal = false;
+                add_tacts((int64_t)block->pause_ms * TAPE_HZ / 1000);
                 Tape_player_is_loading = block->pause_ms < 10;
-                ADVANCE_BLOCK();
-                step = STEP_PREPARE_BLOCK;
+                Tape_player_block_index++;
+                current_step = STEP_PREPARE_BLOCK;
                 break;
 
             case STEP_PURE_TONE:
-                if (pn == block->pilot_count)
+                if (pulses_count == block->pilot_count)
                 {
-                    ADVANCE_BLOCK();
-                    step = STEP_PREPARE_BLOCK;
+                    Tape_player_block_index++;
+                    current_step = STEP_PREPARE_BLOCK;
                 }
                 else
                 {
-                    sig = !sig;
-                    ADD_TACTS(block->pilot_pulse);
-                    pn++;
+                    add_edge(block->pilot_pulse);
+                    pulses_count++;
                 }
                 break;
 
             case STEP_PULSE_SEQUENCE:
-                if (pn == block->value)
+                if (pulses_count == block->value)
                 {
-                    ADVANCE_BLOCK();
-                    step = STEP_PREPARE_BLOCK;
+                    Tape_player_block_index++;
+                    current_step = STEP_PREPARE_BLOCK;
                 }
                 else
                 {
-                    sig = !sig;
-                    ADD_TACTS(pulses[pn++]);
+                    add_edge(pulses[pulses_count++]);
                 }
                 break;
 
             case STEP_STOP:
-                sig = !sig;
-                bidx++;
-                SAVE_STATE();
+                signal = !signal;
+                Tape_player_block_index++;
                 Tape_player_stop();
-                goto done;
+                break;
         }
     }
 
-    SAVE_STATE();
-
-done:
     Tape_player_sample = (int16_t)(-(int)signal & TAPE_SAMPLE_LEVEL);
     return signal;
 }

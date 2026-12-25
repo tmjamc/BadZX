@@ -58,8 +58,8 @@
 #define UI_TEXT_ICON_KEYBOARD             UI_TEXT_FONT_ICONS "\x36" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_UP_ARROW             UI_TEXT_FONT_ICONS "\x37" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_DOWN_ARROW           UI_TEXT_FONT_ICONS "\x38" UI_TEXT_FONT_NORMAL
-#define UI_TEXT_ICON_RECORD               "R" // Until it has its own picture
-#define UI_TEXT_ICON_BOOKMARK             "B" // Until it has its own picture
+#define UI_TEXT_ICON_RECORD               UI_TEXT_FONT_ICONS "\x39" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_BOOKMARK             UI_TEXT_FONT_ICONS "\x3a" UI_TEXT_FONT_NORMAL
 
 void UI_text_init(void);
 void UI_text_clean_up(void);

@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include "compiler.h"
 #include "z80.h"
 #include "models.h"
 #include "memory.h"

@@ -1,6 +1,7 @@
 #include "tape_player.h"
 
 #include <stdlib.h>
+#include "compiler.h"
 #include "ula.h"
 #include "models.h"
 #include "bytes.h"
@@ -218,7 +219,7 @@ static Step prepare_block(const Tape_Block* block)
 }
 
 // Runs the steps of the tape up to the current T-state
-static __declspec(noinline) bool process_edges(void)
+static NO_INLINE bool process_edges(void)
 {
     const int64_t now = ULA_tacts;
 

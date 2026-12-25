@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <limits.h>
 #include "cJSON.h"
+#include "compiler.h"
 #include "paths.h"
 #include "file.h"
 #include "models.h"

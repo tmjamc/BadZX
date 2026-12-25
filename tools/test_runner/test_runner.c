@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "compiler.h"
 #include "miniz.h"
 #include "settings.h"
 #include "game_controller.h"

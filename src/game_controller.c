@@ -165,7 +165,7 @@ static void get_hidapi_devices(Update* update)
             continue;
         }
 
-        char* path = _strdup(dev->path);
+        char* path = string_copy(dev->path);
         if (path == NULL)
         {
             break;

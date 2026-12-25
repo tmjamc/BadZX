@@ -847,7 +847,7 @@ static void render(UI_Window* window)
         const char* name = files_table.rows[files_table.selected_row_id].column_values[0];
         if (!is_folder(name))
         {
-            strcpy_s(edit_file_name.text, MAX_PATH, files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH);
+            snprintf(edit_file_name.text, MAX_PATH, "%s", files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH);
             edit_file_name.offset_x = 0.0f;
             edit_file_name.caret_position = (int)strlen(edit_file_name.text);
         }

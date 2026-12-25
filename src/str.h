@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include <string.h>
+#include "compiler.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>

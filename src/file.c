@@ -6,6 +6,7 @@
 #include <string.h>
 #include <windows.h>
 #include "archive.h"
+#include "compiler.h"
 #include "paths.h"
 
 #ifdef _CRTDBG_MAP_ALLOC

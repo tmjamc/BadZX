@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include "compiler.h"
 #include "file.h"
 #include "ui_window_error.h"
 

@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "compiler.h"
 #include "settings.h"
 #include "paths.h"
 #include "audio.h"

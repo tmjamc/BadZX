@@ -501,6 +501,149 @@ static void update_tooltip(void)
     last_tooltip_action = tooltip_action;
 }
 
+// Draws the windows of each pass, then closes the ones that asked for it. Returns true if the alpha blending was left on
+static bool render_windows(void)
+{
+    rendering_windows = true;
+
+    bool alpha_blend_enabled = false;
+
+    // Only the windows open when the frame starts: one opened while rendering (a double click on a row of the open dialog) is drawn from
+    // the next frame, so the darkening stays under the latest window in every frame
+    const int render_count = window_count;
+
+    for (int pass = 0; pass < RENDER_PASS_COUNT; pass++)
+    {
+        for (int i = 0; i < render_count; i++)
+        {
+            if (get_render_pass(window_list[i]) != pass)
+            {
+                continue;
+            }
+
+            if (!alpha_blend_enabled)
+            {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                alpha_blend_enabled = true;
+            }
+
+            // The navigation keys are only for the lists and tables of the latest window, not for those of the modal windows under it
+            if (pass == RENDER_PASS_MODAL && i == render_count - 1)
+            {
+                UI_rect_darken_screen(0.3f);
+                UI_key_sender = NULL;
+                UI_key_action = NULL;
+            }
+
+            window_list[i]->render(window_list[i]);
+        }
+    }
+
+    rendering_windows = false;
+
+    const int closing_count = closing_window_count;
+    closing_window_count = 0;
+    for (int i = 0; i < closing_count; i++)
+    {
+        UI_window_close(closing_windows[i], true);
+    }
+
+    return alpha_blend_enabled;
+}
+
+// Fades the UI in while there is something to show, and out when the mouse has been still for a while
+static void update_visibility(LONGLONG delta_ticks)
+{
+    if (hide_windows_delay_ticks > 0)
+    {
+        if (UI_visibility_factor < 1.0f)
+        {
+            visibility_factor_delta = 1.0f;
+            UI_mouse_cursor_hidden = false;
+        }
+
+        hide_windows_delay_ticks -= delta_ticks;
+    }
+    else
+    {
+        if (!UI_modal_count && UI_window_under_mouse == NULL)
+        {
+            if (UI_visibility_factor > 0.0f)
+            {
+                visibility_factor_delta = -1.0f;
+                UI_mouse_cursor_hidden = !Settings_current.windows.ui_detached;
+            }
+        }
+    }
+
+    if (visibility_factor_delta != 0.0f)
+    {
+        UI_visibility_factor += visibility_factor_delta * ((float)delta_ticks) / FADE_TICKS;
+        if (UI_visibility_factor > 1.0f)
+        {
+            UI_visibility_factor = 1.0f;
+            visibility_factor_delta = 0.0f;
+        }
+        if (UI_visibility_factor < 0.0f)
+        {
+            UI_visibility_factor = 0.0f;
+            visibility_factor_delta = 0.0f;
+        }
+    }
+}
+
+// The frame time and the frame count
+static void render_debug_box(void)
+{
+    UI_theme_set_alpha(0.75f);
+    UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 2.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
+    char str_buffer[1024];
+    snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nFrame count %d", Main_frame_time, ULA_current_frame);
+    UI_text_render(str_buffer, 20.0f, 16.0f, UI_THEME_COLOR_ORANGE);
+    UI_theme_set_alpha(1.0f);
+}
+
+// With its tooltip
+static void render_mouse_cursor(void)
+{
+    const float mouse_x = (float)UI_mouse_x;
+    const float mouse_y = (float)UI_mouse_y;
+
+    if (!UI_mouse_cursor_hidden)
+    {
+        UI_text_render(UI_hover_action == UI_editor_click ? UI_TEXT_ICON_MOUSE_CURSOR_TEXT : (mouse_hovering_resizing ? UI_TEXT_ICON_MOUSE_CURSOR_RESIZE : UI_TEXT_ICON_MOUSE_CURSOR_POINTER), mouse_x, mouse_y, UI_THEME_COLOR_WHITE);
+    }
+
+    if (tooltip_shown)
+    {
+        UI_text_set_font(UI_TEXT_FONT_SMALL);
+        char buffer[256];
+        strcpy_s(buffer, 255, UI_tooltip);
+        UI_rect_render(mouse_x + 7.0f, mouse_y + 20.0f, (float)UI_text_width(buffer) + 14.0f, (float)UI_text_height(buffer) + 2.0f * UI_theme_current->TOOL_BUTTON_MARGIN, UI_theme_current->TOOLTIP_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->TOOLTIP_BORDER_WIDTH, UI_theme_current->TOOLTIP_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->TOOLTIP_BORDER_COLOR, false);
+        UI_text_render(buffer, mouse_x + 14.0f, mouse_y + 21.0f, UI_theme_current->TOOLTIP_TEXT_COLOR);
+        UI_text_set_font(UI_TEXT_FONT_NORMAL);
+    }
+}
+
+// The emulation is paused while a modal window is open over it
+static void update_modal_pause(void)
+{
+    if (UI_modal_count && !Settings_current.windows.ui_detached)
+    {
+        if (!Main_paused)
+        {
+            paused_by_modal = true;
+            Main_set_paused(true);
+        }
+    }
+    else if (paused_by_modal)
+    {
+        paused_by_modal = false;
+        Main_set_paused(false);
+    }
+}
+
 void UI_init(void)
 {
     Jobs_init();
@@ -602,96 +745,12 @@ void UI_render(void)
         resizing_window = NULL;
     }
 
-    rendering_windows = true;
-
-    bool alpha_blend_enabled = false;
-
-    // Only the windows open when the frame starts: one opened while rendering (a double click on a row of the open dialog) is drawn from
-    // the next frame, so the darkening stays under the latest window in every frame
-    const int render_count = window_count;
-
-    for (int pass = 0; pass < RENDER_PASS_COUNT; pass++)
-    {
-        for (int i = 0; i < render_count; i++)
-        {
-            if (get_render_pass(window_list[i]) != pass)
-            {
-                continue;
-            }
-
-            if (!alpha_blend_enabled)
-            {
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                alpha_blend_enabled = true;
-            }
-
-            // The navigation keys are only for the lists and tables of the latest window, not for those of the modal windows under it
-            if (pass == RENDER_PASS_MODAL && i == render_count - 1)
-            {
-                UI_rect_darken_screen(0.3f);
-                UI_key_sender = NULL;
-                UI_key_action = NULL;
-            }
-
-            window_list[i]->render(window_list[i]);
-        }
-    }
-
-    rendering_windows = false;
-
-    const int closing_count = closing_window_count;
-    closing_window_count = 0;
-    for (int i = 0; i < closing_count; i++)
-    {
-        UI_window_close(closing_windows[i], true);
-    }
-
-    if (hide_windows_delay_ticks > 0)
-    {
-        if (UI_visibility_factor < 1.0f)
-        {
-            visibility_factor_delta = 1.0f;
-            UI_mouse_cursor_hidden = false;
-        }
-
-        hide_windows_delay_ticks -= delta_ticks;
-    }
-    else
-    {
-        if (!UI_modal_count && UI_window_under_mouse == NULL)
-        {
-            if (UI_visibility_factor > 0.0f)
-            {
-                visibility_factor_delta = -1.0f;
-                UI_mouse_cursor_hidden = !Settings_current.windows.ui_detached;
-            }
-        }
-    }
-
-    if (visibility_factor_delta != 0.0f)
-    {
-        UI_visibility_factor += visibility_factor_delta * ((float)delta_ticks) / FADE_TICKS;
-        if (UI_visibility_factor > 1.0f)
-        {
-            UI_visibility_factor = 1.0f;
-            visibility_factor_delta = 0.0f;
-        }
-        if (UI_visibility_factor < 0.0f)
-        {
-            UI_visibility_factor = 0.0f;
-            visibility_factor_delta = 0.0f;
-        }
-    }
+    const bool alpha_blend_enabled = render_windows();
+    update_visibility(delta_ticks);
 
     if (show_debug)
     {
-        UI_theme_set_alpha(0.75f);
-        UI_rect_render(10.0f, 10.0f, 240.0f, 16.0f + UI_text_line_height() * 2.0f, 4.0f, 0.0f, 1.0f, UI_THEME_COLOR_BLACK, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_ORANGE, false);
-        char str_buffer[1024];
-        snprintf(str_buffer, sizeof(str_buffer), "Frame time: %.1f ms\nFrame count %d", Main_frame_time, ULA_current_frame);
-        UI_text_render(str_buffer, 20.0f, 16.0f, UI_THEME_COLOR_ORANGE);
-        UI_theme_set_alpha(1.0f);
+        render_debug_box();
     }
 
     if (WinApp_cursor_outside_client)
@@ -702,23 +761,7 @@ void UI_render(void)
 
     if (!WinApp_cursor_outside_client)
     {
-        const float mouse_x = (float)UI_mouse_x;
-        const float mouse_y = (float)UI_mouse_y;
-
-        if (!UI_mouse_cursor_hidden)
-        {
-            UI_text_render(UI_hover_action == UI_editor_click ? UI_TEXT_ICON_MOUSE_CURSOR_TEXT : (mouse_hovering_resizing ? UI_TEXT_ICON_MOUSE_CURSOR_RESIZE : UI_TEXT_ICON_MOUSE_CURSOR_POINTER), mouse_x, mouse_y, UI_THEME_COLOR_WHITE);
-        }
-
-        if (tooltip_shown)
-        {
-            UI_text_set_font(UI_TEXT_FONT_SMALL);
-            char buffer[256];
-            strcpy_s(buffer, 255, UI_tooltip);
-            UI_rect_render(mouse_x + 7.0f, mouse_y + 20.0f, (float)UI_text_width(buffer) + 14.0f, (float)UI_text_height(buffer) + 2.0f * UI_theme_current->TOOL_BUTTON_MARGIN, UI_theme_current->TOOLTIP_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->TOOLTIP_BORDER_WIDTH, UI_theme_current->TOOLTIP_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->TOOLTIP_BORDER_COLOR, false);
-            UI_text_render(buffer, mouse_x + 14.0f, mouse_y + 21.0f, UI_theme_current->TOOLTIP_TEXT_COLOR);
-            UI_text_set_font(UI_TEXT_FONT_NORMAL);
-        }
+        render_mouse_cursor();
     }
 
     if (alpha_blend_enabled)
@@ -726,19 +769,7 @@ void UI_render(void)
         glDisable(GL_BLEND);
     }
 
-    if (UI_modal_count && !Settings_current.windows.ui_detached)
-    {
-        if (!Main_paused)
-        {
-            paused_by_modal = true;
-            Main_set_paused(true);
-        }
-    }
-    else if (paused_by_modal)
-    {
-        paused_by_modal = false;
-        Main_set_paused(false);
-    }
+    update_modal_pause();
 }
 
 void UI_process_input_character(uint8_t c, bool pressed)

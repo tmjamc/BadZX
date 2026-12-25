@@ -116,6 +116,7 @@ static const char* bookmark_name(Rzx_BookmarkType type)
     {
         case RZX_BOOKMARK_START:     return "Start of the recording";
         case RZX_BOOKMARK_BREAK:     return "Reset or load";
+        case RZX_BOOKMARK_TAKE_OVER: return "Recorded from here";
         case RZX_BOOKMARK_AUTOMATIC: return "Automatic";
         default:                     return "Bookmark";
     }
@@ -322,7 +323,7 @@ static void render_state(float x, float y)
     {
         const uint32_t played = Rzx_frames_played / FRAMES_PER_SECOND;
         const uint32_t total = Rzx_frames_total / FRAMES_PER_SECOND;
-        snprintf(state, sizeof(state), "Playing %u:%02u / %u:%02u", played / 60, played % 60, total / 60, total % 60);
+        snprintf(state, sizeof(state), "Playing %u:%02u / %u:%02u%s", played / 60, played % 60, total / 60, total % 60, Rzx_take_over_pending ? " (starting to record)" : "");
     }
     else if (Rzx_recording)
     {
@@ -383,7 +384,7 @@ static void render(UI_Window* window)
     {
         UI_set_tooltip("The Inves Spectrum+ can't be recorded");
     }
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_RECORD, .flags = (uint16_t)(UI_SMALL_BUTTON | (active || !can_record ? UI_BUTTON_DISABLED : 0)), .click = UI_action_record_rzx }, "Record", &x, &y);
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_RECORD, .flags = (uint16_t)(UI_SMALL_BUTTON | (Rzx_recording || Rzx_take_over_pending || !can_record ? UI_BUTTON_DISABLED : 0)), .click = UI_action_record_rzx }, Rzx_playing ? "Record from this point" : "Record", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_STOP, .flags = (uint16_t)(UI_SMALL_BUTTON | (active ? 0 : UI_BUTTON_DISABLED)), .click = UI_action_stop_rzx }, Rzx_recording ? "Stop and save the recording" : "Stop", &x, &y);

@@ -15,7 +15,7 @@ void Main_load_snapshot(const char* file_name);
 void Main_save_snapshot(const char* file_name);
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
-// Starts an RZX recording, written to the file when it stops
+// Starts an RZX recording, written to the file when it stops. While a recording plays, goes on recording from that point
 void Main_record_rzx(const char* file_name);
 // Saves with another name the recording that could not be written
 void Main_save_rzx(const char* file_name);

@@ -57,7 +57,8 @@ typedef enum
     RZX_PLAYBACK_NONE,
     RZX_PLAYBACK_FINISHED,  // The last frame was played
     RZX_PLAYBACK_DESYNC,    // A frame read more or fewer INs than recorded: the emulation doesn't follow the recording
-    RZX_PLAYBACK_STOPPED    // Stopped from outside (reset)
+    RZX_PLAYBACK_STOPPED,   // Stopped from outside (reset)
+    RZX_PLAYBACK_TAKEN_OVER // The recording goes on from it
 } Rzx_PlaybackEnd;
 
 // What the last recording played or recorded has (also after it ends)
@@ -81,6 +82,7 @@ typedef enum
     RZX_BOOKMARK_START,     // The start of the recording
     RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
     RZX_BOOKMARK_MANUAL,    // Rzx_record_bookmark
+    RZX_BOOKMARK_TAKE_OVER, // Where the recording went on from a playback
     RZX_BOOKMARK_AUTOMATIC  // Every few seconds, with the setting on. The older ones are removed, more of them the older they are
 } Rzx_BookmarkType;
 
@@ -106,6 +108,7 @@ extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
 extern bool Rzx_record_bookmark_pending;    // A bookmark waits for a state that a snapshot can hold (it needs the emulation running)
 extern bool Rzx_record_automatic_pending;   // The same, for an automatic bookmark
+extern bool Rzx_take_over_pending;          // Playing, but the recording goes on from here as soon as the state can be held by a snapshot
 extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
 extern Rzx_Result Rzx_record_write_result;  // Of the last recording. RZX_ERR_NO_INPUT: nothing was recorded, so there's no file
@@ -126,13 +129,17 @@ void Rzx_playback_jump(int index);
 // The last bookmark that the playback has reached, or -1
 int Rzx_playback_bookmark(void);
 
-// Starts recording to the file (written when it stops). Stops a playback, and discards an unsaved recording.
+// Starts recording to the file (written when it stops), and discards an unsaved recording. While a recording plays, takes over from it: the
+// new one has what was played until now, with its bookmarks, and goes on from there (a few instructions later, Rzx_take_over_pending until
+// then; not started if the playback ends before).
 Rzx_Result Rzx_record_start(const char* file_name);
 // Ends the recording and writes it. Returns the result of the write (RZX_OK if it wasn't recording).
 Rzx_Result Rzx_record_stop(void);
 // Writes the unsaved recording to another file. If it fails, it's still unsaved
 Rzx_Result Rzx_record_save(const char* file_name);
 void Rzx_record_discard(void);
+// While a take over is pending, outside the interrupt signal: returns true if the playback became a recording (or ended without memory)
+bool Rzx_take_over(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where the frame ends and the interrupt is taken
 bool Rzx_record_interrupt_signal(void);

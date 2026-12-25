@@ -100,7 +100,7 @@ typedef struct
     uint32_t start_frame;       // The frames recorded before it
     const Model_Info* model;
     Z80_Registers registers;    // With MEMPTR and Q, which the snapshot doesn't have
-    uint8_t* snapshot;          // The .z80 of the state at its start
+    uint8_t* snapshot;          // The .z80 of the state at its start. NULL in some blocks of other emulators, which go on from the one before
     size_t snapshot_length;
     uint32_t tstates;
     uint32_t frame_count;
@@ -115,12 +115,14 @@ bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
 bool Rzx_record_bookmark_pending = false;
 bool Rzx_record_automatic_pending = false;
+bool Rzx_take_over_pending = false;
 uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
 bool Rzx_record_unsaved = false;
 
 static char* record_file_name;
+static char* take_over_file_name;       // The record_file_name of the recording that takes over the playback
 static RecordBlock* record_blocks;
 static int record_block_count;
 static int next_bookmark_id;
@@ -595,6 +597,7 @@ static void start_block(void)
         // state (which also has the MEMPTR and Q of the recording)
         if (block_index > 0 && is_block_state(block))
         {
+            block->snapshot->registers = Z80_registers; // To jump back to it, or record from it, with the same MEMPTR and Q
             set_next_interrupt();
             frame_index = 0;
             return;
@@ -688,6 +691,9 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end)
     free(playback_bookmarks);
     playback_bookmarks = NULL;
     playback_bookmark_count = 0;
+    free(take_over_file_name);
+    take_over_file_name = NULL;
+    Rzx_take_over_pending = false;
     Rzx_playing = false;
     Rzx_interrupt_after_instruction = false;
     Rzx_playback_end = end;
@@ -967,7 +973,20 @@ Rzx_Result Rzx_record_start(const char* file_name)
         return RZX_ERR_UNSUPPORTED_MODEL;
     }
 
-    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    if (Rzx_playing)
+    {
+        char* name = string_copy(file_name);
+        if (name == NULL)
+        {
+            return RZX_ERR_NO_MEMORY;
+        }
+
+        free(take_over_file_name);
+        take_over_file_name = name;
+        Rzx_take_over_pending = true;
+        return RZX_OK;
+    }
+
     Rzx_record_stop();
 
     record_file_name = string_copy(file_name);
@@ -986,6 +1005,109 @@ Rzx_Result Rzx_record_start(const char* file_name)
     Rzx_info = (Rzx_Info){ .creator = CREATOR_NAME, .creator_major = CREATOR_MAJOR, .creator_minor = CREATOR_MINOR };
     Rzx_record_stop_reason = RZX_OK;
     return RZX_OK;
+}
+
+static void update_record_info(void)
+{
+    Rzx_info = (Rzx_Info){ .creator = CREATOR_NAME, .creator_major = CREATOR_MAJOR, .creator_minor = CREATOR_MINOR, .block_count = record_block_count, .frame_count = Rzx_frames_recorded };
+    for (int i = 0; i < record_block_count; i++)
+    {
+        add_info_model(record_blocks[i].model);
+    }
+}
+
+// The blocks played until now as recorded ones, with the current frame cut here. They take the frames and the data of the playback.
+static RecordBlock* take_playback_blocks(void)
+{
+    const int count = block_index + 1;
+    RecordBlock* blocks = calloc(count, sizeof(RecordBlock));
+    if (blocks == NULL)
+    {
+        return NULL;
+    }
+
+    const Model_Info* model = Model_current;
+    uint32_t frame = 0;
+    for (int i = 0; i < count; i++)
+    {
+        const Rzx_InputBlock* source = &playback->blocks[i];
+        RecordBlock* block = &blocks[i];
+        if (source->snapshot != NULL)
+        {
+            model = source->snapshot->model;
+            block->registers = source->snapshot->registers;
+            block->snapshot = Snapshot_z80_write_to_buffer(source->snapshot, &block->snapshot_length);
+            if (block->snapshot == NULL)
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    free(blocks[j].snapshot);
+                }
+                free(blocks);
+                return NULL;
+            }
+        }
+
+        block->id = playback_first_id + i;
+        block->type = i == 0 ? RZX_BOOKMARK_START : RZX_BOOKMARK_MANUAL;
+        block->start_frame = frame;
+        block->model = model;
+        block->tstates = source->tstates;
+        block->frame_count = source->frame_count;
+        frame += source->frame_count;
+    }
+
+    // The INs of these blocks are where their frames say. Nothing is added to them, unless the recording goes back to one, which empties it
+    for (int i = 0; i < count; i++)
+    {
+        blocks[i].frames = playback->blocks[i].frames;
+        blocks[i].frame_capacity = blocks[i].frame_count;
+        blocks[i].data = playback->blocks[i].data;
+        playback->blocks[i].frames = NULL;
+        playback->blocks[i].data = NULL;
+    }
+
+    RecordBlock* last = &blocks[count - 1];
+    last->frame_count = frame_index + 1;
+    last->frames[frame_index].fetch_count = (uint16_t)Z80_fetch_count;
+    last->frames[frame_index].in_count = (uint16_t)in_index;
+    return blocks;
+}
+
+bool Rzx_take_over(void)
+{
+    // Not with an interrupt still to be taken: the recording would not have it
+    if (Z80_has_pending_state() || Rzx_interrupt_after_instruction || Memory_beta_disk_rom_enabled || ULA_tacts >= next_interrupt_tacts)
+    {
+        return false;
+    }
+
+    RecordBlock* blocks = take_playback_blocks();
+    if (blocks == NULL)
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+        return true;
+    }
+
+    Rzx_record_discard();
+    record_blocks = blocks;
+    record_block_count = block_index + 1;
+    record_file_name = take_over_file_name;
+    take_over_file_name = NULL;
+    Rzx_frames_recorded = Rzx_frames_played + 1;
+    update_record_info();
+    Rzx_playback_stop(RZX_PLAYBACK_TAKEN_OVER);
+
+    Rzx_recording = true;
+    Rzx_record_stop_reason = RZX_OK;
+
+    const Rzx_Result result = begin_record_block(RZX_BOOKMARK_TAKE_OVER);
+    if (result != RZX_OK)
+    {
+        stop_recording_by_core(result);
+    }
+
+    return true;
 }
 
 // Joins a block to the one before it, which it goes on from: the bookmark between them is lost. The last frame of the first one and the
@@ -1179,9 +1301,32 @@ void Rzx_record_bookmark(void)
     }
 }
 
+// The block of a bookmark of the recording in progress: the blocks without a snapshot aren't bookmarks. Returns the count of blocks at the end.
+static int find_bookmark_block(int index)
+{
+    int block = 0;
+    while (block < record_block_count && (record_blocks[block].snapshot == NULL || index-- > 0))
+    {
+        block++;
+    }
+
+    return block;
+}
+
 int Rzx_bookmark_count(void)
 {
-    return Rzx_recording ? record_block_count : playback_bookmark_count;
+    if (!Rzx_recording)
+    {
+        return playback_bookmark_count;
+    }
+
+    int count = 0;
+    for (int i = 0; i < record_block_count; i++)
+    {
+        count += record_blocks[i].snapshot != NULL;
+    }
+
+    return count;
 }
 
 Rzx_Bookmark Rzx_get_bookmark(int index)
@@ -1191,17 +1336,19 @@ Rzx_Bookmark Rzx_get_bookmark(int index)
         return playback_bookmarks[index];
     }
 
-    return (Rzx_Bookmark){ record_blocks[index].id, record_blocks[index].type, record_blocks[index].start_frame };
+    const RecordBlock* block = &record_blocks[find_bookmark_block(index)];
+    return (Rzx_Bookmark){ block->id, block->type, block->start_frame };
 }
 
 bool Rzx_record_rollback(int index)
 {
-    if (!Rzx_recording || index < 0 || index >= record_block_count)
+    if (!Rzx_recording || index < 0 || index >= Rzx_bookmark_count())
     {
         return false;
     }
 
-    RecordBlock* block = &record_blocks[index];
+    const int block_number = find_bookmark_block(index);
+    RecordBlock* block = &record_blocks[block_number];
     Snapshot_Z80Result snapshot_result;
     Snapshot_Z80* snapshot = Snapshot_read_from_buffer(block->snapshot, block->snapshot_length, SNAPSHOT_EXTENSION, &snapshot_result);
     if (snapshot == NULL)
@@ -1209,7 +1356,7 @@ bool Rzx_record_rollback(int index)
         return false;
     }
 
-    truncate_record_blocks(index + 1);
+    truncate_record_blocks(block_number + 1);
     block->frame_count = 0;
     block->data_length = 0;
 
@@ -1221,15 +1368,14 @@ bool Rzx_record_rollback(int index)
     set_tstate(block->tstates);
     start_record_block();
 
-    Rzx_frames_recorded = block->start_frame;
-    Rzx_info.frame_count = Rzx_frames_recorded;
-    Rzx_info.block_count = record_block_count;
-    Rzx_info.model_count = 0;
-    for (int i = 0; i < record_block_count; i++)
+    // A block of another emulator can start in the interrupt signal: the playback takes the interrupt there, but in the first block
+    if (block_number > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
     {
-        add_info_model(record_blocks[i].model);
+        Z80_request_interrupt_after_ei();
     }
 
+    Rzx_frames_recorded = block->start_frame;
+    update_record_info();
     return true;
 }
 #pragma endregion
@@ -1365,7 +1511,10 @@ static Rzx_Result write_recording(const char* file_name)
 
     for (int i = 0; i < record_block_count; i++)
     {
-        output_snapshot(&output, &record_blocks[i]);
+        if (record_blocks[i].snapshot != NULL)
+        {
+            output_snapshot(&output, &record_blocks[i]);
+        }
         output_input(&output, &record_blocks[i]);
     }
 

@@ -65,6 +65,8 @@ static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
 static bool rzx_was_playing = false;
 static bool rzx_was_recording = false;
+static char rzx_record_path[MAX_PATH]; // The file of the recording that starts
+static bool rzx_take_over_was_pending = false;
 static char rzx_message[128]; // The notification keeps the pointer
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
@@ -115,9 +117,17 @@ static const char* rzx_result_message(Rzx_Result result)
     }
 }
 
+static void set_rzx_name(const char* file_name)
+{
+    snprintf(Main_rzx_name, sizeof(Main_rzx_name), "%s", Paths_get_file_name(file_name));
+}
+
 // Tells when a playback starts and how it ended
 static void notify_rzx_playback(void)
 {
+    const bool take_over_was_pending = rzx_take_over_was_pending;
+    rzx_take_over_was_pending = Rzx_take_over_pending;
+
     if (Rzx_playing == rzx_was_playing)
     {
         return;
@@ -130,6 +140,14 @@ static void notify_rzx_playback(void)
 
         const uint32_t seconds = Rzx_frames_total / FRAMES_PER_SECOND;
         snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_PLAY " Playing the recording." UI_TEXT_DETAIL "Length %u:%02u.", seconds / 60, seconds % 60);
+    }
+    else if (Rzx_playback_end == RZX_PLAYBACK_TAKEN_OVER)
+    {
+        return; // notify_rzx_recording tells it
+    }
+    else if (take_over_was_pending)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "The playback ended before.");
     }
     else if (Rzx_playback_end == RZX_PLAYBACK_FINISHED)
     {
@@ -199,6 +217,7 @@ static void notify_rzx_recording(void)
 
     if (Rzx_recording)
     {
+        set_rzx_name(rzx_record_path);
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_RECORD " Recording started.");
     }
     else
@@ -230,11 +249,6 @@ static RzxJob* new_rzx_job(const char* file_name)
     }
 
     return job;
-}
-
-static void set_rzx_name(const char* file_name)
-{
-    snprintf(Main_rzx_name, sizeof(Main_rzx_name), "%s", Paths_get_file_name(file_name));
 }
 
 static void rzx_load_work(void* data)
@@ -578,7 +592,9 @@ void Main_record_rzx(const char* file_name)
         return;
     }
 
-    set_rzx_name(file_name);
+    // The name is shown when it starts: taking over a playback can wait
+    snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
+    rzx_take_over_was_pending = Rzx_take_over_pending;
 }
 
 void Main_save_rzx(const char* file_name)

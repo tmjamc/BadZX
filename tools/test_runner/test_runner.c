@@ -17,7 +17,8 @@
 //           machine starts from it as after a reset.
 //           RECORD records the test as RZX (in the output folder) from the start, and after the last frame plays the file back
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
-//           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one.
+//           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one
+//           (ROLLBACK3: to the number 3, from 0). "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
 //           AUTOMARKS turns the automatic bookmarks on.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
@@ -94,6 +95,8 @@ typedef struct
     bool reset;
     bool bookmark;
     bool rollback;
+    int rollback_index; // -1: the last bookmark
+    bool take_over;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
 
@@ -329,9 +332,16 @@ static int parse_events(char* text, Event* events)
             continue;
         }
 
-        if (_stricmp(colon + 1, "ROLLBACK") == 0)
+        if (_strnicmp(colon + 1, "ROLLBACK", 8) == 0)
         {
             event->rollback = true;
+            event->rollback_index = colon[9] != '\0' ? atoi(colon + 9) : -1;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "TAKEOVER") == 0)
+        {
+            event->take_over = true;
             continue;
         }
 
@@ -700,7 +710,7 @@ static void check_bookmarks(const char* name, const Snapshot_Z80* recorded)
         Rzx_playback_start(recording);
         count = Rzx_bookmark_count();
         Rzx_playback_jump(i);
-        for (int frame = 0; frame < 50 && Rzx_playing; frame++)
+        for (int frame = 0; frame < 50 && Rzx_frames_played + 1 < Rzx_frames_total; frame++)
         {
             Spectrum_emulate_frame();
         }
@@ -968,15 +978,21 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
                 Rzx_record_bookmark();
             }
 
-            if (events[i].rollback && events[i].frame == frame && !Rzx_record_rollback(Rzx_bookmark_count() - 1))
+            if (events[i].rollback && events[i].frame == frame && !Rzx_record_rollback(events[i].rollback_index < 0 ? Rzx_bookmark_count() - 1 : events[i].rollback_index))
             {
                 printf("    RZX rollback failed at frame %d\n", frame);
+            }
+
+            if (events[i].take_over && events[i].frame == frame && Rzx_playing && Rzx_record_start(rzx_name) == RZX_OK)
+            {
+                printf("    RZX taken over at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
+                record = true;
             }
         }
 
         for (int i = 0; i < event_count; i++)
         {
-            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && !events[i].take_over && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
             {
                 for (int row = 0; row < KEYBOARD_ROWS; row++)
                 {
@@ -1002,7 +1018,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
             update_disk_activity(frame);
         }
 
-        if (rzx_test && !Rzx_playing)
+        if (rzx_test && !Rzx_playing && !Rzx_recording)
         {
             frames = frame;
         }
@@ -1027,7 +1043,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     update_transcript();
     save_screenshot(output_folder, index, path, frames, true);
     save_transcript(output_folder, index, path);
-    if (rzx_test)
+    if (rzx_test && !record)
     {
         print_rzx_end();
     }

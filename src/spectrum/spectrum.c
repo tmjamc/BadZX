@@ -94,6 +94,11 @@ static inline void step_rzx(void)
         return;
     }
 
+    if (Rzx_take_over_pending && !is_interrupt_signal_active() && Rzx_take_over())
+    {
+        return;
+    }
+
     step();
 
     if (Rzx_interrupt_after_instruction)

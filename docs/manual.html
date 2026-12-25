@@ -31,6 +31,9 @@ h3 { margin: 1.75rem 0 0.5rem; font-size: 1.12rem; }
 .version { margin: 0.25rem 0 1.5rem; color: var(--dim); }
 dt { margin-top: 1rem; font-weight: 600; }
 dd { margin: 0.15rem 0 0; }
+figure { margin: 1.25rem 0; }
+img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+figcaption { margin-top: 0.4rem; color: var(--dim); font-size: 0.9rem; }
 table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
 .scroll { overflow-x: auto; }
 th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -45,7 +48,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
     .layout { display: block; padding: 0; }
     nav { display: none; }
     h2, h3 { break-after: avoid; }
-    tr { break-inside: avoid; }
+    tr, figure { break-inside: avoid; }
 }
 </style>
 </head>
@@ -129,6 +132,10 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <p>If the game asks for a 128K Spectrum, or has no music when it should, see <a href="#auto-load">Auto load</a> to load it on another model.</p>
 
 <h3 id="interface">Finding your way around</h3>
+<figure>
+    <img src="images/main-window.jpg" width="736" height="569" alt="A blue Spectrum screen with a diagonal rainbow, and a bar of small buttons at the top">
+    <figcaption>The top menu, over a small BASIC program.</figcaption>
+</figure>
 <ul>
     <li><b>Top menu.</b> Move the mouse and a bar of buttons appears at the top of the screen. Hold the mouse still over a button to see its name.</li>
     <li><b>Context menu.</b> Right-click anywhere for the main commands, with their keyboard shortcuts.</li>
@@ -154,6 +161,10 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 
 <h3 id="open-dialog">The open window</h3>
 <p>Your drives, personal folders and recent folders are on the left, and the files on the right. Only folders, zip files and the files that BadZX can open are listed. While the window is open the Spectrum is paused, unless the interface is detached.</p>
+<figure>
+    <img src="images/open-window.png" width="824" height="584" alt="The open window: drives and folders on the left, and a list of tapes, disks and snapshots on the right">
+    <figcaption>The open window. Auto load and its model are at the bottom.</figcaption>
+</figure>
 <p>It can be used without the mouse:</p>
 <div class="scroll">
 <table>
@@ -240,6 +251,10 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 
 <h3 id="tape-manager">Tape manager</h3>
 <p>Press <kbd>F8</kbd>. It shows the tape's blocks and which one is playing.</p>
+<figure>
+    <img src="images/tape-manager.png" width="444" height="584" alt="The tape manager: buttons, the three loading speeds and a list of four blocks">
+    <figcaption>The tape manager. The highlighted block is where the tape is.</figcaption>
+</figure>
 <ul>
     <li><b>Buttons:</b> open a tape, eject it, rewind it, and start or stop it.</li>
     <li><b>Moving the tape:</b> click a block to move the tape there. The tape stops.</li>
@@ -288,6 +303,10 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 
 <h3 id="rzx-bookmarks">Go back when you lose a life</h3>
 <p>Bookmarks are points of the recording that you can return to. The table lists them with their time.</p>
+<figure>
+    <img src="images/rzx-manager.png" width="384" height="437" alt="The RZX Recording manager: the time recorded, the buttons and a table of bookmarks">
+    <figcaption>A recording in progress. The bookmark at 0:13 was added by hand.</figcaption>
+</figure>
 <ul>
     <li><b>Insert a bookmark</b> before a difficult part.</li>
     <li>To return, <b>double-click</b> a bookmark, or use <b>Go back to the last bookmark</b>. The recording continues from there, and everything you played after it is <b>deleted without asking</b>.</li>

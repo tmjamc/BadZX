@@ -79,6 +79,7 @@ typedef struct
     Settings_WindowLayout tape_manager;
     Settings_WindowLayout disk_manager;
     Settings_WindowLayout sound_manager;
+    Settings_WindowLayout rzx_manager;
     Settings_WindowLayout keyboard;
     Settings_WindowLayout open_file;
     char open_file_path[SETTINGS_PATH_SIZE + 1];

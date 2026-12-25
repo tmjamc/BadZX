@@ -52,6 +52,7 @@ typedef struct
 
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
+char Main_rzx_name[MAX_PATH] = "";
 
 static HANDLE thread_handle = NULL;
 static volatile bool thread_running = false; // Written by the window thread, read by the emulation thread
@@ -165,6 +166,11 @@ static RzxJob* new_rzx_job(const char* file_name)
     return job;
 }
 
+static void set_rzx_name(const char* file_name)
+{
+    snprintf(Main_rzx_name, sizeof(Main_rzx_name), "%s", Paths_get_file_name(file_name));
+}
+
 static void rzx_load_work(void* data)
 {
     RzxJob* job = data;
@@ -180,6 +186,7 @@ static void rzx_load_done(void* data, bool completed)
         Rzx_free(rzx_ready);
         rzx_ready = job->recording;
         job->recording = NULL;
+        set_rzx_name(job->file_name);
     }
     else if (completed)
     {
@@ -491,6 +498,14 @@ void Main_play_rzx(const char* file_name)
     }
 
     Jobs_run(rzx_load_work, rzx_load_done, job);
+}
+
+void Main_record_rzx(const char* file_name)
+{
+    if (Rzx_record_start(file_name) == RZX_OK)
+    {
+        set_rzx_name(file_name);
+    }
 }
 
 bool Main_start(void)

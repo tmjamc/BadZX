@@ -73,6 +73,7 @@ extern uint32_t Rzx_desync_ins_recorded;
 // snapshot (when the recording starts, and after a reset or a snapshot load), and written when it stops.
 extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
+extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
 extern Rzx_Result Rzx_record_write_result;  // Of the last recording
 

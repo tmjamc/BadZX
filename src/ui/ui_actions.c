@@ -23,6 +23,7 @@
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
 #include "ui_window_sound_manager.h"
+#include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_confirm.h"
 #include "ui_window_notification.h"
@@ -32,6 +33,7 @@
 #endif
 
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 
 static void on_select_file(const char* file_name)
 {
@@ -68,13 +70,41 @@ static void on_select_file(const char* file_name)
     }
 }
 
-// The snapshot that waits for the user to confirm that it replaces the file
-static char replace_snapshot_path[MAX_PATH];
+// The file that waits for the user to confirm that it is replaced, and what saves it
+static char replace_path[MAX_PATH];
+static void(*replace_save)(const char*);
 
-static void replace_snapshot_file(void)
+static void replace_file(void)
 {
     UI_window_close(&UI_window_open_file, true);
-    Main_save_snapshot(replace_snapshot_path);
+    replace_save(replace_path);
+}
+
+// Calls save with the path chosen in the save dialog plus an extension (it can be empty), after asking if the file exists
+static void save_file(const char* file_name, const char* extension, const char* too_long_message, void(*save)(const char*))
+{
+    char path[MAX_PATH]; // The limit of Windows, which includes the final zero
+    const int length = snprintf(path, sizeof(path), "%s%s", file_name, extension);
+    if (length < 0 || length >= (int)sizeof(path))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, too_long_message);
+        return;
+    }
+
+    // Asked over the save dialog, which stays open until the answer
+    if (Paths_file_exists(path))
+    {
+        static char message[MAX_PATH + 64];
+        strcpy(replace_path, path);
+        replace_save = save;
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to replace it?", Paths_get_file_name(path));
+
+        UI_window_open_file_keep_open();
+        UI_window_confirm_show("Replace file", message, "Replace", "Cancel", replace_file);
+        return;
+    }
+
+    save(path);
 }
 
 static void on_save_snapshot_file(const char* file_name)
@@ -88,27 +118,20 @@ static void on_save_snapshot_file(const char* file_name)
     const char* extension = Paths_get_file_extension(file_name);
     const bool has_extension = extension != NULL && (_stricmp(extension, "z80") == 0 || _stricmp(extension, "sna") == 0);
 
-    char path[MAX_PATH]; // The limit of Windows, which includes the final zero
-    const int length = snprintf(path, sizeof(path), "%s%s", file_name, has_extension ? "" : ".z80");
-    if (length < 0 || length >= (int)sizeof(path))
+    save_file(file_name, has_extension ? "" : ".z80", MESSAGE_SNAPSHOT_PATH_TOO_LONG, Main_save_snapshot);
+}
+
+static void on_record_rzx_file(const char* file_name)
+{
+    if (file_name == NULL || !file_name[0])
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_SNAPSHOT_PATH_TOO_LONG);
         return;
     }
 
-    // Asked over the save dialog, which stays open until the answer
-    if (Paths_file_exists(path))
-    {
-        static char message[MAX_PATH + 64];
-        strcpy(replace_snapshot_path, path);
-        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to replace it?", Paths_get_file_name(path));
+    const char* extension = Paths_get_file_extension(file_name);
+    const bool has_extension = extension != NULL && _stricmp(extension, "rzx") == 0;
 
-        UI_window_open_file_keep_open();
-        UI_window_confirm_show("Replace file", message, "Replace", "Cancel", replace_snapshot_file);
-        return;
-    }
-
-    Main_save_snapshot(path);
+    save_file(file_name, has_extension ? "" : ".rzx", MESSAGE_RZX_PATH_TOO_LONG, Main_record_rzx);
 }
 
 static inline void close_context(void)
@@ -126,10 +149,18 @@ void UI_action_open_media(void)
         UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX, on_select_file);
 }
 
+// Asks for the file first: the recording starts when it's accepted
+void UI_action_record_rzx(void)
+{
+    close_context();
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_record_rzx_file);
+}
+
 void UI_action_stop_rzx(void)
 {
     close_context();
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Rzx_record_stop();
 }
 
 void UI_action_save_media(void)
@@ -187,6 +218,11 @@ void UI_action_disk_manager(void)
 void UI_action_sound_manager(void)
 {
     toggle_manager(&UI_window_sound_manager, UI_window_sound_manager_open);
+}
+
+void UI_action_rzx_manager(void)
+{
+    toggle_manager(&UI_window_rzx_manager, UI_window_rzx_manager_open);
 }
 
 void UI_action_keyboard(void)

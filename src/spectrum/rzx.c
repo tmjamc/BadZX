@@ -100,6 +100,7 @@ typedef struct
 
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
+uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
 
@@ -683,6 +684,7 @@ static bool end_record_frame(void)
 
     record_frame_offset = block->data_length;
     Z80_fetch_count = 0;
+    Rzx_frames_recorded++;
     return true;
 }
 
@@ -758,6 +760,7 @@ Rzx_Result Rzx_record_start(const char* file_name)
 
     Rzx_recording = true;
     Rzx_record_block_pending = true;
+    Rzx_frames_recorded = 0;
     Rzx_record_stop_reason = RZX_OK;
     return RZX_OK;
 }

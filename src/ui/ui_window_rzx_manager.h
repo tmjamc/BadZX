@@ -1,0 +1,10 @@
+#ifndef UI_WINDOW_RZX_MANAGER_H
+#define UI_WINDOW_RZX_MANAGER_H
+
+#include "ui_window.h"
+
+extern UI_Window UI_window_rzx_manager;
+
+void UI_window_rzx_manager_open(void);
+
+#endif

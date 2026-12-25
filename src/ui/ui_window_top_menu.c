@@ -10,6 +10,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "tape_player.h"
+#include "rzx.h"
 #include "ui_main.h"
 #include "settings.h"
 
@@ -80,6 +81,7 @@ static void render(UI_Window* window)
     render_tool_button(window, UI_TEXT_ICON_TAPE, UI_action_tape_manager, "Tape manager", Tape_player_is_playing, &x, y);
     render_tool_button(window, UI_TEXT_ICON_FLOPPY, UI_action_disk_manager, "Floppy disk manager", WD_led || UPD_led, &x, y);
     render_tool_button(window, UI_TEXT_ICON_SPEAKER, UI_action_sound_manager, "Sound manager", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_RECORD, UI_action_rzx_manager, "RZX Recording manager", Rzx_playing || Rzx_recording, &x, y);
     render_tool_button(window, UI_TEXT_ICON_KEYBOARD, UI_action_keyboard, "Keyboard", false, &x, y);
 
     render_divider(&x, y);
@@ -110,7 +112,7 @@ static void on_close(void)
 
 UI_Window UI_window_top_menu =
 {
-    NULL, 0.0f, 0.0f, 480.0f, 42.0f,
+    NULL, 0.0f, 0.0f, 508.0f, 42.0f,
     UI_WINDOW_STAY_ON_TOP | UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_FIXED_POSITION | UI_WINDOW_FIXED_SIZE | UI_WINDOW_FIXED_CENTER_X,
     render, on_close
 };

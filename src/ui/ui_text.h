@@ -56,6 +56,7 @@
 #define UI_TEXT_ICON_SPEAKER              UI_TEXT_FONT_ICONS "\x34" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_FOLDER_ZIP           UI_TEXT_FONT_ICONS "\x35" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_KEYBOARD             UI_TEXT_FONT_ICONS "\x36" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_RECORD               "R" // Until it has its own picture
 
 void UI_text_init(void);
 void UI_text_clean_up(void);

@@ -128,6 +128,8 @@ static UI_Table recent_folders_table =
     200.0f, 0.0f, 0, 1, recent_folders_columns
 };
 
+static char recording_name[MAX_PATH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
+
 static UI_Edit edit_file_name =
 {
     UI_window_open_file_name, 0.0f, 0.0f, 0, -1
@@ -997,11 +999,20 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : "Open media";
+        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : "Open media");
     }
     else
     {
-        UI_window_open_file.title = "Save snapshot";
+        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : "Save snapshot";
+
+        char* name = filter == UI_FILE_FILTER_RZX ? recording_name : UI_window_open_file_name;
+        if (edit_file_name.text != name)
+        {
+            // The caret and the undo are of the other name
+            edit_file_name.text = name;
+            edit_file_name.caret_position = -1;
+            edit_file_name.has_undo = false;
+        }
     }
 
     mode = file_mode;

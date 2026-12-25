@@ -102,6 +102,7 @@ WIN32
     src/ui/ui_window_context_menu.c
     src/ui/ui_window_disk_manager.c
     src/ui/ui_window_sound_manager.c
+    src/ui/ui_window_rzx_manager.c
     ${badzx_core_sources}
 )
 

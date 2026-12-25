@@ -14,7 +14,7 @@
 #endif
 
 #define BUTTON_WIDTH      250.0f
-#define MENU_HEIGHT       508.0f // Without the RZX item; render sets the height of the items drawn
+#define MENU_HEIGHT       538.0f // Without the item that stops a playback; render sets the height of the items drawn
 
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
@@ -63,7 +63,7 @@ static void render(UI_Window* window)
     // Only while a recording plays (the menu is taller then)
     if (Rzx_playing)
     {
-        render_item(window, "      Stop recording", UI_action_stop_rzx, NULL, left_x, &y);
+        render_item(window, "      Stop playback", UI_action_stop_rzx, NULL, left_x, &y);
     }
 
     render_separator(left_x, &y);
@@ -71,6 +71,7 @@ static void render(UI_Window* window)
     render_item(window, "      Tape manager", UI_action_tape_manager, "F8", left_x, &y);
     render_item(window, "      Floppy disk manager", UI_action_disk_manager, NULL, left_x, &y);
     render_item(window, "      Sound manager", UI_action_sound_manager, NULL, left_x, &y);
+    render_item(window, "      RZX Recording manager", UI_action_rzx_manager, NULL, left_x, &y);
     render_item(window, "      Keyboard", UI_action_keyboard, NULL, left_x, &y);
 
     render_separator(left_x, &y);

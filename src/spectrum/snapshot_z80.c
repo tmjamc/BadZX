@@ -34,6 +34,7 @@
 #define FLAGS_COMPRESSED           0x20
 #define FLAGS_R_BIT_7              0x01
 #define FLAGS_BORDER_SHIFT         1
+#define R_MASK                     0x7f // Bit 7 is in the flags
 #define IM_MASK                    0x03
 #define LOW_ROM_PAGED              0xff
 #define MODEL_NOT_SUPPORTED        (-1)
@@ -122,8 +123,8 @@ static Snapshot_Z80Result parse_header(const uint8_t* buffer, Snapshot_Z80* s, u
     r->sp.b.l = buffer[8];
     r->sp.b.h = buffer[9];
     r->i = buffer[10];
-    r->r = buffer[11] & 0x7f;
-    r->r7 = ((uint8_t)((*flags & 0x01) << 7));
+    r->r = buffer[11] & R_MASK;
+    r->r7 = (uint8_t)((*flags & FLAGS_R_BIT_7) << 7);
     r->de.b.l = buffer[13];
     r->de.b.h = buffer[14];
     r->bc_.b.l = buffer[15];
@@ -140,9 +141,9 @@ static Snapshot_Z80Result parse_header(const uint8_t* buffer, Snapshot_Z80* s, u
     r->ix.b.h = buffer[26];
     r->iff1 = (buffer[27] != 0);
     r->iff2 = (buffer[28] != 0);
-    r->im = (buffer[29] & 0x03);
+    r->im = buffer[29] & IM_MASK;
 
-    s->border = (*flags >> 1) & 0x07;
+    s->border = (*flags >> FLAGS_BORDER_SHIFT) & BORDER_MASK;
 
     return r->im > 2 ? SNAPSHOT_Z80_ERR_BAD_HEADER : SNAPSHOT_Z80_OK;
 }
@@ -228,6 +229,67 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
     return MODEL_NOT_SUPPORTED;
 }
 
+// Reads the memory pages, which start at index, after the header
+static Snapshot_Z80Result read_pages(const uint8_t* buffer, size_t length, size_t index, Snapshot_Z80* s)
+{
+    uint8_t found_chunks = 0;
+    // The Inves has 4 pages, but the one under the ROM is not in the file
+    const int ram_pages_count = s->model->ram_pages_count == 4 ? 3 : s->model->ram_pages_count;
+    const uint8_t required_chunks = (uint8_t)((1 << ram_pages_count) - 1);
+
+    while (length - index >= SNAP_BLOCK_HEADER_SIZE)
+    {
+        const int block_length = bytes_read16(buffer + index);
+        const uint8_t page = buffer[index + 2];
+        const bool is_raw = (block_length == SNAP_BLOCK_RAW);
+        const size_t stored = is_raw ? SNAPSHOT_BANK_SIZE : block_length;
+
+        index += SNAP_BLOCK_HEADER_SIZE;
+
+        if (length - index < stored)
+        {
+            return SNAPSHOT_Z80_ERR_TRUNCATED;
+        }
+
+        const int chunk = page_chunk(s->model, page);
+        if (chunk >= 0)
+        {
+            uint8_t* dst = s->ram + (size_t)(chunk * SNAPSHOT_BANK_SIZE);
+
+            if (is_raw)
+            {
+                memcpy(dst, buffer + index, SNAPSHOT_BANK_SIZE);
+            }
+            else if (!decompress(buffer + index, stored, dst, SNAPSHOT_BANK_SIZE, false))
+            {
+                return SNAPSHOT_Z80_ERR_BAD_DATA;
+            }
+
+            found_chunks |= (uint8_t)(1 << chunk);
+        }
+
+        index += stored;
+    }
+
+    if ((found_chunks & required_chunks) != required_chunks)
+    {
+        return SNAPSHOT_Z80_ERR_MISSING_PAGE;
+    }
+
+    return SNAPSHOT_Z80_OK;
+}
+
+// The T-state from the interrupt, or 0 if the counters of the file are not valid
+static int read_ula_tact(const uint8_t* buffer, const Model_Info* model)
+{
+    const int quarter_tacts = model->tacts_per_frame >> 2;
+    const int high = buffer[OFFSET_HIGH_TACT_COUNTER];
+    const int low = bytes_read16(buffer + OFFSET_LOW_TACT_COUNTER);
+    const int tact = (((high + 1) % 4) + 1) * quarter_tacts - (low + 1);
+
+    return tact >= 0 && tact < model->tacts_per_frame ? tact : 0;
+}
+
 static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
 {
     if (length < SNAP_HEADER_EXTENDED_SIZE)
@@ -277,64 +339,12 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
     s->ay_selected_register = buffer[OFFSET_AY_SELECTED];
     memcpy(s->ay_registers_values, buffer + OFFSET_AY_REGISTERS, SNAPSHOT_AY_REGISTER_COUNT);
 
-    size_t index = SNAP_HEADER_EXTENDED_SIZE + extended_header_length;
-    uint8_t found_chunks = 0;
-    // The Inves has 4 pages, but the one under the ROM is not in the file
-    const int ram_pages_count = s->model->ram_pages_count == 4 ? 3 : s->model->ram_pages_count;
-    const uint8_t required_chunks = (uint8_t)((1 << ram_pages_count) - 1);
-
-    while (length - index >= SNAP_BLOCK_HEADER_SIZE)
-    {
-        const int block_length = bytes_read16(buffer + index);
-        const uint8_t page = buffer[index + 2];
-        const bool is_raw = (block_length == SNAP_BLOCK_RAW);
-        const size_t stored = is_raw ? SNAPSHOT_BANK_SIZE : block_length;
-
-        index += SNAP_BLOCK_HEADER_SIZE;
-
-        if (length - index < stored)
-        {
-            return SNAPSHOT_Z80_ERR_TRUNCATED;
-        }
-
-        const int chunk = page_chunk(s->model, page);
-        if (chunk >= 0)
-        {
-            uint8_t* dst = s->ram + (size_t)(chunk * SNAPSHOT_BANK_SIZE);
-
-            if (is_raw)
-            {
-                memcpy(dst, buffer + index, SNAPSHOT_BANK_SIZE);
-            }
-            else if (!decompress(buffer + index, stored, dst, SNAPSHOT_BANK_SIZE, false))
-            {
-                return SNAPSHOT_Z80_ERR_BAD_DATA;
-            }
-
-            found_chunks |= (uint8_t)(1 << chunk);
-        }
-
-        index += stored;
-    }
-
-    if ((found_chunks & required_chunks) != required_chunks)
-    {
-        return SNAPSHOT_Z80_ERR_MISSING_PAGE;
-    }
-
     if (version == 3)
     {
-        const int quarter_tacts = s->model->tacts_per_frame >> 2;
-        const int high = buffer[OFFSET_HIGH_TACT_COUNTER];
-        const int low = bytes_read16(buffer + OFFSET_LOW_TACT_COUNTER);
-        s->ula_tact = (((high + 1) % 4) + 1) * quarter_tacts - (low + 1);
-        if (s->ula_tact < 0 || s->ula_tact >= s->model->tacts_per_frame)
-        {
-            s->ula_tact = 0;
-        }
+        s->ula_tact = read_ula_tact(buffer, s->model);
     }
 
-    return SNAPSHOT_Z80_OK;
+    return read_pages(buffer, length, SNAP_HEADER_EXTENDED_SIZE + extended_header_length, s);
 }
 
 Snapshot_Z80Result Snapshot_parse_z80(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
@@ -429,7 +439,7 @@ static size_t build_header(const Snapshot_Z80* s, uint8_t* buffer)
     buffer[8] = r->sp.b.l;
     buffer[9] = r->sp.b.h;
     buffer[10] = r->i;
-    buffer[11] = r->r & 0x7f;
+    buffer[11] = r->r & R_MASK;
     buffer[OFFSET_FLAGS] = (uint8_t)(((r->r7 >> 7) & FLAGS_R_BIT_7) | ((s->border & BORDER_MASK) << FLAGS_BORDER_SHIFT));
     buffer[13] = r->de.b.l;
     buffer[14] = r->de.b.h;

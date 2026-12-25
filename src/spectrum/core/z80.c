@@ -191,6 +191,57 @@ static inline void jr(void)
     PC = (uint16_t)(PC + offset + 1);
     MP = PC;
 }
+
+// The conditional ones. The offset and the address are read even if the condition is false
+static inline void jr_if(bool condition)
+{
+    if (condition)
+    {
+        jr();
+    }
+    else
+    {
+        memory_tacts(PC, 3);
+        ++PC;
+    }
+}
+
+static inline void jp_if(bool condition)
+{
+    MPL = read_byte(PC++);
+    MPH = read_byte(PC);
+    if (condition)
+    {
+        jp();
+    }
+    else
+    {
+        ++PC;
+    }
+}
+
+static inline void call_if(bool condition)
+{
+    MPL = read_byte(PC++);
+    MPH = read_byte(PC);
+    if (condition)
+    {
+        call();
+    }
+    else
+    {
+        ++PC;
+    }
+}
+
+static inline void ret_if(bool condition)
+{
+    internal_tacts(IR, 1);
+    if (condition)
+    {
+        ret();
+    }
+}
 #pragma endregion
 
 #pragma region Input, 16-bit loads and exchanges
@@ -508,7 +559,7 @@ static void _0x0c(void) /* INC C        */ { C = inc8(C); };
 static void _0x0d(void) /* DEC C        */ { C = dec8(C); };
 static void _0x0e(void) /* LD C,nn      */ { C = read_byte(PC++); };
 static void _0x0f(void) /* RRCA         */ { F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | (A & FLAG_C); A = (uint8_t)((A >> 1) | (A << 7)); F |= (A & (FLAG_3 | FLAG_5)); Q = F; };
-static void _0x10(void) /* DJNZ offset  */ { internal_tacts(IR, 1); --B; if (B) { jr(); } else { memory_tacts(PC, 3); ++PC; } };
+static void _0x10(void) /* DJNZ offset  */ { internal_tacts(IR, 1); --B; jr_if(B); };
 static void _0x11(void) /* LD DE,nnnn   */ { E = read_byte(PC++); D = read_byte(PC++); };
 static void _0x12(void) /* LD (DE),A    */ { MPL = (uint8_t)(DE + 1); MPH = A; write_byte(DE, A); };
 static void _0x13(void) /* INC DE       */ { internal_tacts(IR, 2); ++DE; };
@@ -524,7 +575,7 @@ static void _0x1c(void) /* INC E        */ { E = inc8(E); };
 static void _0x1d(void) /* DEC E        */ { E = dec8(E); };
 static void _0x1e(void) /* LD E,nn      */ { E = read_byte(PC++); };
 static void _0x1f(void) /* RRA          */ { uint8_t v = A; A = (uint8_t)((A >> 1) | (F << 7)); F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | (A & (FLAG_3 | FLAG_5)) | (v & FLAG_C); Q = F; };
-static void _0x20(void) /* JR NZ,offset */ { if (!(F & FLAG_Z)) { jr(); } else { memory_tacts(PC, 3); ++PC; } };
+static void _0x20(void) /* JR NZ,offset */ { jr_if(!(F & FLAG_Z)); };
 static void _0x21(void) /* LD HL,nnnn   */ { L = read_byte(PC++); H = read_byte(PC++); };
 static void _0x22(void) /* LD (nnnn),HL */ { store16_nn(HL); };
 static void _0x23(void) /* INC HL       */ { internal_tacts(IR, 2); ++HL; };
@@ -532,7 +583,7 @@ static void _0x24(void) /* INC H        */ { H = inc8(H); };
 static void _0x25(void) /* DEC H        */ { H = dec8(H); };
 static void _0x26(void) /* LD H,nn      */ { H = read_byte(PC++); };
 static void _0x27(void) /* DAA          */ { uint8_t a = 0, c = (F & FLAG_C); if ((F & FLAG_H) || ((A & 0x0f) > 9)) a = 6; if (c || (A > 0x99)) a |= 0x60; if (A > 0x99) c = FLAG_C; if (F & FLAG_N) { sub_a(a); } else { add_a(a); } F = (F & ~(FLAG_C | FLAG_P)) | c | parity[A]; Q = F; };
-static void _0x28(void) /* JR Z,offset  */ { if (F & FLAG_Z) { jr(); } else { memory_tacts(PC, 3); ++PC; } };
+static void _0x28(void) /* JR Z,offset  */ { jr_if(F & FLAG_Z); };
 static void _0x29(void) /* ADD HL,HL    */ { internal_tacts(IR, 7); HL = add16(HL, HL); };
 static void _0x2a(void) /* LD HL,(nnnn) */ { HL = load16_nn(); };
 static void _0x2b(void) /* DEC HL       */ { internal_tacts(IR, 2); --HL; };
@@ -540,7 +591,7 @@ static void _0x2c(void) /* INC L        */ { L = inc8(L); };
 static void _0x2d(void) /* DEC L        */ { L = dec8(L); };
 static void _0x2e(void) /* LD L,nn      */ { L = read_byte(PC++); };
 static void _0x2f(void) /* CPL          */ { A ^= 0xff; F = (F & (FLAG_C | FLAG_P | FLAG_Z | FLAG_S)) | (A & (FLAG_3 | FLAG_5)) | (FLAG_N | FLAG_H); Q = F; };
-static void _0x30(void) /* JR NC,offset */ { if (!(F & FLAG_C)) { jr(); } else { memory_tacts(PC,3); ++PC; } };
+static void _0x30(void) /* JR NC,offset */ { jr_if(!(F & FLAG_C)); };
 static void _0x31(void) /* LD SP,nnnn   */ { SPL = read_byte(PC++); SPH = read_byte(PC++); };
 static void _0x32(void) /* LD (nnnn),A  */ { uint16_t v = read_byte(PC++); v |= read_byte(PC++) << 8; MPL = (uint8_t)(v + 1); MPH = A; write_byte(v, A); };
 static void _0x33(void) /* INC SP       */ { internal_tacts(IR, 2); ++SP; };
@@ -548,7 +599,7 @@ static void _0x34(void) /* INC (HL)     */ { uint8_t v = read_byte(HL); internal
 static void _0x35(void) /* DEC (HL)     */ { uint8_t v = read_byte(HL); internal_tacts(HL, 1); v = dec8(v); write_byte(HL, v); };
 static void _0x36(void) /* LD (HL),nn   */ { write_byte(HL, read_byte(PC++)); };
 static void _0x37(void) /* SCF          */ { F = (F & (FLAG_P | FLAG_Z | FLAG_S)) | ((IS_CMOS ? A : ((last_q ^ F) | A)) & (FLAG_3 | FLAG_5)) | FLAG_C; Q = F; };
-static void _0x38(void) /* JR C,offset  */ { if (F & FLAG_C) { jr(); } else { memory_tacts(PC, 3); ++PC; } };
+static void _0x38(void) /* JR C,offset  */ { jr_if(F & FLAG_C); };
 static void _0x39(void) /* ADD HL,SP    */ { internal_tacts(IR, 7); HL = add16(HL, SP); };
 static void _0x3a(void) /* LD A,(nnnn)  */ { MPL = read_byte(PC++); MPH = read_byte(PC++); A = read_byte(MP++); };
 static void _0x3b(void) /* DEC SP       */ { internal_tacts(IR, 2); --SP; };
@@ -677,64 +728,64 @@ static void _0xbc(void) /* CP H         */ { cp_a(H); };
 static void _0xbd(void) /* CP L         */ { cp_a(L); };
 static void _0xbe(void) /* CP (HL)      */ { uint8_t v = read_byte(HL); cp_a(v); };
 static void _0xbf(void) /* CP A         */ { cp_a(A); };
-static void _0xc0(void) /* RET NZ       */ { internal_tacts(IR, 1); if (!(F & FLAG_Z)) { ret(); } };
+static void _0xc0(void) /* RET NZ       */ { ret_if(!(F & FLAG_Z)); };
 static void _0xc1(void) /* POP BC       */ { BC = pop16(); };
-static void _0xc2(void) /* JP NZ,nnnn   */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_Z)) { jp(); } else { ++PC; } };
+static void _0xc2(void) /* JP NZ,nnnn   */ { jp_if(!(F & FLAG_Z)); };
 static void _0xc3(void) /* JP nnnn      */ { MPL = read_byte(PC++); MPH = read_byte(PC); jp(); };
-static void _0xc4(void) /* CALL NZ,nnnn */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_Z)) { call(); } else { ++PC; } };
+static void _0xc4(void) /* CALL NZ,nnnn */ { call_if(!(F & FLAG_Z)); };
 static void _0xc5(void) /* PUSH BC      */ { internal_tacts(IR, 1); push16(BC); };
 static void _0xc6(void) /* ADD A,nn     */ { uint8_t v = read_byte(PC++); add_a(v); };
 static void _0xc7(void) /* RST 00       */ { internal_tacts(IR, 1); rst(0x00); };
-static void _0xc8(void) /* RET Z        */ { internal_tacts(IR, 1); if (F & FLAG_Z) { ret(); } };
+static void _0xc8(void) /* RET Z        */ { ret_if(F & FLAG_Z); };
 static void _0xc9(void) /* RET          */ { ret(); };
-static void _0xca(void) /* JP Z,nnnn    */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_Z) { jp(); } else { ++PC; } };
-static void _0xcc(void) /* CALL Z,nnnn  */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_Z) { call(); } else { ++PC; } };
+static void _0xca(void) /* JP Z,nnnn    */ { jp_if(F & FLAG_Z); };
+static void _0xcc(void) /* CALL Z,nnnn  */ { call_if(F & FLAG_Z); };
 static void _0xcd(void) /* CALL nnnn    */ { MPL = read_byte(PC++); MPH = read_byte(PC); call(); };
 static void _0xce(void) /* ADC A,nn     */ { uint8_t v = read_byte(PC++); adc_a(v); };
 static void _0xcf(void) /* RST 8        */ { internal_tacts(IR, 1); rst(0x08); };
-static void _0xd0(void) /* RET NC       */ { internal_tacts(IR, 1); if (!(F & FLAG_C)) { ret(); } };
+static void _0xd0(void) /* RET NC       */ { ret_if(!(F & FLAG_C)); };
 static void _0xd1(void) /* POP DE       */ { DE = pop16(); };
-static void _0xd2(void) /* JP NC,nnnn   */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_C)) { jp(); } else { ++PC; } };
+static void _0xd2(void) /* JP NC,nnnn   */ { jp_if(!(F & FLAG_C)); };
 static void _0xd3(void) /* OUT (nn),A   */ { uint8_t v = read_byte(PC++); uint16_t port = (uint16_t)(v | (A << 8)); MPH = A; MPL = v + 1; IO_write(port, A); };
-static void _0xd4(void) /* CALL NC,nnnn */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_C)) { call(); } else { ++PC; } };
+static void _0xd4(void) /* CALL NC,nnnn */ { call_if(!(F & FLAG_C)); };
 static void _0xd5(void) /* PUSH DE      */ { internal_tacts(IR, 1); push16(DE); };
 static void _0xd6(void) /* SUB nn       */ { uint8_t v = read_byte(PC++); sub_a(v); };
 static void _0xd7(void) /* RST 10       */ { internal_tacts(IR, 1); rst(0x10); };
-static void _0xd8(void) /* RET C        */ { internal_tacts(IR, 1); if (F & FLAG_C) { ret(); } };
+static void _0xd8(void) /* RET C        */ { ret_if(F & FLAG_C); };
 static void _0xd9(void) /* EXX          */ { swap16(&BC, &BC_); swap16(&DE, &DE_); swap16(&HL, &HL_); };
-static void _0xda(void) /* JP C,nnnn    */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_C) { jp(); } else { ++PC; } };
+static void _0xda(void) /* JP C,nnnn    */ { jp_if(F & FLAG_C); };
 static void _0xdb(void) /* IN A,(nn)    */ { uint16_t port = (uint16_t)(read_byte(PC++) + (A << 8)); A = IO_read(port); MP = port + 1; };
-static void _0xdc(void) /* CALL C,nnnn  */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_C) { call(); } else { ++PC; } };
+static void _0xdc(void) /* CALL C,nnnn  */ { call_if(F & FLAG_C); };
 static void _0xde(void) /* SBC A,nn     */ { uint8_t v = read_byte(PC++); sbc_a(v); };
 static void _0xdf(void) /* RST 18       */ { internal_tacts(IR, 1); rst(0x18); };
-static void _0xe0(void) /* RET PO       */ { internal_tacts(IR, 1); if (!(F & FLAG_P)) { ret(); } };
+static void _0xe0(void) /* RET PO       */ { ret_if(!(F & FLAG_P)); };
 static void _0xe1(void) /* POP HL       */ { HL = pop16(); };
-static void _0xe2(void) /* JP PO,nnnn   */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_P)) { jp(); } else { ++PC; } };
+static void _0xe2(void) /* JP PO,nnnn   */ { jp_if(!(F & FLAG_P)); };
 static void _0xe3(void) /* EX (SP),HL   */ { uint8_t vl = read_byte(SP), vh = read_byte(SP + 1); internal_tacts(SP + 1, 1); write_byte(SP + 1, H); write_byte(SP, L); internal_tacts(SP, 2); L = MPL = vl; H = MPH = vh; };
-static void _0xe4(void) /* CALL PO,nnnn */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_P)) { call(); } else { ++PC; } };
+static void _0xe4(void) /* CALL PO,nnnn */ { call_if(!(F & FLAG_P)); };
 static void _0xe5(void) /* PUSH HL      */ { internal_tacts(IR, 1); push16(HL); };
 static void _0xe6(void) /* AND nn       */ { and_a(read_byte(PC++)); };
 static void _0xe7(void) /* RST 20       */ { internal_tacts(IR, 1); rst(0x20); };
-static void _0xe8(void) /* RET PE       */ { internal_tacts(IR, 1); if (F & FLAG_P) { ret(); } };
+static void _0xe8(void) /* RET PE       */ { ret_if(F & FLAG_P); };
 static void _0xe9(void) /* JP HL        */ { PC = HL; };
-static void _0xea(void) /* JP PE,nnnn   */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_P) { jp(); } else { ++PC; } };
+static void _0xea(void) /* JP PE,nnnn   */ { jp_if(F & FLAG_P); };
 static void _0xeb(void) /* EX DE,HL     */ { swap16(&DE, &HL); };
-static void _0xec(void) /* CALL PE,nnnn */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_P) { call(); } else { ++PC; } };
+static void _0xec(void) /* CALL PE,nnnn */ { call_if(F & FLAG_P); };
 static void _0xee(void) /* XOR A,nn     */ { xor_a(read_byte(PC++)); };
 static void _0xef(void) /* RST 28       */ { internal_tacts(IR, 1); rst(0x28); };
-static void _0xf0(void) /* RET P        */ { internal_tacts(IR, 1); if (!(F & FLAG_S)) { ret(); } };
+static void _0xf0(void) /* RET P        */ { ret_if(!(F & FLAG_S)); };
 static void _0xf1(void) /* POP AF       */ { AF = pop16(); };
-static void _0xf2(void) /* JP P,nnnn    */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_S)) { jp(); } else { ++PC; } };
+static void _0xf2(void) /* JP P,nnnn    */ { jp_if(!(F & FLAG_S)); };
 static void _0xf3(void) /* DI           */ { IFF1 = false; IFF2 = false; };
-static void _0xf4(void) /* CALL P,nnnn  */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (!(F & FLAG_S)) { call(); } else { ++PC; } };
+static void _0xf4(void) /* CALL P,nnnn  */ { call_if(!(F & FLAG_S)); };
 static void _0xf5(void) /* PUSH AF      */ { internal_tacts(IR, 1); push16(AF); };
 static void _0xf6(void) /* OR nn        */ { or_a(read_byte(PC++)); };
 static void _0xf7(void) /* RST 30       */ { internal_tacts(IR, 1); rst(0x30); };
-static void _0xf8(void) /* RET M        */ { internal_tacts(IR, 1); if (F & FLAG_S) { ret(); } };
+static void _0xf8(void) /* RET M        */ { ret_if(F & FLAG_S); };
 static void _0xf9(void) /* LD SP,HL     */ { internal_tacts(IR, 1); internal_tacts(IR, 1); SP = HL; };
-static void _0xfa(void) /* JP M,nnnn    */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_S) { jp(); } else { ++PC; } };
+static void _0xfa(void) /* JP M,nnnn    */ { jp_if(F & FLAG_S); };
 static void _0xfb(void) /* EI           */ { IFF1 = true; IFF2 = true; interrupt_just_enabled = true; };
-static void _0xfc(void) /* CALL M,nnnn  */ { MPL = read_byte(PC++); MPH = read_byte(PC); if (F & FLAG_S) { call(); } else { ++PC; } };
+static void _0xfc(void) /* CALL M,nnnn  */ { call_if(F & FLAG_S); };
 static void _0xfe(void) /* CP nn        */ { uint8_t v = read_byte(PC++); cp_a(v); };
 static void _0xff(void) /* RST 38       */ { internal_tacts(IR, 1); rst(0x38); };
 #pragma endregion

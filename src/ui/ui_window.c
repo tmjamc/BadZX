@@ -84,18 +84,12 @@ bool UI_window_render(UI_Window* window)
         float x = window->x + window->width - 27.0f;
         float y = window->y + 3.0f;
 
-        if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_CROSS, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, close_icon_click }, &x, &y))
-        {
-            UI_set_tooltip("Close");
-        }
+        UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_CROSS, .flags = UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, .click = close_icon_click }, "Close", &x, &y);
 
         if (~window->flags & UI_WINDOW_MODAL)
         {
             x -= UI_theme_current->TOOL_BUTTON_SIZE * 2.0f + 1.0f;
-            if (UI_button_render(window, &(UI_Button){ window->flags & UI_WINDOW_PINNED ? UI_TEXT_ICON_PIN_ON : UI_TEXT_ICON_PIN_OFF, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, pin_icon_click }, &x, &y))
-            {
-                UI_set_tooltip(window->flags & UI_WINDOW_PINNED ? "Unpin" : "Pin");
-            }
+            UI_tool_button_render(window, &(UI_Button){ .text = window->flags & UI_WINDOW_PINNED ? UI_TEXT_ICON_PIN_ON : UI_TEXT_ICON_PIN_OFF, .flags = UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, .click = pin_icon_click }, window->flags & UI_WINDOW_PINNED ? "Unpin" : "Pin", &x, &y);
         }
 
         UI_text_render(UI_TEXT_ICON_RAINBOW, x - 117.0f, window->y - 1.0f, UI_THEME_COLOR_SPECTRUM_RED);

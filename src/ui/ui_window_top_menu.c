@@ -38,10 +38,7 @@ static void button_pin_toggle(void)
 static void render_tool_button(UI_Window* window, char* icon, void (*action)(void), const char* tooltip, bool mark, float* x, float y)
 {
     *x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){ icon, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON, action }, x, &y))
-    {
-        UI_set_tooltip(tooltip);
-    }
+    UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = UI_TOOL_BUTTON, .click = action }, tooltip, x, &y);
 
     if (mark)
     {

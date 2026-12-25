@@ -163,7 +163,7 @@ Install the following tools:
 
 - **Windows 10 or Windows 11, x64**, on a CPU with AVX2 (see [CPU requirements](#cpu-requirements)).
 - **Visual Studio or Visual Studio Build Tools**, with the **Desktop development with C++** workload. Make sure the MSVC x64/x86 build tools and a Windows SDK are selected. The workload provides the compiler and Windows resource tools used by the project.
-- **CMake 4.3 or newer.** This is the minimum version declared by `CMakeLists.txt`.
+- **CMake 3.28 or newer.** This is the minimum version declared by `CMakeLists.txt`.
 - **Ninja**, available on `PATH`. The supplied CMake presets use Ninja as their generator.
 - **Git**, to clone the repository.
 

@@ -15,15 +15,15 @@
 char* Paths_roaming_app_data;
 char* Paths_settings;
 
-static const char* APP_FOLDER_NAME = "\\BadZX";
-static const char* SETTINGS_FILE_NAME = "\\settings.json";
+static const char* APP_FOLDER_NAME = PATHS_SEPARATOR_TEXT "BadZX";
+static const char* SETTINGS_FILE_NAME = PATHS_SEPARATOR_TEXT "settings.json";
 
 void Paths_init(void)
 {
     char* app_data = Platform_get_app_data_folder();
 
     int app_data_length = (int)strlen(app_data);
-    if (app_data_length > 0 && app_data[app_data_length - 1] == '\\')
+    if (app_data_length > 0 && app_data[app_data_length - 1] == PATHS_SEPARATOR)
     {
         app_data_length--;
     }

@@ -34,7 +34,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 #include "compiler.h"
 #include "miniz.h"
 #include "settings.h"
@@ -62,7 +61,12 @@
 #include <crtdbg.h>
 #endif
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #define LINE_SIZE        2048
+#define PATH_SIZE        1024
 #define MAX_EVENTS       128
 #define KEY_HOLD_FRAMES  5
 #define KEYBOARD_ROWS    8
@@ -211,15 +215,20 @@ static char* trim(char* text)
     return text;
 }
 
-// The paths of BadZX are ANSI: a line of a UTF-8 list is converted. A line that isn't valid UTF-8 is left as ANSI
+// In Windows the paths of BadZX are ANSI: a line of a UTF-8 list is converted. A line that isn't valid UTF-8 is left as ANSI
 static void utf8_to_ansi(char* line, size_t size)
 {
+#ifdef _WIN32
     wchar_t wide[LINE_SIZE];
     const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line, -1, wide, LINE_SIZE);
     if (length > 0)
     {
         WideCharToMultiByte(CP_ACP, 0, wide, -1, line, (int)size, NULL, NULL);
     }
+#else
+    (void)line;
+    (void)size;
+#endif
 }
 
 static const ModelName* find_model(const char* name)
@@ -563,8 +572,8 @@ static void update_transcript(void)
 
 static void save_transcript(const char* output_folder, int index, const char* path)
 {
-    char name[MAX_PATH];
-    snprintf(name, sizeof(name), "%s\\%02d %s.log", output_folder, index, Paths_get_file_name(path));
+    char name[PATH_SIZE];
+    snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s.log", output_folder, index, Paths_get_file_name(path));
 
     FILE* file = fopen(name, "w");
     if (file == NULL)
@@ -655,7 +664,7 @@ static void print_rzx_end(void)
 
 static void rzx_file_name(char* name, size_t size, const char* output_folder, int index, const char* path)
 {
-    snprintf(name, size, "%s\\%02d %s.rzx", output_folder, index, Paths_get_file_name(path));
+    snprintf(name, size, "%s" PATHS_SEPARATOR_TEXT "%02d %s.rzx", output_folder, index, Paths_get_file_name(path));
 }
 
 // Whether two states are the same: the registers that a snapshot keeps, the T-state, the paging and the RAM. Bit 7 of R is in r7; the one
@@ -862,8 +871,8 @@ static bool load_test(const ModelName* model, const char* path)
 // Saves the current state as .z80 (or .sna) in the output folder and loads it again
 static bool resave_snapshot(const char* output_folder, int index, const char* path)
 {
-    char name[MAX_PATH];
-    snprintf(name, sizeof(name), "%s\\%02d %s.resaved.%s", output_folder, index, Paths_get_file_name(path), resave_sna ? "sna" : "z80");
+    char name[PATH_SIZE];
+    snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s.resaved.%s", output_folder, index, Paths_get_file_name(path), resave_sna ? "sna" : "z80");
 
     Snapshot_Z80* snapshot = Snapshot_z80_capture();
     if (snapshot == NULL)
@@ -893,20 +902,20 @@ static bool resave_snapshot(const char* output_folder, int index, const char* pa
 
 static void save_screenshot(const char* output_folder, int index, const char* path, int frame, bool last)
 {
-    char name[MAX_PATH];
+    char name[PATH_SIZE];
     const char* file_name = Paths_get_file_name(path);
 
     if (last)
     {
-        snprintf(name, sizeof(name), "%s\\%02d %s", output_folder, index, file_name);
+        snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s", output_folder, index, file_name);
     }
     else
     {
-        snprintf(name, sizeof(name), "%s\\%02d %s - %d", output_folder, index, file_name, frame);
+        snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s - %d", output_folder, index, file_name, frame);
     }
 
-    char png_name[MAX_PATH + 4];
-    char text_name[MAX_PATH + 4];
+    char png_name[PATH_SIZE + 4];
+    char text_name[PATH_SIZE + 4];
     snprintf(png_name, sizeof(png_name), "%s.png", name);
     snprintf(text_name, sizeof(text_name), "%s.txt", name);
 
@@ -951,7 +960,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         return;
     }
 
-    char rzx_name[MAX_PATH];
+    char rzx_name[PATH_SIZE];
     rzx_file_name(rzx_name, sizeof(rzx_name), output_folder, index, path);
     if (record)
     {
@@ -1052,7 +1061,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
     if (disk_type != DISK_NONE)
     {
-        printf("    Disk: drive busy %d frames, last track %d, checksum %016llx\n", disk_activity.busy_frames, disk_activity.max_track, disk_activity.checksum);
+        printf("    Disk: drive busy %d frames, last track %d, checksum %016llx\n", disk_activity.busy_frames, disk_activity.max_track, (unsigned long long)disk_activity.checksum);
     }
 
     if (record)
@@ -1101,7 +1110,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    CreateDirectoryA(argv[3], NULL);
+    Platform_create_folder(argv[3]);
 
     char line[LINE_SIZE];
     int index = 0;
@@ -1158,8 +1167,17 @@ int main(int argc, char** argv)
             continue;
         }
 
-        char path[MAX_PATH];
-        snprintf(path, sizeof(path), "%s\\%s", argv[2], fields[2]);
+        // The lists use the separator of Windows
+        for (char* c = fields[2]; *c != '\0'; c++)
+        {
+            if (*c == '\\')
+            {
+                *c = PATHS_SEPARATOR;
+            }
+        }
+
+        char path[PATH_SIZE];
+        snprintf(path, sizeof(path), "%s" PATHS_SEPARATOR_TEXT "%s", argv[2], fields[2]);
 
         run_test(++index, model, frames, path, events, event_count, argv[3]);
     }

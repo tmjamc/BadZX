@@ -71,9 +71,9 @@ static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
 
     for (char* c = name; *c != '\0'; c++)
     {
-        if (*c == '/')
+        if (*c == '/' || *c == '\\')
         {
-            *c = '\\';
+            *c = PATHS_SEPARATOR;
         }
     }
 

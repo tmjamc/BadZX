@@ -5,7 +5,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files and resources. Each system has its own .c file (platform_windows.c)
+#ifndef _WIN32
+#include <pthread.h>
+#endif
+
+// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files and resources:
+// platform_windows.c, and platform_posix.c for Linux and macOS
 
 #define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
 #define PLATFORM_TICKS_PER_MILLISECOND (PLATFORM_TICKS_PER_SECOND / 1000)
@@ -14,7 +19,9 @@ typedef struct Platform_Thread Platform_Thread;
 
 typedef void (*Platform_ThreadFunction)(void* data);
 
-// Both are the size of a pointer in Windows (SRWLOCK and CONDITION_VARIABLE)
+#ifdef _WIN32
+
+// Both are the size of a pointer (SRWLOCK and CONDITION_VARIABLE)
 typedef struct
 {
     void* value;
@@ -25,15 +32,32 @@ typedef struct
     void* value;
 } Platform_Condition;
 
+#define PLATFORM_LOCK_INIT      { NULL }
+#define PLATFORM_CONDITION_INIT { NULL }
+
+#else
+
+typedef struct
+{
+    pthread_mutex_t value;
+} Platform_Lock;
+
+typedef struct
+{
+    pthread_cond_t value;
+} Platform_Condition;
+
+#define PLATFORM_LOCK_INIT      { PTHREAD_MUTEX_INITIALIZER }
+#define PLATFORM_CONDITION_INIT { PTHREAD_COND_INITIALIZER }
+
+#endif
+
 // A flag, or several in its bits, that a thread sets for another one. What a thread wrote before setting it is visible to the thread that sees it
 // set, on every processor (volatile doesn't guarantee it on ARM)
 typedef struct
 {
     volatile long value;
 } Platform_Atomic;
-
-#define PLATFORM_LOCK_INIT      { NULL }
-#define PLATFORM_CONDITION_INIT { NULL }
 
 // A clock that never goes back, only useful to measure times
 int64_t Platform_get_ticks(void);

@@ -3,6 +3,15 @@
 
 #include <stdbool.h>
 
+// Between the folders of a path
+#ifdef _WIN32
+#define PATHS_SEPARATOR      '\\'
+#define PATHS_SEPARATOR_TEXT "\\"
+#else
+#define PATHS_SEPARATOR      '/'
+#define PATHS_SEPARATOR_TEXT "/"
+#endif
+
 extern char* Paths_roaming_app_data;
 extern char* Paths_settings;
 

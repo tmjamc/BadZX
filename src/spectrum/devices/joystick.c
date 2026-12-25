@@ -73,7 +73,7 @@ void Joystick_update(void)
     // Clear all joystick data, the pressed keys will be mixed with an OR to avoid
     // sinclair/cursor types conflicts
 
-    for (char c = '0'; c <= '9'; c++)
+    for (int c = '0'; c <= '9'; c++)
     {
         Joystick_key_pressed[c] = false;
     }

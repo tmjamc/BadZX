@@ -18,6 +18,7 @@
 #define _stricmp     strcasecmp
 #define _strcmpi     strcasecmp
 #define _strnicmp    strncasecmp
+#define strtok_s     strtok_r
 
 #endif
 

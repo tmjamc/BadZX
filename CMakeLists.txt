@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 4.3)
+﻿cmake_minimum_required(VERSION 3.28...4.3)
 
 project("BadZX" C)
 
@@ -28,7 +28,6 @@ set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX
 
 # The emulated machine and the file reading, shared by BadZX and the test runner
 set(badzx_core_sources
-    src/platform_windows.c
     src/code_page.c
     src/paths.c
     src/random.c
@@ -58,6 +57,35 @@ set(badzx_core_sources
     src/spectrum/devices/joystick.c
 )
 
+if(WIN32)
+    list(APPEND badzx_core_sources src/platform_windows.c)
+    set(badzx_resources src/resources/resources.rc)
+
+    # The resource compiler doesn't notice a change in the texture by itself, and it must match texture_atlas.h
+    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png")
+else()
+    list(APPEND badzx_core_sources src/platform_posix.c)
+
+    # The files of resources.rc go in a C file, made again when one of them changes
+    set(badzx_resources "${CMAKE_CURRENT_BINARY_DIR}/embedded_resources.c")
+    set(badzx_rc_file "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/resources.rc")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${badzx_rc_file}")
+
+    set(badzx_resource_files "")
+    file(STRINGS "${badzx_rc_file}" lines REGEX "^IDR_")
+    foreach(line IN LISTS lines)
+        string(REGEX MATCH "\"([^\"]+)\"" quoted "${line}")
+        list(APPEND badzx_resource_files "src/resources/${CMAKE_MATCH_1}")
+    endforeach()
+    list(REMOVE_DUPLICATES badzx_resource_files)
+
+    add_custom_command(OUTPUT "${badzx_resources}"
+        COMMAND ${CMAKE_COMMAND} "-DRC_FILE=${badzx_rc_file}" "-DOUTPUT=${badzx_resources}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_resources.cmake"
+        DEPENDS cmake/embed_resources.cmake "${badzx_rc_file}" ${badzx_resource_files}
+        VERBATIM
+    )
+endif()
+
 add_executable(BadZX
 WIN32
     src/entry.c
@@ -77,7 +105,7 @@ WIN32
     src/libs/glad/src/wgl.c
     src/libs/stb/stb_image.h
     src/libs/miniaudio/miniaudio.c
-    src/resources/resources.rc
+    ${badzx_resources}
     src/ui/ui_main.c
     src/ui/ui_window.c
     src/ui/ui_rect.c
@@ -129,6 +157,11 @@ set(badzx_include_directories
 )
 
 target_include_directories(BadZX PRIVATE ${badzx_include_directories})
+
+# Only for Windows until GLFW replaces its window code. The other systems build the test runner
+if(NOT WIN32)
+    set_target_properties(BadZX PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
 
 if(MSVC)
     get_target_property(badzx_sources BadZX SOURCES)
@@ -187,7 +220,7 @@ add_dependencies(BadZX manual)
 # Headless test runner (tools/test_runner): only built on request, with --target test_runner
 add_executable(test_runner EXCLUDE_FROM_ALL
     tools/test_runner/test_runner.c
-    src/resources/resources.rc
+    ${badzx_resources}
     ${badzx_core_sources}
 )
 
@@ -196,6 +229,22 @@ target_compile_definitions(test_runner PRIVATE ${badzx_compile_definitions})
 
 if(MSVC)
     set_property(SOURCE tools/test_runner/test_runner.c APPEND PROPERTY COMPILE_OPTIONS "/W4" "/arch:AVX2")
+else()
+    # The TZX blocks and the states that need nothing aren't in the switches
+    set(badzx_core_own_sources ${badzx_core_sources} tools/test_runner/test_runner.c)
+    list(FILTER badzx_core_own_sources EXCLUDE REGEX "^src/libs/")
+    set_source_files_properties(${badzx_core_own_sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-switch")
+
+    # Required on x64, as in Windows
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
+        target_compile_options(test_runner PRIVATE -mavx2)
+    endif()
+
+    # POSIX functions with -std=c17
+    target_compile_definitions(test_runner PRIVATE _DEFAULT_SOURCE)
+
+    find_package(Threads REQUIRED)
+    target_link_libraries(test_runner PRIVATE Threads::Threads)
 endif()
 
 # Atlas builder (tools/atlas_builder): --target texture_atlas makes texture.png and texture_atlas.h from src/resources/images/atlas
@@ -215,6 +264,3 @@ add_custom_target(texture_atlas
     COMMAND atlas_builder "${CMAKE_CURRENT_SOURCE_DIR}/src/resources"
     VERBATIM
 )
-
-# The resource compiler doesn't notice a change in the texture by itself, and it must match texture_atlas.h
-set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png")

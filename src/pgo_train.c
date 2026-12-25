@@ -17,6 +17,7 @@
 #include "compiler.h"
 #include "settings.h"
 #include "paths.h"
+#include "platform.h"
 #include "audio.h"
 #include "keyboard.h"
 #include "spectrum.h"
@@ -156,7 +157,7 @@ static bool run_line(int index, const ModelName* model, int frames, Speed speed,
 
     Spectrum_init();
 
-    const DWORD start = GetTickCount();
+    const int64_t start = Platform_get_ticks();
 
     if (!load_file(model, path))
     {
@@ -181,7 +182,7 @@ static bool run_line(int index, const ModelName* model, int frames, Speed speed,
         }
     }
 
-    const double seconds = (GetTickCount() - start) / 1000.0;
+    const double seconds = (double)(Platform_get_ticks() - start) / PLATFORM_TICKS_PER_SECOND;
     printf("%02d %-20s %6d frames %6.1f s  tape %6d frames  %s\n", index, Model_current->name, frames, seconds, tape_frames, path);
     fflush(stdout);
 
@@ -219,7 +220,7 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
     int index = 0;
     int line_number = 0;
     int exit_code = 0;
-    const DWORD start = GetTickCount();
+    const int64_t start = Platform_get_ticks();
 
     while (fgets(line, sizeof(line), list) != NULL)
     {
@@ -266,7 +267,7 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
         }
     }
 
-    printf("Done in %.1f s\n", (GetTickCount() - start) / 1000.0);
+    printf("Done in %.1f s\n", (double)(Platform_get_ticks() - start) / PLATFORM_TICKS_PER_SECOND);
     fflush(stdout);
 
     fclose(list);

@@ -26,7 +26,6 @@ extern void(*UI_key_action)(uint8_t key);
 extern void* UI_key_sender;
 extern const char* UI_tooltip;
 extern UI_Edit* UI_active_editor;
-extern LARGE_INTEGER UI_ticks_per_second;
 
 extern bool UI_initialized;
 

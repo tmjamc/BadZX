@@ -1,7 +1,7 @@
 #include "jobs.h"
 
 #include <stdlib.h>
-#include <windows.h>
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -23,13 +23,13 @@ typedef struct
     Job* last;
 } JobList;
 
-static SRWLOCK lock = SRWLOCK_INIT;
-static CONDITION_VARIABLE job_waiting = CONDITION_VARIABLE_INIT;
+static Platform_Lock lock = PLATFORM_LOCK_INIT;
+static Platform_Condition job_waiting = PLATFORM_CONDITION_INIT;
 static JobList waiting;
 static JobList finished;
 static bool stopping = false;
 
-static HANDLE worker = NULL;
+static Platform_Thread* worker = NULL;
 
 static void push(JobList* list, Job* job)
 {
@@ -59,29 +59,27 @@ static Job* pop(JobList* list)
     return job;
 }
 
-static DWORD WINAPI worker_run(void* param)
+static void worker_run(void* data)
 {
-    (void)param;
+    (void)data;
 
-    AcquireSRWLockExclusive(&lock);
+    Platform_lock(&lock);
     while (!stopping)
     {
         Job* job = pop(&waiting);
         if (job == NULL)
         {
-            SleepConditionVariableSRW(&job_waiting, &lock, INFINITE, 0);
+            Platform_condition_wait(&job_waiting, &lock);
             continue;
         }
 
-        ReleaseSRWLockExclusive(&lock);
+        Platform_unlock(&lock);
         job->work(job->data);
-        AcquireSRWLockExclusive(&lock);
+        Platform_lock(&lock);
 
         push(&finished, job);
     }
-    ReleaseSRWLockExclusive(&lock);
-
-    return 0;
+    Platform_unlock(&lock);
 }
 
 static void drop_all(JobList* list)
@@ -97,7 +95,7 @@ static void drop_all(JobList* list)
 bool Jobs_init(void)
 {
     stopping = false;
-    worker = CreateThread(NULL, 0, worker_run, NULL, 0, NULL);
+    worker = Platform_thread_start(worker_run, NULL);
     return worker != NULL;
 }
 
@@ -108,21 +106,20 @@ void Jobs_clean_up(void)
         return;
     }
 
-    AcquireSRWLockExclusive(&lock);
+    Platform_lock(&lock);
     stopping = true;
-    ReleaseSRWLockExclusive(&lock);
-    WakeConditionVariable(&job_waiting);
+    Platform_unlock(&lock);
+    Platform_condition_signal(&job_waiting);
 
-    const bool stopped = WaitForSingleObject(worker, STOP_WAIT_MS) == WAIT_OBJECT_0;
-    CloseHandle(worker);
+    const bool stopped = Platform_thread_wait(worker, STOP_WAIT_MS);
     worker = NULL;
 
-    AcquireSRWLockExclusive(&lock);
+    Platform_lock(&lock);
     JobList left_waiting = waiting;
     JobList left_finished = finished;
     waiting = (JobList){ NULL, NULL };
     finished = (JobList){ NULL, NULL };
-    ReleaseSRWLockExclusive(&lock);
+    Platform_unlock(&lock);
 
     if (stopped)
     {
@@ -147,18 +144,18 @@ void Jobs_run(Job_Work work, Job_Done done, void* data)
     job->done = done;
     job->data = data;
 
-    AcquireSRWLockExclusive(&lock);
+    Platform_lock(&lock);
     push(&waiting, job);
-    ReleaseSRWLockExclusive(&lock);
-    WakeConditionVariable(&job_waiting);
+    Platform_unlock(&lock);
+    Platform_condition_signal(&job_waiting);
 }
 
 void Jobs_process_finished(void)
 {
-    AcquireSRWLockExclusive(&lock);
+    Platform_lock(&lock);
     JobList list = finished;
     finished = (JobList){ NULL, NULL };
-    ReleaseSRWLockExclusive(&lock);
+    Platform_unlock(&lock);
 
     Job* job;
     while ((job = pop(&list)) != NULL)

@@ -1,0 +1,58 @@
+#ifndef PLATFORM_H
+#define PLATFORM_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+// What the emulator needs from the operating system: clock, waits, threads and locks. Each system has its own .c file (platform_windows.c)
+
+#define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
+#define PLATFORM_TICKS_PER_MILLISECOND (PLATFORM_TICKS_PER_SECOND / 1000)
+
+typedef struct Platform_Thread Platform_Thread;
+
+typedef void (*Platform_ThreadFunction)(void* data);
+
+// Both are the size of a pointer in Windows (SRWLOCK and CONDITION_VARIABLE)
+typedef struct
+{
+    void* value;
+} Platform_Lock;
+
+typedef struct
+{
+    void* value;
+} Platform_Condition;
+
+#define PLATFORM_LOCK_INIT      { NULL }
+#define PLATFORM_CONDITION_INIT { NULL }
+
+// A clock that never goes back, only useful to measure times
+int64_t Platform_get_ticks(void);
+
+// Waits as little as the system can without using the CPU, usually between 0.5 and 1 ms. Only for the emulation thread
+void Platform_wait_briefly(void);
+
+// For the loops that wait without sleeping
+void Platform_pause_cpu(void);
+
+// Returns NULL if the thread can't be created
+Platform_Thread* Platform_thread_start(Platform_ThreadFunction function, void* data);
+
+// Waits for the thread to end and frees it. Returns false if it's still running after that time: it's left alone, and can't be used again
+bool Platform_thread_wait(Platform_Thread* thread, int milliseconds);
+
+// The same without a limit, for the thread that owns the windows: it answers the messages sent to them meanwhile. While the other thread
+// changes a window (full screen), it's blocked until they are answered
+void Platform_thread_wait_from_window(Platform_Thread* thread);
+
+// The locks aren't recursive
+void Platform_lock(Platform_Lock* lock);
+void Platform_unlock(Platform_Lock* lock);
+
+// Releases the lock while it waits, and takes it again before returning. It can also return without a signal
+void Platform_condition_wait(Platform_Condition* condition, Platform_Lock* lock);
+void Platform_condition_signal(Platform_Condition* condition);
+
+#endif

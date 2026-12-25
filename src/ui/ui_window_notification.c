@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <math.h>
-#include <windows.h>
+#include "platform.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "ui_rect.h"
@@ -19,11 +19,11 @@
 #include <crtdbg.h>
 #endif
 
-#define HIDE_DELAY_TICKS    (5 * UI_ticks_per_second.QuadPart)
+#define HIDE_DELAY_TICKS    (5 * PLATFORM_TICKS_PER_SECOND)
 #define FADE_TICKS          2500000.0f
 
-static LARGE_INTEGER last_tick;
-static LONGLONG hide_delay_ticks = 0;
+static int64_t last_tick;
+static int64_t hide_delay_ticks = 0;
 static float visibility_factor = 0.0f;
 static float visibility_factor_delta = 0.0f;
 static UI_NotificationType notification_type;
@@ -31,9 +31,8 @@ static const char* notification_message;
 
 static void update_visibility(UI_Window* window)
 {
-    LARGE_INTEGER current_tick;
-    QueryPerformanceCounter(&current_tick);
-    const LONGLONG delta_ticks = current_tick.QuadPart - last_tick.QuadPart;
+    const int64_t current_tick = Platform_get_ticks();
+    const int64_t delta_ticks = current_tick - last_tick;
     last_tick = current_tick;
 
     if (hide_delay_ticks > 0)
@@ -225,7 +224,7 @@ UI_Window UI_window_notification =
 void UI_window_notification_open(void)
 {
     UI_window_open(&UI_window_notification);
-    QueryPerformanceCounter(&last_tick);
+    last_tick = Platform_get_ticks();
 }
 
 void UI_window_notification_notify(UI_NotificationType type, const char* message)

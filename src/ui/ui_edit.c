@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "platform.h"
 #include "ui_main.h"
 #include "ui_rect.h"
 #include "ui_text.h"
@@ -14,7 +15,7 @@
 #include <crtdbg.h>
 #endif
 
-#define UI_CARET_BLINK_TICKS      UI_ticks_per_second.QuadPart
+#define UI_CARET_BLINK_TICKS      PLATFORM_TICKS_PER_SECOND
 #define UI_CARET_BLINK_TICKS_HALF (UI_CARET_BLINK_TICKS / 2)
 #define UI_CARET_DELAY_TICKS      (UI_CARET_BLINK_TICKS / 2)
 
@@ -44,8 +45,8 @@ typedef enum
     DRAG_ALL
 } DragMode;
 
-static LARGE_INTEGER idle_tick = { .QuadPart = 0 };
-static LARGE_INTEGER current_tick = { .QuadPart = 0 };
+static int64_t idle_tick = 0;
+static int64_t current_tick = 0;
 
 static bool dragging = false;
 static UI_Edit* drag_edit = NULL;
@@ -54,7 +55,7 @@ static int drag_anchor_start = 0;
 static int drag_anchor_end = 0;
 
 static UI_Edit* last_click_edit = NULL;
-static LARGE_INTEGER last_click_tick = { .QuadPart = 0 };
+static int64_t last_click_tick = 0;
 static int last_click_x = 0;
 static int last_click_y = 0;
 static int click_count = 0;
@@ -73,7 +74,7 @@ static bool is_editable(const UI_Edit* edit)
 
 static void reset_caret_blink(void)
 {
-    idle_tick.QuadPart = current_tick.QuadPart + UI_CARET_DELAY_TICKS;
+    idle_tick = current_tick + UI_CARET_DELAY_TICKS;
 }
 
 static void clamp_carets(UI_Edit* edit)
@@ -490,14 +491,13 @@ void UI_edit_undo(UI_Edit* edit)
 
 static void mouse_pressed(UI_Edit* edit, int pos)
 {
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
+    const int64_t now = Platform_get_ticks();
 
     const int mouse_x = (int)UI_mouse_x;
     const int mouse_y = (int)UI_mouse_y;
 
     const bool repeated = last_click_edit == edit &&
-        (now.QuadPart - last_click_tick.QuadPart) * 1000 <= (long long)GetDoubleClickTime() * UI_ticks_per_second.QuadPart &&
+        (now - last_click_tick) * 1000 <= (long long)GetDoubleClickTime() * PLATFORM_TICKS_PER_SECOND &&
         abs(mouse_x - last_click_x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
         abs(mouse_y - last_click_y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
 
@@ -647,9 +647,9 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
         UI_text_render(edit->text, *x + edit->offset_x, *y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
-        QueryPerformanceCounter(&current_tick);
+        current_tick = Platform_get_ticks();
 
-        if (current_tick.QuadPart < idle_tick.QuadPart || ((current_tick.QuadPart - idle_tick.QuadPart) % UI_CARET_BLINK_TICKS) > UI_CARET_BLINK_TICKS_HALF)
+        if (current_tick < idle_tick || ((current_tick - idle_tick) % UI_CARET_BLINK_TICKS) > UI_CARET_BLINK_TICKS_HALF)
         {
             UI_line_render(*x + caret_x + edit->offset_x, *y - 2, *x + caret_x + edit->offset_x, *y + edit->height - 8.0f, UI_theme_current->EDIT_CARET_COLOR);
         }

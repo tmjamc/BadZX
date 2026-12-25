@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "main.h"
+#include "platform.h"
 #include "keyboard.h"
 #include "ui_actions.h"
 #include "ui_rect.h"
@@ -34,8 +35,8 @@
 #include <crtdbg.h>
 #endif
 
-#define UI_HIDE_WINDOWS_DELAY_TICKS (3 * UI_ticks_per_second.QuadPart)
-#define UI_TOOLTIP_DELAY_TICKS      (2 * UI_ticks_per_second.QuadPart)
+#define UI_HIDE_WINDOWS_DELAY_TICKS (3 * PLATFORM_TICKS_PER_SECOND)
+#define UI_TOOLTIP_DELAY_TICKS      (2 * PLATFORM_TICKS_PER_SECOND)
 #define FADE_TICKS                  2000000.0f
 #define INPUT_QUEUE_SIZE            256
 #define CLOSING_WINDOWS_MAX         8
@@ -95,7 +96,6 @@ void(*UI_key_action)(uint8_t key) = NULL;
 void* UI_key_sender = NULL;
 const char* UI_tooltip = NULL;
 UI_Edit* UI_active_editor = NULL;
-LARGE_INTEGER UI_ticks_per_second;
 
 static void(*tooltip_action)(void) = NULL;
 static void(*last_tooltip_action)(void) = NULL;
@@ -107,12 +107,12 @@ static UI_Window** window_list = NULL;
 static bool rendering_windows = false;
 static bool paused_by_modal = false;
 
-static SRWLOCK input_lock = SRWLOCK_INIT;
+static Platform_Lock input_lock = PLATFORM_LOCK_INIT;
 static InputEvent input_queue[INPUT_QUEUE_SIZE];
 static int input_count = 0;
 
-static LARGE_INTEGER last_tick;
-static LONGLONG hide_windows_delay_ticks = 0;
+static int64_t last_tick;
+static int64_t hide_windows_delay_ticks = 0;
 static float visibility_factor_delta = 0.0f;
 
 static int initial_dragging_x;
@@ -179,7 +179,7 @@ static void bring_window_to_front(int window_index)
 
 static void add_input(InputEvent event)
 {
-    AcquireSRWLockExclusive(&input_lock);
+    Platform_lock(&input_lock);
 
     if (event.type == INPUT_MOUSE_POSITION && input_count > 0 && input_queue[input_count - 1].type == INPUT_MOUSE_POSITION)
     {
@@ -190,7 +190,7 @@ static void add_input(InputEvent event)
         input_queue[input_count++] = event;
     }
 
-    ReleaseSRWLockExclusive(&input_lock);
+    Platform_unlock(&input_lock);
 }
 
 static void accept_modal_window(void)
@@ -407,11 +407,11 @@ static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
 
-    AcquireSRWLockExclusive(&input_lock);
+    Platform_lock(&input_lock);
     const int count = input_count;
     memcpy(events, input_queue, sizeof(InputEvent) * count);
     input_count = 0;
-    ReleaseSRWLockExclusive(&input_lock);
+    Platform_unlock(&input_lock);
 
     for (int i = 0; i < count; i++)
     {
@@ -556,7 +556,7 @@ static bool render_windows(void)
 }
 
 // Fades the UI in while there is something to show, and out when the mouse has been still for a while
-static void update_visibility(LONGLONG delta_ticks)
+static void update_visibility(int64_t delta_ticks)
 {
     if (hide_windows_delay_ticks > 0)
     {
@@ -685,8 +685,7 @@ void UI_init(void)
 
     UI_window_optimal_refresh_rate_check();
 
-    QueryPerformanceFrequency(&UI_ticks_per_second);
-    QueryPerformanceCounter(&last_tick);
+    last_tick = Platform_get_ticks();
 
     UI_initialized = true;
 }
@@ -736,9 +735,8 @@ void UI_render(void)
     Jobs_process_finished();
     process_input();
 
-    LARGE_INTEGER current_tick;
-    QueryPerformanceCounter(&current_tick);
-    LONGLONG delta_ticks = current_tick.QuadPart - last_tick.QuadPart;
+    const int64_t current_tick = Platform_get_ticks();
+    const int64_t delta_ticks = current_tick - last_tick;
     last_tick = current_tick;
 
     UI_hover_sender = NULL;

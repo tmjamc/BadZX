@@ -7,6 +7,7 @@
 #include <math.h>
 #include "settings.h"
 #include "paths.h"
+#include "platform.h"
 #include "str.h"
 #include "jobs.h"
 #include "archive.h"
@@ -39,7 +40,7 @@
 #define SIZE_UNIT_SIZE      1024.0
 #define VOLUME_ICON_COUNT   7
 
-#define SEARCH_TIMEOUT_MS   1000 // Characters typed after this time start a new search
+#define SEARCH_TIMEOUT      PLATFORM_TICKS_PER_SECOND // Characters typed after this time start a new search
 
 enum
 {
@@ -93,7 +94,7 @@ static UI_OpenFileMode mode = UI_OPEN_FILE_MODE_OPEN;
 
 static char search_text[MAX_PATH];
 static int search_length = 0;
-static ULONGLONG search_time = 0;
+static int64_t search_time = 0;
 
 static UI_List volumes_list =
 {
@@ -905,8 +906,8 @@ static bool starts_with(const char* name, const char* text, int length)
 // Goes to the next file or folder that starts with the typed text, like the Windows Explorer
 static void search_file(char c)
 {
-    const ULONGLONG time = GetTickCount64();
-    if (time - search_time > SEARCH_TIMEOUT_MS)
+    const int64_t time = Platform_get_ticks();
+    if (time - search_time > SEARCH_TIMEOUT)
     {
         search_length = 0;
     }

@@ -51,6 +51,7 @@
 #include "tape.h"
 #include "tape_player.h"
 #include "paths.h"
+#include "platform.h"
 #include "file.h"
 #include "memory.h"
 #include "resources.h"
@@ -932,7 +933,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
     Spectrum_init();
 
-    const DWORD start = GetTickCount();
+    const int64_t start = Platform_get_ticks();
     rzx_test = false;
     disk_type = DISK_NONE;
 
@@ -1039,7 +1040,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     }
 
     // The time of the emulation, without saving the results
-    const double seconds = (GetTickCount() - start) / 1000.0;
+    const double seconds = (double)(Platform_get_ticks() - start) / PLATFORM_TICKS_PER_SECOND;
 
     update_transcript();
     save_screenshot(output_folder, index, path, frames, true);

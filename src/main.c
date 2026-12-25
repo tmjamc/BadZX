@@ -25,6 +25,7 @@
 #include "u_pd_765_a.h"
 #include "game_controller.h"
 #include "paths.h"
+#include "platform.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -58,7 +59,7 @@ bool Main_paused = false;
 float Main_frame_time = 0.0f;
 char Main_rzx_name[MAX_PATH] = "";
 
-static HANDLE thread_handle = NULL;
+static Platform_Thread* thread = NULL;
 static volatile bool thread_running = false; // Written by the window thread, read by the emulation thread
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
@@ -276,13 +277,6 @@ static void rzx_load_done(void* data, bool completed)
     free_rzx_job(job);
 }
 
-static inline int64_t get_tick(void)
-{
-    LARGE_INTEGER tick;
-    QueryPerformanceCounter(&tick);
-    return tick.QuadPart;
-}
-
 static void free_snapshot_job(SnapshotJob* job)
 {
     Snapshot_z80_free(job->snapshot);
@@ -409,11 +403,8 @@ static inline void render_frame(void)
     glFlush();
 }
 
-static inline void wait_for_next_frame(HANDLE timer, int64_t spin_start_tick)
+static inline void wait_for_next_frame(int64_t spin_start_tick)
 {
-    // Wait 100 ns (theoretically, in practice it's usually between 0.5 and 1 ms)
-    LARGE_INTEGER due_time = { .QuadPart = -1 };
-
     while (thread_running)
     {
         if (Audio_take_next_frame_request())
@@ -421,27 +412,21 @@ static inline void wait_for_next_frame(HANDLE timer, int64_t spin_start_tick)
             break;
         }
 
-        if (get_tick() < spin_start_tick)
+        if (Platform_get_ticks() < spin_start_tick)
         {
-            SetWaitableTimer(timer, &due_time, 0, NULL, NULL, FALSE);
-            WaitForSingleObject(timer, INFINITE);
+            Platform_wait_briefly();
         }
         else
         {
-            YieldProcessor();
+            Platform_pause_cpu();
         }
     }
 }
 
-static DWORD WINAPI thread_run(void* param)
+static void thread_run(void* data)
 {
-    (void)param;
+    (void)data;
 
-    LARGE_INTEGER ticks_per_second;
-    QueryPerformanceFrequency(&ticks_per_second);
-    const int64_t ticks_per_millisecond = ticks_per_second.QuadPart / 1000;
-
-    HANDLE timer = CreateWaitableTimerEx(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     int64_t last_render_tick = 0;
 
     Display_in_thread_init();
@@ -449,8 +434,8 @@ static DWORD WINAPI thread_run(void* param)
 
     while (thread_running)
     {
-        const int64_t frame_start_tick = get_tick();
-        const int64_t frame_start_spin_tick = frame_start_tick + ticks_per_millisecond * FRAME_START_SPIN_MILLISECONDS;
+        const int64_t frame_start_tick = Platform_get_ticks();
+        const int64_t frame_start_spin_tick = frame_start_tick + PLATFORM_TICKS_PER_MILLISECOND * FRAME_START_SPIN_MILLISECONDS;
 
         Spectrum_set_throttle(UI_key_pressed[VK_F6] || Tape_player_is_fast_loading());
 
@@ -485,28 +470,24 @@ static DWORD WINAPI thread_run(void* param)
         // While throttled the frames run back to back: render about 60 times per second, not after each one
         const bool throttled = !Main_paused && Spectrum_throttle;
 
-        if (!throttled || frame_start_tick - last_render_tick >= ticks_per_millisecond * THROTTLED_RENDER_MILLISECONDS)
+        if (!throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS)
         {
             render_frame();
             last_render_tick = frame_start_tick;
         }
 
-        Main_frame_time = (float)(get_tick() - frame_start_tick) / (float)ticks_per_millisecond;
+        Main_frame_time = (float)(Platform_get_ticks() - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
 
         if (!Main_paused && Spectrum_update_throttling())
         {
             continue;
         }
 
-        wait_for_next_frame(timer, frame_start_spin_tick);
+        wait_for_next_frame(frame_start_spin_tick);
     }
 
     UI_clean_up();
     Display_in_thread_clean_up();
-
-    CloseHandle(timer);
-
-    return 0ul;
 }
 
 bool Main_init(void)
@@ -618,8 +599,8 @@ bool Main_start(void)
     // Set before the thread starts: the window can be closed while the thread is still creating the display and the UI
     thread_running = true;
 
-    thread_handle = CreateThread(NULL, 0, thread_run, NULL, 0, NULL);
-    if (thread_handle == NULL)
+    thread = Platform_thread_start(thread_run, NULL);
+    if (thread == NULL)
     {
         return WinApp_show_error("Error starting render thread");
     }
@@ -631,16 +612,8 @@ void Main_stop(void)
 {
     thread_running = false;
 
-    // Waits for the thread to end, answering the messages sent to the windows meanwhile: while it changes a window (full screen), the
-    // thread is blocked until they are answered
-    while (MsgWaitForMultipleObjectsEx(1, &thread_handle, INFINITE, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1)
-    {
-        MSG msg;
-        PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
-    }
-
-    CloseHandle(thread_handle);
-    thread_handle = NULL;
+    Platform_thread_wait_from_window(thread);
+    thread = NULL;
 }
 
 void Main_set_paused(bool paused)

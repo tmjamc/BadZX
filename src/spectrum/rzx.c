@@ -103,6 +103,7 @@ bool Rzx_record_block_pending = false;
 uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
+bool Rzx_record_unsaved = false;
 
 static char* record_file_name;
 static RecordBlock* record_blocks;
@@ -758,6 +759,8 @@ Rzx_Result Rzx_record_start(const char* file_name)
         return RZX_ERR_NO_MEMORY;
     }
 
+    Rzx_record_discard();
+
     Rzx_recording = true;
     Rzx_record_block_pending = true;
     Rzx_frames_recorded = 0;
@@ -997,6 +1000,28 @@ static Rzx_Result write_recording(const char* file_name)
     return result;
 }
 
+void Rzx_record_discard(void)
+{
+    free_record_blocks();
+    Rzx_record_unsaved = false;
+}
+
+Rzx_Result Rzx_record_save(const char* file_name)
+{
+    if (!Rzx_record_unsaved)
+    {
+        return RZX_ERR_NO_INPUT;
+    }
+
+    Rzx_record_write_result = write_recording(file_name);
+    if (Rzx_record_write_result == RZX_OK)
+    {
+        Rzx_record_discard();
+    }
+
+    return Rzx_record_write_result;
+}
+
 Rzx_Result Rzx_record_stop(void)
 {
     if (!Rzx_recording)
@@ -1007,15 +1032,15 @@ Rzx_Result Rzx_record_stop(void)
     Rzx_recording = false;
     Rzx_record_stop_reason = RZX_OK;
 
-    Rzx_Result result = RZX_OK;
+    Rzx_Result result = RZX_ERR_NO_INPUT;
     if (record_block_count > 0)
     {
         // The frame until now (without memory, the file ends at the one before)
         (void)end_record_frame();
-        result = write_recording(record_file_name);
+        Rzx_record_unsaved = true;
+        result = Rzx_record_save(record_file_name);
     }
 
-    free_record_blocks();
     free(record_file_name);
     record_file_name = NULL;
     Rzx_record_block_pending = false;

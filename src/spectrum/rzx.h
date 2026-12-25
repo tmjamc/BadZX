@@ -75,7 +75,8 @@ extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
 extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
-extern Rzx_Result Rzx_record_write_result;  // Of the last recording
+extern Rzx_Result Rzx_record_write_result;  // Of the last recording. RZX_ERR_NO_INPUT: nothing was recorded, so there's no file
+extern bool Rzx_record_unsaved;             // The last recording could not be written, and it's kept until it's saved or another one starts
 
 Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result);
 void Rzx_free(Rzx_Recording* recording);
@@ -88,10 +89,13 @@ bool Rzx_playback_in(uint8_t* value);
 // Called when Z80_fetch_count reaches Rzx_frame_fetches: checks the frame, starts the next one and takes its interrupt
 void Rzx_playback_frame_end(void);
 
-// Starts recording to the file (written when it stops). Stops a playback.
+// Starts recording to the file (written when it stops). Stops a playback, and discards an unsaved recording.
 Rzx_Result Rzx_record_start(const char* file_name);
-// Ends the recording and writes it. Returns the result of the write (RZX_OK when nothing was recorded).
+// Ends the recording and writes it. Returns the result of the write (RZX_OK if it wasn't recording).
 Rzx_Result Rzx_record_stop(void);
+// Writes the unsaved recording to another file. If it fails, it's still unsaved
+Rzx_Result Rzx_record_save(const char* file_name);
+void Rzx_record_discard(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where the frame ends and the interrupt is taken
 bool Rzx_record_interrupt_signal(void);

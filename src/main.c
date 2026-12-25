@@ -13,6 +13,8 @@
 #include "ui_main.h"
 #include "ui_window_notification.h"
 #include "ui_window_error.h"
+#include "ui_window_confirm.h"
+#include "ui_actions.h"
 #include "ui_text.h"
 #include "glad/gl.h"
 #include "str.h"
@@ -34,6 +36,7 @@
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
 #define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
+#define MESSAGE_RZX_NOT_STARTED       UI_TEXT_ICON_WARNING " Recording not started."
 #define FRAMES_PER_SECOND             50
 
 typedef struct
@@ -60,6 +63,7 @@ static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
 static bool rzx_was_playing = false;
+static bool rzx_was_recording = false;
 static char rzx_message[128]; // The notification keeps the pointer
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
@@ -126,19 +130,78 @@ static void notify_rzx_playback(void)
     }
     else if (Rzx_playback_end == RZX_PLAYBACK_FINISHED)
     {
-        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Recording finished.");
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Playback finished.");
     }
     else if (Rzx_playback_end == RZX_PLAYBACK_DESYNC)
     {
-        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_WARNING " Recording stopped." UI_TEXT_DETAIL "The emulation lost sync at frame %u of %u.",
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_WARNING " Playback stopped." UI_TEXT_DETAIL "The emulation lost sync at frame %u of %u.",
             Rzx_frames_played, Rzx_frames_total);
     }
     else
     {
-        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Recording stopped.");
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Playback stopped.");
     }
 
     UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+}
+
+// Tells how a recording was written. If it failed, asks for another name: the recording is still in memory
+static void notify_rzx_written(void)
+{
+    if (Rzx_record_unsaved)
+    {
+        UI_window_confirm_show("Recording not saved",
+            Rzx_record_write_result == RZX_ERR_NO_MEMORY ?
+                UI_TEXT_ICON_WARNING " There is not enough memory to write the file.\nThe recording is kept for now. Do you want to try again?" :
+                UI_TEXT_ICON_WARNING " The file could not be written.\nThe recording is kept for now. Do you want to save it with another name?",
+            "Save as", "Not now", UI_action_save_rzx);
+        return;
+    }
+
+    const char* reason = NULL; // Why the core stopped it
+    switch (Rzx_record_stop_reason)
+    {
+        case RZX_OK:                    break;
+        case RZX_ERR_NO_MEMORY:         reason = "Not enough memory to go on."; break;
+        case RZX_ERR_UNSUPPORTED_MODEL: reason = "The Inves Spectrum+ can't be recorded."; break;
+        default:                        reason = "The state of the machine could not be read."; break;
+    }
+
+    const bool saved = Rzx_record_write_result == RZX_OK;
+    if (reason != NULL)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_WARNING " %s" UI_TEXT_DETAIL "%s", saved ? "Recording stopped and saved." : "Recording stopped.", reason);
+    }
+    else if (saved)
+    {
+        const uint32_t seconds = Rzx_frames_recorded / FRAMES_PER_SECOND;
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_STOP " Recording saved." UI_TEXT_DETAIL "Length %u:%02u.", seconds / 60, seconds % 60);
+    }
+    else
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "Nothing was recorded.");
+    }
+
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+}
+
+// Tells when a recording starts and how it ended
+static void notify_rzx_recording(void)
+{
+    if (Rzx_recording == rzx_was_recording)
+    {
+        return;
+    }
+    rzx_was_recording = Rzx_recording;
+
+    if (Rzx_recording)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_RECORD " Recording started.");
+    }
+    else
+    {
+        notify_rzx_written();
+    }
 }
 
 static void free_rzx_job(RzxJob* job)
@@ -399,6 +462,7 @@ static DWORD WINAPI thread_run(void* param)
             }
         }
 
+        notify_rzx_recording();
         notify_rzx_playback();
 
         // While throttled the frames run back to back: render about 60 times per second, not after each one
@@ -502,10 +566,26 @@ void Main_play_rzx(const char* file_name)
 
 void Main_record_rzx(const char* file_name)
 {
-    if (Rzx_record_start(file_name) == RZX_OK)
+    const Rzx_Result result = Rzx_record_start(file_name);
+    if (result != RZX_OK)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_UNSUPPORTED_MODEL ?
+            MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "The Inves Spectrum+ can't be recorded." :
+            MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "Not enough memory.");
+        return;
+    }
+
+    set_rzx_name(file_name);
+}
+
+void Main_save_rzx(const char* file_name)
+{
+    if (Rzx_record_save(file_name) == RZX_OK)
     {
         set_rzx_name(file_name);
     }
+
+    notify_rzx_written();
 }
 
 bool Main_start(void)

@@ -17,6 +17,8 @@ void Main_save_snapshot(const char* file_name);
 void Main_play_rzx(const char* file_name);
 // Starts an RZX recording, written to the file when it stops
 void Main_record_rzx(const char* file_name);
+// Saves with another name the recording that could not be written
+void Main_save_rzx(const char* file_name);
 bool Main_start(void);
 void Main_stop(void);
 void Main_set_paused(bool paused);

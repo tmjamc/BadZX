@@ -34,6 +34,7 @@
 
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
 static void on_select_file(const char* file_name)
 {
@@ -121,7 +122,7 @@ static void on_save_snapshot_file(const char* file_name)
     save_file(file_name, has_extension ? "" : ".z80", MESSAGE_SNAPSHOT_PATH_TOO_LONG, Main_save_snapshot);
 }
 
-static void on_record_rzx_file(const char* file_name)
+static void save_rzx_file(const char* file_name, const char* too_long_message, void(*save)(const char*))
 {
     if (file_name == NULL || !file_name[0])
     {
@@ -131,7 +132,17 @@ static void on_record_rzx_file(const char* file_name)
     const char* extension = Paths_get_file_extension(file_name);
     const bool has_extension = extension != NULL && _stricmp(extension, "rzx") == 0;
 
-    save_file(file_name, has_extension ? "" : ".rzx", MESSAGE_RZX_PATH_TOO_LONG, Main_record_rzx);
+    save_file(file_name, has_extension ? "" : ".rzx", too_long_message, save);
+}
+
+static void on_record_rzx_file(const char* file_name)
+{
+    save_rzx_file(file_name, MESSAGE_RZX_PATH_TOO_LONG, Main_record_rzx);
+}
+
+static void on_save_rzx_file(const char* file_name)
+{
+    save_rzx_file(file_name, MESSAGE_RZX_SAVE_PATH_TOO_LONG, Main_save_rzx);
 }
 
 static inline void close_context(void)
@@ -149,11 +160,29 @@ void UI_action_open_media(void)
         UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX, on_select_file);
 }
 
+static void open_record_dialog(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_record_rzx_file);
+}
+
 // Asks for the file first: the recording starts when it's accepted
 void UI_action_record_rzx(void)
 {
     close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_record_rzx_file);
+
+    if (Rzx_record_unsaved)
+    {
+        UI_window_confirm_show("Record", UI_TEXT_ICON_WARNING " The last recording is not saved.\nDo you want to discard it and start another one?", "Discard", "Cancel", open_record_dialog);
+        return;
+    }
+
+    open_record_dialog();
+}
+
+void UI_action_save_rzx(void)
+{
+    close_context();
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_save_rzx_file);
 }
 
 void UI_action_stop_rzx(void)
@@ -167,6 +196,12 @@ void UI_action_save_media(void)
 {
     close_context();
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
+}
+
+void UI_action_pause_resume(void)
+{
+    close_context();
+    Main_set_paused(!Main_paused);
 }
 
 void UI_action_reset(void)

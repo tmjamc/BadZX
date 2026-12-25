@@ -44,6 +44,10 @@ static void render_state(float x, float y)
         const uint32_t recorded = Rzx_frames_recorded / FRAMES_PER_SECOND;
         snprintf(state, sizeof(state), "Recording %u:%02u", recorded / 60, recorded % 60);
     }
+    else if (Rzx_record_unsaved)
+    {
+        snprintf(state, sizeof(state), UI_TEXT_ICON_WARNING " Recording not saved");
+    }
 
     UI_text_render(state, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
@@ -78,6 +82,16 @@ static void render(UI_Window* window)
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_STOP, .flags = (uint16_t)(UI_SMALL_BUTTON | (active ? 0 : UI_BUTTON_DISABLED)), .click = UI_action_stop_rzx }, Rzx_recording ? "Stop and save the recording" : "Stop", &x, &y);
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, .flags = UI_SMALL_BUTTON, .click = UI_action_pause_resume }, "Pause / Resume", &x, &y);
+
+    // Only while the last recording could not be written
+    if (Rzx_record_unsaved)
+    {
+        x += UI_theme_current->TOOL_BUTTON_MARGIN;
+        UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_MEMORY, .flags = UI_SMALL_BUTTON, .click = UI_action_save_rzx }, "Save the recording", &x, &y);
+    }
 }
 
 UI_Window UI_window_rzx_manager =

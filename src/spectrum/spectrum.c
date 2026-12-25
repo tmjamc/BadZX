@@ -142,6 +142,7 @@ void Spectrum_clean_up(void)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
     Rzx_record_stop();
+    Rzx_record_discard();
     Tape_clean_up();
     WD_clean_up();
     UPD_clean_up();

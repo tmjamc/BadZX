@@ -143,10 +143,10 @@ static void render(UI_Window* window)
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){"Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 }
 
 UI_Window UI_window_joystick_settings =

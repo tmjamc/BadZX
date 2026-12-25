@@ -51,7 +51,7 @@ typedef struct
     bool open_settings;
 } Update;
 
-Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = {0};
+Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
 int Game_controller_devices_count = 0;
 
 Game_Controller_joystick_data Game_controller_joystick_data[2];
@@ -623,7 +623,7 @@ void Game_controller_frame(void)
                 game_controller_device->idle_frame_count = -1;
             }
 
-            uint8_t report[96] = {0};
+            uint8_t report[96] = { 0 };
             int count = 0;
 
             // Drain the queue so we always end up with the newest state.
@@ -653,7 +653,7 @@ void Game_controller_frame(void)
 
                     default:
                         break;
-                }   
+                }
             }
 
             if (count == -1 || ++game_controller_device->idle_frame_count > 10)

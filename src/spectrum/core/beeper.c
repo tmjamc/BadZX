@@ -1,4 +1,5 @@
 #include "beeper.h"
+
 #include <stdbool.h>
 #include "audio.h"
 #include "ula.h"

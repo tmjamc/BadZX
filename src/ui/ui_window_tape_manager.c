@@ -34,8 +34,8 @@
 
 enum
 {
-    SPEED_NORMAL = 0,
-    SPEED_FAST = 1,
+    SPEED_NORMAL  = 0,
+    SPEED_FAST    = 1,
     SPEED_FASTEST = 2,
     SPEED_COUNT
 };
@@ -43,7 +43,7 @@ enum
 enum
 {
     COLUMN_DESCRIPTION = 0,
-    COLUMN_SIZE = 1,
+    COLUMN_SIZE        = 1,
     COLUMN_COUNT
 };
 
@@ -527,31 +527,31 @@ static void render(UI_Window* window)
     const uint16_t stopped_with_tape = (!Tape_player_is_playing && Tape_block_count) ? 0 : UI_BUTTON_DISABLED;
 
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_FOLDER_OPEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), button_beta_open_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_FOLDER_OPEN, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), button_beta_open_click }, &x, &y))
     {
         UI_set_tooltip("Open tape file");
     }
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_EJECT, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_beta_eject_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_EJECT, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_beta_eject_click }, &x, &y))
     {
         UI_set_tooltip("Eject tape");
     }
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_REWIND, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_rewind_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_REWIND, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | stopped_with_tape, button_rewind_click }, &x, &y))
     {
         UI_set_tooltip("Rewind tape");
     }
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){Tape_player_is_playing ? UI_TEXT_ICON_STOP : UI_TEXT_ICON_PLAY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_block_count ? 0 : UI_BUTTON_DISABLED), button_play_stop_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ Tape_player_is_playing ? UI_TEXT_ICON_STOP : UI_TEXT_ICON_PLAY, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON | (Tape_block_count ? 0 : UI_BUTTON_DISABLED), button_play_stop_click }, &x, &y))
     {
         UI_set_tooltip(Tape_player_is_playing ? "Stop tape" : "Start tape");
     }
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    UI_check_render(window, &(UI_Check){"Auto play", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (Tape_player_is_playing || Settings_current.devices.tape_instant_loading) ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_auto_start_stop, auto_start_stop_click}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Auto play", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (Tape_player_is_playing || Settings_current.devices.tape_instant_loading) ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_auto_start_stop, auto_start_stop_click }, &x, &y);
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
@@ -568,7 +568,7 @@ static void render(UI_Window* window)
 
     x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN;
-    if (UI_check_render(window, &(UI_Check){"Mute while loading fast", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, speed_list.selected_index == SPEED_NORMAL ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_fast_loading_mute, fast_loading_mute_click}, &x, &y))
+    if (UI_check_render(window, &(UI_Check){ "Mute while loading fast", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, speed_list.selected_index == SPEED_NORMAL ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_fast_loading_mute, fast_loading_mute_click }, &x, &y))
     {
         UI_set_tooltip("Without the sound the tape loads faster");
     }
@@ -600,7 +600,7 @@ static void render(UI_Window* window)
 
     x = left_x;
     y = top_y + table.height + UI_theme_current->CONTROLS_MARGIN;
-    UI_check_render(window, &(UI_Check){"Expand blocks", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.tape_expand_blocks, expand_blocks_click}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Expand blocks", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.tape_expand_blocks, expand_blocks_click }, &x, &y);
 }
 
 static void on_close(void)
@@ -673,7 +673,7 @@ void UI_window_tape_manager_open_file(const char* file_name)
     Jobs_run(tape_work, tape_done, job);
 }
 
-void UI_window_tape_manager_get_block_status(int *index, int *count, const char** description)
+void UI_window_tape_manager_get_block_status(int* index, int* count, const char** description)
 {
     *description = "\0";
     *count = table.row_count;

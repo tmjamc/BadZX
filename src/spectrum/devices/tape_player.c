@@ -112,7 +112,7 @@ static inline float get_block_progress_value(const Tape_Block* block)
         case TAPE_BLOCK_PURE_TONE:
         case TAPE_BLOCK_PURE_DATA:
             return (float)((block->pilot_count >> 3) + block->data_length);
-            
+
         case TAPE_BLOCK_PULSE_SEQUENCE:
             return (float)(block->value >> 3);
     }
@@ -572,7 +572,7 @@ Tape_PlayerListResult Tape_player_build_block_list(void)
     Tape_player_progress_stop_points_count = 0;
 
     Tape_player_stop();
-    
+
     BlockList list = { NULL, 0, 0 };
     Tape_PlayerListResult result = TAPE_PLAYER_LIST_OK;
 
@@ -715,7 +715,7 @@ void Tape_player_stop(void)
     current_step = STEP_PREPARE_BLOCK;
     data_index = 0;
     pulses_count = 0;
-    
+
     Tape_player_ear_bit_tracking = false;
     port_read_count = 0;
     ear_bit_checked = false;
@@ -771,7 +771,7 @@ void Tape_player_detect_loader(void)
                     else if (ULA_tacts < next_edge_tact && current_step == STEP_PREPARE_BLOCK)
                     {
                         next_edge_tact = ULA_tacts;
-                    }                    
+                    }
                 }
             }
             else
@@ -787,7 +787,7 @@ void Tape_player_detect_loader(void)
         auto_stop_counter = 0;
         port_read_count = 0;
         Tape_player_loader_active = false;
-    }        
+    }
 
     Tape_player_ear_bit_tracking = true;
     ear_bit_checked = false;

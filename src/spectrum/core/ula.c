@@ -1,4 +1,5 @@
 #include "ula.h"
+
 #include <immintrin.h>
 #include <string.h>
 #include "models.h"
@@ -52,9 +53,9 @@
 
 enum
 {
-    TACT_KIND_NONE = 0,
-    TACT_KIND_SCREEN = 1,
-    TACT_KIND_BORDER = 2,
+    TACT_KIND_NONE         = 0,
+    TACT_KIND_SCREEN       = 1,
+    TACT_KIND_BORDER       = 2,
     TACT_KIND_HIRES_BORDER = 3
 };
 
@@ -195,7 +196,7 @@ static inline void end_frame(void)
             }
         }
         else
-        {            
+        {
             for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
             {
                 __m256i a = _mm256_loadu_si256((const __m256i*)(cur_screen_buffer + i));
@@ -204,7 +205,7 @@ static inline void end_frame(void)
             }
         }
 
-        ULA_frame = screen_buffer[2];        
+        ULA_frame = screen_buffer[2];
     }
 
     screen_buffer_index = 1 - screen_buffer_index;
@@ -813,7 +814,7 @@ void ULA_ulaplus_data_write(uint8_t value)
         const uint8_t sub = plus_register & ULAPLUS_SUBGROUP_MASK;
         plus_palette[sub] = value;
         plus_colors[sub] = grb_to_color(value);
-    
+
         if (plus_on && sub >= 8 && sub < 16)
         {
             update_border_color(sub - 8);

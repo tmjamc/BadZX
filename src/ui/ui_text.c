@@ -1247,7 +1247,7 @@ bool UI_text_is_valid_char(const char c)
     return glyphs_large[(uint8_t)c].x_advance != 0.0f;
 }
 
-void UI_text_set_font(const char *font)
+void UI_text_set_font(const char* font)
 {
     font_index = (font[0] < 0 || font[0] > 2) ? 0 : font[0] - 1;
 }

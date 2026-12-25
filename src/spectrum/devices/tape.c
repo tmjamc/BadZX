@@ -1,4 +1,5 @@
 #include "tape.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -430,7 +431,7 @@ static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList
 
         size_t fixed;
         size_t variable;
-        
+
         if (!tzx_block_size(id, p, length - index, &fixed, &variable) || length - index - fixed < variable)
         {
             return TAPE_LOAD_ERR_TRUNCATED;

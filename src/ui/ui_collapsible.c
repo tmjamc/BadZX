@@ -38,7 +38,7 @@ bool UI_collapsible_render(const UI_Window* parent_window, UI_Collapsible* colla
 
     float button_x = *x + collapsible->width - UI_theme_current->TOOL_BUTTON_SIZE - BUTTON_MARGIN;
     float button_y = *y + (title_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f;
-    if (UI_button_render(parent_window, &(UI_Button){collapsible->expanded ? "-" : "+", UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, toggle_click}, &button_x, &button_y))
+    if (UI_button_render(parent_window, &(UI_Button){ collapsible->expanded ? "-" : "+", UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, toggle_click }, &button_x, &button_y))
     {
         // The button's sender is its compound literal, the action needs the control
         UI_set_hover(collapsible, toggle_click);

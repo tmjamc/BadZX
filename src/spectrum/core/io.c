@@ -1,4 +1,5 @@
 #include "io.h"
+
 #include "ula.h"
 #include "models.h"
 #include "ay_3_8912.h"
@@ -182,7 +183,7 @@ static void device_io_write(uint16_t addr, uint8_t data)
         WD_io_write(addr, data);
         return;
     }
-    
+
     if (addr == ULAPLUS_PORT_REGISTER)
     {
         ULA_ulaplus_register_write(data);

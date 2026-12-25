@@ -46,7 +46,7 @@ void Paths_clean_up(void)
     free(Paths_app);
 }
 
-const char *Paths_get_file_extension(const char *file_name)
+const char* Paths_get_file_extension(const char* file_name)
 {
     for (int i = (int)strlen(file_name) - 1; i > 0; i--)
     {
@@ -74,7 +74,7 @@ bool Paths_has_file_extension(const char* file_name, const char* extension)
         && _strnicmp(file_name + length - extension_length, extension, extension_length) == 0;
 }
 
-void Paths_create_folders(const char *path)
+void Paths_create_folders(const char* path)
 {
     // One copy of the path, cut at each separator in turn
     char* folder = string_copy(path);
@@ -101,7 +101,7 @@ void Paths_create_folders(const char *path)
     free(folder);
 }
 
-const char* Paths_get_file_name(const char *file_name)
+const char* Paths_get_file_name(const char* file_name)
 {
     for (int i = (int)strlen(file_name) - 1; i >= 0; i--)
     {

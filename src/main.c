@@ -443,7 +443,7 @@ void Main_clean_up(void)
     Spectrum_clean_up();
 
     Game_controller_clean_up();
-    
+
     Audio_clean_up();
     Display_clean_up();
 }

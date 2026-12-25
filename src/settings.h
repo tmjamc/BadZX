@@ -30,23 +30,23 @@
 
 typedef enum
 {
-    SETTINGS_GIGASCREEN_OFF = 0,
-    SETTINGS_GIGASCREEN_LOW = 1,
+    SETTINGS_GIGASCREEN_OFF  = 0,
+    SETTINGS_GIGASCREEN_LOW  = 1,
     SETTINGS_GIGASCREEN_HIGH = 2
 } Settings_Gigascreen;
 
 // Left, center and right channels
 typedef enum
 {
-    SETTINGS_AY_STEREO_MODE_ACB = 0,
-    SETTINGS_AY_STEREO_MODE_ABC = 1,
+    SETTINGS_AY_STEREO_MODE_ACB  = 0,
+    SETTINGS_AY_STEREO_MODE_ABC  = 1,
     SETTINGS_AY_STEREO_MODE_MONO = 2
 } Settings_AyStereoMode;
 
 typedef enum
 {
     SETTINGS_SPEAKER_OFF = 0,
-    SETTINGS_SPEAKER_TV = 1
+    SETTINGS_SPEAKER_TV  = 1
 } Settings_Speaker;
 
 // Position and size of a UI window. open and pinned are only saved for the managers, the height only if it can change.

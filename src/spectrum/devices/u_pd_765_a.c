@@ -807,7 +807,6 @@ static void sector_done(void)
         return;
     }
 
-
     if (op.skipping)
     {
         advance_sector();
@@ -1278,7 +1277,7 @@ static void exec_tick(bool index)
 
                 op.sec = s;
                 led_sector(op.trk, s);
-                
+
                 // The ID of every sector is compared with the one in the command, but a difference only sets the
                 // flags: unlike READ DATA the command does not search for a sector, it reads what is on the track.
                 // These flags describe the sector being read, the ones of the previous sector are dropped.

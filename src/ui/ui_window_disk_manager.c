@@ -282,7 +282,7 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
     }
 }
 
-void UI_window_disk_manager_p3dos_insert(int drive, const char *file_name)
+void UI_window_disk_manager_p3dos_insert(int drive, const char* file_name)
 {
     if (!UPD_insert_disk(drive, file_name))
     {

@@ -1,4 +1,5 @@
 #include "z80.h"
+
 #include "memory.h"
 #include "io.h"
 #include "ula.h"
@@ -222,7 +223,7 @@ static inline uint16_t load16_nn(void)
     return (uint16_t)(low | (read_byte(addr) << 8));
 }
 
-static inline void swap16(uint16_t *a, uint16_t *b)
+static inline void swap16(uint16_t* a, uint16_t* b)
 {
     const uint16_t t = *a;
     *a = *b;
@@ -1727,7 +1728,7 @@ void Z80_cp_byte(uint8_t byte)
     cp_a(byte);
 }
 
-void Z80_inc_byte_register(uint8_t *byte_register)
+void Z80_inc_byte_register(uint8_t* byte_register)
 {
     *byte_register = inc8(*byte_register);
 }

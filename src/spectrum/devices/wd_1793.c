@@ -553,7 +553,6 @@ static void process(void)
 
     switch (state)
     {
-
         case WD_SETTING_HEADER:
         {
             if (control & WD_HLD)
@@ -1194,7 +1193,6 @@ static void process(void)
 
         case WD_WRITE_TRACK:
         {
-
             if (!retries)
             {
                 end_process();
@@ -1219,7 +1217,6 @@ static void process(void)
 
             switch (data)
             {
-
                 case 0xf5:
                 {
                     write_track_mark++;
@@ -1368,7 +1365,6 @@ void WD_io_write(uint16_t port, uint8_t value)
 {
     switch (port & 0x00ff)
     {
-
         case 0x1f:
 
             if ((value & 0xf0) == 0xd0)
@@ -1520,7 +1516,6 @@ uint8_t WD_io_read(uint16_t port)
 
     switch (port & 0x00ff)
     {
-
         case 0x1f:
             control &= ~WD_INTRQ;
 
@@ -1594,7 +1589,6 @@ uint8_t WD_io_read(uint16_t port)
             }
             return v;
         }
-
     }
 
     return 0;
@@ -1643,7 +1637,6 @@ void WD_tact(void)
 
     switch (step_state)
     {
-
         case WD_STEP_IDLE:
         {
             if (retries && (disk_index & WD_DISK_OUT_INDEX) && (signal & WD_DISK_OUT_INDEX))
@@ -1730,7 +1723,6 @@ void WD_tact(void)
             }
             break;
         }
-
     }
 }
 

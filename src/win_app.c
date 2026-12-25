@@ -77,7 +77,7 @@ static void ui_detach_change(HWND hwnd)
 
     if (Settings_current.windows.ui_detached && Settings_current.display.full_screen) // && strncmp(Settings_current.windows.main_monitor, Settings_current.windows.ui_monitor, SETTINGS_MONITOR_SIZE) == 0
     {
-        WINDOWPLACEMENT wp = {0};
+        WINDOWPLACEMENT wp = { 0 };
         wp.length = sizeof(wp);
 
         if (GetWindowPlacement(WinApp_main_window, &wp))
@@ -276,8 +276,8 @@ static void save_windows_layout(void)
 
     MONITORINFOEX mi;
     mi.cbSize = sizeof(mi);
-    
-    WINDOWPLACEMENT wp = {0};
+
+    WINDOWPLACEMENT wp = { 0 };
     wp.length = sizeof(wp);
 
     if (GetWindowPlacement(WinApp_main_window, &wp))
@@ -413,7 +413,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     cursor_none = NULL;
 
     // Register main window class
-    WNDCLASSEX main_window_class = {0};
+    WNDCLASSEX main_window_class = { 0 };
     main_window_class.cbSize = sizeof(main_window_class);
     main_window_class.style = CS_OWNDC | CS_DBLCLKS;
     main_window_class.lpfnWndProc = main_window_proc;
@@ -432,7 +432,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     }
 
     // Register ui window class
-    WNDCLASSEX ui_window_class = {0};
+    WNDCLASSEX ui_window_class = { 0 };
     ui_window_class.cbSize = sizeof(ui_window_class);
     ui_window_class.style = CS_OWNDC | CS_DBLCLKS;
     ui_window_class.lpfnWndProc = ui_window_proc;
@@ -579,7 +579,7 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     }
 
     // Run the message loop.
-    MSG msg = {0};
+    MSG msg = { 0 };
     while (GetMessage(&msg, NULL, 0, 0) > 0)
     {
         TranslateMessage(&msg);

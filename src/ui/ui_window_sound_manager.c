@@ -78,7 +78,7 @@ static void render_option(const UI_Window* window, const char* label, const char
     UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += LABEL_WIDTH;
-    UI_option_render(window, &(UI_Option){text, 54.0f, 0, dec_click, inc_click}, &x, y);
+    UI_option_render(window, &(UI_Option){ text, 54.0f, 0, dec_click, inc_click }, &x, y);
 
     *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
 }

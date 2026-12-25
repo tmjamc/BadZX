@@ -557,7 +557,7 @@ static void mouse_dragged(UI_Edit* edit, int pos)
     }
 }
 
-bool UI_edit_render(const UI_Window *parent_window, UI_Edit *edit, float *x, float *y)
+bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, float* y)
 {
     if (dragging && !UI_mouse_button_pressed[0])
     {
@@ -731,7 +731,7 @@ static void erase(UI_Edit* edit, bool backwards, bool by_word)
     end_edit(edit);
 }
 
-void UI_edit_key_event(UI_Edit *edit, uint8_t key, bool pressed, bool shift, bool ctrl, bool alt)
+void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, bool ctrl, bool alt)
 {
     if (!pressed)
     {
@@ -833,7 +833,7 @@ void UI_edit_key_event(UI_Edit *edit, uint8_t key, bool pressed, bool shift, boo
     }
 }
 
-void UI_edit_char_event(UI_Edit *edit, char c, bool pressed, bool shift, bool ctrl, bool alt)
+void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ctrl, bool alt)
 {
     (void)shift;
 

@@ -108,18 +108,18 @@ static void render(UI_Window* window)
     }
 
     x = left_x;
-    UI_check_render(window, &(UI_Check){"Change back to the previous refresh rate after exiting the emulator", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, change_back, check_change_back}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Change back to the previous refresh rate after exiting the emulator", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, change_back, check_change_back }, &x, &y);
 
     x = left_x;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->TOOL_BUTTON_SIZE;
-    UI_check_render(window, &(UI_Check){"Don't show again", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, dont_show_again, check_dont_show_again}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Don't show again", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, dont_show_again, check_dont_show_again }, &x, &y);
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
     y -= 4.0f;
-    UI_button_render(window, &(UI_Button){"OK", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "OK", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){"Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 }
 
 UI_Window UI_window_optimal_refresh_rate =
@@ -179,7 +179,7 @@ void UI_window_optimal_refresh_rate_check(void)
     }
     for (int i = 0; i < optimal_modes_count; i++)
     {
-        optimal_mode_checks[i] = (UI_Check){string_format("Change refresh rate to %d Hz", (int)(optimal_modes[i].dmDisplayFrequency)), 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == optimal_modes_count - 1, check_change_refresh_rate};
+        optimal_mode_checks[i] = (UI_Check){ string_format("Change refresh rate to %d Hz", (int)(optimal_modes[i].dmDisplayFrequency)), 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == optimal_modes_count - 1, check_change_refresh_rate };
         if (optimal_mode_checks[i].text == NULL)
         {
             UI_window_optimal_refresh_rate_clean_up();

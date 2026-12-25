@@ -1,4 +1,5 @@
 #include "ui_main.h"
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -571,10 +572,10 @@ void UI_clean_up(void)
 
     Settings_current.windows.tape_manager.open = UI_window_find_index(&UI_window_tape_manager) != -1;
     UI_window_close(&UI_window_tape_manager, true);
-    
+
     Settings_current.windows.disk_manager.open = UI_window_find_index(&UI_window_disk_manager) != -1;
     UI_window_close(&UI_window_disk_manager, true);
-    
+
     Settings_current.windows.sound_manager.open = UI_window_find_index(&UI_window_sound_manager) != -1;
     UI_window_close(&UI_window_sound_manager, true);
 
@@ -671,7 +672,7 @@ void UI_render(void)
         hover_action_repeat();
         UI_click_repeat_count = CLICK_REPEAT_INTERVAL;
     }
-    
+
     if (hide_windows_delay_ticks > 0)
     {
         if (UI_visibility_factor < 1.0f)
@@ -757,7 +758,7 @@ void UI_render(void)
             UI_text_set_font(UI_TEXT_FONT_NORMAL);
         }
     }
-    
+
     if (alpha_blend_enabled)
     {
         glDisable(GL_BLEND);
@@ -897,7 +898,7 @@ void UI_window_close(UI_Window* window, bool force)
     }
 
     const int latest_window_index = window_count - 1;
-    
+
     const int window_index = window == NULL && UI_modal_count ? latest_window_index : UI_window_find_index(window);
 
     if (window_index < 0)

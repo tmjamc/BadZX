@@ -1,4 +1,5 @@
 #include "spectrum.h"
+
 #include <stdbool.h>
 #include "settings.h"
 #include "models.h"
@@ -24,7 +25,6 @@
 #define ROM_PAGE_48K_BASIC                  1
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
-
 
 bool Spectrum_throttle = false;
 
@@ -154,7 +154,7 @@ void Spectrum_reset(void)
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
 
     Audio_clear_buffers();
-    
+
     Memory_clean_up();
     Memory_init();
 

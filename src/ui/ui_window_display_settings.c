@@ -187,7 +187,7 @@ static void render(UI_Window* window)
 
     x += 162.0f;
     const char* text = gigascreen == SETTINGS_GIGASCREEN_OFF ? "off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "low" : "high");
-    UI_option_render(window, &(UI_Option){text, 54.0f, 0, button_gigascreen_dec_click, button_gigascreen_inc_click}, &x, &y);
+    UI_option_render(window, &(UI_Option){ text, 54.0f, 0, button_gigascreen_dec_click, button_gigascreen_inc_click }, &x, &y);
     #pragma endregion
 
     // The sharp pixels show the frame as it is, without jailbars or bus noise
@@ -212,13 +212,13 @@ static void render(UI_Window* window)
     #pragma region full screen
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
-    UI_check_render(window, &(UI_Check){"Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click }, &x, &y);
     #pragma endregion
 
     #pragma region refresh rate
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_check_render(window, &(UI_Check){"Check refresh rate at startup", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, check_refresh_rate, check_refresh_rate_click}, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Check refresh rate at startup", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, check_refresh_rate, check_refresh_rate_click }, &x, &y);
     #pragma endregion
 
     #pragma region shaders
@@ -231,13 +231,13 @@ static void render(UI_Window* window)
     #pragma region buttons
     x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){"Reset to defaults", 160.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Reset to defaults", 160.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
-    UI_button_render(window, &(UI_Button){"OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){"Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
     #pragma endregion
 }
 

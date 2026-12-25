@@ -529,7 +529,7 @@ static void listing_done(void* data, bool completed)
         files_table.rows = listing->rows;
         files_table.row_count = listing->count;
         UI_table_select_row(&files_table, selected_row_index);
-        
+
         listing_pending = false;
     }
     else
@@ -781,7 +781,7 @@ static void render(UI_Window* window)
     UI_list_render(window, &user_folders_list, &x, &y);
 
     float left_x = x + volumes_list.width + UI_theme_current->CONTROLS_MARGIN;
-   
+
     if (recent_folders_table.row_clicked_count)
     {
         get_files(Settings_current.windows.open_file_recent_paths[recent_folders_table.selected_row_id], NULL);
@@ -809,19 +809,19 @@ static void render(UI_Window* window)
 
     x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     y = top_y + UI_theme_current->CONTROLS_MARGIN * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE + files_table.height + 2.0f;
-    UI_check_render(window, &(UI_Check){"Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click}, &x, &y);
-    
+    UI_check_render(window, &(UI_Check){ "Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click }, &x, &y);
+
     if (mode == OPEN)
     {
         x = left_x;
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
-        UI_check_render(window, &(UI_Check){"Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click}, &x, &y);
+        UI_check_render(window, &(UI_Check){ "Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click }, &x, &y);
 
         char buffer[64];
         snprintf(buffer, 63, UI_TEXT_FONT_SMALL " %s", Model_models[model_id_index]->name);
 
         x += 120.0f;
-        UI_option_render(window, &(UI_Option){buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click}, &x, &y);
+        UI_option_render(window, &(UI_Option){ buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click }, &x, &y);
     }
     else
     {
@@ -835,20 +835,20 @@ static void render(UI_Window* window)
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
     y -= 2.0f;
-    UI_button_render(window, &(UI_Button){mode == OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ mode == OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){"Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click}, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 
     x = left_x;
     y = top_y;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_ENTER_UP, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_parent_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_ENTER_UP, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_parent_click }, &x, &y))
     {
         UI_set_tooltip("Go to parent folder");
     }
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    if (UI_button_render(window, &(UI_Button){UI_TEXT_ICON_REFRESH, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_refresh_click}, &x, &y))
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_REFRESH, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE, UI_SMALL_BUTTON, button_refresh_click }, &x, &y))
     {
         UI_set_tooltip("Refresh");
     }

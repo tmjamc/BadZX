@@ -189,7 +189,7 @@ bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 {
     Model_set(snapshot->model->id);
-    
+
     Audio_clear_buffers();
 
     Memory_clean_up();

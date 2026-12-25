@@ -89,7 +89,7 @@ static void render_tape(const UI_Window* window)
     {
         snprintf(buffer, 100, status, block_index, block_count);
         UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
-        
+
         // const float left_x = x;
 
         // x += UI_text_width(buffer) + 10.0f;
@@ -97,7 +97,7 @@ static void render_tape(const UI_Window* window)
         // {
         //     UI_text_render("EDGE", x, y, UI_THEME_COLOR_ORANGE);
         // }
-        
+
         // x += 46.0f;
         // if (Tape_delay_detected)
         // {
@@ -195,7 +195,7 @@ static void render(UI_Window* window)
 {
     window->x = UI_viewport_width - window->width - 16.0f;
     window->y = UI_viewport_height - window->height - 16.0f + 80.0f * (1.0f - visibility_factor);
-    
+
     update_visibility(window);
 
     const float ui_visibility_factor = UI_visibility_factor;

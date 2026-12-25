@@ -302,6 +302,18 @@ static int get_playing_block_index(void)
     return Tape_player_blocks[min(Tape_player_block_index, Tape_player_block_count - 1)].block_index;
 }
 
+// Returns the row that shows a tape block, or -1. A collapsed row also shows the blocks after it, up to the next row
+static int find_block_row(int block_index)
+{
+    int row = -1;
+    for (int i = 0; i < table.row_count && table.rows[i].id <= block_index; i++)
+    {
+        row = i;
+    }
+
+    return row;
+}
+
 static void select_playing_row(void)
 {
     const int block_index = get_playing_block_index();
@@ -311,15 +323,10 @@ static void select_playing_row(void)
     }
     shown_block_index = block_index;
 
-    int row_id = -1;
-    for (int i = 0; i < table.row_count && table.rows[i].id <= shown_block_index; i++)
+    const int row = find_block_row(block_index);
+    if (row >= 0)
     {
-        row_id = table.rows[i].id;
-    }
-
-    if (row_id >= 0)
-    {
-        UI_table_select_row(&table, row_id);
+        UI_table_select_row(&table, table.rows[row].id);
     }
 }
 
@@ -680,16 +687,11 @@ void UI_window_tape_manager_get_block_status(int* index, int* count, const char*
     }
     else
     {
-        const int row_id = Tape_player_blocks[Tape_player_block_index].block_index;
-
-        for (int i = 0; i < table.row_count; i++)
+        const int row = find_block_row(Tape_player_blocks[Tape_player_block_index].block_index);
+        if (row >= 0)
         {
-            if (row_id < table.rows[i].id)
-            {
-                break;
-            }
-            *index = i + 1;
-            *description = table.rows[i].column_values[COLUMN_DESCRIPTION];
+            *index = row + 1;
+            *description = table.rows[row].column_values[COLUMN_DESCRIPTION];
         }
     }
 

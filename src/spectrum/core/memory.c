@@ -8,6 +8,7 @@
 #include "ula.h"
 #include "resources.h"
 #include "file.h"
+#include "random.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -171,7 +172,7 @@ static void init_ram(void)
         }
         else
         {
-            ram[addr] = (uint8_t)(((rand() % 5) == 0) ? rand() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
+            ram[addr] = (uint8_t)(((Random_next() % 5) == 0) ? Random_next() & 0xff : ((addr % 8) < 4) ? 0x00 : 0xff);
         }
     }
 }

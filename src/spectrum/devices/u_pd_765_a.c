@@ -7,6 +7,7 @@
 #include "str.h"
 #include "paths.h"
 #include "file.h"
+#include "random.h"
 #include "bytes.h"
 #include "floppy_sound.h"
 
@@ -306,7 +307,7 @@ static void jitter_position(int unit, int fact)
 {
     Drive* d = &drives[unit];
     const int64_t len = drive_track_length(unit);
-    const int64_t delta = len / fact + len * ((rand() % 10) + (rand() % 10) - 9) / fact / 100;
+    const int64_t delta = len / fact + len * ((Random_next() % 10) + (Random_next() % 10) - 9) / fact / 100;
 
     d->pos = (uint32_t)((((int64_t)d->pos + delta) % len + len) % len);
 }

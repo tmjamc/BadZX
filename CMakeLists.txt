@@ -29,6 +29,7 @@ set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX
 # The emulated machine and the file reading, shared by BadZX and the test runner
 set(badzx_core_sources
     src/paths.c
+    src/random.c
     src/file.c
     src/archive.c
     src/libs/miniz/miniz.c

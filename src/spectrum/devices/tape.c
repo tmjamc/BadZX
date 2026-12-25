@@ -275,7 +275,7 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
     switch (id)
     {
         case TAPE_BLOCK_STANDARD:
-            block->pause_ms = (uint16_t)bytes_read16(p);
+            block->pause_ms = bytes_read16(p);
             block->data = v;
             block->data_length = variable;
             set_rom_timings(block);
@@ -283,22 +283,22 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
             break;
 
         case TAPE_BLOCK_TURBO:
-            block->pilot_pulse = (uint16_t)bytes_read16(p);
-            block->sync1_pulse = (uint16_t)bytes_read16(p + 2);
-            block->sync2_pulse = (uint16_t)bytes_read16(p + 4);
-            block->zero_pulse = (uint16_t)bytes_read16(p + 6);
-            block->one_pulse = (uint16_t)bytes_read16(p + 8);
-            block->pilot_count = (uint16_t)bytes_read16(p + 10);
+            block->pilot_pulse = bytes_read16(p);
+            block->sync1_pulse = bytes_read16(p + 2);
+            block->sync2_pulse = bytes_read16(p + 4);
+            block->zero_pulse = bytes_read16(p + 6);
+            block->one_pulse = bytes_read16(p + 8);
+            block->pilot_count = bytes_read16(p + 10);
             block->used_bits_mask = get_bits_mask(p[12]);
-            block->pause_ms = (uint16_t)bytes_read16(p + 13);
+            block->pause_ms = bytes_read16(p + 13);
             block->data = v;
             block->data_length = variable;
             describe_data(block, "Turbo Speed Data Block", indentation);
             break;
 
         case TAPE_BLOCK_PURE_TONE:
-            block->pilot_pulse = (uint16_t)bytes_read16(p);
-            block->pilot_count = (uint16_t)bytes_read16(p + 2);
+            block->pilot_pulse = bytes_read16(p);
+            block->pilot_count = bytes_read16(p + 2);
             describe(block, indentation, "Pure tone: %u pulses", block->pilot_count);
             break;
 
@@ -310,18 +310,18 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
             break;
 
         case TAPE_BLOCK_PURE_DATA:
-            block->zero_pulse = (uint16_t)bytes_read16(p);
-            block->one_pulse = (uint16_t)bytes_read16(p + 2);
+            block->zero_pulse = bytes_read16(p);
+            block->one_pulse = bytes_read16(p + 2);
             block->used_bits_mask = get_bits_mask(p[4]);
-            block->pause_ms = (uint16_t)bytes_read16(p + 5);
+            block->pause_ms = bytes_read16(p + 5);
             block->data = v;
             block->data_length = variable;
             describe_data(block, "Pure Data Block", indentation);
             break;
 
         case TAPE_BLOCK_DIRECT_RECORDING:
-            block->value = (int)bytes_read16(p);
-            block->pause_ms = (uint16_t)bytes_read16(p + 2);
+            block->value = bytes_read16(p);
+            block->pause_ms = bytes_read16(p + 2);
             block->used_bits_mask = get_bits_mask(p[4]);
             block->data = v;
             block->data_length = variable;
@@ -330,14 +330,14 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
 
         case TAPE_BLOCK_CSW_RECORDING:
         case TAPE_BLOCK_GENERALIZED_DATA:
-            block->pause_ms = variable >= 2 ? (uint16_t)bytes_read16(v) : 0;
+            block->pause_ms = variable >= 2 ? bytes_read16(v) : 0;
             block->data = v;
             block->data_length = variable;
             describe(block, indentation, id == TAPE_BLOCK_CSW_RECORDING ? "CSW recording" : "Generalized data");
             break;
 
         case TAPE_BLOCK_PAUSE:
-            block->pause_ms = (uint16_t)bytes_read16(p);
+            block->pause_ms = bytes_read16(p);
             if (block->pause_ms)
             {
                 describe(block, indentation, "Pause: %u ms", block->pause_ms);
@@ -359,12 +359,12 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
             break;
 
         case TAPE_BLOCK_LOOP_START:
-            block->value = (int)bytes_read16(p);
+            block->value = bytes_read16(p);
             describe(block, indentation, "Loop: %d times", block->value);
             break;
 
         case TAPE_BLOCK_CALL_SEQUENCE:
-            block->value = (int)bytes_read16(p);
+            block->value = bytes_read16(p);
             block->data = v;
             block->data_length = variable;
             describe(block, indentation, "Call sequence: %d calls", block->value);

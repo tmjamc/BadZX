@@ -35,21 +35,21 @@
 static void read_registers(const uint8_t* data, Snapshot_Z80* s)
 {
     Z80_Registers* r = &s->registers;
-    r->bc.w = (uint16_t)bytes_read16(data + 0);
-    r->de.w = (uint16_t)bytes_read16(data + 2);
-    r->hl.w = (uint16_t)bytes_read16(data + 4);
-    r->af.w = (uint16_t)bytes_read16(data + 6);
-    r->ix.w = (uint16_t)bytes_read16(data + 8);
-    r->iy.w = (uint16_t)bytes_read16(data + 10);
-    r->bc_.w = (uint16_t)bytes_read16(data + 12);
-    r->de_.w = (uint16_t)bytes_read16(data + 14);
-    r->hl_.w = (uint16_t)bytes_read16(data + 16);
-    r->af_.w = (uint16_t)bytes_read16(data + 18);
+    r->bc.w = bytes_read16(data + 0);
+    r->de.w = bytes_read16(data + 2);
+    r->hl.w = bytes_read16(data + 4);
+    r->af.w = bytes_read16(data + 6);
+    r->ix.w = bytes_read16(data + 8);
+    r->iy.w = bytes_read16(data + 10);
+    r->bc_.w = bytes_read16(data + 12);
+    r->de_.w = bytes_read16(data + 14);
+    r->hl_.w = bytes_read16(data + 16);
+    r->af_.w = bytes_read16(data + 18);
     r->r = (uint8_t)(data[20] & 0x7f);
     r->r7 = (uint8_t)(data[20] & 0x80);
     r->i = data[21];
-    r->sp.w = (uint16_t)bytes_read16(data + 22);
-    r->pc.w = (uint16_t)bytes_read16(data + 24);
+    r->sp.w = bytes_read16(data + 22);
+    r->pc.w = bytes_read16(data + 24);
 
     const uint8_t status = data[SP_REGISTER_STATUS];
     r->iff1 = (status & SP_STATUS_IFF1) != 0;

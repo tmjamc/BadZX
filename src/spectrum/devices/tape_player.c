@@ -220,7 +220,7 @@ static __declspec(noinline) bool process_edges(void)
                     case TAPE_BLOCK_PULSE_SEQUENCE:
                         for (int i = 0, j = 0; i < block->value; i++, j += 2)
                         {
-                            pulses[i] = (uint16_t)bytes_read16(block->data + j);
+                            pulses[i] = bytes_read16(block->data + j);
                         }
                         pn = 0;
                         step = STEP_PULSE_SEQUENCE;

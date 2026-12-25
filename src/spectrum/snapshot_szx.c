@@ -75,18 +75,18 @@ static Snapshot_Z80Result read_z80r(const uint8_t* data, uint32_t length, int ve
     Z80_Registers* r = &s->registers;
     r->af.b.l = data[0];
     r->af.b.h = data[1];
-    r->bc.w = (uint16_t)bytes_read16(data + 2);
-    r->de.w = (uint16_t)bytes_read16(data + 4);
-    r->hl.w = (uint16_t)bytes_read16(data + 6);
+    r->bc.w = bytes_read16(data + 2);
+    r->de.w = bytes_read16(data + 4);
+    r->hl.w = bytes_read16(data + 6);
     r->af_.b.l = data[8];
     r->af_.b.h = data[9];
-    r->bc_.w = (uint16_t)bytes_read16(data + 10);
-    r->de_.w = (uint16_t)bytes_read16(data + 12);
-    r->hl_.w = (uint16_t)bytes_read16(data + 14);
-    r->ix.w = (uint16_t)bytes_read16(data + 16);
-    r->iy.w = (uint16_t)bytes_read16(data + 18);
-    r->sp.w = (uint16_t)bytes_read16(data + 20);
-    r->pc.w = (uint16_t)bytes_read16(data + 22);
+    r->bc_.w = bytes_read16(data + 10);
+    r->de_.w = bytes_read16(data + 12);
+    r->hl_.w = bytes_read16(data + 14);
+    r->ix.w = bytes_read16(data + 16);
+    r->iy.w = bytes_read16(data + 18);
+    r->sp.w = bytes_read16(data + 20);
+    r->pc.w = bytes_read16(data + 22);
     r->i = data[24];
     r->r = (uint8_t)(data[25] & 0x7f);
     r->r7 = (uint8_t)(data[25] & 0x80);
@@ -97,7 +97,7 @@ static Snapshot_Z80Result read_z80r(const uint8_t* data, uint32_t length, int ve
     // The halted flag isn't needed: PC points to the HALT, which Snapshot_z80_apply detects
     if (version >= SZX_VERSION_1_4)
     {
-        r->mem_ptr.w = (uint16_t)bytes_read16(data + SZX_Z80R_MEMPTR);
+        r->mem_ptr.w = bytes_read16(data + SZX_Z80R_MEMPTR);
     }
 
     const uint32_t tact = bytes_read32(data + SZX_Z80R_CYCLES_START);
@@ -157,7 +157,7 @@ static Snapshot_Z80Result read_ramp(const uint8_t* data, uint32_t length, Snapsh
         return SNAPSHOT_Z80_ERR_BAD_DATA;
     }
 
-    const uint16_t flags = (uint16_t)bytes_read16(data);
+    const uint16_t flags = bytes_read16(data);
     const uint8_t page = data[2];
     const uint8_t* src = data + SZX_RAMP_HEADER_SIZE;
     const size_t src_length = length - SZX_RAMP_HEADER_SIZE;

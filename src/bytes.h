@@ -3,9 +3,9 @@
 
 #include <stdint.h>
 
-static inline uint32_t bytes_read16(const uint8_t* p)
+static inline uint16_t bytes_read16(const uint8_t* p)
 {
-    return p[0] | (p[1] << 8);
+    return (uint16_t)(p[0] | (p[1] << 8));
 }
 
 static inline uint32_t bytes_read24(const uint8_t* p)

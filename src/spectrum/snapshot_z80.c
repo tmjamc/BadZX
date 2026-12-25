@@ -255,7 +255,7 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
         return SNAPSHOT_Z80_ERR_TRUNCATED;
     }
 
-    s->registers.pc.w = (uint16_t)bytes_read16(buffer + OFFSET_PC);
+    s->registers.pc.w = bytes_read16(buffer + OFFSET_PC);
 
     const uint8_t hardware = buffer[OFFSET_HARDWARE_MODE];
     const bool hardware_modified = (buffer[OFFSET_HARDWARE_MODIFIED] & HARDWARE_MODIFIED);

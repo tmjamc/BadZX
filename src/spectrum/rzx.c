@@ -251,8 +251,8 @@ static Rzx_Result read_frames(Rzx_InputBlock* input, size_t length)
         }
 
         Rzx_Frame* frame = &input->frames[i];
-        frame->fetch_count = (uint16_t)bytes_read16(input->data + offset);
-        frame->in_count = (uint16_t)bytes_read16(input->data + offset + 2);
+        frame->fetch_count = bytes_read16(input->data + offset);
+        frame->in_count = bytes_read16(input->data + offset + 2);
         offset += FRAME_HEADER_SIZE;
 
         if (frame->in_count == FRAME_REPEAT)
@@ -367,8 +367,8 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
                 }
                 memcpy(recording->creator, block + CREATOR_NAME_OFFSET, RZX_CREATOR_LENGTH);
                 recording->creator[RZX_CREATOR_LENGTH] = '\0';
-                recording->creator_major = (uint16_t)bytes_read16(block + CREATOR_MAJOR_OFFSET);
-                recording->creator_minor = (uint16_t)bytes_read16(block + CREATOR_MINOR_OFFSET);
+                recording->creator_major = bytes_read16(block + CREATOR_MAJOR_OFFSET);
+                recording->creator_minor = bytes_read16(block + CREATOR_MINOR_OFFSET);
                 break;
 
             case RZX_BLOCK_SNAPSHOT:

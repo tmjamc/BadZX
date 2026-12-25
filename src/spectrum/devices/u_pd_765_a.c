@@ -1170,6 +1170,102 @@ static void execute_format(void)
     start_exec(EX_WAIT_INDEX);
 }
 
+// Read Track and Format start at the index mark
+static void start_track_at_index(void)
+{
+    if (op.code == CMD_READ_TRACK)
+    {
+        if (op.trk == NULL)
+        {
+            finish(ST0_IC_ABNORMAL, ST1_MA | ST1_ND | ST1_EN, 0);
+            return;
+        }
+
+        op.rt_index = 0;
+        op.state = EX_RT_WAIT;
+    }
+    else
+    {
+        op.fmt_i = 0;
+        op.counter = 16;
+        op.state = EX_FMT_GAP;
+    }
+}
+
+// Read Track: starts the transfer when the next sector of the track arrives
+static void read_track_find_sector(void)
+{
+    if (drives[op.unit].pos == op.trk->data_start[op.rt_index])
+    {
+        UPD_Sector* s = &op.trk->sectors[op.rt_index];
+
+        op.sec = s;
+        led_sector(op.trk, s);
+
+        // The ID of every sector is compared with the one in the command, but a difference only sets the
+        // flags: unlike READ DATA the command does not search for a sector, it reads what is on the track.
+        // These flags describe the sector being read, the ones of the previous sector are dropped.
+        op.st1 &= (uint8_t)~(ST1_DE | ST1_MA | ST1_ND);
+
+        if (s->c != op.c || s->h != op.h || s->r != op.r)
+        {
+            op.st1 |= ST1_ND;
+        }
+
+        if (s->c != op.c)
+        {
+            op.st2 |= (s->c == 0xff) ? ST2_BC : ST2_WC;
+        }
+
+        if ((s->st1 & ST1_DE) && !(s->st2 & ST2_DD))
+        {
+            op.st1 |= ST1_DE | ST1_ND;
+        }
+
+        if (s->st2 & ST2_MD)
+        {
+            finish(ST0_IC_ABNORMAL, 0, ST2_MD);
+            return;
+        }
+
+        op.len = transfer_length(s);
+        op.idx = 0;
+        op.stall = 0;
+        op.base = (uint32_t)s->copy_index * s->size;
+        op.skipping = false;
+        op.cm_stop = false;
+        op.crc_bad = false;
+        op.state = EX_XFER;
+    }
+}
+
+// Format: receives the 4 bytes of the ID of a sector from the CPU
+static void receive_format_id(void)
+{
+    if (drq)
+    {
+        if (cpu_late())
+        {
+            finish(ST0_IC_ABNORMAL, ST1_OR, 0);
+        }
+
+        return;
+    }
+
+    op.stall = 0;
+    op.fmt_ids[op.fmt_i][op.idx++] = data_reg;
+
+    if (op.idx < 4)
+    {
+        drq = true;
+    }
+    else
+    {
+        op.counter = ID_TO_DATA_BYTES + sector_bytes(op.n) + 2 + cmd[4];
+        op.state = EX_FMT_FILL;
+    }
+}
+
 static void exec_tick(bool index)
 {
     switch (op.state)
@@ -1240,27 +1336,9 @@ static void exec_tick(bool index)
 
         case EX_WAIT_INDEX:
         {
-            if (!index)
+            if (index)
             {
-                break;
-            }
-
-            if (op.code == CMD_READ_TRACK)
-            {
-                if (op.trk == NULL)
-                {
-                    finish(ST0_IC_ABNORMAL, ST1_MA | ST1_ND | ST1_EN, 0);
-                    return;
-                }
-
-                op.rt_index = 0;
-                op.state = EX_RT_WAIT;
-            }
-            else
-            {
-                op.fmt_i = 0;
-                op.counter = 16;
-                op.state = EX_FMT_GAP;
+                start_track_at_index();
             }
 
             break;
@@ -1268,49 +1346,7 @@ static void exec_tick(bool index)
 
         case EX_RT_WAIT:
         {
-            if (drives[op.unit].pos == op.trk->data_start[op.rt_index])
-            {
-                UPD_Sector* s = &op.trk->sectors[op.rt_index];
-
-                op.sec = s;
-                led_sector(op.trk, s);
-
-                // The ID of every sector is compared with the one in the command, but a difference only sets the
-                // flags: unlike READ DATA the command does not search for a sector, it reads what is on the track.
-                // These flags describe the sector being read, the ones of the previous sector are dropped.
-                op.st1 &= (uint8_t)~(ST1_DE | ST1_MA | ST1_ND);
-
-                if (s->c != op.c || s->h != op.h || s->r != op.r)
-                {
-                    op.st1 |= ST1_ND;
-                }
-
-                if (s->c != op.c)
-                {
-                    op.st2 |= (s->c == 0xff) ? ST2_BC : ST2_WC;
-                }
-
-                if ((s->st1 & ST1_DE) && !(s->st2 & ST2_DD))
-                {
-                    op.st1 |= ST1_DE | ST1_ND;
-                }
-
-                if (s->st2 & ST2_MD)
-                {
-                    finish(ST0_IC_ABNORMAL, 0, ST2_MD);
-                    return;
-                }
-
-                op.len = transfer_length(s);
-                op.idx = 0;
-                op.stall = 0;
-                op.base = (uint32_t)s->copy_index * s->size;
-                op.skipping = false;
-                op.cm_stop = false;
-                op.crc_bad = false;
-                op.state = EX_XFER;
-            }
-
+            read_track_find_sector();
             break;
         }
 
@@ -1330,29 +1366,7 @@ static void exec_tick(bool index)
 
         case EX_FMT_ID:
         {
-            if (drq)
-            {
-                if (cpu_late())
-                {
-                    finish(ST0_IC_ABNORMAL, ST1_OR, 0);
-                }
-
-                return;
-            }
-
-            op.stall = 0;
-            op.fmt_ids[op.fmt_i][op.idx++] = data_reg;
-
-            if (op.idx < 4)
-            {
-                drq = true;
-            }
-            else
-            {
-                op.counter = ID_TO_DATA_BYTES + sector_bytes(op.n) + 2 + cmd[4];
-                op.state = EX_FMT_FILL;
-            }
-
+            receive_format_id();
             break;
         }
 

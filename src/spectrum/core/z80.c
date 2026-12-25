@@ -1620,12 +1620,34 @@ static void(*const opcodes_xxcb[0x100])(void) =
 #pragma endregion
 
 #pragma region Prefixes
-static void _0xcb(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_cb[opcode](); };
-static void _0xdd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_dd[opcode](); };
-static void _0xed(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_ed[opcode](); };
-static void _0xfd(void)   { memory_tacts(PC, 4); opcode = Memory_read(PC++); ++R; ++Z80_fetch_count; opcodes_fd[opcode](); };
-static void _0xddcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IX + (int8_t) Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
-static void _0xfdcb(void) { memory_tacts(PC, 3); MP = (uint16_t)(IY + (int8_t)Memory_read(PC)); ++PC; memory_tacts(PC, 3); opcode = Memory_read(PC); internal_tacts(PC, 2); ++PC; opcodes_xxcb[opcode](); };
+// The opcode after a prefix is fetched like the first one, so it also counts in R
+static inline void fetch_prefixed_opcode(void)
+{
+    memory_tacts(PC, 4);
+    opcode = Memory_read(PC++);
+    ++R;
+    ++Z80_fetch_count;
+}
+
+// DD CB and FD CB: the offset comes before the opcode, which isn't fetched but read as data, so R doesn't change
+static inline void run_indexed_cb(uint16_t index)
+{
+    memory_tacts(PC, 3);
+    MP = (uint16_t)(index + (int8_t)Memory_read(PC));
+    ++PC;
+    memory_tacts(PC, 3);
+    opcode = Memory_read(PC);
+    internal_tacts(PC, 2);
+    ++PC;
+    opcodes_xxcb[opcode]();
+}
+
+static void _0xcb(void)   { fetch_prefixed_opcode(); opcodes_cb[opcode](); };
+static void _0xdd(void)   { fetch_prefixed_opcode(); opcodes_dd[opcode](); };
+static void _0xed(void)   { fetch_prefixed_opcode(); opcodes_ed[opcode](); };
+static void _0xfd(void)   { fetch_prefixed_opcode(); opcodes_fd[opcode](); };
+static void _0xddcb(void) { run_indexed_cb(IX); };
+static void _0xfdcb(void) { run_indexed_cb(IY); };
 #pragma endregion
 
 #pragma region Public functions

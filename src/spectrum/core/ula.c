@@ -150,6 +150,43 @@ static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
 static void render_up_to(int last_tact);
 static void skip_drawn_tacts(void);
 
+// GigaScreen: mixes the frame just drawn with the one before it in the third buffer
+static void blend_last_frames(void)
+{
+    const uint32_t* cur_screen_buffer = screen_buffer[screen_buffer_index];
+    const uint32_t* prev_screen_buffer = screen_buffer[1 - screen_buffer_index];
+
+    if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_LOW)
+    {
+        const __m256i w_cur  = _mm256_set1_epi16(154);
+        const __m256i w_prev = _mm256_set1_epi16(102);
+        const __m256i round  = _mm256_set1_epi16(128);
+        const __m256i zero   = _mm256_setzero_si256();
+
+        for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
+        {
+            const __m256i cur  = _mm256_loadu_si256((const __m256i*)(cur_screen_buffer + i));
+            const __m256i prev = _mm256_loadu_si256((const __m256i*)(prev_screen_buffer + i));
+
+            __m256i lo = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpacklo_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpacklo_epi8(prev, zero), w_prev));
+            __m256i hi = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpackhi_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpackhi_epi8(prev, zero), w_prev));
+            lo = _mm256_srli_epi16(_mm256_add_epi16(lo, round), 8);
+            hi = _mm256_srli_epi16(_mm256_add_epi16(hi, round), 8);
+
+            _mm256_storeu_si256((__m256i*)(screen_buffer[2] + i), _mm256_packus_epi16(lo, hi));
+        }
+    }
+    else
+    {
+        for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
+        {
+            __m256i a = _mm256_loadu_si256((const __m256i*)(cur_screen_buffer + i));
+            __m256i b = _mm256_loadu_si256((const __m256i*)(prev_screen_buffer + i));
+            _mm256_storeu_si256((__m256i*)(screen_buffer[2] + i), _mm256_avg_epu8(a, b));
+        }
+    }
+}
+
 static inline void end_frame(void)
 {
     render_up_to(tacts_per_frame - 1);
@@ -172,39 +209,7 @@ static inline void end_frame(void)
     }
     else
     {
-        const uint32_t* cur_screen_buffer = screen_buffer[screen_buffer_index];
-        const uint32_t* prev_screen_buffer = screen_buffer[1 - screen_buffer_index];
-
-        if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_LOW)
-        {
-            const __m256i w_cur  = _mm256_set1_epi16(154);
-            const __m256i w_prev = _mm256_set1_epi16(102);
-            const __m256i round  = _mm256_set1_epi16(128);
-            const __m256i zero   = _mm256_setzero_si256();
-
-            for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
-            {
-                const __m256i cur  = _mm256_loadu_si256((const __m256i*)(cur_screen_buffer + i));
-                const __m256i prev = _mm256_loadu_si256((const __m256i*)(prev_screen_buffer + i));
-
-                __m256i lo = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpacklo_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpacklo_epi8(prev, zero), w_prev));
-                __m256i hi = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpackhi_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpackhi_epi8(prev, zero), w_prev));
-                lo = _mm256_srli_epi16(_mm256_add_epi16(lo, round), 8);
-                hi = _mm256_srli_epi16(_mm256_add_epi16(hi, round), 8);
-
-                _mm256_storeu_si256((__m256i*)(screen_buffer[2] + i), _mm256_packus_epi16(lo, hi));
-            }
-        }
-        else
-        {
-            for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
-            {
-                __m256i a = _mm256_loadu_si256((const __m256i*)(cur_screen_buffer + i));
-                __m256i b = _mm256_loadu_si256((const __m256i*)(prev_screen_buffer + i));
-                _mm256_storeu_si256((__m256i*)(screen_buffer[2] + i), _mm256_avg_epu8(a, b));
-            }
-        }
-
+        blend_last_frames();
         ULA_frame = screen_buffer[2];
     }
 
@@ -337,10 +342,9 @@ void ULA_render_catch_up(void)
     render_up_to(ULA_current_tact);
 }
 
-static void build_tact_info(void)
+// What each T-state draws, and where. The other fields get their default value
+static void set_tact_drawing(void)
 {
-    tact_info = calloc(tacts_per_frame * sizeof(TactInfo), 1);
-
     const int tacts_per_line = Model_current->tacts_per_line;
     const int first_screen_byte = Model_current->tacts_to_first_screen_byte;
 
@@ -389,80 +393,95 @@ static void build_tact_info(void)
             tact_info[tact].kind = TACT_KIND_BORDER;
         }
     }
+}
 
-    if (Model_current->contended_memory)
+static void set_tact_contention(void)
+{
+    const int tacts_per_line = Model_current->tacts_per_line;
+    const int first_screen_byte = Model_current->tacts_to_first_screen_byte;
+
+    int index = 0;
+    int tact = first_screen_byte - CONTENTION_START_OFFSET;
+    while (tact < first_screen_byte - CONTENTION_START_OFFSET + SCREEN_LINES * tacts_per_line)
     {
-        int index = 0;
-        int tact = first_screen_byte - CONTENTION_START_OFFSET;
-        while (tact < first_screen_byte - CONTENTION_START_OFFSET + SCREEN_LINES * tacts_per_line)
-        {
-            tact_info[tact++].contended_tacts = Model_current->contention_pattern[index % 8];
+        tact_info[tact++].contended_tacts = Model_current->contention_pattern[index % 8];
 
-            if (++index == Model_current->contention_line_tacts)
-            {
-                index = 0;
-                tact += tacts_per_line - Model_current->contention_line_tacts;
-            }
+        if (++index == Model_current->contention_line_tacts)
+        {
+            index = 0;
+            tact += tacts_per_line - Model_current->contention_line_tacts;
         }
     }
+}
 
-    // The gate array (+2A, +3) keeps the last byte it read on the bus, so every T-state gets the address of the last fetch.
-    // In the T-state after the last fetch of a line (its 129th contended one) it starts another, of the next pixel byte, which
-    // only shows during that T-state (Hikaru's +2A/+3 test on Spectramine, 0x01 at 14496).
+// Fills the T-states without a fetch with the address of the last one
+static void hold_floating_bus(void)
+{
+    // Before the first fetch of the frame the bus still holds the last one of the previous frame
+    int16_t last = NO_FLOATING_BUS_ADDRESS;
+    for (int tact = 0; tact < tacts_per_frame; tact++)
+    {
+        if (tact_info[tact].floating_bus_address != NO_FLOATING_BUS_ADDRESS)
+        {
+            last = tact_info[tact].floating_bus_address;
+        }
+    }
+    for (int tact = 0; tact < tacts_per_frame; tact++)
+    {
+        if (tact_info[tact].floating_bus_address == NO_FLOATING_BUS_ADDRESS)
+        {
+            tact_info[tact].floating_bus_address = last;
+        }
+        last = tact_info[tact].floating_bus_address;
+    }
+}
+
+// The gate array (+2A, +3) keeps the last byte it read on the bus, so every T-state gets the address of the last fetch.
+// In the T-state after the last fetch of a line (its 129th contended one) it starts another, of the next pixel byte, which
+// only shows during that T-state (Hikaru's +2A/+3 test on Spectramine, 0x01 at 14496).
+static void set_tact_floating_bus(void)
+{
+    const int tacts_per_line = Model_current->tacts_per_line;
+    const int first_screen_byte = Model_current->tacts_to_first_screen_byte;
     const bool gate_array = Model_current->has_port_1ffd;
     int extra_fetch_tacts[SCREEN_LINES];
     int16_t extra_fetch_addresses[SCREEN_LINES];
     int line = 0;
-    if (Model_current->floating_bus || gate_array)
+
+    int tact = first_screen_byte - (gate_array ? GATE_ARRAY_BUS_START_OFFSET : FLOATING_BUS_START_OFFSET);
+    while (tact < first_screen_byte + SCREEN_LINES * tacts_per_line)
     {
-        int tact = first_screen_byte - (gate_array ? GATE_ARRAY_BUS_START_OFFSET : FLOATING_BUS_START_OFFSET);
-        while (tact < first_screen_byte + SCREEN_LINES * tacts_per_line)
+        const int scr_y = (tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte) / tacts_per_line;
+        int pixel_addr = ((scr_y & 0xc0) << 5) | ((scr_y & 0x07) << 8) | ((scr_y & 0x38) << 2);
+        int attr_addr = SCREEN_ATTRIBUTES + ((scr_y & ~0x07) << 2);
+        for (int i = 0; i < FLOATING_BUS_GROUPS_PER_LINE; i++)
         {
-            const int scr_y = (tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte) / tacts_per_line;
-            int pixel_addr = ((scr_y & 0xc0) << 5) | ((scr_y & 0x07) << 8) | ((scr_y & 0x38) << 2);
-            int attr_addr = SCREEN_ATTRIBUTES + ((scr_y & ~0x07) << 2);
-            for (int i = 0; i < FLOATING_BUS_GROUPS_PER_LINE; i++)
-            {
-                tact_info[tact++].floating_bus_address = (int16_t)(pixel_addr++);
-                tact_info[tact++].floating_bus_address = (int16_t)(attr_addr++);
-                tact_info[tact++].floating_bus_address = (int16_t)(pixel_addr++);
-                tact_info[tact++].floating_bus_address = (int16_t)(attr_addr++);
-                tact += 4;
-            }
-            if (line < SCREEN_LINES)
-            {
-                extra_fetch_tacts[line] = tact;
-                extra_fetch_addresses[line++] = (int16_t)pixel_addr;
-            }
-            tact += tacts_per_line - SCREEN_LINE_TACTS;
+            tact_info[tact++].floating_bus_address = (int16_t)(pixel_addr++);
+            tact_info[tact++].floating_bus_address = (int16_t)(attr_addr++);
+            tact_info[tact++].floating_bus_address = (int16_t)(pixel_addr++);
+            tact_info[tact++].floating_bus_address = (int16_t)(attr_addr++);
+            tact += 4;
         }
+        if (line < SCREEN_LINES)
+        {
+            extra_fetch_tacts[line] = tact;
+            extra_fetch_addresses[line++] = (int16_t)pixel_addr;
+        }
+        tact += tacts_per_line - SCREEN_LINE_TACTS;
     }
 
     if (gate_array)
     {
-        // Before the first fetch of the frame the bus still holds the last one of the previous frame
-        int16_t last = NO_FLOATING_BUS_ADDRESS;
-        for (int tact = 0; tact < tacts_per_frame; tact++)
-        {
-            if (tact_info[tact].floating_bus_address != NO_FLOATING_BUS_ADDRESS)
-            {
-                last = tact_info[tact].floating_bus_address;
-            }
-        }
-        for (int tact = 0; tact < tacts_per_frame; tact++)
-        {
-            if (tact_info[tact].floating_bus_address == NO_FLOATING_BUS_ADDRESS)
-            {
-                tact_info[tact].floating_bus_address = last;
-            }
-            last = tact_info[tact].floating_bus_address;
-        }
+        hold_floating_bus();
         for (int i = 0; i < line; i++)
         {
             tact_info[extra_fetch_tacts[i]].floating_bus_address = extra_fetch_addresses[i];
         }
     }
+}
 
+static void list_draw_tacts(void)
+{
     draw_tact_count = 0;
     for (int tact = 0; tact < tacts_per_frame; tact++)
     {
@@ -478,6 +497,25 @@ static void build_tact_info(void)
             draw_tacts[count++] = tact;
         }
     }
+}
+
+static void build_tact_info(void)
+{
+    tact_info = calloc(tacts_per_frame * sizeof(TactInfo), 1);
+
+    set_tact_drawing();
+
+    if (Model_current->contended_memory)
+    {
+        set_tact_contention();
+    }
+
+    if (Model_current->floating_bus || Model_current->has_port_1ffd)
+    {
+        set_tact_floating_bus();
+    }
+
+    list_draw_tacts();
 }
 
 static uint32_t grb_to_color(uint8_t grb)

@@ -119,6 +119,7 @@ typedef struct
     bool tape_fast_loading;
     bool tape_instant_loading;
     bool tape_fast_loading_mute;
+    bool rzx_automatic_bookmarks;
     bool tape_expand_blocks;
     bool tape_archive_info_expanded;
     bool auto_load_media;

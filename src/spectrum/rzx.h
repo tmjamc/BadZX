@@ -79,11 +79,13 @@ typedef enum
 {
     RZX_BOOKMARK_START,     // The start of the recording
     RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
-    RZX_BOOKMARK_MANUAL     // Rzx_record_bookmark
+    RZX_BOOKMARK_MANUAL,    // Rzx_record_bookmark
+    RZX_BOOKMARK_AUTOMATIC  // Every few seconds, with the setting on. The older ones are removed, more of them the older they are
 } Rzx_BookmarkType;
 
 typedef struct
 {
+    int id;                 // Never used again, and higher than the ones before it
     Rzx_BookmarkType type;
     uint32_t frame;         // The frames recorded before it
 } Rzx_Bookmark;
@@ -102,6 +104,7 @@ extern uint32_t Rzx_desync_ins_recorded;
 extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
 extern bool Rzx_record_bookmark_pending;    // A bookmark waits for a state that a snapshot can hold (it needs the emulation running)
+extern bool Rzx_record_automatic_pending;   // The same, for an automatic bookmark
 extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
 extern Rzx_Result Rzx_record_write_result;  // Of the last recording. RZX_ERR_NO_INPUT: nothing was recorded, so there's no file
@@ -128,7 +131,7 @@ void Rzx_record_discard(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where the frame ends and the interrupt is taken
 bool Rzx_record_interrupt_signal(void);
-// Outside the signal, while a block or a bookmark is pending: starts its block, unless the machine is in a state that a snapshot can't hold
+// Outside the signal, while a block or a bookmark (also automatic) is pending: starts its block, unless the machine is in a state that a snapshot can't hold
 void Rzx_record_start_block(void);
 // After a reset or a snapshot load: ends the block and starts another one with the new state
 void Rzx_record_break(void);

@@ -115,7 +115,7 @@ static inline void step_record(void)
             return;
         }
     }
-    else if (Rzx_record_block_pending || Rzx_record_bookmark_pending)
+    else if (Rzx_record_block_pending || Rzx_record_bookmark_pending || Rzx_record_automatic_pending)
     {
         Rzx_record_start_block();
     }

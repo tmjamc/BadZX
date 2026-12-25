@@ -13,6 +13,7 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_button.h"
+#include "ui_check.h"
 #include "ui_rect.h"
 #include "ui_collapsible.h"
 #include "ui_table.h"
@@ -27,6 +28,7 @@
 #define FRAMES_PER_SECOND 50
 #define TABLE_VISIBLE_ROWS 5
 #define TIME_COLUMN_WIDTH 80.0f
+#define ROLLBACK_MIN_FRAMES (2 * FRAMES_PER_SECOND)
 
 enum
 {
@@ -45,8 +47,6 @@ static UI_Table table =
 {
     0.0f, 0.0f, 0, COLUMN_COUNT, columns
 };
-
-static uint32_t last_bookmark_frame; // Of the last row, to see when the bookmarks change
 
 static void render_info(const UI_Window* parent_window, float x, float y, float width);
 static void info_expanded_changed(void);
@@ -112,9 +112,10 @@ static const char* bookmark_name(Rzx_BookmarkType type)
 {
     switch (type)
     {
-        case RZX_BOOKMARK_START: return "Start of the recording";
-        case RZX_BOOKMARK_BREAK: return "Reset or load";
-        default:                 return "Bookmark";
+        case RZX_BOOKMARK_START:     return "Start of the recording";
+        case RZX_BOOKMARK_BREAK:     return "Reset or load";
+        case RZX_BOOKMARK_AUTOMATIC: return "Automatic";
+        default:                     return "Bookmark";
     }
 }
 
@@ -124,7 +125,8 @@ static bool add_row(int index)
     const uint32_t seconds = bookmark.frame / FRAMES_PER_SECOND;
 
     UI_TableRow* row = &table.rows[table.row_count];
-    row->id = index;
+    row->id = bookmark.id;
+    row->dimmed = bookmark.type == RZX_BOOKMARK_AUTOMATIC;
     row->column_values = calloc(COLUMN_COUNT, sizeof(char*));
     if (row->column_values == NULL)
     {
@@ -134,18 +136,41 @@ static bool add_row(int index)
     row->column_values[COLUMN_TIME] = string_format("%u:%02u", seconds / 60, seconds % 60);
     row->column_values[COLUMN_BOOKMARK] = string_copy(bookmark_name(bookmark.type));
     table.row_count++;
-    last_bookmark_frame = bookmark.frame;
     return row->column_values[COLUMN_TIME] != NULL && row->column_values[COLUMN_BOOKMARK] != NULL;
 }
 
-// The bookmarks of the recording in progress, with the last one selected
+static bool bookmarks_changed(int count)
+{
+    if (count != table.row_count)
+    {
+        return true;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        if (table.rows[i].id != Rzx_get_bookmark(i).id)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The bookmarks of the recording in progress. A new one is selected and shown, but an automatic one only if the last one was: otherwise
+// the list would move every few seconds while the user looks for another.
 static void update_table(void)
 {
     const int count = Rzx_bookmark_count();
-    if (count == table.row_count && (count == 0 || Rzx_get_bookmark(count - 1).frame == last_bookmark_frame))
+    if (!bookmarks_changed(count))
     {
         return;
     }
+
+    const UI_Scrollbar scrollbar = table.vertical_scrollbar;
+    const int selected_id = table.selected_row_id;
+    const bool at_end = scrollbar.client_size <= scrollbar.parent_size || scrollbar.thumb_position + scrollbar.thumb_size >= scrollbar.track_size - 1.0f;
+    const bool last_selected = table.row_count == 0 || table.rows[table.row_count - 1].id == selected_id;
 
     UI_table_clean_up(&table);
     if (count == 0)
@@ -168,7 +193,23 @@ static void update_table(void)
         }
     }
 
-    UI_table_select_row(&table, count - 1);
+    table.vertical_scrollbar.thumb_position = scrollbar.thumb_position;
+
+    const Rzx_Bookmark last = Rzx_get_bookmark(count - 1);
+    if (last.type != RZX_BOOKMARK_AUTOMATIC || (at_end && last_selected))
+    {
+        UI_table_select_row(&table, last.id);
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        if (table.rows[i].id == selected_id)
+        {
+            table.selected_row_id = selected_id;
+            table.selected_row_index = i + 1;
+        }
+    }
 }
 
 static void go_to_bookmark(int index)
@@ -179,9 +220,37 @@ static void go_to_bookmark(int index)
     }
 }
 
+static void go_to_bookmark_id(int id)
+{
+    for (int i = 0; i < Rzx_bookmark_count(); i++)
+    {
+        if (Rzx_get_bookmark(i).id == id)
+        {
+            go_to_bookmark(i);
+            return;
+        }
+    }
+}
+
+// Goes back to the last bookmark. If it's an automatic one that has just been made, to the one before, so clicking again goes further back.
 static void button_rollback_click(void)
 {
-    go_to_bookmark(Rzx_bookmark_count() - 1);
+    int index = Rzx_bookmark_count() - 1;
+    if (index > 0)
+    {
+        const Rzx_Bookmark last = Rzx_get_bookmark(index);
+        if (last.type == RZX_BOOKMARK_AUTOMATIC && Rzx_frames_recorded - last.frame < ROLLBACK_MIN_FRAMES)
+        {
+            index--;
+        }
+    }
+
+    go_to_bookmark(index);
+}
+
+static void automatic_bookmarks_click(void)
+{
+    Settings_current.devices.rzx_automatic_bookmarks = !Settings_current.devices.rzx_automatic_bookmarks;
 }
 
 // The height fits the contents, so only the width can be changed
@@ -193,7 +262,7 @@ static void update_height(UI_Window* window)
     table.height = UI_theme_current->LIST_ROW_HEIGHT * (TABLE_VISIBLE_ROWS + 1) + 2.0f;
 
     window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * 2.0f + UI_theme_current->TOOL_BUTTON_MARGIN + UI_PROGRESS_BAR_HEIGHT + UI_theme_current->CONTROLS_MARGIN +
-        UI_theme_current->TOOL_BUTTON_SIZE + padding + table.height + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
+        UI_theme_current->TOOL_BUTTON_SIZE + padding + table.height + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
     window->min_height = window->height;
     window->max_height = window->height;
 }
@@ -239,7 +308,7 @@ static void render(UI_Window* window)
         table.row_clicked_count = 0;
         if (double_click)
         {
-            go_to_bookmark(table.selected_row_id);
+            go_to_bookmark_id(table.selected_row_id);
         }
     }
 
@@ -306,7 +375,15 @@ static void render(UI_Window* window)
     UI_table_render(window, &table, &x, &y);
 
     x = left_x;
-    y = table_y + table.height + UI_theme_current->WINDOW_CLIENT_PADDING;
+    y = table_y + table.height + UI_theme_current->CONTROLS_MARGIN;
+    const float check_y = y;
+    if (UI_check_render(window, &(UI_Check){ "Automatic bookmarks", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.rzx_automatic_bookmarks, automatic_bookmarks_click }, &x, &y))
+    {
+        UI_set_tooltip("One every 5 seconds. Fewer are kept the older they are");
+    }
+
+    x = left_x;
+    y = check_y + UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
     info.width = width;
     UI_collapsible_render(window, &info, &x, &y);
 }

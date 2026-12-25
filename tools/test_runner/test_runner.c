@@ -18,6 +18,7 @@
 //           RECORD records the test as RZX (in the output folder) from the start, and after the last frame plays the file back
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
 //           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one.
+//           AUTOMARKS turns the automatic bookmarks on.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
 //           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
@@ -156,6 +157,7 @@ static bool resave;
 static bool resave_sna;
 static bool custom_rom;
 static bool record;
+static bool automatic_bookmarks;
 static DiskType disk_type;
 static DiskActivity disk_activity;
 
@@ -283,6 +285,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "ROM") == 0)
         {
             custom_rom = true;
+            continue;
+        }
+
+        if (_stricmp(token, "AUTOMARKS") == 0)
+        {
+            automatic_bookmarks = true;
             continue;
         }
 
@@ -866,6 +874,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
+    Settings_current.devices.rzx_automatic_bookmarks = automatic_bookmarks;
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;
@@ -1080,6 +1089,7 @@ int main(int argc, char** argv)
         resave_sna = false;
         custom_rom = false;
         record = false;
+        automatic_bookmarks = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

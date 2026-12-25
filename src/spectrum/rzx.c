@@ -12,6 +12,7 @@
 #include "memory.h"
 #include "spectrum.h"
 #include "str.h"
+#include "settings.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -67,6 +68,8 @@
 #define CREATOR_MINOR               4
 #define SNAPSHOT_EXTENSION          "z80"
 #define RECORD_MIN_CAPACITY         4096
+#define FRAMES_PER_SECOND           50
+#define AUTOMATIC_BOOKMARK_FRAMES   (5 * FRAMES_PER_SECOND)
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
 Rzx_Info Rzx_info;
@@ -89,9 +92,11 @@ static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA 
 // A block being recorded
 typedef struct
 {
+    int id;
     Rzx_BookmarkType type;
     uint32_t start_frame;       // The frames recorded before it
     const Model_Info* model;
+    Z80_Registers registers;    // With MEMPTR and Q, which the snapshot doesn't have
     uint8_t* snapshot;          // The .z80 of the state at its start
     size_t snapshot_length;
     uint32_t tstates;
@@ -106,6 +111,7 @@ typedef struct
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
 bool Rzx_record_bookmark_pending = false;
+bool Rzx_record_automatic_pending = false;
 uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
@@ -114,6 +120,7 @@ bool Rzx_record_unsaved = false;
 static char* record_file_name;
 static RecordBlock* record_blocks;
 static int record_block_count;
+static int record_next_id;
 static int record_signal_frame;         // ULA_current_frame of the last interrupt signal that ended a frame
 static uint32_t record_frame_offset;    // Where the INs of the current frame start in the block's data
 
@@ -581,10 +588,10 @@ static void start_block(void)
     const Rzx_InputBlock* block = &playback->blocks[block_index];
     if (block->snapshot != NULL)
     {
-        // Applying a snapshot cuts the picture and the sound of the frame, so a block that goes on from the current state only sets the CPU
+        // Applying a snapshot cuts the picture and the sound of the frame, so nothing is applied if the block goes on from the current
+        // state (which also has the MEMPTR and Q of the recording)
         if (block_index > 0 && is_block_state(block))
         {
-            set_cpu_state(block->snapshot);
             set_next_interrupt();
             frame_index = 0;
             return;
@@ -757,14 +764,19 @@ static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_s
     return true;
 }
 
+static void free_record_block(RecordBlock* block)
+{
+    free(block->snapshot);
+    free(block->frames);
+    free(block->data);
+}
+
 // Frees the blocks after the first count ones
 static void truncate_record_blocks(int count)
 {
     for (int i = count; i < record_block_count; i++)
     {
-        free(record_blocks[i].snapshot);
-        free(record_blocks[i].frames);
-        free(record_blocks[i].data);
+        free_record_block(&record_blocks[i]);
     }
 
     record_block_count = count;
@@ -813,9 +825,10 @@ static void start_record_block(void)
     record_signal_frame = ULA_current_tact >= Model_current->interrupt_tact ? ULA_current_frame : ULA_current_frame - 1;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
+    Rzx_record_automatic_pending = false;
 }
 
-// Starts a block with a snapshot of the current state
+// Starts a block with a snapshot of the current state. A bookmark doesn't change the machine: the playback goes on through it.
 static Rzx_Result begin_record_block(Rzx_BookmarkType type)
 {
     Snapshot_Z80* captured = Snapshot_z80_capture();
@@ -832,17 +845,20 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
         return RZX_ERR_NO_MEMORY;
     }
 
-    // The machine goes on from the state that the playback starts from
-    Snapshot_Z80Result snapshot_result;
-    Snapshot_Z80* loaded = Snapshot_read_from_buffer(z80, length, SNAPSHOT_EXTENSION, &snapshot_result);
-    if (loaded == NULL)
+    if (type == RZX_BOOKMARK_START || type == RZX_BOOKMARK_BREAK)
     {
-        free(z80);
-        return snapshot_result == SNAPSHOT_Z80_ERR_NO_MEMORY ? RZX_ERR_NO_MEMORY : RZX_ERR_SNAPSHOT;
-    }
+        // The machine goes on from the state that the playback starts from
+        Snapshot_Z80Result snapshot_result;
+        Snapshot_Z80* loaded = Snapshot_read_from_buffer(z80, length, SNAPSHOT_EXTENSION, &snapshot_result);
+        if (loaded == NULL)
+        {
+            free(z80);
+            return snapshot_result == SNAPSHOT_Z80_ERR_NO_MEMORY ? RZX_ERR_NO_MEMORY : RZX_ERR_SNAPSHOT;
+        }
 
-    set_cpu_state(loaded);
-    Snapshot_z80_free(loaded);
+        set_cpu_state(loaded);
+        Snapshot_z80_free(loaded);
+    }
 
     RecordBlock* blocks = realloc(record_blocks, (record_block_count + 1) * sizeof(RecordBlock));
     if (blocks == NULL)
@@ -854,7 +870,9 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     record_blocks = blocks;
     RecordBlock* block = &blocks[record_block_count++];
     memset(block, 0, sizeof(RecordBlock));
+    block->id = record_next_id++;
     block->type = type;
+    block->registers = Z80_registers;
     block->start_frame = Rzx_frames_recorded;
     block->model = Model_current;
     block->snapshot = z80;
@@ -889,31 +907,120 @@ Rzx_Result Rzx_record_start(const char* file_name)
     Rzx_recording = true;
     Rzx_record_block_pending = true;
     Rzx_record_bookmark_pending = false;
+    Rzx_record_automatic_pending = false;
     Rzx_frames_recorded = 0;
     Rzx_info = (Rzx_Info){ .creator = CREATOR_NAME, .creator_major = CREATOR_MAJOR, .creator_minor = CREATOR_MINOR };
     Rzx_record_stop_reason = RZX_OK;
     return RZX_OK;
 }
 
+// Joins a block to the one before it, which it goes on from: the bookmark between them is lost. The last frame of the first one and the
+// first of the second were a single one, cut by the bookmark. Without memory nothing changes.
+static void join_record_block(int index)
+{
+    RecordBlock* previous = &record_blocks[index - 1];
+    RecordBlock* block = &record_blocks[index];
+    if (!reserve((void**)&previous->frames, &previous->frame_capacity, previous->frame_count + block->frame_count, sizeof(Rzx_Frame)) ||
+        !reserve((void**)&previous->data, &previous->data_capacity, previous->data_length + block->data_length, 1))
+    {
+        return;
+    }
+
+    Rzx_Frame* cut = &previous->frames[previous->frame_count - 1];
+    cut->fetch_count = (uint16_t)(cut->fetch_count + block->frames[0].fetch_count);
+    cut->in_count = (uint16_t)(cut->in_count + block->frames[0].in_count);
+
+    for (uint32_t i = 1; i < block->frame_count; i++)
+    {
+        Rzx_Frame* frame = &previous->frames[previous->frame_count++];
+        *frame = block->frames[i];
+        frame->in_offset += previous->data_length;
+    }
+
+    if (block->data_length > 0)
+    {
+        memcpy(previous->data + previous->data_length, block->data, block->data_length);
+        previous->data_length += block->data_length;
+    }
+
+    free_record_block(block);
+    record_block_count--;
+    memmove(block, block + 1, (record_block_count - index) * sizeof(RecordBlock));
+
+    for (int i = index; i < record_block_count; i++)
+    {
+        record_blocks[i].start_frame--;
+    }
+
+    Rzx_frames_recorded--;
+    Rzx_info.frame_count = Rzx_frames_recorded;
+    Rzx_info.block_count = record_block_count;
+}
+
+// Removes the automatic bookmarks that are too close to the one before for their age, so there are fewer the older they are: 15 seconds
+// apart from 15 seconds back, a minute apart from one minute back and 5 minutes apart from 5 minutes back (the same steps as Fuse)
+static void prune_automatic_bookmarks(void)
+{
+    static const uint32_t STEPS[] = { 300 * FRAMES_PER_SECOND, 60 * FRAMES_PER_SECOND, 15 * FRAMES_PER_SECOND };
+
+    int previous = -1;
+    for (int i = 0; i < record_block_count - 1; i++)
+    {
+        if (record_blocks[i].type != RZX_BOOKMARK_AUTOMATIC)
+        {
+            continue;
+        }
+
+        const uint32_t age = Rzx_frames_recorded - record_blocks[i].start_frame;
+        uint32_t distance = 0;
+        for (int j = 0; j < (int)(sizeof(STEPS) / sizeof(STEPS[0])) && distance == 0; j++)
+        {
+            distance = age >= STEPS[j] ? STEPS[j] : 0;
+        }
+
+        if (previous >= 0 && record_blocks[i].start_frame - record_blocks[previous].start_frame < distance)
+        {
+            const int count = record_block_count;
+            join_record_block(i);
+            if (record_block_count < count)
+            {
+                i--;
+            }
+            continue;
+        }
+
+        previous = i;
+    }
+}
+
 void Rzx_record_start_block(void)
 {
+    const bool bookmark = Rzx_record_bookmark_pending || Rzx_record_automatic_pending;
+
     // The .z80 doesn't have the TR-DOS ROM, so a bookmark waits until it's not paged
-    if (Z80_has_pending_state() || (Rzx_record_bookmark_pending && Memory_beta_disk_rom_enabled))
+    if (Z80_has_pending_state() || (bookmark && Memory_beta_disk_rom_enabled))
     {
         return;
     }
 
     // The frame until the bookmark: the rest of it goes to the new block
-    if (Rzx_record_bookmark_pending && !end_record_frame())
+    if (bookmark && !end_record_frame())
     {
         stop_recording_by_core(RZX_ERR_NO_MEMORY);
         return;
     }
 
-    const Rzx_Result result = begin_record_block(Rzx_record_bookmark_pending ? RZX_BOOKMARK_MANUAL : RZX_BOOKMARK_START);
+    const Rzx_BookmarkType type = Rzx_record_bookmark_pending ? RZX_BOOKMARK_MANUAL : bookmark ? RZX_BOOKMARK_AUTOMATIC : RZX_BOOKMARK_START;
+    const Rzx_Result result = begin_record_block(type);
     if (result != RZX_OK)
     {
         stop_recording_by_core(result);
+        return;
+    }
+
+    if (type == RZX_BOOKMARK_AUTOMATIC)
+    {
+        prune_automatic_bookmarks();
     }
 }
 
@@ -946,6 +1053,11 @@ bool Rzx_record_interrupt_signal(void)
     {
         stop_recording_by_core(RZX_ERR_NO_MEMORY);
         return false;
+    }
+
+    if (Settings_current.devices.rzx_automatic_bookmarks && Rzx_frames_recorded - current_record_block()->start_frame >= AUTOMATIC_BOOKMARK_FRAMES)
+    {
+        Rzx_record_automatic_pending = true;
     }
 
     return true;
@@ -1000,7 +1112,7 @@ int Rzx_bookmark_count(void)
 
 Rzx_Bookmark Rzx_get_bookmark(int index)
 {
-    return (Rzx_Bookmark){ record_blocks[index].type, record_blocks[index].start_frame };
+    return (Rzx_Bookmark){ record_blocks[index].id, record_blocks[index].type, record_blocks[index].start_frame };
 }
 
 bool Rzx_record_rollback(int index)
@@ -1026,6 +1138,7 @@ bool Rzx_record_rollback(int index)
     Rzx_record_block_pending = true;
     Snapshot_z80_apply(snapshot);
     Snapshot_z80_free(snapshot);
+    Z80_registers = block->registers;
     set_tstate(block->tstates);
     start_record_block();
 
@@ -1236,6 +1349,7 @@ Rzx_Result Rzx_record_stop(void)
     record_file_name = NULL;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
+    Rzx_record_automatic_pending = false;
     Rzx_record_write_result = result;
     return result;
 }

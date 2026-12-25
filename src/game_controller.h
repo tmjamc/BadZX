@@ -1,5 +1,5 @@
-#ifndef U_GAME_CONTROLLER_H
-#define U_GAME_CONTROLLER_H
+#ifndef GAME_CONTROLLER_H
+#define GAME_CONTROLLER_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -16,7 +16,7 @@ typedef enum
     GAME_CONTROLLER_DUALSHOCK4,
     GAME_CONTROLLER_DUALSENSE,
     GAME_CONTROLLER_DRAGONRISE
-} Game_Controller_device_type;
+} Game_controller_DeviceType;
 
 typedef struct
 {
@@ -26,11 +26,11 @@ typedef struct
     char* path;
     hid_bus_type bus_type;
     int x_input_index;
-    Game_Controller_device_type type;
+    Game_controller_DeviceType type;
     char description[GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE + 1];
     int idle_frame_count;
     bool lost; // It stopped answering: it is not read again until the list is updated
-} Game_Controller_device;
+} Game_controller_Device;
 
 typedef struct
 {
@@ -39,11 +39,11 @@ typedef struct
     bool right;
     bool up;
     bool down;
-} Game_Controller_joystick_data;
+} Game_controller_JoystickData;
 
-extern Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES];
+extern Game_controller_Device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES];
 extern int Game_controller_devices_count;
-extern Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
+extern Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 void Game_controller_init(void);
 void Game_controller_clean_up(void);

@@ -115,7 +115,7 @@ static const ModelName MODEL_NAMES[] =
 
 // The core uses these front-end symbols: the runner provides its own
 Settings Settings_current;
-Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
+Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
 static char (*transcript)[SCREEN_COLUMNS + 1];

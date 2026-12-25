@@ -17,8 +17,8 @@
 #include <crtdbg.h>
 #endif
 
-#define STICK_TRESHOLD_12_BIT     0x300     // Switch Pro: 12 bit axes centred on 0x800
-#define STICK_TRESHOLD_8_BIT      0x30      // DS4 / DualSense: 8 bit axes centred on 0x80
+#define STICK_THRESHOLD_12_BIT    0x300     // Switch Pro: 12 bit axes centred on 0x800
+#define STICK_THRESHOLD_8_BIT     0x30      // DS4 / DualSense: 8 bit axes centred on 0x80
 #define NOTIFICATION_MESSAGE_SIZE 300
 
 // What Game_controller_update_devices asks for
@@ -41,7 +41,7 @@ typedef struct
 // A new list of controllers. A job builds it apart, and when it's finished the emulation thread replaces the current one with it
 typedef struct
 {
-    Game_Controller_device devices[GAME_CONTROLLER_MAX_DEVICES];
+    Game_controller_Device devices[GAME_CONTROLLER_MAX_DEVICES];
     int count;
     int active_index[JOYSTICK_COUNT]; // The controller of each joystick, -1 without one
     Settings_Devices settings;        // A copy, as the current ones can change meanwhile
@@ -51,10 +51,10 @@ typedef struct
     bool open_settings;
 } Update;
 
-Game_Controller_device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
+Game_controller_Device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
 int Game_controller_devices_count = 0;
 
-Game_Controller_joystick_data Game_controller_joystick_data[JOYSTICK_COUNT];
+Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static int active_device_index[JOYSTICK_COUNT] = { -1, -1 };
 
@@ -66,7 +66,7 @@ static bool updating = false;
 
 typedef DWORD(WINAPI* FnXInputGetCapabilitiesEx)(DWORD, DWORD, DWORD, XINPUT_CAPABILITIES_EX*);
 
-static Game_Controller_device_type identify_device(uint16_t vendor_id, uint16_t product_id)
+static Game_controller_DeviceType identify_device(uint16_t vendor_id, uint16_t product_id)
 {
     switch (((uint32_t)vendor_id << 16) | product_id)
     {
@@ -136,7 +136,7 @@ static void get_xinput_devices(Update* update)
     FreeLibrary(hMod);
 }
 
-static void close_device(Game_Controller_device* dev)
+static void close_device(Game_controller_Device* dev)
 {
     if (dev->device != NULL)
     {
@@ -146,7 +146,7 @@ static void close_device(Game_Controller_device* dev)
     free(dev->path);
 }
 
-static void close_devices(Game_Controller_device* devices, int count)
+static void close_devices(Game_controller_Device* devices, int count)
 {
     for (int i = 0; i < count; i++)
     {
@@ -171,7 +171,7 @@ static void get_hidapi_devices(Update* update)
             break;
         }
 
-        Game_Controller_device* d = &update->devices[update->count++];
+        Game_controller_Device* d = &update->devices[update->count++];
 
         d->vendor_id = dev->vendor_id;
         d->product_id = dev->product_id;
@@ -196,7 +196,7 @@ static void get_hidapi_devices(Update* update)
     hid_free_enumeration(list);
 }
 
-static void parse_hat(uint8_t hat, Game_Controller_joystick_data* data)
+static void parse_hat(uint8_t hat, Game_controller_JoystickData* data)
 {
     // hat switch: 0 = N, 1 = NE, 2 = E, 3 = SE, 4 = S, 5 = SW, 6 = W, 7 = NW
 
@@ -206,7 +206,7 @@ static void parse_hat(uint8_t hat, Game_Controller_joystick_data* data)
     data->down = (hat == 3 || hat == 4 || hat == 5);
 }
 
-static void parse_joystick(uint8_t lx, uint8_t ly, uint8_t buttons0, Game_Controller_joystick_data* data)
+static void parse_joystick(uint8_t lx, uint8_t ly, uint8_t buttons0, Game_controller_JoystickData* data)
 {
     // Common to DualShock 4, DualSense and DragonRise generic USB joystick:
     // lx, ly: 0x00..0xff, 0x80 centre, Y grows downwards
@@ -214,13 +214,13 @@ static void parse_joystick(uint8_t lx, uint8_t ly, uint8_t buttons0, Game_Contro
 
     parse_hat(buttons0 & 0x0f, data);
     data->fire = (buttons0 & 0xf0);
-    data->left |= (lx < 0x80 - STICK_TRESHOLD_8_BIT);
-    data->right |= (lx > 0x80 + STICK_TRESHOLD_8_BIT);
-    data->up |= (ly < 0x80 - STICK_TRESHOLD_8_BIT);
-    data->down |= (ly > 0x80 + STICK_TRESHOLD_8_BIT);
+    data->left |= (lx < 0x80 - STICK_THRESHOLD_8_BIT);
+    data->right |= (lx > 0x80 + STICK_THRESHOLD_8_BIT);
+    data->up |= (ly < 0x80 - STICK_THRESHOLD_8_BIT);
+    data->down |= (ly > 0x80 + STICK_THRESHOLD_8_BIT);
 }
 
-static void parse_dualshock4(const uint8_t* report, int count, Game_Controller_joystick_data* data)
+static void parse_dualshock4(const uint8_t* report, int count, Game_controller_JoystickData* data)
 {
     // DualShock 4. Layouts (report[0] is the report id, as returned by hid_read):
     // 0x01, 64 bytes (USB) or 10 bytes (Bluetooth "simple" mode, before the host reads feature report 0x02):
@@ -246,7 +246,7 @@ static void parse_dualshock4(const uint8_t* report, int count, Game_Controller_j
     parse_joystick(d[0], d[1], d[4], data);
 }
 
-static void parse_dualsense(const uint8_t* report, int count, Game_Controller_joystick_data* data)
+static void parse_dualsense(const uint8_t* report, int count, Game_controller_JoystickData* data)
 {
     // DualSense. Layouts:
     // 0x01, 64 bytes (USB), or 10 bytes (Bluetooth simple mode, identical to the DS4 one):
@@ -269,7 +269,7 @@ static void parse_dualsense(const uint8_t* report, int count, Game_Controller_jo
     }
 }
 
-static void parse_dragonrise(const uint8_t* report, int count, Game_Controller_joystick_data* data)
+static void parse_dragonrise(const uint8_t* report, int count, Game_controller_JoystickData* data)
 {
     // DragonRise generic USB joystick (0079:0006). No report id, 8 bytes, from its HID report descriptor:
     // [0] X  [1] Y   8 bit, 0x00 / ~0x7f / 0xff for arcade sticks
@@ -288,7 +288,7 @@ static void parse_dragonrise(const uint8_t* report, int count, Game_Controller_j
     data->fire |= report[6];
 }
 
-static void parse_nintendo_pro(const uint8_t* report, int count, Game_Controller_joystick_data* data)
+static void parse_nintendo_pro(const uint8_t* report, int count, Game_controller_JoystickData* data)
 {
     // Nintendo Switch Pro, standard input report 0x30
 
@@ -301,13 +301,13 @@ static void parse_nintendo_pro(const uint8_t* report, int count, Game_Controller
     int16_t ly = (((report[7] >> 4) & 0x0f) | (report[8] << 4)) - 0x800;
 
     data->fire = (report[3] & 0x0f); // Y, X, B, A
-    data->left = (lx < -STICK_TRESHOLD_12_BIT || (report[5] & 0x08));
-    data->right = (lx > STICK_TRESHOLD_12_BIT  || (report[5] & 0x04));
-    data->up = (ly > STICK_TRESHOLD_12_BIT || (report[5] & 0x02));
-    data->down = (ly < -STICK_TRESHOLD_12_BIT || (report[5] & 0x01));
+    data->left = (lx < -STICK_THRESHOLD_12_BIT || (report[5] & 0x08));
+    data->right = (lx > STICK_THRESHOLD_12_BIT  || (report[5] & 0x04));
+    data->up = (ly > STICK_THRESHOLD_12_BIT || (report[5] & 0x02));
+    data->down = (ly < -STICK_THRESHOLD_12_BIT || (report[5] & 0x01));
 }
 
-static void parse_xinput(const XINPUT_GAMEPAD* gamepad, Game_Controller_joystick_data* data)
+static void parse_xinput(const XINPUT_GAMEPAD* gamepad, Game_controller_JoystickData* data)
 {
     data->fire = (gamepad->wButtons & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_Y));
     data->left = (gamepad->sThumbLX < -XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE || (gamepad->wButtons & XINPUT_GAMEPAD_DPAD_LEFT));
@@ -316,7 +316,7 @@ static void parse_xinput(const XINPUT_GAMEPAD* gamepad, Game_Controller_joystick
     data->down = (gamepad->sThumbLY < -XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE || (gamepad->wButtons & XINPUT_GAMEPAD_DPAD_DOWN));
 }
 
-static bool open_device(Game_Controller_device* dev)
+static bool open_device(Game_controller_Device* dev)
 {
     dev->device = hid_open_path(dev->path);
     if (dev->device == NULL)
@@ -433,7 +433,7 @@ static bool has_joystick(const Settings_Devices* settings)
     return false;
 }
 
-static bool is_joystick_device(const Settings_Joystick* joystick, const Game_Controller_device* dev)
+static bool is_joystick_device(const Settings_Joystick* joystick, const Game_controller_Device* dev)
 {
     return joystick->type != JOYSTICK_TYPE_NONE && strncmp(dev->path, joystick->path, SETTINGS_DEVICE_PATH_SIZE) == 0;
 }
@@ -450,7 +450,7 @@ static void open_joystick_devices(Update* update)
 
     for (int i = 0; i < update->count; i++)
     {
-        Game_Controller_device* dev = &update->devices[i];
+        Game_controller_Device* dev = &update->devices[i];
         bool is_joystick[JOYSTICK_COUNT];
         bool is_used = false;
         for (int j = 0; j < JOYSTICK_COUNT; j++)
@@ -504,7 +504,7 @@ static void notify_changes(const Update* update)
 
         if (was_connected != is_connected)
         {
-            const Game_Controller_device* dev = is_connected ? &update->devices[update->active_index[i]] : &Game_controller_devices[active_device_index[i]];
+            const Game_controller_Device* dev = is_connected ? &update->devices[update->active_index[i]] : &Game_controller_devices[active_device_index[i]];
 
             snprintf(notification_message, NOTIFICATION_MESSAGE_SIZE, UI_TEXT_ICON_JOYSTICK " Joystick %d %s." UI_TEXT_DETAIL "%s" UI_TEXT_FONT_SMALL "\n%s",
                 i + 1, is_connected ? "Connected" : "Disconnected", dev->description, Joystick_interface_options[update->settings.joysticks[i].type]);
@@ -523,7 +523,7 @@ static void replace_devices(const Update* update)
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         active_device_index[i] = update->active_index[i];
-        Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
+        Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
     }
 
     // Unless the user has configured a joystick meanwhile
@@ -613,13 +613,13 @@ void Game_controller_frame(void)
 
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
-        Game_Controller_device* game_controller_device = active_device_index[i] != -1 ? &Game_controller_devices[active_device_index[i]] : NULL;
-        Game_Controller_joystick_data* game_controller_data = &(Game_controller_joystick_data[i]);
+        Game_controller_Device* game_controller_device = active_device_index[i] != -1 ? &Game_controller_devices[active_device_index[i]] : NULL;
+        Game_controller_JoystickData* game_controller_data = &(Game_controller_joystick_data[i]);
 
         // Without a controller the joystick is released, also the buttons that were held when it was disconnected
         if (game_controller_device == NULL || game_controller_device->lost)
         {
-            Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
+            Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
             continue;
         }
 
@@ -639,7 +639,7 @@ void Game_controller_frame(void)
             // Drain the queue so we always end up with the newest state.
             while ((count = hid_read(game_controller_device->device, report, sizeof(report))) > 0)
             {
-                Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
+                Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
 
                 game_controller_device->idle_frame_count = -1;
 
@@ -669,7 +669,7 @@ void Game_controller_frame(void)
             if (count == -1 || ++game_controller_device->idle_frame_count > 10)
             {
                 // The device is disconnected. A HID controller only sends a report when something changes, so release its buttons
-                Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
+                Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
                 game_controller_device->lost = true;
                 Game_controller_update_devices(true, false);
             }
@@ -678,7 +678,7 @@ void Game_controller_frame(void)
         {
             // Read controller data through XInput
 
-            Game_controller_joystick_data[i] = (Game_Controller_joystick_data){ 0 };
+            Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
 
             XINPUT_STATE state;
             memset(&state, 0, sizeof(state));

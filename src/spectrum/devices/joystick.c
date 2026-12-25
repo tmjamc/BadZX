@@ -26,7 +26,7 @@ static const char CURSOR_KEYS[] = "58670";
 static const char SINCLAIR_KEYS[JOYSTICK_COUNT][6] = { "67890", "12345" };
 
 // A key is pressed if any joystick presses it
-static void press_keys(const char* keys, const Game_Controller_joystick_data* joystick)
+static void press_keys(const char* keys, const Game_controller_JoystickData* joystick)
 {
     Joystick_key_pressed[(uint8_t)keys[0]] |= joystick->left;
     Joystick_key_pressed[(uint8_t)keys[1]] |= joystick->right;
@@ -35,7 +35,7 @@ static void press_keys(const char* keys, const Game_Controller_joystick_data* jo
     Joystick_key_pressed[(uint8_t)keys[4]] |= joystick->fire;
 }
 
-static void apply_joystick(Joystick_Type type, const Game_Controller_joystick_data* joystick, const char* sinclair_keys)
+static void apply_joystick(Joystick_Type type, const Game_controller_JoystickData* joystick, const char* sinclair_keys)
 {
     switch (type)
     {

@@ -332,7 +332,7 @@ static void select_playing_row(void)
 
 static void button_beta_open_click(void)
 {
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE, UI_window_tape_manager_open_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_TAPE, UI_window_tape_manager_open_file);
 }
 
 static void auto_start_stop_click(void)

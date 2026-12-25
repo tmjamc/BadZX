@@ -118,7 +118,7 @@ static inline void close_context(void)
 void UI_action_open_media(void)
 {
     close_context();
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX |
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX |
         UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX, on_select_file);
 }
 
@@ -131,7 +131,7 @@ void UI_action_stop_rzx(void)
 void UI_action_save_media(void)
 {
     close_context();
-    UI_window_open_file_open(SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
 }
 
 void UI_action_reset(void)

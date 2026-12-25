@@ -103,7 +103,7 @@ static void button_beta_open_click(void)
         return;
     }
 
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_FLOPPY_BETA, on_select_beta_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_BETA, on_select_beta_file);
 }
 
 static void button_beta_eject_click(void)
@@ -123,7 +123,7 @@ static void button_p3dos_open_click(void)
         return;
     }
 
-    UI_window_open_file_open(OPEN, UI_FILE_FILTER_FLOPPY_P3DOS, on_select_p3dos_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_P3DOS, on_select_p3dos_file);
 }
 
 static void button_p3dos_eject_click(void)

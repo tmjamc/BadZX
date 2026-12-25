@@ -89,7 +89,7 @@ static float min_column_date_width = 0.0f;
 static bool show_hidden_files = false;
 static uint16_t file_filter;
 static int model_id_index = 0;
-static UI_Window_open_file_mode mode = OPEN;
+static UI_OpenFileMode mode = UI_OPEN_FILE_MODE_OPEN;
 
 static char search_text[MAX_PATH];
 static int search_length = 0;
@@ -547,7 +547,7 @@ static void get_files(const char* path, const char* selected_file)
     snprintf(new_path, sizeof(new_path), "%s", path);
 
     // Files can't be saved in a zip, but the last used folder can be inside one
-    if (mode == SAVE)
+    if (mode == UI_OPEN_FILE_MODE_SAVE)
     {
         leave_zip(new_path);
     }
@@ -575,7 +575,7 @@ static void get_files(const char* path, const char* selected_file)
     listing->id = ++listing_id;
     strcpy(listing->path, current_path);
     listing->show_hidden = show_hidden_files;
-    listing->show_archives = mode == OPEN;
+    listing->show_archives = mode == UI_OPEN_FILE_MODE_OPEN;
     listing->filter = file_filter;
     listing_pending = true;
 
@@ -666,7 +666,7 @@ static void button_parent_click(void)
     remove_last_folder(buffer);
 
     // Select the folder we come from. Not when saving, because the save button enters the selected folder
-    get_files(buffer, mode == OPEN ? Paths_get_file_name(current_path) : NULL);
+    get_files(buffer, mode == UI_OPEN_FILE_MODE_OPEN ? Paths_get_file_name(current_path) : NULL);
 }
 
 static void button_refresh_click(void)
@@ -692,36 +692,36 @@ static void auto_load_media_click(void)
 
 static void button_ok_click(void)
 {
-    UI_Window_open_file_mode result_mode = mode;
+    UI_OpenFileMode result_mode = mode;
 
     const int row = files_table.selected_row_id;
-    if (mode == SAVE && row >= 0 && is_folder(files_table.rows[row].column_values[0]))
+    if (mode == UI_OPEN_FILE_MODE_SAVE && row >= 0 && is_folder(files_table.rows[row].column_values[0]))
     {
-        result_mode = OPEN;
+        result_mode = UI_OPEN_FILE_MODE_OPEN;
     }
 
     // While a folder is being listed, the rows are still those of the previous one
-    if (result_mode == OPEN && (listing_pending || row < 0 || row >= files_table.row_count || files_table.rows[row].column_values == NULL || files_table.rows[row].column_values[0] == NULL))
+    if (result_mode == UI_OPEN_FILE_MODE_OPEN && (listing_pending || row < 0 || row >= files_table.row_count || files_table.rows[row].column_values == NULL || files_table.rows[row].column_values[0] == NULL))
     {
         return;
     }
 
-    if (result_mode == SAVE && (edit_file_name.text == NULL || !edit_file_name.text[0]))
+    if (result_mode == UI_OPEN_FILE_MODE_SAVE && (edit_file_name.text == NULL || !edit_file_name.text[0]))
     {
         return;
     }
 
-    const char* name = (result_mode == OPEN) ? files_table.rows[row].column_values[0] : edit_file_name.text;
-    char* path = string_format(current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == OPEN ? ICON_LENGTH : 0));
+    const char* name = (result_mode == UI_OPEN_FILE_MODE_OPEN) ? files_table.rows[row].column_values[0] : edit_file_name.text;
+    char* path = string_format(current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == UI_OPEN_FILE_MODE_OPEN ? ICON_LENGTH : 0));
     if (path == NULL)
     {
         return;
     }
 
-    if (result_mode == OPEN && is_folder(name))
+    if (result_mode == UI_OPEN_FILE_MODE_OPEN && is_folder(name))
     {
         get_files(path, NULL);
-        open_single_file = mode == OPEN;
+        open_single_file = mode == UI_OPEN_FILE_MODE_OPEN;
     }
     else
     {
@@ -800,7 +800,7 @@ static void render(UI_Window* window)
     y = top_y + UI_theme_current->CONTROLS_MARGIN * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE + files_table.height + 2.0f;
     UI_check_render(window, &(UI_Check){ "Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click }, &x, &y);
 
-    if (mode == OPEN)
+    if (mode == UI_OPEN_FILE_MODE_OPEN)
     {
         x = left_x;
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
@@ -824,7 +824,7 @@ static void render(UI_Window* window)
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
     y -= 2.0f;
-    UI_button_render(window, &(UI_Button){ mode == OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){ "Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
@@ -839,7 +839,7 @@ static void render(UI_Window* window)
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + files_table.width - x);
 
-    if (mode == SAVE && files_table.row_clicked_count == 1)
+    if (mode == UI_OPEN_FILE_MODE_SAVE && files_table.row_clicked_count == 1)
     {
         files_table.row_clicked_count = 0;
         const char* name = files_table.rows[files_table.selected_row_id].column_values[0];
@@ -866,7 +866,7 @@ static void on_key(uint8_t key)
     }
 
     // The model for the auto load, like its buttons
-    if (mode == OPEN && Settings_current.devices.auto_load_media)
+    if (mode == UI_OPEN_FILE_MODE_OPEN && Settings_current.devices.auto_load_media)
     {
         if (key == VK_LEFT)
         {
@@ -946,7 +946,7 @@ static void on_char(char c)
         return;
     }
 
-    if (mode == OPEN)
+    if (mode == UI_OPEN_FILE_MODE_OPEN)
     {
         search_file(c);
         return;
@@ -988,14 +988,14 @@ UI_Window UI_window_open_file =
     button_ok_click, on_key, on_char
 };
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*))
+void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
 {
     if (UI_modal_count)
     {
         return;
     }
 
-    if (file_mode == OPEN)
+    if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
         UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : "Open media";
     }

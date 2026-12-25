@@ -16,13 +16,17 @@
 #define UI_FILE_FILTER_SNAPSHOT_SEM 0x0080
 #define UI_FILE_FILTER_RZX          0x0100
 
-typedef enum { OPEN, SAVE } UI_Window_open_file_mode;
+typedef enum
+{
+    UI_OPEN_FILE_MODE_OPEN,
+    UI_OPEN_FILE_MODE_SAVE
+} UI_OpenFileMode;
 
 extern Model_Id UI_window_open_file_selected_model_id;
 extern char UI_window_open_file_name[MAX_PATH + 1];
 extern UI_Window UI_window_open_file;
 
-void UI_window_open_file_open(UI_Window_open_file_mode file_mode, uint16_t filter, void(*callback)(const char*));
+void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
 // Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file
 void UI_window_open_file_keep_open(void);

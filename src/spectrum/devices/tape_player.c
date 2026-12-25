@@ -61,7 +61,7 @@ int Tape_player_progress_stop_points_count = 0;
 
 static Step current_step;
 static int64_t next_edge_tact;
-static bool signal = false;
+static bool tape_signal = false;
 static uint16_t pulses[0x100];
 static int pulses_count = 0;
 static uint32_t data_index = 0;
@@ -169,7 +169,7 @@ static inline void add_tacts(int64_t tape_tacts)
 
 static inline void add_edge(int64_t tape_tacts)
 {
-    signal = !signal;
+    tape_signal = !tape_signal;
     add_tacts(tape_tacts);
 }
 
@@ -180,7 +180,7 @@ static Step prepare_block(const Tape_Block* block)
     {
         case TAPE_BLOCK_STANDARD:
         case TAPE_BLOCK_TURBO:
-            pulses_count = signal ? 0 : 1;
+            pulses_count = tape_signal ? 0 : 1;
             return STEP_PULSES;
 
         case TAPE_BLOCK_PURE_TONE:
@@ -227,7 +227,7 @@ static NO_INLINE bool process_edges(void)
     {
         if (Tape_player_block_index >= Tape_player_block_count)
         {
-            signal = !signal;
+            tape_signal = !tape_signal;
             Tape_player_stop();
             break;
         }
@@ -333,7 +333,7 @@ static NO_INLINE bool process_edges(void)
                 break;
 
             case STEP_PAUSE_END:
-                signal = false;
+                tape_signal = false;
                 add_tacts((int64_t)block->pause_ms * TAPE_HZ / 1000);
                 Tape_player_is_loading = block->pause_ms < 10;
                 Tape_player_block_index++;
@@ -366,15 +366,15 @@ static NO_INLINE bool process_edges(void)
                 break;
 
             case STEP_STOP:
-                signal = !signal;
+                tape_signal = !tape_signal;
                 Tape_player_block_index++;
                 Tape_player_stop();
                 break;
         }
     }
 
-    Tape_player_sample = (int16_t)(-(int)signal & TAPE_SAMPLE_LEVEL);
-    return signal;
+    Tape_player_sample = (int16_t)(-(int)tape_signal & TAPE_SAMPLE_LEVEL);
+    return tape_signal;
 }
 
 // Sets the registers that LD-BYTES leaves at the end of a load: C, the parity in H, and DE and IX moved past the bytes
@@ -395,7 +395,7 @@ static bool play_rest_of_block(int index)
     data_bits_mask = 0x80;
     pulses_count = 0;
     next_edge_tact = ULA_tacts;
-    signal = !(Z80_registers.bc.b.l & LAST_EAR_LEVEL);
+    tape_signal = !(Z80_registers.bc.b.l & LAST_EAR_LEVEL);
     Tape_player_loader_active = true;
     Tape_player_is_playing = true;
     current_step = STEP_DATA;
@@ -713,8 +713,8 @@ bool Tape_player_get_signal(bool from_ula)
         return process_edges();
     }
 
-    Tape_player_sample = (int16_t)(-(int)signal & TAPE_SAMPLE_LEVEL);
-    return signal;
+    Tape_player_sample = (int16_t)(-(int)tape_signal & TAPE_SAMPLE_LEVEL);
+    return tape_signal;
 }
 
 void Tape_player_clean_up(void)

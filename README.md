@@ -71,11 +71,20 @@ The following features are implemented in the current version.
 | Tape images | `.tap`, `.tzx` |
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
 | Disk images | `.trd`, `.scl`, `.dsk` |
+| Input recordings | `.rzx` (play and record) |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
 Snapshots are saved as `.sna` when the file name ends with `.sna`, otherwise as `.z80`, which keeps more of the state (both interrupt flip-flops, the +2A/+3 paging and the position in the frame).
 
 Tapes and disks can be loaded automatically when they're opened (auto-load). Tapes can load at normal speed, Fast (the emulator runs at full speed, muted if you like) or Fastest (also with the blocks read by the ROM loaded at once). The tape manager shows the archive info of TZX files (title, publisher, authors...).
+
+### RZX recordings
+
+- **Play** `.rzx` recordings, including the ones made by other emulators if they contain their snapshot.
+- **Record** what you play, on every model except the Inves Spectrum+.
+- **Bookmarks.** While recording, go back to a bookmark and play again from there; while a recording plays, jump to any of its bookmarks. They're inserted by hand or automatically (one every 5 seconds, and fewer the older they are).
+- **Take over.** While a recording plays, go on recording from that point in a new file.
+- All of it is in the **RZX Recording manager**, a window that also shows the progress and the details of the recording.
 
 ### Controllers
 
@@ -112,7 +121,8 @@ The following projects and references were consulted for ideas and compatibility
 
 - [ESPectrum](https://github.com/EremusOne/ESPectrum) — WD1793 emulation.
 - [Unreal Speccy Portable](https://github.com/djdron/unrealspeccyp) — Pentagon 128k timings and demos testing.
-- [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load.
+- [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load, RZX playback and automatic bookmarks.
+- [RZX format specification](https://worldofspectrum.net/RZXformat.html), by Ramsoft — RZX playback and recording.
 - [El Inves Spectrum+, a fondo](http://www.zxprojects.com/inves/) — Inves Spectrum+ hardware description and measurements.
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)

@@ -74,7 +74,8 @@ typedef struct
 
 extern Rzx_Info Rzx_info;
 
-// Each block of the recording in progress is a bookmark: a point that it can go back to
+// Each block that starts with a snapshot is a bookmark: a point that the recording in progress can go back to, or that the playback can
+// jump to. A file doesn't tell the types, so in a playback they are all manual but the start.
 typedef enum
 {
     RZX_BOOKMARK_START,     // The start of the recording
@@ -87,7 +88,7 @@ typedef struct
 {
     int id;                 // Never used again, and higher than the ones before it
     Rzx_BookmarkType type;
-    uint32_t frame;         // The frames recorded before it
+    uint32_t frame;         // The frames before it
 } Rzx_Bookmark;
 
 extern bool Rzx_playing;
@@ -120,6 +121,10 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end);
 bool Rzx_playback_in(uint8_t* value);
 // Called when Z80_fetch_count reaches Rzx_frame_fetches: checks the frame, starts the next one and takes its interrupt
 void Rzx_playback_frame_end(void);
+// Goes on playing from a bookmark
+void Rzx_playback_jump(int index);
+// The last bookmark that the playback has reached, or -1
+int Rzx_playback_bookmark(void);
 
 // Starts recording to the file (written when it stops). Stops a playback, and discards an unsaved recording.
 Rzx_Result Rzx_record_start(const char* file_name);
@@ -137,6 +142,7 @@ void Rzx_record_start_block(void);
 void Rzx_record_break(void);
 // Inserts a bookmark in the recording, a few instructions later (Rzx_record_bookmark_pending until then)
 void Rzx_record_bookmark(void);
+// The bookmarks of the recording in progress, or of the one that plays
 int Rzx_bookmark_count(void);
 Rzx_Bookmark Rzx_get_bookmark(int index);
 // Goes back to a bookmark: drops what was recorded after it and goes on recording from there. Returns false (and nothing changes) if it can't.

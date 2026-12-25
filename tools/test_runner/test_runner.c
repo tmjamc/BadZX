@@ -646,7 +646,8 @@ static void rzx_file_name(char* name, size_t size, const char* output_folder, in
     snprintf(name, size, "%s\\%02d %s.rzx", output_folder, index, Paths_get_file_name(path));
 }
 
-// Whether two states are the same: the registers that a snapshot keeps, the T-state, the paging and the RAM
+// Whether two states are the same: the registers that a snapshot keeps, the T-state, the paging and the RAM. Bit 7 of R is in r7; the one
+// of r is only the carry of its count.
 static bool same_state(const Snapshot_Z80* a, const Snapshot_Z80* b)
 {
     const Z80_Registers* x = &a->registers;
@@ -654,9 +655,61 @@ static bool same_state(const Snapshot_Z80* a, const Snapshot_Z80* b)
     return x->af.w == y->af.w && x->bc.w == y->bc.w && x->de.w == y->de.w && x->hl.w == y->hl.w &&
            x->af_.w == y->af_.w && x->bc_.w == y->bc_.w && x->de_.w == y->de_.w && x->hl_.w == y->hl_.w &&
            x->ix.w == y->ix.w && x->iy.w == y->iy.w && x->sp.w == y->sp.w && x->pc.w == y->pc.w && x->mem_ptr.w == y->mem_ptr.w &&
-           x->i == y->i && x->r == y->r && x->r7 == y->r7 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
+           x->i == y->i && ((x->r ^ y->r) & 0x7f) == 0 && x->r7 == y->r7 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
            a->ula_tact == b->ula_tact && a->border == b->border && a->port_7ffd_value == b->port_7ffd_value &&
            a->port_1ffd_value == b->port_1ffd_value && a->model == b->model && memcmp(a->ram, b->ram, sizeof(a->ram)) == 0;
+}
+
+// The run stopped at the end of a frame of the ULA, inside the last frame of the recording: the playback stops there too
+static void play_recording_to_end(void)
+{
+    while (Rzx_playing)
+    {
+        if (Rzx_frames_played + 1 == Rzx_frames_total && Z80_fetch_count >= Rzx_frame_fetches)
+        {
+            Rzx_playback_frame_end();
+            break;
+        }
+
+        Spectrum_emulate_frame();
+    }
+}
+
+static bool ends_in_state(const Snapshot_Z80* recorded)
+{
+    Snapshot_Z80* played = Snapshot_z80_capture();
+    const bool same = played != NULL && Rzx_playback_end == RZX_PLAYBACK_FINISHED && same_state(recorded, played);
+    Snapshot_z80_free(played);
+    return same;
+}
+
+// Plays the recording from each of its bookmarks, jumping back to it from a second later
+static void check_bookmarks(const char* name, const Snapshot_Z80* recorded)
+{
+    int count = 1;
+    int same = 0;
+    for (int i = 0; i < count; i++)
+    {
+        Rzx_Result result;
+        Rzx_Recording* recording = Rzx_read_from_file(name, &result);
+        if (recording == NULL)
+        {
+            break;
+        }
+
+        Rzx_playback_start(recording);
+        count = Rzx_bookmark_count();
+        Rzx_playback_jump(i);
+        for (int frame = 0; frame < 50 && Rzx_playing; frame++)
+        {
+            Spectrum_emulate_frame();
+        }
+        Rzx_playback_jump(i);
+        play_recording_to_end();
+        same += ends_in_state(recorded);
+    }
+
+    printf("    RZX played from its bookmarks: %d of %d end in the same state\n", same, count);
 }
 
 // Plays the recording just made and compares the state it ends in with the one the recorded run ended in
@@ -673,26 +726,13 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     print_rzx_blocks(recording);
     Rzx_playback_start(recording);
     Spectrum_set_throttle(false);
-
-    // The run stopped at the end of a frame of the ULA, inside the last frame of the recording: the playback stops there too
-    while (Rzx_playing)
-    {
-        if (Rzx_frames_played + 1 == Rzx_frames_total && Z80_fetch_count >= Rzx_frame_fetches)
-        {
-            Rzx_playback_frame_end();
-            break;
-        }
-
-        Spectrum_emulate_frame();
-    }
-
+    play_recording_to_end();
     print_rzx_end();
+    printf("    RZX replayed state %s\n", ends_in_state(recorded) ? "identical" : "DIFFERENT");
 
-    Snapshot_Z80* played = Snapshot_z80_capture();
-    if (played != NULL)
+    if (Rzx_info.block_count > 1)
     {
-        printf("    RZX replayed state %s\n", same_state(recorded, played) ? "identical" : "DIFFERENT");
-        Snapshot_z80_free(played);
+        check_bookmarks(name, recorded);
     }
 }
 

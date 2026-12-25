@@ -84,6 +84,9 @@ uint32_t Rzx_desync_ins_read;
 uint32_t Rzx_desync_ins_recorded;
 
 static Rzx_Recording* playback;
+static Rzx_Bookmark* playback_bookmarks; // Their ids follow the order of the blocks
+static int playback_bookmark_count;
+static int playback_first_id;            // The id of its first block
 static int block_index;
 static uint32_t frame_index;
 static uint32_t in_index;
@@ -120,7 +123,7 @@ bool Rzx_record_unsaved = false;
 static char* record_file_name;
 static RecordBlock* record_blocks;
 static int record_block_count;
-static int record_next_id;
+static int next_bookmark_id;
 static int record_signal_frame;         // ULA_current_frame of the last interrupt signal that ended a frame
 static uint32_t record_frame_offset;    // Where the INs of the current frame start in the block's data
 
@@ -620,6 +623,29 @@ static bool find_frame(void)
     return true;
 }
 
+// Without memory the recording plays without bookmarks
+static void list_playback_bookmarks(void)
+{
+    playback_first_id = next_bookmark_id;
+    next_bookmark_id += playback->block_count;
+    playback_bookmark_count = 0;
+    playback_bookmarks = calloc(playback->block_count, sizeof(Rzx_Bookmark));
+    if (playback_bookmarks == NULL)
+    {
+        return;
+    }
+
+    uint32_t frame = 0;
+    for (int i = 0; i < playback->block_count; i++)
+    {
+        if (playback->blocks[i].snapshot != NULL)
+        {
+            playback_bookmarks[playback_bookmark_count++] = (Rzx_Bookmark){ playback_first_id + i, i == 0 ? RZX_BOOKMARK_START : RZX_BOOKMARK_MANUAL, frame };
+        }
+        frame += playback->blocks[i].frame_count;
+    }
+}
+
 void Rzx_playback_start(Rzx_Recording* recording)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
@@ -635,6 +661,7 @@ void Rzx_playback_start(Rzx_Recording* recording)
     }
 
     set_playback_info();
+    list_playback_bookmarks();
     Rzx_playback_end = RZX_PLAYBACK_NONE;
     Rzx_interrupt_after_instruction = false;
 
@@ -658,6 +685,9 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end)
 
     Rzx_free(playback);
     playback = NULL;
+    free(playback_bookmarks);
+    playback_bookmarks = NULL;
+    playback_bookmark_count = 0;
     Rzx_playing = false;
     Rzx_interrupt_after_instruction = false;
     Rzx_playback_end = end;
@@ -681,6 +711,20 @@ bool Rzx_playback_in(uint8_t* value)
 
     *value = playback->blocks[block_index].data[frame->in_offset + in_index++];
     return true;
+}
+
+static void take_interrupt(void)
+{
+    set_next_interrupt();
+
+    if (Z80_is_interrupt_delayed_by_ei() && Rzx_frame_fetches <= RETRIGGER_FETCHES)
+    {
+        Rzx_interrupt_after_instruction = true;
+    }
+    else
+    {
+        Z80_request_interrupt_after_ei();
+    }
 }
 
 void Rzx_playback_frame_end(void)
@@ -720,16 +764,46 @@ void Rzx_playback_frame_end(void)
             ULA_advance_tacts((int)wait);
         }
     }
-    set_next_interrupt();
 
-    if (Z80_is_interrupt_delayed_by_ei() && Rzx_frame_fetches <= RETRIGGER_FETCHES)
+    take_interrupt();
+}
+
+void Rzx_playback_jump(int index)
+{
+    if (!Rzx_playing || index < 0 || index >= playback_bookmark_count)
     {
-        Rzx_interrupt_after_instruction = true;
+        return;
     }
-    else
+
+    block_index = playback_bookmarks[index].id - playback_first_id;
+    Rzx_frames_played = playback_bookmarks[index].frame;
+    Rzx_interrupt_after_instruction = false;
+
+    start_block();
+    if (!find_frame())
     {
-        Z80_request_interrupt_after_ei();
+        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
+        return;
     }
+
+    start_frame();
+
+    // As when the playback reaches the block: only the first one doesn't take an interrupt when it starts in the signal
+    if (block_index > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
+    {
+        take_interrupt();
+    }
+}
+
+int Rzx_playback_bookmark(void)
+{
+    int index = playback_bookmark_count - 1;
+    while (index >= 0 && playback_bookmarks[index].frame > Rzx_frames_played)
+    {
+        index--;
+    }
+
+    return index;
 }
 #pragma endregion
 
@@ -870,7 +944,7 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     record_blocks = blocks;
     RecordBlock* block = &blocks[record_block_count++];
     memset(block, 0, sizeof(RecordBlock));
-    block->id = record_next_id++;
+    block->id = next_bookmark_id++;
     block->type = type;
     block->registers = Z80_registers;
     block->start_frame = Rzx_frames_recorded;
@@ -1107,17 +1181,22 @@ void Rzx_record_bookmark(void)
 
 int Rzx_bookmark_count(void)
 {
-    return Rzx_recording ? record_block_count : 0;
+    return Rzx_recording ? record_block_count : playback_bookmark_count;
 }
 
 Rzx_Bookmark Rzx_get_bookmark(int index)
 {
+    if (!Rzx_recording)
+    {
+        return playback_bookmarks[index];
+    }
+
     return (Rzx_Bookmark){ record_blocks[index].id, record_blocks[index].type, record_blocks[index].start_frame };
 }
 
 bool Rzx_record_rollback(int index)
 {
-    if (index < 0 || index >= Rzx_bookmark_count())
+    if (!Rzx_recording || index < 0 || index >= record_block_count)
     {
         return false;
     }

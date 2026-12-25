@@ -108,6 +108,8 @@ static void render_info(const UI_Window* parent_window, float x, float y, float 
     render_info_line("Parts:", text, x, &y, width);
 }
 
+static int reached_id = -1; // The bookmark that the playback reached last
+
 static const char* bookmark_name(Rzx_BookmarkType type)
 {
     switch (type)
@@ -157,7 +159,7 @@ static bool bookmarks_changed(int count)
     return false;
 }
 
-// The bookmarks of the recording in progress. A new one is selected and shown, but an automatic one only if the last one was: otherwise
+// The bookmarks of the recording that plays, or of the one in progress. A new one is selected and shown, but an automatic one only if the last one was: otherwise
 // the list would move every few seconds while the user looks for another.
 static void update_table(void)
 {
@@ -193,6 +195,12 @@ static void update_table(void)
         }
     }
 
+    if (Rzx_playing)
+    {
+        reached_id = -1;
+        return;
+    }
+
     table.vertical_scrollbar.thumb_position = scrollbar.thumb_position;
 
     const Rzx_Bookmark last = Rzx_get_bookmark(count - 1);
@@ -212,8 +220,35 @@ static void update_table(void)
     }
 }
 
+// While playing, the selected row is the last bookmark reached, unless the user selects another
+static void select_reached_bookmark(void)
+{
+    const int index = Rzx_playing ? Rzx_playback_bookmark() : -1;
+    if (index < 0)
+    {
+        return;
+    }
+
+    const int id = Rzx_get_bookmark(index).id;
+    if (id != reached_id)
+    {
+        if (reached_id == -1 || table.selected_row_id == reached_id)
+        {
+            UI_table_select_row(&table, id);
+        }
+        reached_id = id;
+    }
+}
+
 static void go_to_bookmark(int index)
 {
+    if (Rzx_playing)
+    {
+        Rzx_playback_jump(index);
+        Main_set_paused(false);
+        return;
+    }
+
     if (Rzx_record_rollback(index))
     {
         Main_set_paused(false);
@@ -232,14 +267,16 @@ static void go_to_bookmark_id(int id)
     }
 }
 
-// Goes back to the last bookmark. If it's an automatic one that has just been made, to the one before, so clicking again goes further back.
+// Goes back to the last bookmark. If it has just been made or reached, to the one before, so clicking again goes further back (while
+// recording, only if it's automatic: going back further than a manual one would lose it).
 static void button_rollback_click(void)
 {
-    int index = Rzx_bookmark_count() - 1;
+    int index = Rzx_playing ? Rzx_playback_bookmark() : Rzx_bookmark_count() - 1;
     if (index > 0)
     {
         const Rzx_Bookmark last = Rzx_get_bookmark(index);
-        if (last.type == RZX_BOOKMARK_AUTOMATIC && Rzx_frames_recorded - last.frame < ROLLBACK_MIN_FRAMES)
+        const uint32_t frame = Rzx_playing ? Rzx_frames_played : Rzx_frames_recorded;
+        if ((Rzx_playing || last.type == RZX_BOOKMARK_AUTOMATIC) && frame - last.frame < ROLLBACK_MIN_FRAMES)
         {
             index--;
         }
@@ -313,6 +350,7 @@ static void render(UI_Window* window)
     }
 
     update_table();
+    select_reached_bookmark();
     update_height(window);
 
     if (!UI_window_render(window))
@@ -356,7 +394,7 @@ static void render(UI_Window* window)
     const bool has_bookmarks = Rzx_bookmark_count() > 0;
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_BOOKMARK, .flags = (uint16_t)(UI_SMALL_BUTTON | (has_bookmarks && !Rzx_record_bookmark_pending ? 0 : UI_BUTTON_DISABLED)), .click = Rzx_record_bookmark }, "Insert a bookmark", &x, &y);
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_BOOKMARK, .flags = (uint16_t)(UI_SMALL_BUTTON | (Rzx_recording && has_bookmarks && !Rzx_record_bookmark_pending ? 0 : UI_BUTTON_DISABLED)), .click = Rzx_record_bookmark }, "Insert a bookmark", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REWIND, .flags = (uint16_t)(UI_SMALL_BUTTON | (has_bookmarks ? 0 : UI_BUTTON_DISABLED)), .click = button_rollback_click }, "Go back to the last bookmark", &x, &y);

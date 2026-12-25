@@ -12,7 +12,7 @@
 
 typedef struct
 {
-    char* title;
+    const char* title;
     float width;
     uint16_t flags;
 } UI_TableColumn;

@@ -19,7 +19,7 @@
 
 typedef struct UI_Window
 {
-    char* title;
+    const char* title;
     float x;
     float y;
     float width;

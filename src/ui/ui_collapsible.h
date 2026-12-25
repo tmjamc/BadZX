@@ -6,7 +6,7 @@
 
 typedef struct
 {
-    char* title;
+    const char* title;
     float width;
     float content_height; // Height of the content, without the padding around it
     bool expanded;

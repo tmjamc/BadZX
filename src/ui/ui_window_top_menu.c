@@ -35,7 +35,7 @@ static void button_pin_toggle(void)
 }
 
 // Draws a tool button after its margin, with its tooltip, and the green mark under it when it's active.
-static void render_tool_button(UI_Window* window, char* icon, void (*action)(void), const char* tooltip, bool mark, float* x, float y)
+static void render_tool_button(UI_Window* window, const char* icon, void (*action)(void), const char* tooltip, bool mark, float* x, float y)
 {
     *x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = UI_TOOL_BUTTON, .click = action }, tooltip, x, &y);

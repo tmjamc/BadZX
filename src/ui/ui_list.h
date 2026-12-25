@@ -11,7 +11,7 @@
 
 typedef struct
 {
-    char* title;
+    const char* title;
     float width;
     float height;
     uint16_t flags;

@@ -206,7 +206,7 @@ void UI_window_optimal_refresh_rate_clean_up(void)
     {
         for (int i = 0; i < optimal_modes_count; i++)
         {
-            free(optimal_mode_checks[i].text);
+            free((char*)optimal_mode_checks[i].text); // Made by string_format
         }
         free(optimal_mode_checks);
         optimal_mode_checks = NULL;

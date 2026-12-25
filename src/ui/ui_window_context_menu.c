@@ -22,7 +22,7 @@ static inline void render_shortcut(const char* shortcut, float x, float y)
 }
 
 // Draws a menu item at y, with its shortcut (NULL for none), and moves y to the next item.
-static void render_item(UI_Window* window, char* text, void (*action)(void), const char* shortcut, float x, float* y)
+static void render_item(UI_Window* window, const char* text, void (*action)(void), const char* shortcut, float x, float* y)
 {
     float button_x = x;
     UI_button_render(window, &(UI_Button){ text, BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, action }, &button_x, y);

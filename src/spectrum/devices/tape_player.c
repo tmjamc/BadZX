@@ -17,6 +17,7 @@
 #define MAX_STEPS              (256 * 1024)
 #define MAX_LOOP_DEPTH         8
 #define TAPE_HZ                3500000
+#define TAPE_SAMPLE_LEVEL      3000
 #define NO_FLAG_BYTE           0x40
 #define LAST_EAR_LEVEL         0x20
 
@@ -63,7 +64,7 @@ float* Tape_player_progress_stop_points = NULL;
 int Tape_player_progress_stop_points_count = 0;
 
 static Step current_step;
-int64_t next_edge_tact;
+static int64_t next_edge_tact;
 static bool signal = false;
 static uint16_t pulses[0x100];
 static int pulses_count = 0;
@@ -150,18 +151,17 @@ static bool add_block(BlockList* list, const Tape_Block* block, int block_index)
     return true;
 }
 
+static inline bool block_stops_tape(const Tape_Block* block)
+{
+    return (block->type == TAPE_BLOCK_PAUSE && block->pause_ms == 0) ||
+           (block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled);
+}
+
 static inline bool next_block_is_stop_or_end(int block_index)
 {
     const int next_player_block_index = block_index + 1;
 
-    if (next_player_block_index >= Tape_player_block_count ||
-        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[next_player_block_index].block->pause_ms == 0) ||
-        (Tape_player_blocks[next_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled))
-    {
-        return true;
-    }
-
-    return false;
+    return next_player_block_index >= Tape_player_block_count || block_stops_tape(Tape_player_blocks[next_player_block_index].block);
 }
 
 static __declspec(noinline) bool process_edges(void)
@@ -394,7 +394,7 @@ static __declspec(noinline) bool process_edges(void)
     SAVE_STATE();
 
 done:
-    Tape_player_sample = (int16_t)(-(int)signal & 3000);
+    Tape_player_sample = (int16_t)(-(int)signal & TAPE_SAMPLE_LEVEL);
     return signal;
 }
 
@@ -438,7 +438,7 @@ bool Tape_player_instant_load(void)
         return false;
     }
 
-    while (Tape_player_block_index < Tape_player_block_count && ((Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_PAUSE && Tape_player_blocks[Tape_player_block_index].block->pause_ms == 0) || (Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_STOP_48K && !Model_current->paging_enabled)))
+    while (Tape_player_block_index < Tape_player_block_count && block_stops_tape(Tape_player_blocks[Tape_player_block_index].block))
     {
         Tape_player_block_index++;
     }
@@ -734,7 +734,7 @@ bool Tape_player_get_signal(bool from_ula)
         return process_edges();
     }
 
-    Tape_player_sample = (int16_t)(-(int)signal & 3000);
+    Tape_player_sample = (int16_t)(-(int)signal & TAPE_SAMPLE_LEVEL);
     return signal;
 }
 

@@ -8,6 +8,12 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 > **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It uses Windows APIs directly (Win32, WGL, WASAPI, XInput) and is built with MSVC, so for now it can't be built on Linux or macOS. Moving the platform code to a cross-platform library such as GLFW or SDL may be considered in the future, which could change this. See [Building from source](#building-from-source).
 
+## User manual
+
+Each release from v0.4.0-alpha includes a manual. Press **F1** in the emulator, or choose **Help** in the context menu, to open it in your browser. It covers loading games, the models, saving, the keyboard shortcuts, the managers, RZX recordings, joysticks and the display settings, with a section for when something doesn't work.
+
+In the repository it's [docs/manual.html](docs/manual.html). GitHub shows the source of that file, not the page, so open it from a copy of the repository.
+
 ## Current features
 
 The following features are implemented in the current version.
@@ -209,7 +215,7 @@ cmake --preset x64-release
 cmake --build build/x64-release --parallel
 ```
 
-The resulting executable is `build\x64-debug\BadZX.exe` or `build\x64-release\BadZX.exe`, depending on the selected preset. Run it from PowerShell, for example:
+The resulting executable is `build\x64-debug\BadZX.exe` or `build\x64-release\BadZX.exe`, depending on the selected preset. The build also copies the manual and its pictures next to it, for the Help command. Run it from PowerShell, for example:
 
 ```powershell
 .\build\x64-release\BadZX.exe

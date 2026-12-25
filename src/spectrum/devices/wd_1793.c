@@ -113,7 +113,7 @@
 #define WD_NOT_TO_READY            0x010000
 #define WD_READY_TO_NOT            0x020000
 #define WD_INDEX_PULSE             0x040000
-#define WD_INMEDIATE               0x080000
+#define WD_IMMEDIATE               0x080000
 
 // Byte-level work of a command, run by WD_tact every WD_STEP_TACTS
 typedef enum
@@ -141,7 +141,7 @@ typedef enum
     WD_TYPE_I_SEEK,
     WD_TYPE_I_END,
     WD_READ_HEADER,
-    WD_TYPE_I_HEADER_READED,
+    WD_TYPE_I_HEADER_READ,
     WD_READ_HEADER_BYTES,
     WD_READ_CRC,
     WD_TYPE_I_HEAD_SET,
@@ -549,6 +549,555 @@ static void end_process(void)
     control |= WD_INTRQ;
 }
 
+static void process(void);
+
+// Starts a command that moves the head: Restore, Seek or a step
+static void start_type_i(void)
+{
+    if (command & WD_STEP_IN_OUT)
+    {
+        if (command & 0x20)
+        {
+            control &= ~WD_DIRE;
+        }
+        else
+        {
+            control |= WD_DIRE;
+        }
+
+        if (command & WD_UPDATE_BIT)
+        {
+            state = WD_TYPE_I_UPDATE;
+        }
+        else
+        {
+            state = WD_TYPE_I_SEEK;
+        }
+    }
+    else
+    {
+        if (command & 0x20)
+        {
+            if (command & WD_UPDATE_BIT)
+            {
+                state = WD_TYPE_I_UPDATE;
+            }
+            else
+            {
+                state = WD_TYPE_I_SEEK;
+            }
+        }
+        else
+        {
+            if (!(command & 0x10))
+            {
+                track = 0xff;
+                data = 0;
+            }
+
+            data_seek_register = data;
+            state = WD_TYPE_I_CHECK;
+        }
+    }
+
+    process();
+}
+
+// Ends the seek if the head is at its track, otherwise chooses the direction of the next step
+static void check_seek_target(void)
+{
+    if (track == data_seek_register)
+    {
+        state = WD_TYPE_I_END;
+    }
+    else
+    {
+        if (data_seek_register > track)
+        {
+            control |= WD_DIRE;
+        }
+        else
+        {
+            control &= ~WD_DIRE;
+        }
+        state = WD_TYPE_I_UPDATE;
+    }
+    process();
+}
+
+static void step_head(void)
+{
+    if (!(control & WD_DIRE) && (WD_disks[selected_disk_index]->signal & WD_DISK_OUT_TRACK_0))
+    {
+        track = 0;
+        state = WD_TYPE_I_END;
+        process();
+    }
+    else
+    {
+        if (control & WD_DIRE)
+        {
+            if (WD_disks[selected_disk_index]->track_index < WD_disks[selected_disk_index]->track_count)
+            {
+                WD_disks[selected_disk_index]->track_index++;
+                Floppy_sound_step();
+            }
+        }
+        else
+        {
+            if (WD_disks[selected_disk_index]->track_index > 0)
+            {
+                WD_disks[selected_disk_index]->track_index--;
+                Floppy_sound_step();
+            }
+        }
+
+        disk_step_read();
+
+        led_on(1);
+
+        counter = (WD_RATES[(control & WD_RATE_SELECT) ^ 0x4][command & 0x3]) >> 3;
+
+        step_state = WD_STEP_WAITING;
+        if (!(command & 0xe0))
+        {
+            state = WD_TYPE_I_CHECK;
+        }
+        else
+        {
+            state = WD_TYPE_I_END;
+        }
+    }
+}
+
+// The head has arrived: checks the track with a sector header if the command asks for it
+static void end_type_i(void)
+{
+    if (command & WD_VERIFY_BIT)
+    {
+        if (control & WD_HLD)
+        {
+            next_state = WD_TYPE_I_HEAD_SET;
+            state = WD_SETTING_HEADER;
+        }
+        else
+        {
+            retries = 5;
+            state = WD_READ_HEADER;
+            next_state = WD_TYPE_I_HEADER_READ;
+        }
+
+        process();
+    }
+    else
+    {
+        status |= WD_STATUS_SET_HEAD;
+        end_process();
+    }
+}
+
+// Read Address: gives the bytes of a sector header to the CPU
+static void read_address_byte(void)
+{
+    if (!retries)
+    {
+        status |= WD_STATUS_SEEK;
+        end_process();
+        return;
+    }
+
+    led_on(1);
+
+    if (header_index == 0xff)
+    {
+        if (byte_at_head != 0xfe)
+        {
+            state = WD_READ_ADDRESS_WAIT;
+            process();
+            return;
+        }
+    }
+    else
+    {
+        if (header_index < 7)
+        {
+            header[header_index] = byte_at_head;
+        }
+
+        data = byte_at_head;
+
+        if (control & WD_DRQ)
+        {
+            status |= WD_STATUS_LOST_DATA;
+        }
+        control |= WD_DRQ;
+    }
+
+    header_index++;
+
+    if (header_index == 0x6)
+    {
+        sector = header[0];
+        end_process();
+    }
+}
+
+// Stores a sector header, then goes on with next_state
+static void read_header_byte(void)
+{
+    if (!retries)
+    {
+        status |= WD_STATUS_SEEK;
+        end_process();
+        return;
+    }
+
+    if (header_index != 0xff)
+    {
+        if (header_index < 7)
+        {
+            header[header_index] = byte_at_head;
+        }
+    }
+
+    header_index++;
+
+    if (header_index == 0x7)
+    {
+        state = next_state;
+        process();
+        return;
+    }
+
+    step_state = WD_STEP_READ_BYTE;
+}
+
+static void verify_track(void)
+{
+    if (!retries)
+    {
+        status |= WD_STATUS_SEEK;
+        end_process();
+        return;
+    }
+
+    if (header[0] != 0xfe)
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    if (header[1] != track)
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    status &= ~WD_STATUS_CRC;
+    end_process();
+}
+
+// Starts Read Sector, Write Sector, Read Address, Write Track or Read Track
+static void start_type_ii_iii(void)
+{
+    if ((command & 0xc0) == 0x80)
+    {
+        if (command & 0x20)
+        {
+            if (WD_disks[selected_disk_index]->write_protect)
+            {
+                status |= WD_STATUS_PROTECTED;
+                end_process();
+                return;
+            }
+        }
+
+        retries = 5;
+        step_state = WD_STEP_WAITING_MARK;
+        mark_at_head = WD_MARK;
+
+        header_index = 0xff;
+        state = WD_READ_HEADER_BYTES;
+        next_state = WD_READ_SECTOR_HEADER;
+    }
+    else if ((command & 0xf0) == 0xc0)
+    {
+        retries = 5;
+        state = WD_READ_ADDRESS_WAIT;
+        process();
+    }
+    else if ((command & 0xf0) == 0xf0)
+    {
+        if (WD_disks[selected_disk_index]->write_protect)
+        {
+            status |= WD_STATUS_PROTECTED;
+            end_process();
+            return;
+        }
+
+        state = WD_WRITE_TRACK_START;
+        step_state = WD_STEP_WAIT_INDEX;
+        control |= WD_DRQ;
+        write_track_mark = 0;
+    }
+    else if ((command & 0xf0) == 0xe0)
+    {
+        state = WD_READ_TRACK_START;
+        step_state = WD_STEP_WAIT_INDEX;
+    }
+}
+
+// Looks for the sector of the command: goes on to its data, or to the next header
+static void check_sector_header(void)
+{
+    if (header[0] != 0xfe)
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    if (header[1] != track)
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    if (header[3] != sector)
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    if ((command & 0x2) && (header[2] != ((command >> 3) & 0x1)))
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+
+    status &= ~WD_STATUS_CRC;
+
+    counter = 0x100;
+
+    step_state = WD_STEP_WAITING_MARK;
+    mark_at_head = WD_MARK;
+
+    if (command & 0x20)
+    {
+        state = WD_WRITE_DATA_FLAG;
+        control |= WD_DRQ;
+    }
+    else
+    {
+        state = WD_READ_DATA_FLAG;
+    }
+}
+
+static void write_data_byte(void)
+{
+    if (control & WD_DRQ)
+    {
+        if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+        {
+            WD_disks[selected_disk_index]->data_index -= 0x100;
+            write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
+        }
+
+        status |= WD_STATUS_LOST_DATA;
+        control &= ~WD_WRITING;
+        end_process();
+        return;
+    }
+
+    led_on(2);
+
+    byte_at_head = data;
+    data = 0;
+
+    if (--counter)
+    {
+        control |= WD_DRQ;
+    }
+    else
+    {
+        state = WD_WRITE_CRC_1;
+    }
+}
+
+static void check_data_mark(void)
+{
+    if (byte_at_head == 0xf8)
+    {
+        status |= WD_STATUS_RECORD_TYPE;
+    }
+    else if (byte_at_head == 0xfb)
+    {
+        status &= ~WD_STATUS_RECORD_TYPE;
+    }
+    else
+    {
+        state = WD_READ_HEADER;
+        process();
+        return;
+    }
+    state = WD_READ_DATA;
+}
+
+static void read_data_byte(void)
+{
+    led_on(1);
+
+    data = byte_at_head;
+
+    if (control & WD_DRQ)
+    {
+        status |= WD_STATUS_LOST_DATA;
+    }
+
+    control |= WD_DRQ;
+    if (!--counter)
+    {
+        state = WD_READ_CRC;
+        counter = 2;
+    }
+}
+
+// After the CRC, goes on with the next sector or ends the command
+static void read_data_crc(void)
+{
+    if (!--counter)
+    {
+        status &= ~WD_STATUS_CRC;
+
+        if (command & 0x10)
+        {
+            sector++;
+            state = WD_TYPE_II_COMMAND;
+            process();
+        }
+        else
+        {
+            end_process();
+        }
+    }
+}
+
+static void start_write_track(void)
+{
+    if (control & WD_DRQ)
+    {
+        status |= WD_STATUS_LOST_DATA;
+        end_process();
+        return;
+    }
+
+    control |= WD_WRITING;
+    state = WD_WRITE_TRACK;
+
+    WD_disks[selected_disk_index]->index = 0xffffffff;
+    WD_disks[selected_disk_index]->sector_buffer_index = 0xff;
+    WD_disks[selected_disk_index]->index_delay = 0;
+
+    process();
+}
+
+static void write_track_byte(void)
+{
+    if (!retries)
+    {
+        end_process();
+        return;
+    }
+
+    if (control & WD_DRQ)
+    {
+        if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+        {
+            WD_disks[selected_disk_index]->data_index -= 0x100;
+            write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
+        }
+
+        status |= WD_STATUS_LOST_DATA;
+        control &= ~WD_WRITING;
+        end_process();
+        return;
+    }
+
+    led_on(2);
+
+    switch (data)
+    {
+        case 0xf5:
+        {
+            write_track_mark++;
+
+            byte_at_head = WD_SECTOR_MARK;
+            step_state = WD_STEP_WRITE_BYTE;
+            control |= WD_DRQ;
+            break;
+        }
+
+        case 0xf7:
+        {
+            write_track_mark = 0;
+
+            byte_at_head = 0;
+            step_state = WD_STEP_WRITE_BYTE;
+            state = WD_WRITE_TRACK_CRC;
+            break;
+        }
+
+        default:
+        {
+            if (write_track_mark == 3 && data == 0xfe)
+            {
+                write_track_mark = 0b100000000;
+            }
+            else if (write_track_mark == 3 && data == 0xfb)
+            {
+                if (write_track_sector >= 1 && write_track_sector <= 16)
+                {
+                    WD_disks[selected_disk_index]->index = WD_SECTOR_DATA_POSITION[write_track_sector - 1] + 41;
+                }
+            }
+            else if (write_track_mark & 0b100000000)
+            {
+                write_track_mark++;
+                if (write_track_mark == 0b100000001)
+                {
+                    if (track == 0 && side == 1)
+                    {
+                        WD_disks[selected_disk_index]->track_0_side_1_data = data;
+                    }
+                }
+                else
+                {
+                    if (write_track_mark == 0b100000011)
+                    {
+                        write_track_sector = data;
+                        write_track_mark = 0;
+                    }
+                }
+            }
+            else
+            {
+                write_track_mark = 0;
+            }
+
+            byte_at_head = data;
+            step_state = WD_STEP_WRITE_BYTE;
+            control |= WD_DRQ;
+            break;
+        }
+    }
+}
+
+// Runs the current stage of the command
 static void process(void)
 {
     if (state != WD_NONE && WD_disks[selected_disk_index] == NULL)
@@ -604,75 +1153,13 @@ static void process(void)
 
         case WD_TYPE_I_1:
         {
-            if (command & WD_STEP_IN_OUT)
-            {
-                if (command & 0x20)
-                {
-                    control &= ~WD_DIRE;
-                }
-                else
-                {
-                    control |= WD_DIRE;
-                }
-
-                if (command & WD_UPDATE_BIT)
-                {
-                    state = WD_TYPE_I_UPDATE;
-                }
-                else
-                {
-                    state = WD_TYPE_I_SEEK;
-                }
-            }
-            else
-            {
-                if (command & 0x20)
-                {
-                    if (command & WD_UPDATE_BIT)
-                    {
-                        state = WD_TYPE_I_UPDATE;
-                    }
-                    else
-                    {
-                        state = WD_TYPE_I_SEEK;
-                    }
-                }
-                else
-                {
-                    if (!(command & 0x10))
-                    {
-                        track = 0xff;
-                        data = 0;
-                    }
-
-                    data_seek_register = data;
-                    state = WD_TYPE_I_CHECK;
-                }
-            }
-
-            process();
+            start_type_i();
             return;
         }
 
         case WD_TYPE_I_CHECK:
         {
-            if (track == data_seek_register)
-            {
-                state = WD_TYPE_I_END;
-            }
-            else
-            {
-                if (data_seek_register > track)
-                {
-                    control |= WD_DIRE;
-                }
-                else
-                {
-                    control &= ~WD_DIRE;
-                }
-                state = WD_TYPE_I_UPDATE;
-            }
-            process();
+            check_seek_target();
             return;
         }
 
@@ -694,76 +1181,13 @@ static void process(void)
 
         case WD_TYPE_I_SEEK:
         {
-            if (!(control & WD_DIRE) && (WD_disks[selected_disk_index]->signal & WD_DISK_OUT_TRACK_0))
-            {
-                track = 0;
-                state = WD_TYPE_I_END;
-                process();
-                return;
-            }
-            else
-            {
-                if (control & WD_DIRE)
-                {
-                    if (WD_disks[selected_disk_index]->track_index < WD_disks[selected_disk_index]->track_count)
-                    {
-                        WD_disks[selected_disk_index]->track_index++;
-                        Floppy_sound_step();
-                    }
-                }
-                else
-                {
-                    if (WD_disks[selected_disk_index]->track_index > 0)
-                    {
-                        WD_disks[selected_disk_index]->track_index--;
-                        Floppy_sound_step();
-                    }
-                }
-
-                disk_step_read();
-
-                led_on(1);
-
-                counter = (WD_RATES[(control & WD_RATE_SELECT) ^ 0x4][command & 0x3]) >> 3;
-
-                step_state = WD_STEP_WAITING;
-                if (!(command & 0xe0))
-                {
-                    state = WD_TYPE_I_CHECK;
-                }
-                else
-                {
-                    state = WD_TYPE_I_END;
-                }
-
-                return;
-            }
+            step_head();
+            return;
         }
 
         case WD_TYPE_I_END:
         {
-            if (command & WD_VERIFY_BIT)
-            {
-                if (control & WD_HLD)
-                {
-                    next_state = WD_TYPE_I_HEAD_SET;
-                    state = WD_SETTING_HEADER;
-                }
-                else
-                {
-                    retries = 5;
-                    state = WD_READ_HEADER;
-                    next_state = WD_TYPE_I_HEADER_READED;
-                }
-
-                process();
-                return;
-            }
-            else
-            {
-                status |= WD_STATUS_SET_HEAD;
-                end_process();
-            }
+            end_type_i();
             return;
         }
 
@@ -771,7 +1195,7 @@ static void process(void)
         {
             retries = 5;
             state = WD_READ_HEADER;
-            next_state = WD_TYPE_I_HEADER_READED;
+            next_state = WD_TYPE_I_HEADER_READ;
             process();
             return;
         }
@@ -819,107 +1243,19 @@ static void process(void)
 
         case WD_READ_ADDRESS_BYTES:
         {
-            if (!retries)
-            {
-                status |= WD_STATUS_SEEK;
-                end_process();
-                return;
-            }
-
-            led_on(1);
-
-            if (header_index == 0xff)
-            {
-                if (byte_at_head != 0xfe)
-                {
-                    state = WD_READ_ADDRESS_WAIT;
-                    process();
-                    return;
-                }
-            }
-            else
-            {
-                if (header_index < 7)
-                {
-                    header[header_index] = byte_at_head;
-                }
-
-                data = byte_at_head;
-
-                if (control & WD_DRQ)
-                {
-                    status |= WD_STATUS_LOST_DATA;
-                }
-                control |= WD_DRQ;
-            }
-
-            header_index++;
-
-            if (header_index == 0x6)
-            {
-                sector = header[0];
-                end_process();
-                return;
-            }
-
+            read_address_byte();
             return;
         }
 
         case WD_READ_HEADER_BYTES:
         {
-            if (!retries)
-            {
-                status |= WD_STATUS_SEEK;
-                end_process();
-                return;
-            }
-
-            if (header_index != 0xff)
-            {
-                if (header_index < 7)
-                {
-                    header[header_index] = byte_at_head;
-                }
-            }
-
-            header_index++;
-
-            if (header_index == 0x7)
-            {
-                state = next_state;
-                process();
-                return;
-            }
-
-            step_state = WD_STEP_READ_BYTE;
+            read_header_byte();
             return;
         }
 
-        case WD_TYPE_I_HEADER_READED:
+        case WD_TYPE_I_HEADER_READ:
         {
-            if (!retries)
-            {
-                status |= WD_STATUS_SEEK;
-                end_process();
-                return;
-            }
-
-            if (header[0] != 0xfe)
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            if (header[1] != track)
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            status &= ~WD_STATUS_CRC;
-            end_process();
+            verify_track();
             return;
         }
 
@@ -933,102 +1269,13 @@ static void process(void)
 
         case WD_TYPE_II_COMMAND:
         {
-            if ((command & 0xc0) == 0x80)
-            {
-                if (command & 0x20)
-                {
-                    if (WD_disks[selected_disk_index]->write_protect)
-                    {
-                        status |= WD_STATUS_PROTECTED;
-                        end_process();
-                        return;
-                    }
-                }
-
-                retries = 5;
-                step_state = WD_STEP_WAITING_MARK;
-                mark_at_head = WD_MARK;
-
-                header_index = 0xff;
-                state = WD_READ_HEADER_BYTES;
-                next_state = WD_READ_SECTOR_HEADER;
-            }
-            else if ((command & 0xf0) == 0xc0)
-            {
-                retries = 5;
-                state = WD_READ_ADDRESS_WAIT;
-                process();
-            }
-            else if ((command & 0xf0) == 0xf0)
-            {
-                if (WD_disks[selected_disk_index]->write_protect)
-                {
-                    status |= WD_STATUS_PROTECTED;
-                    end_process();
-                    return;
-                }
-
-                state = WD_WRITE_TRACK_START;
-                step_state = WD_STEP_WAIT_INDEX;
-                control |= WD_DRQ;
-                write_track_mark = 0;
-            }
-            else if ((command & 0xf0) == 0xe0)
-            {
-                state = WD_READ_TRACK_START;
-                step_state = WD_STEP_WAIT_INDEX;
-            }
-
+            start_type_ii_iii();
             return;
         }
 
         case WD_READ_SECTOR_HEADER:
         {
-            if (header[0] != 0xfe)
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            if (header[1] != track)
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            if (header[3] != sector)
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            if ((command & 0x2) && (header[2] != ((command >> 3) & 0x1)))
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-
-            status &= ~WD_STATUS_CRC;
-
-            counter = 0x100;
-
-            step_state = WD_STEP_WAITING_MARK;
-            mark_at_head = WD_MARK;
-
-            if (command & 0x20)
-            {
-                state = WD_WRITE_DATA_FLAG;
-                control |= WD_DRQ;
-            }
-            else
-            {
-                state = WD_READ_DATA_FLAG;
-            }
-
+            check_sector_header();
             return;
         }
 
@@ -1050,33 +1297,7 @@ static void process(void)
 
         case WD_WRITE_DATA:
         {
-            if (control & WD_DRQ)
-            {
-                if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
-                {
-                    WD_disks[selected_disk_index]->data_index -= 0x100;
-                    write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
-                }
-
-                status |= WD_STATUS_LOST_DATA;
-                control &= ~WD_WRITING;
-                end_process();
-                return;
-            }
-
-            led_on(2);
-
-            byte_at_head = data;
-            data = 0;
-
-            if (--counter)
-            {
-                control |= WD_DRQ;
-            }
-            else
-            {
-                state = WD_WRITE_CRC_1;
-            }
+            write_data_byte();
             return;
         }
 
@@ -1118,176 +1339,31 @@ static void process(void)
 
         case WD_READ_DATA_FLAG_2:
         {
-            if (byte_at_head == 0xf8)
-            {
-                status |= WD_STATUS_RECORD_TYPE;
-            }
-            else if (byte_at_head == 0xfb)
-            {
-                status &= ~WD_STATUS_RECORD_TYPE;
-            }
-            else
-            {
-                state = WD_READ_HEADER;
-                process();
-                return;
-            }
-            state = WD_READ_DATA;
+            check_data_mark();
             return;
         }
 
         case WD_READ_DATA:
         {
-            led_on(1);
-
-            data = byte_at_head;
-
-            if (control & WD_DRQ)
-            {
-                status |= WD_STATUS_LOST_DATA;
-            }
-
-            control |= WD_DRQ;
-            if (!--counter)
-            {
-                state = WD_READ_CRC;
-                counter = 2;
-                return;
-            }
+            read_data_byte();
             return;
         }
 
         case WD_READ_CRC:
         {
-            if (!--counter)
-            {
-                status &= ~WD_STATUS_CRC;
-
-                if (command & 0x10)
-                {
-                    sector++;
-                    state = WD_TYPE_II_COMMAND;
-                    process();
-                }
-                else
-                {
-                    end_process();
-                }
-            }
-
+            read_data_crc();
             return;
         }
 
         case WD_WRITE_TRACK_START:
         {
-            if (control & WD_DRQ)
-            {
-                status |= WD_STATUS_LOST_DATA;
-                end_process();
-                return;
-            }
-
-            control |= WD_WRITING;
-            state = WD_WRITE_TRACK;
-
-            WD_disks[selected_disk_index]->index = 0xffffffff;
-            WD_disks[selected_disk_index]->sector_buffer_index = 0xff;
-            WD_disks[selected_disk_index]->index_delay = 0;
-
-            process();
+            start_write_track();
             return;
         }
 
         case WD_WRITE_TRACK:
         {
-            if (!retries)
-            {
-                end_process();
-                return;
-            }
-
-            if (control & WD_DRQ)
-            {
-                if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
-                {
-                    WD_disks[selected_disk_index]->data_index -= 0x100;
-                    write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
-                }
-
-                status |= WD_STATUS_LOST_DATA;
-                control &= ~WD_WRITING;
-                end_process();
-                return;
-            }
-
-            led_on(2);
-
-            switch (data)
-            {
-                case 0xf5:
-                {
-                    write_track_mark++;
-
-                    byte_at_head = WD_SECTOR_MARK;
-                    step_state = WD_STEP_WRITE_BYTE;
-                    control |= WD_DRQ;
-                    break;
-                }
-
-                case 0xf7:
-                {
-                    write_track_mark = 0;
-
-                    byte_at_head = 0;
-                    step_state = WD_STEP_WRITE_BYTE;
-                    state = WD_WRITE_TRACK_CRC;
-                    break;
-                }
-
-                default:
-                {
-                    if (write_track_mark == 3 && data == 0xfe)
-                    {
-                        write_track_mark = 0b100000000;
-                    }
-                    else if (write_track_mark == 3 && data == 0xfb)
-                    {
-                        if (write_track_sector >= 1 && write_track_sector <= 16)
-                        {
-                            WD_disks[selected_disk_index]->index = WD_SECTOR_DATA_POSITION[write_track_sector - 1] + 41;
-                        }
-                    }
-                    else if (write_track_mark & 0b100000000)
-                    {
-                        write_track_mark++;
-                        if (write_track_mark == 0b100000001)
-                        {
-                            if (track == 0 && side == 1)
-                            {
-                                WD_disks[selected_disk_index]->track_0_side_1_data = data;
-                            }
-                        }
-                        else
-                        {
-                            if (write_track_mark == 0b100000011)
-                            {
-                                write_track_sector = data;
-                                write_track_mark = 0;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        write_track_mark = 0;
-                    }
-
-                    byte_at_head = data;
-                    step_state = WD_STEP_WRITE_BYTE;
-                    control |= WD_DRQ;
-                    break;
-                }
-            }
-
+            write_track_byte();
             return;
         }
 

@@ -130,8 +130,8 @@ static void check_full_screen_click(void)
     full_screen = !full_screen;
 }
 
-// A slider of the jailbars, the bus noise or the power ripple: 0 (off) to 10. Disabled and shown at 0 with the sharp pixels, keeping its value
-static void render_level_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
+// A slider with its text and its value. Disabled it shows 0 but keeps its value
+static void render_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
 {
     UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
@@ -158,28 +158,13 @@ static void render(UI_Window* window)
     float left_x = x;
     float top_y = y;
 
-    char buffer[3];
-
     #pragma region Horizontal border size
-    UI_text_render("Horizontal border size:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += 162.0f;
-    UI_slider_render(window, &horizontal_border_slider, &x, &y);
-
-    sprintf(buffer, "%0.0f", roundf(horizontal_border_slider.value));
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    render_slider(window, "Horizontal border size:", &horizontal_border_slider, false, x, y);
     #pragma endregion
 
     #pragma region Vertical border size
-    x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render("Vertical border size:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += 162.0f;
-    UI_slider_render(window, &vertical_border_slider, &x, &y);
-
-    sprintf(buffer, "%0.0f", roundf(vertical_border_slider.value));
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    render_slider(window, "Vertical border size:", &vertical_border_slider, false, x, y);
     #pragma endregion
 
     #pragma region Gigascreen
@@ -198,17 +183,17 @@ static void render(UI_Window* window)
     #pragma region Jailbars
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_level_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
+    render_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
     #pragma endregion
 
     #pragma region Bus noise
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_level_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
+    render_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
     #pragma endregion
 
     #pragma region Power ripple
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_level_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
+    render_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
     #pragma endregion
 
     #pragma region full screen

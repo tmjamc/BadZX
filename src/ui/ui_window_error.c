@@ -6,6 +6,7 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_button.h"
+#include "str.h"
 #include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -25,21 +26,6 @@ static void button_ok_click(void)
     UI_window_close(&UI_window_error, true);
 }
 
-static int count_lines(const char* text)
-{
-    int lines = 1;
-
-    for (const char* p = text; *p != '\0'; p++)
-    {
-        if (*p == '\n')
-        {
-            lines++;
-        }
-    }
-
-    return lines;
-}
-
 // The window fits the text, up to the size of the viewport
 static void update_size(void)
 {
@@ -48,7 +34,7 @@ static void update_size(void)
     const float max_width = UI_viewport_width - VIEWPORT_MARGIN * 2.0f;
 
     UI_window_error.width = width < MIN_WIDTH ? MIN_WIDTH : (width > max_width ? max_width : width);
-    UI_window_error.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * (float)count_lines(message) +
+    UI_window_error.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * (float)(1 + string_count_char_occurrences(message, '\n')) +
         padding + UI_theme_current->BUTTON_HEIGHT + padding;
 }
 

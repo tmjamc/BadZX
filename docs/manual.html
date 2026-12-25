@@ -29,6 +29,8 @@ h1 { margin: 0; font-size: 2.1rem; line-height: 1.2; }
 h2 { margin: 3rem 0 0.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 1.5rem; line-height: 1.3; }
 h3 { margin: 1.75rem 0 0.5rem; font-size: 1.12rem; }
 .version { margin: 0.25rem 0 1.5rem; color: var(--dim); }
+dt { margin-top: 1rem; font-weight: 600; }
+dd { margin: 0.15rem 0 0; }
 table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
 .scroll { overflow-x: auto; }
 th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -72,11 +74,27 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
     <li><a href="#models">Choosing a model</a></li>
     <li><a href="#running">Pause, reset and speed</a></li>
     <li><a href="#saving">Saving your game</a></li>
+    <li><a href="#managers">The managers</a>
+        <ul>
+            <li><a href="#tape-manager">Tape manager</a></li>
+            <li><a href="#disk-manager">Floppy disk manager</a></li>
+            <li><a href="#sound-manager">Sound manager</a></li>
+        </ul></li>
+    <li><a href="#rzx">Recording your games (RZX)</a>
+        <ul>
+            <li><a href="#rzx-record">Record</a></li>
+            <li><a href="#rzx-bookmarks">Go back when you lose a life</a></li>
+            <li><a href="#rzx-play">Play a recording</a></li>
+        </ul></li>
     <li><a href="#keyboard">Keyboard</a>
         <ul>
             <li><a href="#shortcuts">Emulator shortcuts</a></li>
             <li><a href="#spectrum-keys">Spectrum keys</a></li>
+            <li><a href="#screen-keyboard">On-screen keyboard</a></li>
         </ul></li>
+    <li><a href="#joysticks">Joysticks</a></li>
+    <li><a href="#display">Display settings</a></li>
+    <li><a href="#troubleshooting">If something doesn't work</a></li>
     <li><a href="#settings-file">Where the settings are</a></li>
     <li><a href="#philosophy">The philosophy behind BadZX</a></li>
 </ul>
@@ -87,6 +105,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <p class="version">For BadZX v0.4.0-alpha</p>
 
 <p>BadZX is a ZX Spectrum emulator for Windows. It runs the games, demos and programs of the original machines, and reproduces their quirks too.</p>
+<p><i>Emulates the bad to make it good.</i> <a href="#philosophy">Why that matters</a></p>
 
 <h2 id="start">Getting started</h2>
 
@@ -129,7 +148,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
     <tr><td>Beta Disk (TR-DOS) disks</td><td><code>.trd</code> <code>.scl</code></td><td>The disk is inserted in drive A and, with auto load, runs on the Pentagon.</td></tr>
     <tr><td>+3 disks</td><td><code>.dsk</code></td><td>The disk is inserted in drive A and, with auto load, runs on the +3.</td></tr>
     <tr><td>Snapshots</td><td><code>.z80</code> <code>.sna</code> <code>.szx</code> <code>.sp</code> <code>.sem</code></td><td>The game continues from the moment it was saved, on the model of the snapshot.</td></tr>
-    <tr><td>Recordings</td><td><code>.rzx</code></td><td>The recorded game is played back.</td></tr>
+    <tr><td>Recordings</td><td><code>.rzx</code></td><td>The <a href="#rzx-play">recorded game</a> is played back.</td></tr>
 </table>
 </div>
 
@@ -199,7 +218,7 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 <h2 id="running">Pause, reset and speed</h2>
 <ul>
     <li><b>Pause / Resume</b> is a button of the top menu.</li>
-    <li><b>Reset</b> (<kbd>F5</kbd>) restarts the machine at once, without asking. It asks only while you are making an RZX recording.</li>
+    <li><b>Reset</b> (<kbd>F5</kbd>) restarts the machine at once, without asking. It asks only while you are making an <a href="#rzx">RZX recording</a>.</li>
     <li><b>Fast forward:</b> hold <kbd>F1</kbd> to run at full speed, and release it to go back to normal.</li>
 </ul>
 
@@ -214,6 +233,74 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
     <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
     <li>Snapshots of the Inves are saved as 48K ones, because the formats have no code for it. If the Inves is the current model when you open one, it stays on the Inves.</li>
     <li>A snapshot doesn't include the tape or the disks. If the game still needs them, insert them again with auto load unchecked.</li>
+</ul>
+
+<h2 id="managers">The managers</h2>
+<p>The tape, disk, sound and RZX managers, and the on-screen keyboard, are small windows that can stay open while you play. Open and close them from either menu. Drag their title bar to move them, and pin them to keep them visible. BadZX remembers where they were, and opens again the ones you left open.</p>
+
+<h3 id="tape-manager">Tape manager</h3>
+<p>Press <kbd>F8</kbd>. It shows the tape's blocks and which one is playing.</p>
+<ul>
+    <li><b>Buttons:</b> open a tape, eject it, rewind it, and start or stop it.</li>
+    <li><b>Moving the tape:</b> click a block to move the tape there. The tape stops.</li>
+    <li><b>Auto play</b> starts and stops the tape when the Spectrum needs it. It's on by default. The start and stop button <b>turns it off</b>, and changes the Fastest speed to Fast. Check it again when you want it back.</li>
+    <li><b>Mute while loading fast</b> silences the loading noise at the two fast speeds. The tape also loads faster without sound.</li>
+    <li><b>Archive info</b> shows the title, publisher, authors and other details, if the <code>.tzx</code> file has them. Click its title to open it.</li>
+    <li><b>Expand blocks</b> lists every block instead of grouping the ones that go together.</li>
+</ul>
+<div class="scroll">
+<table>
+    <tr><th>Loading speed</th><th>How it loads</th></tr>
+    <tr><td>Fastest (default)</td><td>Standard blocks load at once, and the rest as fast as your PC can. Auto play is always on.</td></tr>
+    <tr><td>Fast</td><td>The whole tape plays, as fast as your PC can.</td></tr>
+    <tr><td>Normal</td><td>The real speed, with its sounds and coloured stripes. A game can take several minutes.</td></tr>
+</table>
+</div>
+<p>BadZX doesn't write tapes, so a program saved with <code>SAVE</code> is lost. Save a <a href="#saving">snapshot</a> instead.</p>
+
+<h3 id="disk-manager">Floppy disk manager</h3>
+<p>It opens and ejects the disks of the two interfaces. Each one works only on its own model:</p>
+<ul>
+    <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon.</li>
+    <li><b>+3 dos interface:</b> two drives, A and B, on the +3.</li>
+</ul>
+<p>Opening a disk in drive A with auto load checked restarts the machine. The other drives never do.</p>
+<p><b>What the Spectrum writes to a disk is not saved in the file.</b> It's kept only until you eject the disk or close BadZX. To keep your progress, save a <a href="#saving">snapshot</a>.</p>
+
+<h3 id="sound-manager">Sound manager</h3>
+<ul>
+    <li><b>Volumes</b> of the beeper, the AY chip, the tape and the disk drive.</li>
+    <li><b>AY stereo</b> places the three AY channels on the left, centre and right, in that order: ACB (default) or ABC. Mono plays them all in the centre.</li>
+    <li><b>Speaker:</b> TV makes it sound more like the small speaker of an old television.</li>
+    <li><b>Waves</b> of the beeper and the three AY channels, drawn live.</li>
+</ul>
+
+<h2 id="rzx">Recording your games (RZX)</h2>
+<p>An RZX recording keeps everything you do in a game, not a video, so it takes very little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b> does all of this. The Inves is the only model that can't be recorded.</p>
+
+<h3 id="rzx-record">Record</h3>
+<ol>
+    <li>Choose <b>Record</b> and type a file name.</li>
+    <li>Play.</li>
+    <li>Choose <b>Stop</b>. The file is saved at this moment.</li>
+</ol>
+<p>If you reset the machine, change the model or load something while recording, BadZX asks whether to continue the recording, stop and save it, or cancel. While recording, tapes always load block by block, so the Fastest speed works like Fast.</p>
+
+<h3 id="rzx-bookmarks">Go back when you lose a life</h3>
+<p>Bookmarks are points of the recording that you can return to. The table lists them with their time.</p>
+<ul>
+    <li><b>Insert a bookmark</b> before a difficult part.</li>
+    <li>To return, <b>double-click</b> a bookmark, or use <b>Go back to the last bookmark</b>. The recording continues from there, and everything you played after it is <b>deleted without asking</b>.</li>
+    <li><b>Automatic bookmarks</b>, on by default, add one every 5 seconds. As they get older only some are kept. Your own bookmarks always stay.</li>
+</ul>
+<p>Going back doesn't rewind the tape, which stops, or undo what was written to a disk. It also turns off the extra colours of ULAplus.</p>
+
+<h3 id="rzx-play">Play a recording</h3>
+<p>Open the <code>.rzx</code> file with <kbd>F3</kbd> or from the manager, which opens by itself. While it plays, the recording controls the Spectrum, and your keyboard and joystick do nothing in the game. Choose <b>Stop</b> to take control.</p>
+<ul>
+    <li>Double-click a bookmark to jump to it, forwards or backwards.</li>
+    <li><b>Record from this point:</b> press <b>Record</b> while it plays and choose a file name. From there, you play. The new file keeps everything up to that point, and the original doesn't change unless you choose to replace it.</li>
+    <li><b>Recording info</b> shows the program that made it, the model and the length.</li>
 </ul>
 
 <h2 id="keyboard">Keyboard</h2>
@@ -250,7 +337,85 @@ code { padding: 0.08em 0.3em; border-radius: 3px; background: var(--panel); font
 </table>
 </div>
 <p>The punctuation keys of your PC do nothing on the Spectrum. Type those symbols as on the real machine, with SYMBOL SHIFT: for example, <kbd>Ctrl</kbd> + <kbd>P</kbd> for <code>"</code>.</p>
-<p>A 48K Spectrum in BASIC types whole words with one key: <kbd>J</kbd> is <code>LOAD</code> and <kbd>P</kbd> is <code>PRINT</code>. To see what each key does, open <b>Keyboard</b> in either menu. It shows the Spectrum's keyboard, and you can also click its keys.</p>
+<p>A 48K Spectrum in BASIC types whole words with one key: <kbd>J</kbd> is <code>LOAD</code> and <kbd>P</kbd> is <code>PRINT</code>. The <a href="#screen-keyboard">on-screen keyboard</a> shows what each key does.</p>
+
+<h3 id="screen-keyboard">On-screen keyboard</h3>
+<p>Choose <b>Keyboard</b> in either menu to see the Spectrum's keyboard, with the words and symbols of each key.</p>
+<ul>
+    <li>Click a key to press it. It stays down while you hold the mouse button.</li>
+    <li>CAPS SHIFT and SYMBOL SHIFT stay down until you click them again. To type <code>"</code>, click SYMBOL SHIFT, then P, then SYMBOL SHIFT.</li>
+    <li>Clicking one of them while the other is down enters the extended mode and releases both.</li>
+</ul>
+
+<h2 id="joysticks">Joysticks</h2>
+<p>Connect a controller and play: if no joystick is configured, BadZX uses it as joystick 1, a Kempston. Then choose Kempston in the menu of the game. It works with Xbox, Switch Pro, DualShock 4 and DualSense controllers, Zero Delay arcade boards and many others.</p>
+<p>The left stick and the direction pad move, and any of the four main buttons fires.</p>
+<p>To change it, open <b>Joystick settings</b>. Choose a controller on the left and the joystick that it emulates on the right:</p>
+<div class="scroll">
+<table>
+    <tr><th>Joystick</th><th>In the menu of the game</th></tr>
+    <tr><td>Kempston</td><td>Kempston. The most common one.</td></tr>
+    <tr><td>Sinclair</td><td>Sinclair or Interface 2. Joystick 1 presses the keys 6 to 0, and joystick 2 the keys 1 to 5.</td></tr>
+    <tr><td>Cursor / Protek</td><td>Cursor or Protek. It presses 5, 6, 7 and 8 to move, and 0 to fire.</td></tr>
+    <tr><td>Fuller</td><td>Fuller. Only a few games have it.</td></tr>
+</table>
+</div>
+<p>For two players, use a different controller for each joystick. Many games expect Sinclair on both.</p>
+
+<h2 id="display">Display settings</h2>
+<p>Open <b>Display settings</b> in either menu. The changes apply when you choose <b>OK</b>.</p>
+
+<h3 id="filters">Screen filter</h3>
+<div class="scroll">
+<table>
+    <tr><th>Filter</th><th>How it looks</th></tr>
+    <tr><td>Sharp pixels</td><td>Clean, square pixels, without any effect.</td></tr>
+    <tr><td>Bilinear filter</td><td>Soft pixels.</td></tr>
+    <tr><td>CRT Monitor (RGB)</td><td>A tube monitor with the cleanest signal.</td></tr>
+    <tr><td>CRT Monitor (S-Video)</td><td>A tube monitor with a slightly softer signal.</td></tr>
+    <tr><td>CRT TV (Composite)</td><td>A television connected with a video cable.</td></tr>
+    <tr><td>CRT TV (RF)</td><td>A television connected through the aerial socket, as most Spectrums were. It's the default.</td></tr>
+</table>
+</div>
+
+<h3 id="effects">Picture faults</h3>
+<p>Three faults of the real machines, from 0 (off) to 10. They don't show with Sharp pixels.</p>
+<ul>
+    <li><b>Jailbars:</b> faint vertical lines over the picture, on the 16K, 48K, 128K and +2.</li>
+    <li><b>Bus noise:</b> faint lines that change with what the program does, on the 16K and 48K.</li>
+    <li><b>Power ripple:</b> diagonal lines that move slowly, as from a bad power supply, on any model. It's off by default.</li>
+</ul>
+
+<h3 id="other-display">Other options</h3>
+<ul>
+    <li><b>Border size:</b> how much of the border is visible at the sides, and at the top and bottom. With smaller borders the picture is bigger.</li>
+    <li><b>Gigascreen</b> mixes each picture with the one before. It removes the flicker of programs that alternate two pictures to show more colours. If moving objects leave a trail, turn it off. It's also a button of the top menu.</li>
+    <li><b>Full screen</b>, the same as <kbd>F11</kbd>.</li>
+    <li><b>Check refresh rate at startup</b> offers to change the monitor to 50 or 100 Hz when BadZX starts.</li>
+</ul>
+
+<h2 id="troubleshooting">If something doesn't work</h2>
+<dl>
+    <dt>The menus have disappeared</dt>
+    <dd>Move the mouse over the Spectrum's screen. If the interface is detached, they are in the other window.</dd>
+    <dt>A tape doesn't load</dt>
+    <dd>Check that <b>Auto play</b> is on in the tape manager. Then try the Normal speed, and another model: many old games need the 48K.</dd>
+    <dt>There is no sound</dt>
+    <dd>Look at the volumes in the sound manager. Tapes are silent while they load fast, unless you uncheck <b>Mute while loading fast</b>.</dd>
+    <dt>The game ignores the keyboard</dt>
+    <dd>Check that the emulator isn't paused, that no RZX recording is playing, and that the game isn't set to use a joystick.</dd>
+    <dt>The game ignores the joystick</dt>
+    <dd>Choose in the game the same type of joystick as in <b>Joystick settings</b>.</dd>
+    <dt>The picture is blurry or has lines</dt>
+    <dd>That's the look of an old television. Choose <b>Sharp pixels</b> in the display settings for a clean picture.</dd>
+    <dt>Scrolling isn't smooth</dt>
+    <dd>Use a refresh rate of 50 Hz, 100 Hz or another multiple of 50, if your monitor has one.</dd>
+    <dt>A snapshot isn't saved</dt>
+    <dd>The message says why. If it's about the stack, save it as <code>.z80</code> instead of <code>.sna</code>.</dd>
+    <dt>A recording stops because it lost sync</dt>
+    <dd>What the emulator did no longer matches the recording, so it can't go on from there. It can happen with files made by other emulators.</dd>
+</dl>
+<p>If you find a bug, please <a href="https://github.com/tmjamc/BadZX/issues">report it on GitHub</a>. Say which model and file you were using, and what happened.</p>
 
 <h2 id="settings-file">Where the settings are</h2>
 <p>BadZX saves its settings when you exit, in this file:</p>

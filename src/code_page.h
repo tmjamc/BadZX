@@ -14,7 +14,10 @@ char Code_page_unicode_to_cp1252(uint32_t character);
 bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size);
 bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size);
 
-// The caller frees the result. NULL if the text is NULL, or without memory
+// The caller frees the result. NULL without memory
+char* Code_page_cp1252_to_utf8(const char* text, size_t length);
+
+// The same, also NULL if the text is NULL
 char* Code_page_wide_to_cp1252(const wchar_t* text);
 
 #endif

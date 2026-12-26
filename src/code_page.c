@@ -39,6 +39,15 @@ static const uint16_t cp437_to_unicode[0x80] =
     0x00b0, 0x2219, 0x00b7, 0x221a, 0x207f, 0x00b2, 0x25a0, 0x00a0,
 };
 
+// The codes from 0x80 to 0x9f of cp1252. The others are the ones of Unicode
+static const uint16_t cp1252_to_unicode[0x20] =
+{
+    0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
+    0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008d, 0x017d, 0x008f,
+    0x0090, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x009d, 0x017e, 0x0178,
+};
+
 // The characters above 0x7f that have another code in cp1252, or only one that looks like them, as Windows converts them. Sorted
 static const CharacterPair unicode_to_cp1252[] =
 {
@@ -203,6 +212,41 @@ bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size)
 
     buffer[length] = '\0';
     return true;
+}
+
+char* Code_page_cp1252_to_utf8(const char* text, size_t length)
+{
+    char* result = malloc(length * 3 + 1);
+    if (result == NULL)
+    {
+        return NULL;
+    }
+
+    char* next = result;
+    for (size_t i = 0; i < length; i++)
+    {
+        const uint8_t c = (uint8_t)text[i];
+        const uint16_t character = c >= 0x80 && c < 0xa0 ? cp1252_to_unicode[c - 0x80] : c;
+
+        if (character < 0x80)
+        {
+            *next++ = (char)character;
+        }
+        else if (character < 0x800)
+        {
+            *next++ = (char)(0xc0 | character >> 6);
+            *next++ = (char)(0x80 | (character & 0x3f));
+        }
+        else
+        {
+            *next++ = (char)(0xe0 | character >> 12);
+            *next++ = (char)(0x80 | (character >> 6 & 0x3f));
+            *next++ = (char)(0x80 | (character & 0x3f));
+        }
+    }
+
+    *next = '\0';
+    return result;
 }
 
 char* Code_page_wide_to_cp1252(const wchar_t* text)

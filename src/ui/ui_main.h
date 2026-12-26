@@ -41,6 +41,7 @@ void UI_process_input_mouse_position(int x, int y);
 void UI_process_input_mouse_wheel(int16_t delta_x, int16_t delta_y);
 void UI_process_input_mouse_leave(void);
 void UI_process_input_mouse_enter(void);
+void UI_process_input_paste(const char* text);
 void UI_forget_mouse_position(void);
 void UI_window_open(UI_Window* window);
 void UI_window_close(UI_Window* window, bool force);

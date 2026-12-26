@@ -28,6 +28,8 @@
 #define REQUEST_CLOSE       0x01
 #define REQUEST_FULL_SCREEN 0x02
 #define REQUEST_UI_DETACH   0x04
+#define REQUEST_COPY        0x08
+#define REQUEST_PASTE       0x10
 
 // Position and size of the client area
 typedef struct
@@ -74,6 +76,9 @@ GLFWwindow* WinApp_ui_window = NULL;
 bool WinApp_cursor_outside_client = false;
 
 static Platform_Atomic requests;
+
+static Platform_Lock copied_text_lock = PLATFORM_LOCK_INIT;
+static char* copied_text = NULL; // UTF-8, waiting for the main thread
 
 static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
 static WindowRect ui_rect;
@@ -542,6 +547,44 @@ static void update_ui_window(void)
     }
 }
 
+// GLFW only uses the clipboard from the main thread
+static char* replace_copied_text(char* text)
+{
+    Platform_lock(&copied_text_lock);
+    char* previous = copied_text;
+    copied_text = text;
+    Platform_unlock(&copied_text_lock);
+    return previous;
+}
+
+static void copy_text(void)
+{
+    char* text = replace_copied_text(NULL);
+    if (text != NULL)
+    {
+        glfwSetClipboardString(NULL, text);
+        free(text);
+    }
+}
+
+static void paste_text(void)
+{
+    const char* text = glfwGetClipboardString(NULL);
+    if (text == NULL)
+    {
+        return;
+    }
+
+    // Never longer in cp1252
+    const size_t size = strlen(text) + 1;
+    char* converted = malloc(size);
+    if (converted != NULL && Code_page_utf8_to_cp1252(text, converted, size))
+    {
+        UI_process_input_paste(converted);
+    }
+    free(converted);
+}
+
 static void process_requests(void)
 {
     const long pending = Platform_atomic_exchange(&requests, 0);
@@ -559,6 +602,16 @@ static void process_requests(void)
     if (pending & REQUEST_UI_DETACH)
     {
         update_ui_window();
+    }
+
+    if (pending & REQUEST_COPY)
+    {
+        copy_text();
+    }
+
+    if (pending & REQUEST_PASTE)
+    {
+        paste_text();
     }
 }
 #pragma endregion
@@ -803,6 +856,7 @@ NO_INLINE int WinApp_main(void)
         }
 
         Main_clean_up();
+        free(replace_copied_text(NULL));
     }
 
     Paths_clean_up();
@@ -839,6 +893,21 @@ void WinApp_toggle_detach_ui(void)
     }
 
     add_request(REQUEST_UI_DETACH);
+}
+
+void WinApp_copy_text(const char* text, size_t length)
+{
+    char* converted = Code_page_cp1252_to_utf8(text, length);
+    if (converted != NULL)
+    {
+        free(replace_copied_text(converted));
+        add_request(REQUEST_COPY);
+    }
+}
+
+void WinApp_paste_text(void)
+{
+    add_request(REQUEST_PASTE);
 }
 
 bool WinApp_show_error(const char* message)

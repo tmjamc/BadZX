@@ -51,7 +51,8 @@ typedef enum
     INPUT_MOUSE_WHEEL,
     INPUT_MOUSE_LEAVE,
     INPUT_MOUSE_ENTER,
-    INPUT_FORGET_MOUSE_POSITION
+    INPUT_FORGET_MOUSE_POSITION,
+    INPUT_PASTE
 } InputType;
 
 typedef struct
@@ -110,6 +111,7 @@ static bool paused_by_modal = false;
 static Platform_Lock input_lock = PLATFORM_LOCK_INIT;
 static InputEvent input_queue[INPUT_QUEUE_SIZE];
 static int input_count = 0;
+static char pasted_text[UI_EDIT_MAX_LENGTH + 1]; // Also of input_lock
 
 static int64_t last_tick;
 static int64_t hide_windows_delay_ticks = 0;
@@ -406,10 +408,12 @@ static void process_mouse_position(int x, int y)
 static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
+    char text[sizeof(pasted_text)];
 
     Platform_lock(&input_lock);
     const int count = input_count;
     memcpy(events, input_queue, sizeof(InputEvent) * count);
+    memcpy(text, pasted_text, sizeof(text));
     input_count = 0;
     Platform_unlock(&input_lock);
 
@@ -482,6 +486,13 @@ static void process_input(void)
                 UI_mouse_cursor_hidden = true;
                 UI_mouse_x = INT16_MIN;
                 UI_mouse_y = INT16_MIN;
+                break;
+
+            case INPUT_PASTE:
+                if (UI_active_editor != NULL)
+                {
+                    UI_edit_paste_event(UI_active_editor, text);
+                }
                 break;
         }
     }
@@ -850,6 +861,24 @@ void UI_process_input_mouse_leave(void)
 void UI_process_input_mouse_enter(void)
 {
     add_input((InputEvent){ .type = INPUT_MOUSE_ENTER });
+}
+
+// Only the first line, without the characters that can't be drawn
+void UI_process_input_paste(const char* text)
+{
+    Platform_lock(&input_lock);
+    size_t length = 0;
+    for (; *text != '\0' && *text != '\r' && *text != '\n' && length < UI_EDIT_MAX_LENGTH; text++)
+    {
+        if (UI_text_is_valid_char(*text))
+        {
+            pasted_text[length++] = *text;
+        }
+    }
+    pasted_text[length] = '\0';
+    Platform_unlock(&input_lock);
+
+    add_input((InputEvent){ .type = INPUT_PASTE });
 }
 
 void UI_forget_mouse_position(void)

@@ -75,7 +75,7 @@ Platform_Thread* Platform_thread_start(Platform_ThreadFunction function, void* d
 bool Platform_thread_wait(Platform_Thread* thread, int milliseconds);
 
 // The same without a limit, for the thread that owns the windows: it answers the messages sent to them meanwhile. When the other
-// thread changes the refresh rate of the monitor or uses the clipboard, it can be blocked until they are answered
+// thread changes the refresh rate of the monitor, it can be blocked until they are answered
 void Platform_thread_wait_from_window(Platform_Thread* thread);
 
 // The locks aren't recursive

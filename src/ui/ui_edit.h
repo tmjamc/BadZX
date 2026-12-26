@@ -31,6 +31,7 @@ typedef struct
 bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, float* y);
 void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, bool ctrl, bool alt);
 void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ctrl, bool alt);
+void UI_edit_paste_event(UI_Edit* edit, const char* text);
 bool UI_edit_has_selection(const UI_Edit* edit);
 void UI_edit_select_all(UI_Edit* edit);
 void UI_edit_copy(UI_Edit* edit);

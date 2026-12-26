@@ -5,6 +5,7 @@
 #include <windows.h>
 #include "platform.h"
 #include "keyboard.h"
+#include "win_app.h"
 #include "ui_main.h"
 #include "ui_rect.h"
 #include "ui_text.h"
@@ -62,6 +63,8 @@ static int last_click_y = 0;
 static int click_count = 0;
 
 static bool skip_control_char = false;
+
+static UI_Edit* pasting_edit = NULL;
 
 static int text_length(const UI_Edit* edit)
 {
@@ -314,85 +317,6 @@ static int insert_text(UI_Edit* edit, const char* s, int count)
     return count;
 }
 
-static HWND clipboard_owner(void)
-{
-    HWND hwnd = GetActiveWindow();
-
-    if (hwnd == NULL)
-    {
-        hwnd = GetForegroundWindow();
-    }
-
-    return hwnd;
-}
-
-static void clipboard_set_text(const char* s, int count)
-{
-    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)count + 1);
-    if (memory == NULL)
-    {
-        return;
-    }
-
-    char* dest = (char*)GlobalLock(memory);
-    if (dest == NULL)
-    {
-        GlobalFree(memory);
-        return;
-    }
-
-    memcpy(dest, s, count);
-    dest[count] = 0;
-    GlobalUnlock(memory);
-
-    if (!OpenClipboard(clipboard_owner()))
-    {
-        GlobalFree(memory);
-        return;
-    }
-
-    EmptyClipboard();
-
-    if (SetClipboardData(CF_TEXT, memory) == NULL)
-    {
-        GlobalFree(memory);
-    }
-
-    CloseClipboard();
-}
-
-static int clipboard_get_text(char* buffer, int size)
-{
-    int count = 0;
-
-    if (!IsClipboardFormatAvailable(CF_TEXT) || !OpenClipboard(clipboard_owner()))
-    {
-        return 0;
-    }
-
-    HANDLE memory = GetClipboardData(CF_TEXT);
-    if (memory != NULL)
-    {
-        const char* source = (const char*)GlobalLock(memory);
-        if (source != NULL)
-        {
-            for (; *source && *source != '\r' && *source != '\n' && count < size; source++)
-            {
-                if (UI_text_is_valid_char(*source))
-                {
-                    buffer[count++] = *source;
-                }
-            }
-
-            GlobalUnlock(memory);
-        }
-    }
-
-    CloseClipboard();
-
-    return count;
-}
-
 bool UI_edit_has_selection(const UI_Edit* edit)
 {
     return edit->caret_start != edit->caret_position && edit->caret_position >= 0;
@@ -414,7 +338,7 @@ void UI_edit_copy(UI_Edit* edit)
     {
         int start, end;
         selection_bounds(edit, &start, &end);
-        clipboard_set_text(edit->text + start, end - start);
+        WinApp_copy_text(edit->text + start, (size_t)(end - start));
     }
 }
 
@@ -440,22 +364,32 @@ void UI_edit_cut(UI_Edit* edit)
     }
 }
 
+// The text arrives a moment later, with UI_edit_paste_event
 void UI_edit_paste(UI_Edit* edit)
 {
-    if (!is_editable(edit))
+    if (is_editable(edit))
+    {
+        pasting_edit = edit;
+        WinApp_paste_text();
+    }
+}
+
+void UI_edit_paste_event(UI_Edit* edit, const char* text)
+{
+    // Another text box was activated meanwhile
+    if (edit != pasting_edit || !is_editable(edit))
     {
         return;
     }
 
     clamp_carets(edit);
 
-    char buffer[UI_EDIT_MAX_LENGTH + 1];
-    const int count = clipboard_get_text(buffer, UI_EDIT_MAX_LENGTH);
+    const int count = (int)strlen(text);
 
     if (count > 0 && free_room(edit) > 0)
     {
         begin_edit(edit, EDIT_KIND_OTHER);
-        insert_text(edit, buffer, count);
+        insert_text(edit, text, count);
         end_edit(edit);
     }
 }

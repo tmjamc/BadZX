@@ -27,6 +27,7 @@
 #include "game_controller.h"
 #include "paths.h"
 #include "platform.h"
+#include "measure.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -497,11 +498,21 @@ static void thread_run(void* data)
             last_render_tick = frame_start_tick;
         }
 
-        Main_frame_time = (float)(Platform_get_ticks() - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
+        const int64_t frame_ready_tick = Platform_get_ticks();
+        Main_frame_time = (float)(frame_ready_tick - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
 
         // In full screen at 50 Hz the monitor sets the pace, otherwise the audio device
         const bool synchronized = rendered && Display_show_main_window(!throttled);
         Audio_set_queue_enabled(synchronized);
+
+        if (throttled)
+        {
+            Measure_skip();
+        }
+        else
+        {
+            Measure_frame(Settings_current.display.full_screen, synchronized, frame_start_tick, frame_ready_tick);
+        }
 
         if (!Main_paused && Spectrum_update_throttling())
         {

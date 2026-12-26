@@ -13,6 +13,7 @@
 #include "spectrum.h"
 #include "win_app.h"
 #include "platform.h"
+#include "measure.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -78,14 +79,18 @@ static int64_t last_callback_tick = 0;
 
 static bool muted = false;
 
-static void take_from_queue(int16_t* output, int count)
+// Returns how many samples were missing
+static int take_from_queue(int16_t* output, int count)
 {
-    for (int i = 0; i < count && queue_count > 0; i++)
+    int taken = 0;
+    for (; taken < count && queue_count > 0; taken++)
     {
-        memcpy(&output[i * CHANNEL_COUNT], queue[queue_start], BYTES_PER_SAMPLE_FRAME);
+        memcpy(&output[taken * CHANNEL_COUNT], queue[queue_start], BYTES_PER_SAMPLE_FRAME);
         queue_start = (queue_start + 1) % QUEUE_SIZE;
         queue_count--;
     }
+
+    return count - taken;
 }
 
 // With silence if there are no samples
@@ -119,6 +124,9 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
     (void)device_ptr;
     (void)input;
 
+    bool direct = false;
+    int missing = 0;
+
     Platform_lock(&queue_lock);
     last_callback_tick = Platform_get_ticks();
 
@@ -126,17 +134,20 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
     {
         if (queue_enabled)
         {
-            take_from_queue(output, (int)frame_count);
+            missing = take_from_queue(output, (int)frame_count);
         }
         else
         {
             memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
+            direct = true;
         }
     }
     Platform_unlock(&queue_lock);
 
     // After the copy, as the emulation thread writes the next frame in the same buffer
     Platform_atomic_store(&next_frame_requested, true);
+
+    Measure_sound_request(direct, missing);
 }
 
 bool Audio_init(void)
@@ -196,6 +207,9 @@ bool Audio_init(void)
     {
         return WinApp_show_error("Failed to start playback on audio device.");
     }
+
+    Measure_note("Sound: %s, %u Hz, %u periods of %u samples", ma_get_backend_name(context.backend), device.playback.internalSampleRate,
+        device.playback.internalPeriods, device.playback.internalPeriodSizeInFrames);
 
     return true;
 }
@@ -379,6 +393,7 @@ void Audio_end_frame(void)
     if (!queue_enabled)
     {
         make_output(out_buffer, SAMPLES_PER_FRAME, SAMPLES_PER_FRAME);
+        Measure_sound_made();
         return;
     }
 

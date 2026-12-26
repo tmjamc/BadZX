@@ -12,6 +12,7 @@
 #include "models.h"
 #include "resources.h"
 #include "platform.h"
+#include "measure.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -242,6 +243,8 @@ void Display_in_thread_init(void)
     glfwMakeContextCurrent(WinApp_main_window);
     glfwSwapInterval(0);
     current_swap_interval = 0;
+
+    Measure_note("OpenGL: %s, %s", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 

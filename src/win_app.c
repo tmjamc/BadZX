@@ -15,6 +15,7 @@
 #include "game_controller.h"
 #include "ui_main.h"
 #include "pgo_train.h"
+#include "measure.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -573,11 +574,14 @@ static void update_swap_interval(void)
 {
     int interval = 0;
 
-    GLFWmonitor* monitor = full_screen ? get_window_monitor(WinApp_main_window) : NULL;
-    if (monitor != NULL)
+    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    const GLFWvidmode* mode = monitor != NULL ? glfwGetVideoMode(monitor) : NULL;
+    if (mode != NULL)
     {
-        const int refresh_rate = glfwGetVideoMode(monitor)->refreshRate;
-        if (refresh_rate % FRAMES_PER_SECOND == 0)
+        const int refresh_rate = mode->refreshRate;
+        Measure_note("%s, on a monitor of %d x %d at %d Hz", full_screen ? "Full screen" : "Window", mode->width, mode->height, refresh_rate);
+
+        if (full_screen && refresh_rate % FRAMES_PER_SECOND == 0)
         {
             interval = refresh_rate / FRAMES_PER_SECOND;
         }
@@ -949,6 +953,12 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
         return Pgo_train_run(arguments[2], arguments[3]);
     }
 
+    // Hidden option, the rest is as usual
+    if (argument_count == 2 && strcmp(arguments[1], MEASURE_OPTION) == 0)
+    {
+        Measure_start();
+    }
+
     int exit_code = 1;
 
     Platform_keep_awake(true);
@@ -995,6 +1005,7 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
         }
 
         Main_clean_up();
+        Measure_end();
         free(replace_copied_text(NULL));
     }
 

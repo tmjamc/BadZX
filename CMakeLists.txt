@@ -108,6 +108,7 @@ WIN32
     src/settings.c
     src/win_app.c
     src/pgo_train.c
+    src/measure.c
     src/shaders.c
     src/display.c
     src/audio.c

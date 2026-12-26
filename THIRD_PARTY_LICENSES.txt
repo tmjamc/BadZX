@@ -27,7 +27,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ===============================================================================
-glad 2.0.8 (generated OpenGL and WGL loaders)
+glad 2.0.8 (generated OpenGL loader)
 https://github.com/Dav1dde/glad
 ===============================================================================
 

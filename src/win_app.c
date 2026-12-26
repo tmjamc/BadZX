@@ -606,14 +606,14 @@ static void save_windows_layout(void)
     Settings_Windows* windows = &Settings_current.windows;
 
     // Without the full screen the window has its frame again
-    windows->main_status = !full_screen && glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+    windows->main_status = !full_screen && glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
     glfwHideWindow(WinApp_main_window);
     glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
     save_rect(WinApp_main_window, &main_rect, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
 
     if (windows->ui_detached)
     {
-        windows->ui_status = glfwGetWindowAttrib(WinApp_ui_window, GLFW_MAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        windows->ui_status = glfwGetWindowAttrib(WinApp_ui_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
         save_rect(WinApp_ui_window, &ui_rect, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
     }
 }
@@ -740,7 +740,7 @@ static void show_windows(void)
     {
         update_full_screen();
     }
-    else if (Settings_current.windows.main_status == SW_SHOWMAXIMIZED)
+    else if (Settings_current.windows.main_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
     {
         glfwMaximizeWindow(WinApp_main_window);
     }
@@ -749,7 +749,7 @@ static void show_windows(void)
 
     if (Settings_current.windows.ui_detached)
     {
-        if (Settings_current.windows.ui_status == SW_SHOWMAXIMIZED)
+        if (Settings_current.windows.ui_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
         {
             glfwMaximizeWindow(WinApp_ui_window);
         }

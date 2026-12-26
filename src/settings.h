@@ -26,7 +26,13 @@
 
 #define SETTINGS_PATH_SIZE                              261
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
-#define SETTINGS_MONITOR_SIZE                           64
+
+// The values of the file are the ones that Windows gives to them
+typedef enum
+{
+    SETTINGS_WINDOW_STATUS_NORMAL    = 1,
+    SETTINGS_WINDOW_STATUS_MAXIMIZED = 3
+} Settings_WindowStatus;
 
 typedef enum
 {
@@ -63,13 +69,11 @@ typedef struct
 typedef struct
 {
     bool ui_detached;
-    char main_monitor[SETTINGS_MONITOR_SIZE + 1];
-    int main_status;
+    int main_status; // Settings_WindowStatus
     int main_left;
     int main_top;
     int main_width;
     int main_height;
-    char ui_monitor[SETTINGS_MONITOR_SIZE + 1];
     int ui_status;
     int ui_left;
     int ui_top;

@@ -1,7 +1,6 @@
 #include "settings.h"
 
 #include <stdlib.h>
-#include <windows.h>
 #include <stdio.h>
 #include <limits.h>
 #include "cJSON.h"
@@ -25,14 +24,12 @@ Settings Settings_current;
 void Settings_reset_to_defaults(void)
 {
     Settings_current.windows.ui_detached = false;
-    Settings_current.windows.main_monitor[0] = '\0';
-    Settings_current.windows.main_status = SW_SHOWNORMAL;
+    Settings_current.windows.main_status = SETTINGS_WINDOW_STATUS_NORMAL;
     Settings_current.windows.main_left = 0;
     Settings_current.windows.main_top = 0;
     Settings_current.windows.main_width = 0;
     Settings_current.windows.main_height = 0;
-    Settings_current.windows.ui_monitor[0] = '\0';
-    Settings_current.windows.ui_status = SW_SHOWNORMAL;
+    Settings_current.windows.ui_status = SETTINGS_WINDOW_STATUS_NORMAL;
     Settings_current.windows.ui_left = 0;
     Settings_current.windows.ui_top = 0;
     Settings_current.windows.ui_width = 0;
@@ -201,13 +198,11 @@ void Settings_init(void)
         {
             Settings_Windows* w = &Settings_current.windows;
             read_bool(windows, "uiDetached", &w->ui_detached);
-            read_string(cJSON_GetObjectItemCaseSensitive(windows, "mainMonitor"), w->main_monitor, sizeof(w->main_monitor));
             read_int(windows, "mainStatus", &w->main_status, INT_MIN, INT_MAX);
             read_int(windows, "mainLeft", &w->main_left, INT_MIN, INT_MAX);
             read_int(windows, "mainTop", &w->main_top, INT_MIN, INT_MAX);
             read_int(windows, "mainWidth", &w->main_width, INT_MIN, INT_MAX);
             read_int(windows, "mainHeight", &w->main_height, INT_MIN, INT_MAX);
-            read_string(cJSON_GetObjectItemCaseSensitive(windows, "uiMonitor"), w->ui_monitor, sizeof(w->ui_monitor));
             read_int(windows, "uiStatus", &w->ui_status, INT_MIN, INT_MAX);
             read_int(windows, "uiLeft", &w->ui_left, INT_MIN, INT_MAX);
             read_int(windows, "uiTop", &w->ui_top, INT_MIN, INT_MAX);
@@ -305,13 +300,11 @@ void Settings_save(void)
 
     cJSON* windows = cJSON_AddObjectToObject(root, "windows");
     cJSON_AddBoolToObject(windows, "uiDetached", Settings_current.windows.ui_detached);
-    cJSON_AddStringToObject(windows, "mainMonitor", Settings_current.windows.main_monitor);
     cJSON_AddNumberToObject(windows, "mainStatus", Settings_current.windows.main_status);
     cJSON_AddNumberToObject(windows, "mainLeft", Settings_current.windows.main_left);
     cJSON_AddNumberToObject(windows, "mainTop", Settings_current.windows.main_top);
     cJSON_AddNumberToObject(windows, "mainWidth", Settings_current.windows.main_width);
     cJSON_AddNumberToObject(windows, "mainHeight", Settings_current.windows.main_height);
-    cJSON_AddStringToObject(windows, "uiMonitor", Settings_current.windows.ui_monitor);
     cJSON_AddNumberToObject(windows, "uiStatus", Settings_current.windows.ui_status);
     cJSON_AddNumberToObject(windows, "uiLeft", Settings_current.windows.ui_left);
     cJSON_AddNumberToObject(windows, "uiTop", Settings_current.windows.ui_top);

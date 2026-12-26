@@ -1,12 +1,22 @@
 #include "platform.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <wchar.h>
+#include <wctype.h>
+#ifdef __APPLE__
+#include <xlocale.h>
+#include <sys/mount.h>
+#else
+#include <mntent.h>
+#endif
 #include "embedded_resources.h"
 #include "str.h"
 
@@ -16,6 +26,9 @@
 #define NANOSECONDS_PER_TICK   (NANOSECONDS_PER_SECOND / PLATFORM_TICKS_PER_SECOND)
 #define BRIEF_WAIT_NANOSECONDS 500000
 #define FOLDER_PERMISSIONS     0755
+#define DATE_SIZE              128
+#define MOUNT_SIZE             (PATH_MAX * 2)
+#define VOLUMES_FOLDER         "/Volumes"
 
 #ifdef __APPLE__
 #define SETTINGS_FOLDER "Library/Application Support"
@@ -206,6 +219,363 @@ char* Platform_get_app_data_folder(void)
 
     const char* home = getenv("HOME");
     return string_format("%s/" SETTINGS_FOLDER, home != NULL ? home : "");
+}
+
+static bool is_folder(const char* path)
+{
+    struct stat status;
+    return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
+}
+
+// macOS can also hide a file without a dot in its name
+static bool is_hidden(const char* name, const struct stat* status)
+{
+#ifdef __APPLE__
+    if ((status->st_flags & UF_HIDDEN) != 0)
+    {
+        return true;
+    }
+#else
+    (void)status;
+#endif
+
+    return name[0] == '.';
+}
+
+void Platform_list_folder(const char* path, Platform_FolderFunction function, void* data)
+{
+    DIR* folder = opendir(path);
+    if (folder == NULL)
+    {
+        return;
+    }
+
+    bool more = true;
+    const struct dirent* entry;
+    while (more && (entry = readdir(folder)) != NULL)
+    {
+        // Follows the links. Without the broken ones, and the devices, pipes and sockets
+        struct stat status;
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0
+            || fstatat(dirfd(folder), entry->d_name, &status, 0) != 0
+            || (!S_ISDIR(status.st_mode) && !S_ISREG(status.st_mode)))
+        {
+            continue;
+        }
+
+        more = function(data, entry->d_name, S_ISDIR(status.st_mode), is_hidden(entry->d_name, &status), (uint64_t)status.st_size, status.st_mtime);
+    }
+
+    closedir(folder);
+}
+
+static locale_t date_locale;
+static locale_t case_locale;
+
+// Apart from the locale of the program, which stays the one of C: the numbers of the settings must have a point
+static void init_locales(void)
+{
+    date_locale = newlocale(LC_TIME_MASK | LC_CTYPE_MASK, "", (locale_t)0);
+    if (date_locale == (locale_t)0)
+    {
+        date_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
+    }
+
+    // The one of the user can be C, which only knows the ASCII letters
+    static const char* const UTF8_LOCALES[] = { "C.UTF-8", "en_US.UTF-8", "" };
+    for (size_t i = 0; i < sizeof(UTF8_LOCALES) / sizeof(UTF8_LOCALES[0]) && case_locale == (locale_t)0; i++)
+    {
+        case_locale = newlocale(LC_CTYPE_MASK, UTF8_LOCALES[i], (locale_t)0);
+    }
+    if (case_locale == (locale_t)0)
+    {
+        case_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
+    }
+}
+
+static pthread_once_t locales_once = PTHREAD_ONCE_INIT;
+
+char* Platform_format_date(time_t time)
+{
+    pthread_once(&locales_once, init_locales);
+
+    struct tm local;
+    char text[DATE_SIZE];
+    if (localtime_r(&time, &local) == NULL || strftime_l(text, sizeof(text), "%x %H:%M", &local, date_locale) == 0)
+    {
+        return string_copy("");
+    }
+    return string_copy(text);
+}
+
+uint32_t Platform_lower_case(uint32_t character)
+{
+    pthread_once(&locales_once, init_locales);
+    return (uint32_t)towlower_l((wint_t)character, case_locale);
+}
+
+static bool add_volume(Platform_Volume* volumes, int* count, int max_count, const char* path, const char* name, Platform_VolumeKind kind)
+{
+    // Another disk can be mounted on the same folder
+    for (int i = 0; i < *count; i++)
+    {
+        if (volumes[i].path != NULL && strcmp(volumes[i].path, path) == 0)
+        {
+            return true;
+        }
+    }
+
+    if (*count >= max_count)
+    {
+        return false;
+    }
+
+    volumes[*count].path = string_copy(path);
+    volumes[*count].name = string_copy(name);
+    volumes[*count].kind = kind;
+    (*count)++;
+    return true;
+}
+
+#ifdef __APPLE__
+
+int Platform_get_volumes(Platform_Volume* volumes, int max_count)
+{
+    int count = 0;
+
+    // The disk of the system is there too, as a link to the root
+    DIR* folder = opendir(VOLUMES_FOLDER);
+    const struct dirent* entry;
+    while (folder != NULL && (entry = readdir(folder)) != NULL)
+    {
+        char path[PATH_MAX];
+        char real_path[PATH_MAX];
+        struct statfs status;
+        snprintf(path, sizeof(path), VOLUMES_FOLDER "/%s", entry->d_name);
+        if (entry->d_name[0] == '.' || realpath(path, real_path) == NULL || statfs(real_path, &status) != 0)
+        {
+            continue;
+        }
+
+        Platform_VolumeKind kind = PLATFORM_VOLUME_REMOVABLE;
+        if (strcmp(real_path, "/") == 0)
+        {
+            kind = PLATFORM_VOLUME_HARD_DISK;
+        }
+        else if ((status.f_flags & MNT_LOCAL) == 0)
+        {
+            kind = PLATFORM_VOLUME_NETWORK;
+        }
+        else if (strcmp(status.f_fstypename, "cd9660") == 0 || strcmp(status.f_fstypename, "udf") == 0)
+        {
+            kind = PLATFORM_VOLUME_CD_DVD;
+        }
+
+        if (!add_volume(volumes, &count, max_count, real_path, entry->d_name, kind))
+        {
+            break;
+        }
+    }
+
+    if (folder != NULL)
+    {
+        closedir(folder);
+    }
+
+    if (count == 0)
+    {
+        add_volume(volumes, &count, max_count, "/", "/", PLATFORM_VOLUME_HARD_DISK);
+    }
+    return count;
+}
+
+#else
+
+static const char* get_last_name(const char* path)
+{
+    const char* separator = strrchr(path, '/');
+    return separator != NULL ? separator + 1 : path;
+}
+
+static bool is_in_list(const char* text, const char* const* list, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        if (strcmp(text, list[i]) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static Platform_VolumeKind get_volume_kind(const struct mntent* mount)
+{
+    static const char* const NETWORK_TYPES[] = { "nfs", "nfs4", "cifs", "smb3", "9p", "fuse.sshfs", "fuse.rclone" };
+    static const char* const CD_DVD_TYPES[] = { "iso9660", "udf" };
+
+    if (is_in_list(mount->mnt_type, NETWORK_TYPES, sizeof(NETWORK_TYPES) / sizeof(NETWORK_TYPES[0])))
+    {
+        return PLATFORM_VOLUME_NETWORK;
+    }
+    if (is_in_list(mount->mnt_type, CD_DVD_TYPES, sizeof(CD_DVD_TYPES) / sizeof(CD_DVD_TYPES[0])))
+    {
+        return PLATFORM_VOLUME_CD_DVD;
+    }
+    if (strcmp(mount->mnt_type, "tmpfs") == 0)
+    {
+        return PLATFORM_VOLUME_MEMORY;
+    }
+
+    // The desktop mounts the disks that are plugged in under the other two folders
+    return strncmp(mount->mnt_dir, "/mnt/", 5) == 0 ? PLATFORM_VOLUME_HARD_DISK : PLATFORM_VOLUME_REMOVABLE;
+}
+
+int Platform_get_volumes(Platform_Volume* volumes, int max_count)
+{
+    static const char* const FOLDERS[] = { "/media/", "/run/media/", "/mnt/" };
+
+    int count = 0;
+    add_volume(volumes, &count, max_count, "/", "File system", PLATFORM_VOLUME_HARD_DISK);
+
+    FILE* mounts = setmntent("/proc/self/mounts", "r");
+    if (mounts == NULL)
+    {
+        return count;
+    }
+
+    struct mntent mount;
+    char buffer[MOUNT_SIZE];
+    bool more = true;
+    while (more && getmntent_r(mounts, &mount, buffer, sizeof(buffer)) != NULL)
+    {
+        for (size_t i = 0; i < sizeof(FOLDERS) / sizeof(FOLDERS[0]); i++)
+        {
+            if (strncmp(mount.mnt_dir, FOLDERS[i], strlen(FOLDERS[i])) != 0)
+            {
+                continue;
+            }
+
+            // A file can be mounted too. A network disk isn't asked, because it doesn't answer if it's disconnected
+            const Platform_VolumeKind kind = get_volume_kind(&mount);
+            if (kind == PLATFORM_VOLUME_NETWORK || is_folder(mount.mnt_dir))
+            {
+                more = add_volume(volumes, &count, max_count, mount.mnt_dir, get_last_name(mount.mnt_dir), kind);
+            }
+            break;
+        }
+    }
+
+    endmntent(mounts);
+    return count;
+}
+
+// Reads a line as XDG_MUSIC_DIR="$HOME/Music" of the file where the desktops keep the folders of the user, whose names are translated
+static char* get_xdg_folder(const char* key, const char* home)
+{
+    char* config = Platform_get_app_data_folder();
+    char* file_name = config != NULL ? string_format("%s/user-dirs.dirs", config) : NULL;
+    FILE* file = file_name != NULL ? fopen(file_name, "r") : NULL;
+    free(config);
+    free(file_name);
+    if (file == NULL)
+    {
+        return NULL;
+    }
+
+    const size_t key_length = strlen(key);
+    char* result = NULL;
+    char line[PATH_MAX + 64];
+    while (result == NULL && fgets(line, sizeof(line), file) != NULL)
+    {
+        const char* start = line + strspn(line, " \t");
+        if (strncmp(start, key, key_length) != 0 || strncmp(start + key_length, "=\"", 2) != 0)
+        {
+            continue;
+        }
+        start += key_length + 2;
+
+        const bool in_home = strncmp(start, "$HOME/", 6) == 0;
+        if (in_home)
+        {
+            start += 5;
+        }
+
+        // Up to the closing quote. A backslash is before the characters that are special for the shell
+        char path[sizeof(line)];
+        size_t length = 0;
+        for (; *start != '\0' && *start != '"' && *start != '\n'; start++)
+        {
+            if (*start == '\\' && start[1] != '\0')
+            {
+                start++;
+            }
+            path[length++] = *start;
+        }
+        path[length] = '\0';
+
+        // Only the home means that the user doesn't have that folder
+        result = in_home && length > 1 ? string_format("%s%s", home, path) : string_copy(in_home ? "" : path);
+    }
+
+    fclose(file);
+    return result;
+}
+
+#endif
+
+char* Platform_get_user_folder(Platform_UserFolder folder)
+{
+    static const char* const NAMES[PLATFORM_USER_FOLDER_COUNT] =
+    {
+        [PLATFORM_USER_FOLDER_HOME]      = "",
+        [PLATFORM_USER_FOLDER_DESKTOP]   = "/Desktop",
+        [PLATFORM_USER_FOLDER_DOCUMENTS] = "/Documents",
+        [PLATFORM_USER_FOLDER_DOWNLOADS] = "/Downloads",
+        [PLATFORM_USER_FOLDER_PICTURES]  = "/Pictures",
+        [PLATFORM_USER_FOLDER_MUSIC]     = "/Music",
+#ifdef __APPLE__
+        [PLATFORM_USER_FOLDER_VIDEOS]    = "/Movies"
+#else
+        [PLATFORM_USER_FOLDER_VIDEOS]    = "/Videos"
+#endif
+    };
+
+    const char* home = getenv("HOME");
+    if (home == NULL)
+    {
+        return NULL;
+    }
+
+    char* path = NULL;
+#ifndef __APPLE__
+    static const char* const XDG_KEYS[PLATFORM_USER_FOLDER_COUNT] =
+    {
+        [PLATFORM_USER_FOLDER_DESKTOP]   = "XDG_DESKTOP_DIR",
+        [PLATFORM_USER_FOLDER_DOCUMENTS] = "XDG_DOCUMENTS_DIR",
+        [PLATFORM_USER_FOLDER_DOWNLOADS] = "XDG_DOWNLOAD_DIR",
+        [PLATFORM_USER_FOLDER_PICTURES]  = "XDG_PICTURES_DIR",
+        [PLATFORM_USER_FOLDER_MUSIC]     = "XDG_MUSIC_DIR",
+        [PLATFORM_USER_FOLDER_VIDEOS]    = "XDG_VIDEOS_DIR"
+    };
+
+    if (XDG_KEYS[folder] != NULL)
+    {
+        path = get_xdg_folder(XDG_KEYS[folder], home);
+    }
+#endif
+
+    if (path == NULL)
+    {
+        path = string_format("%s%s", home, NAMES[folder]);
+    }
+
+    if (path != NULL && !is_folder(path))
+    {
+        free(path);
+        path = NULL;
+    }
+    return path;
 }
 
 bool Platform_set_refresh_rate(int refresh_rate)

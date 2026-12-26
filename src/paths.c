@@ -12,6 +12,13 @@
 #define GZ_EXTENSION        ".gz"
 #define GZ_EXTENSION_LENGTH 3
 
+// Of the root: C:\ or /
+#ifdef _WIN32
+#define ROOT_SEPARATOR_INDEX 2
+#else
+#define ROOT_SEPARATOR_INDEX 0
+#endif
+
 char* Paths_roaming_app_data;
 char* Paths_settings;
 
@@ -80,7 +87,7 @@ void Paths_create_folders(const char* path)
     for (size_t i = 0; folder[i] != '\0'; i++)
     {
         const char separator = folder[i];
-        if (separator == '\\' || separator == '/')
+        if (Paths_is_separator(separator))
         {
             folder[i] = '\0';
             Platform_create_folder(folder);
@@ -95,13 +102,51 @@ const char* Paths_get_file_name(const char* file_name)
 {
     for (int i = (int)strlen(file_name) - 1; i >= 0; i--)
     {
-        if (file_name[i] == '\\' || file_name[i] == '/')
+        if (Paths_is_separator(file_name[i]))
         {
             return file_name + i + 1;
         }
     }
 
     return file_name;
+}
+
+bool Paths_is_separator(char c)
+{
+    // The other one can be part of a name outside Windows
+#ifdef _WIN32
+    return c == '\\' || c == '/';
+#else
+    return c == '/';
+#endif
+}
+
+bool Paths_are_equal(const char* path, const char* other_path)
+{
+#ifdef _WIN32
+    return _stricmp(path, other_path) == 0;
+#else
+    return strcmp(path, other_path) == 0;
+#endif
+}
+
+char* Paths_join(const char* folder, const char* name)
+{
+    const size_t length = strlen(folder);
+    const bool has_separator = length > 0 && Paths_is_separator(folder[length - 1]);
+    return string_format("%s%s%s", folder, has_separator ? "" : PATHS_SEPARATOR_TEXT, name);
+}
+
+void Paths_remove_last_name(char* path)
+{
+    for (int i = (int)strlen(path) - 1; i >= ROOT_SEPARATOR_INDEX; i--)
+    {
+        if (Paths_is_separator(path[i]))
+        {
+            path[i == ROOT_SEPARATOR_INDEX ? i + 1 : i] = '\0';
+            break;
+        }
+    }
 }
 
 bool Paths_file_exists(const char* path)

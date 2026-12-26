@@ -33,7 +33,7 @@ const char* Archive_get_zip_entry(const char* path)
 
     for (size_t i = ZIP_EXTENSION_LENGTH; i < path_length; i++)
     {
-        if ((path[i] != '\\' && path[i] != '/') || _strnicmp(path + i - ZIP_EXTENSION_LENGTH, ZIP_EXTENSION, ZIP_EXTENSION_LENGTH) != 0)
+        if (!Paths_is_separator(path[i]) || _strnicmp(path + i - ZIP_EXTENSION_LENGTH, ZIP_EXTENSION, ZIP_EXTENSION_LENGTH) != 0)
         {
             continue;
         }

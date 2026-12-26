@@ -62,7 +62,7 @@ typedef struct
     UI_TableRow* rows;
     int count;
     int folder_count;
-    const char* zip_folder; // Folder inside the zip being listed, with a final backslash, or empty
+    const char* zip_folder; // Folder inside the zip being listed, with a final separator, or empty
     char* zip_file;         // First supported file of the zip, in any folder
     int zip_file_count;
 } Listing;
@@ -78,7 +78,8 @@ static char* volumes_descriptions[MAX_VOLUMES];
 static const char* const SIZE_UNITS[SIZE_UNIT_COUNT] = { "B", "KB", "MB", "GB", "TB" };
 static const char* const volumes_icons[PLATFORM_VOLUME_KIND_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
 static char* user_folders_paths[PLATFORM_USER_FOLDER_COUNT];
-static const char* const user_folders_descriptions[PLATFORM_USER_FOLDER_COUNT] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
+static const char* user_folders_descriptions[PLATFORM_USER_FOLDER_COUNT];
+static const char* const USER_FOLDERS[PLATFORM_USER_FOLDER_COUNT] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
 static char current_path[PATHS_SIZE] = "";
 static int listing_id = 0;
 static bool listing_pending = false;
@@ -102,7 +103,7 @@ static UI_List volumes_list =
 
 static UI_List user_folders_list =
 {
-    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, PLATFORM_USER_FOLDER_COUNT, user_folders_descriptions
+    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 0, user_folders_descriptions
 };
 
 static UI_TableColumn files_columns[COLUMN_COUNT] =
@@ -318,7 +319,7 @@ static void add_zip_entry(void* data, const char* name, uint64_t size, time_t ti
     }
     name += folder_length;
 
-    const char* separator = strchr(name, '\\');
+    const char* separator = strchr(name, PATHS_SEPARATOR);
     if (separator == NULL)
     {
         add_row(listing, icon, name, false, false, size, &time);
@@ -343,9 +344,9 @@ static void listing_work(void* data)
 {
     Listing* listing = data;
 
-    // With the final backslash, the zip itself is also a path inside the zip
+    // With the final separator, the zip itself is also a path inside the zip
     char path[PATHS_SIZE + 1];
-    snprintf(path, sizeof(path), "%s\\", listing->path);
+    snprintf(path, sizeof(path), "%s" PATHS_SEPARATOR_TEXT, listing->path);
 
     const char* zip_folder = Archive_get_zip_entry(path);
     if (zip_folder != NULL)
@@ -366,29 +367,17 @@ static void listing_work(void* data)
     }
 }
 
-static void remove_last_folder(char* path)
-{
-    for (int i = (int)strlen(path) - 1; i > 0; i--)
-    {
-        if (path[i] == '\\')
-        {
-            path[i == 2 ? 3 : i] = '\0';
-            break;
-        }
-    }
-}
-
 // If the path is a zip or is inside one, changes it to the folder of the zip
 static void leave_zip(char* path)
 {
     char buffer[PATHS_SIZE + 1];
-    snprintf(buffer, sizeof(buffer), "%s\\", path);
+    snprintf(buffer, sizeof(buffer), "%s" PATHS_SEPARATOR_TEXT, path);
 
     const char* zip_entry = Archive_get_zip_entry(buffer);
     if (zip_entry != NULL)
     {
         path[zip_entry - buffer - 1] = '\0';
-        remove_last_folder(path);
+        Paths_remove_last_name(path);
     }
 }
 
@@ -402,7 +391,7 @@ static void select_file(const char* file_name)
     int i;
     for (i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
     {
-        if (_strcmpi(folder, Settings_current.windows.open_file_recent_paths[i]) == 0)
+        if (Paths_are_equal(folder, Settings_current.windows.open_file_recent_paths[i]))
         {
             break;
         }
@@ -448,7 +437,7 @@ static void listing_done(void* data, bool completed)
         update_column_widths(files_table.rows, files_table.row_count);
         listing_pending = false;
 
-        char* file_name = string_format("%s\\%s", listing->path, listing->zip_file);
+        char* file_name = Paths_join(listing->path, listing->zip_file);
         if (file_name != NULL)
         {
             select_file(file_name);
@@ -466,7 +455,7 @@ static void listing_done(void* data, bool completed)
         {
             for (int i = 0; i < listing->count; i++)
             {
-                if (_strcmpi(listing->rows[i].column_values[0] + ICON_LENGTH, listing->selected_file) == 0)
+                if (Paths_are_equal(listing->rows[i].column_values[0] + ICON_LENGTH, listing->selected_file))
                 {
                     selected_row_index = i;
                     break;
@@ -501,7 +490,7 @@ static void get_files(const char* path, const char* selected_file)
         leave_zip(new_path);
     }
 
-    if (_stricmp(current_path, new_path) == 0)
+    if (Paths_are_equal(current_path, new_path))
     {
         return;
     }
@@ -593,7 +582,7 @@ static void button_parent_click(void)
 {
     char buffer[PATHS_SIZE + 1];
     strcpy(buffer, current_path);
-    remove_last_folder(buffer);
+    Paths_remove_last_name(buffer);
 
     // Select the folder we come from. Not when saving, because the save button enters the selected folder
     get_files(buffer, mode == UI_OPEN_FILE_MODE_OPEN ? Paths_get_file_name(current_path) : NULL);
@@ -642,7 +631,7 @@ static void button_ok_click(void)
     }
 
     const char* name = (result_mode == UI_OPEN_FILE_MODE_OPEN) ? files_table.rows[row].column_values[0] : edit_file_name.text;
-    char* path = string_format(current_path[strlen(current_path) - 1] == '\\' ? "%s%s" : "%s\\%s", current_path, name + (result_mode == UI_OPEN_FILE_MODE_OPEN ? ICON_LENGTH : 0));
+    char* path = Paths_join(current_path, name + (result_mode == UI_OPEN_FILE_MODE_OPEN ? ICON_LENGTH : 0));
     if (path == NULL)
     {
         return;
@@ -894,11 +883,12 @@ static void on_close(void)
 
 static void user_folders_clean_up(void)
 {
-    for (int i = 0; i < PLATFORM_USER_FOLDER_COUNT; i++)
+    for (int i = 0; i < user_folders_list.count; i++)
     {
         free(user_folders_paths[i]);
-        user_folders_paths[i] = NULL;
     }
+
+    user_folders_list.count = 0;
 }
 
 Model_Id UI_window_open_file_selected_model_id;
@@ -974,7 +964,12 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     user_folders_clean_up();
     for (int i = 0; i < PLATFORM_USER_FOLDER_COUNT; i++)
     {
-        user_folders_paths[i] = Platform_get_user_folder((Platform_UserFolder)i);
+        char* path = Platform_get_user_folder((Platform_UserFolder)i);
+        if (path != NULL)
+        {
+            user_folders_descriptions[user_folders_list.count] = USER_FOLDERS[i];
+            user_folders_paths[user_folders_list.count++] = path;
+        }
     }
 
     UI_table_clean_up(&recent_folders_table);
@@ -994,15 +989,17 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
             recent_folders_table.rows[i].id = i;
             recent_folders_table.rows[i].dimmed = false;
 
-            const char* file_name = Paths_get_file_name(Settings_current.windows.open_file_recent_paths[i]);
+            // The root of a disk has no name
+            const char* path = Settings_current.windows.open_file_recent_paths[i];
+            const char* file_name = Paths_get_file_name(path);
             recent_folders_table.rows[i].column_values = malloc(sizeof(char*));
-            recent_folders_table.rows[i].column_values[0] = string_copy(file_name);
+            recent_folders_table.rows[i].column_values[0] = string_copy(file_name[0] ? file_name : path);
         }
     }
 
     if (!current_path[0])
     {
-        get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : user_folders_paths[PLATFORM_USER_FOLDER_HOME], NULL);
+        get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : (user_folders_list.count > 0 ? user_folders_paths[0] : ""), NULL);
     }
     else
     {

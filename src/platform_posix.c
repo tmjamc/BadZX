@@ -668,6 +668,11 @@ void Platform_attach_console(void)
 {
 }
 
+bool Platform_can_set_refresh_rate(void)
+{
+    return false;
+}
+
 bool Platform_set_refresh_rate(int refresh_rate)
 {
     (void)refresh_rate;

@@ -86,16 +86,24 @@ else()
     )
 endif()
 
-# The windows, the OpenGL contexts, the keyboard and the mouse. Only on Windows for now
-if(WIN32)
+# The windows, the OpenGL contexts, the keyboard and the mouse. BadZX isn't built on macOS yet
+if(NOT APPLE)
     set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    # On Linux only X11, which also works in a Wayland session: Wayland doesn't tell nor change the position of the windows
+    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
     set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
     add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 endif()
 
+if(WIN32)
+    set(badzx_system_sources src/entry.c src/game_controller.c src/libs/hidapi/windows/hid.c)
+else()
+    set(badzx_system_sources src/entry_posix.c src/game_controller_glfw.c)
+endif()
+
 add_executable(BadZX
 WIN32
-    src/entry.c
+    ${badzx_system_sources}
     src/main.c
     src/settings.c
     src/win_app.c
@@ -105,8 +113,6 @@ WIN32
     src/audio.c
     src/keyboard.c
     src/jobs.c
-    src/game_controller.c
-    src/libs/hidapi/windows/hid.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
     src/libs/stb/stb_image.h
@@ -164,8 +170,8 @@ set(badzx_include_directories
 
 target_include_directories(BadZX PRIVATE ${badzx_include_directories})
 
-# Only for Windows until GLFW replaces its window code. The other systems build the test runner
-if(NOT WIN32)
+# macOS only builds the test runner for now
+if(APPLE)
     set_target_properties(BadZX PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
@@ -188,7 +194,7 @@ set(badzx_compile_definitions
     WIN32_LEAN_AND_MEAN
     _CRT_SECURE_NO_WARNINGS     # standard C fopen/strcpy on purpose
     MINIZ_NO_ZLIB_APIS          # the tinfl and tdefl functions are enough (zip reading, RZX packing)
-    $<$<CONFIG:Debug>:_CRTDBG_MAP_ALLOC>
+    $<$<AND:$<CONFIG:Debug>,$<C_COMPILER_ID:MSVC>>:_CRTDBG_MAP_ALLOC>
 )
 
 target_compile_definitions(BadZX PRIVATE ${badzx_compile_definitions})
@@ -211,6 +217,29 @@ endif()
 
 if(WIN32)
     target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32)
+elseif(NOT APPLE)
+    find_package(Threads REQUIRED)
+    target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m)
+
+    # The TZX blocks and the states that need nothing aren't in the switches, and the windows leave out their last fields
+    get_target_property(badzx_own_sources BadZX SOURCES)
+    list(FILTER badzx_own_sources INCLUDE REGEX "^src/.*\\.c$")
+    list(FILTER badzx_own_sources EXCLUDE REGEX "^src/libs/")
+    set_source_files_properties(${badzx_own_sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-switch;-Wno-missing-field-initializers")
+
+    # Without the warnings of stb_image.h, which is all in a header
+    target_include_directories(BadZX SYSTEM PRIVATE src/libs/stb)
+
+    # POSIX functions with -std=c17
+    target_compile_definitions(BadZX PRIVATE _DEFAULT_SOURCE)
+
+    # Required on x64, as in Windows. Not in entry_posix.c, which checks it
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
+        get_target_property(badzx_avx2_sources BadZX SOURCES)
+        list(FILTER badzx_avx2_sources INCLUDE REGEX "\\.c$")
+        list(FILTER badzx_avx2_sources EXCLUDE REGEX "^src/entry_posix\\.c$")
+        set_property(SOURCE ${badzx_avx2_sources} APPEND PROPERTY COMPILE_OPTIONS "-mavx2")
+    endif()
 endif()
 
 # The manual goes next to the exe, where the Help command looks for it
@@ -237,7 +266,7 @@ else()
     # The TZX blocks and the states that need nothing aren't in the switches
     set(badzx_core_own_sources ${badzx_core_sources} tools/test_runner/test_runner.c)
     list(FILTER badzx_core_own_sources EXCLUDE REGEX "^src/libs/")
-    set_source_files_properties(${badzx_core_own_sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-switch")
+    set_property(SOURCE ${badzx_core_own_sources} APPEND PROPERTY COMPILE_OPTIONS "-Wall;-Wextra;-Wno-switch")
 
     # Required on x64, as in Windows
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")

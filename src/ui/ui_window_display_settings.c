@@ -28,7 +28,7 @@ static int ui_scale_index;
 static bool full_screen;
 static bool check_refresh_rate;
 
-static const int shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
+static const Display_ShaderId shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
 static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
 
 static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
@@ -45,7 +45,7 @@ static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_
 static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
-static void set_shader_list_index(int shader_id)
+static void set_shader_list_index(Display_ShaderId shader_id)
 {
     for (int i = 0; i < SHADER_COUNT; i++)
     {

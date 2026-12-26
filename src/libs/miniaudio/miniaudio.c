@@ -1,7 +1,14 @@
 #define MINIAUDIO_IMPLEMENTATION
 
 #define MA_ENABLE_ONLY_SPECIFIC_BACKENDS
+#if defined(_WIN32)
 #define MA_ENABLE_WASAPI
+#elif defined(__APPLE__)
+#define MA_ENABLE_COREAUDIO
+#else
+#define MA_ENABLE_PULSEAUDIO
+#define MA_ENABLE_ALSA
+#endif
 #define MA_NO_DECODING
 #define MA_NO_ENCODING
 #define MA_NO_WAV

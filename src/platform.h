@@ -185,7 +185,10 @@ void Platform_show_error(const char* message);
 // goes to the console the application was started from
 void Platform_attach_console(void);
 
-// Of the primary monitor, for the whole system. Only for the main thread. Returns false if it can't be changed: only Windows can for now
+// Only on Windows for now
+bool Platform_can_set_refresh_rate(void);
+
+// Of the primary monitor, for the whole system. Only for the main thread. Returns false if it can't be changed
 bool Platform_set_refresh_rate(int refresh_rate);
 
 // Called by File_get_resource. Returns NULL if it's missing

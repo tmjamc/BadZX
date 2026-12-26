@@ -6,7 +6,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
-> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It is built with MSVC and still uses some Windows APIs directly, so for now it can't be built on Linux or macOS. It is being moved to GLFW to support them in the future. See [Building from source](#building-from-source).
+> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It is being ported to Linux and macOS: on **Linux (x64)** it can already be [built from source](#linux-experimental), still without game controllers, and on macOS only its test runner can be built. See [Building from source](#building-from-source).
 
 ## User manual
 
@@ -119,7 +119,7 @@ Third-party libraries currently used:
 - [stb](https://github.com/nothings/stb)
 
 Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).
-The picture of the on-screen keyboard is by Jan Bobrowski ([torinak.com](https://torinak.com)).
+The picture of the on-screen keyboard was drawn for BadZX from photos of the real one, with the letters of [TeX Gyre Heros](https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros) (GUST Font License).
 
 The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases.
 
@@ -157,7 +157,7 @@ BadZX embraces this philosophy. Its goal is to reproduce the machine as faithful
 
 ## Building from source
 
-BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations. Linux and macOS are not supported for now: the code uses Windows APIs directly, so a newer CMake or another compiler won't make it build there.
+BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations. The Linux build is experimental (see [Linux](#linux-experimental)), and BadZX can't be built on macOS yet.
 
 ### Requirements
 
@@ -225,9 +225,22 @@ The resulting executable is `build\x64-debug\BadZX.exe` or `build\x64-release\Ba
 
 After changing source files, run the corresponding `cmake --build` command again. CMake and Ninja will rebuild the files that need updating.
 
+### Linux (experimental)
+
+It needs GCC or Clang, CMake 3.28 or newer, Ninja and the X11 headers. On Ubuntu 24.04:
+
+```
+sudo apt install build-essential cmake ninja-build xorg-dev
+cmake --preset linux-release
+cmake --build build/linux-release --parallel
+./build/linux-release/BadZX
+```
+
+It uses X11, also in a Wayland session, and PulseAudio (or PipeWire) or ALSA for the sound. Game controllers don't work yet.
+
 ### CPU requirements
 
-BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `WinMain` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing.
+BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `WinMain` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing. On Linux, `src/entry_posix.c` does the same.
 
 ### Optional: profile-guided optimization (PGO)
 

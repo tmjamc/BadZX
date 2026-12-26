@@ -541,7 +541,7 @@ static bool render_windows(void)
     // the next frame, so the darkening stays under the latest window in every frame
     const int render_count = window_count;
 
-    for (int pass = 0; pass < RENDER_PASS_COUNT; pass++)
+    for (RenderPass pass = 0; pass < RENDER_PASS_COUNT; pass++)
     {
         for (int i = 0; i < render_count; i++)
         {

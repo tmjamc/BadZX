@@ -11,7 +11,7 @@ The target isn't part of the normal build:
 cmake --build build/x64-release --target test_runner
 ```
 
-On Linux (GCC or Clang, CMake 3.28 or newer, Ninja) it gives the same screens. On macOS the preset is `macos-release`:
+On Linux (GCC or Clang, CMake 3.28 or newer, Ninja and the X11 headers: `xorg-dev` on Ubuntu) it gives the same screens. On macOS the preset is `macos-release`:
 
 ```
 cmake --preset linux-release
@@ -21,7 +21,7 @@ cmake --build build/linux-release --target test_runner
 ## Quick check
 
 The target `quick_check` runs `quick.txt`, a few seconds long and only with files of the repository, and compares its screens with
-`quick_expected.txt` (their SHA-256). GitHub builds BadZX on Windows and the test runner on Windows, Linux and macOS on every push,
+`quick_expected.txt` (their SHA-256). GitHub builds BadZX on Windows and Linux and the test runner on Windows, Linux and macOS on every push,
 and runs this check on each one (`.github/workflows/build.yml`). After a change that must alter the screens, copy the
 `quick_expected.txt` of the `quick_check` folder of the build over the one here.
 

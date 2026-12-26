@@ -41,6 +41,15 @@ typedef struct
     int height;
 } WindowRect;
 
+// The width of each side of the frame of a window
+typedef struct
+{
+    int left;
+    int top;
+    int right;
+    int bottom;
+} WindowFrame;
+
 typedef struct
 {
     int key;
@@ -93,6 +102,8 @@ static int previous_refresh_rate = 0; // 0 if it wasn't changed
 
 static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
 static WindowRect ui_rect;
+static WindowFrame main_frame;
+static WindowFrame ui_frame;
 static bool full_screen = false;
 
 static uint8_t held_codes[GLFW_KEY_LAST + 1]; // The code sent when each key was pressed, 0 if it's not pressed
@@ -451,14 +462,28 @@ static GLFWmonitor* get_window_monitor(GLFWwindow* window)
     return monitor != NULL ? monitor : glfwGetPrimaryMonitor();
 }
 
+static WindowFrame get_window_frame(GLFWwindow* window)
+{
+    WindowFrame frame;
+    glfwGetWindowFrameSize(window, &frame.left, &frame.top, &frame.right, &frame.bottom);
+    return frame;
+}
+
+// The frame goes with the rect of the window, so it's kept when it has another one: maximized, minimized or in full screen
+static void update_frame(GLFWwindow* window)
+{
+    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == WinApp_main_window && full_screen))
+    {
+        return;
+    }
+
+    *(window == WinApp_main_window ? &main_frame : &ui_frame) = get_window_frame(window);
+}
+
 // The UI must fit in the main window
 static void update_size_limits(void)
 {
-    int left;
-    int top;
-    int right;
-    int bottom;
-    glfwGetWindowFrameSize(WinApp_main_window, &left, &top, &right, &bottom);
+    const WindowFrame frame = get_window_frame(WinApp_main_window);
 
     const float scale = UI_get_scale(WinApp_main_window_scale);
     int width = (int)(MAIN_WINDOW_MIN_WIDTH * scale);
@@ -474,7 +499,7 @@ static void update_size_limits(void)
         height = min(height, area_height);
     }
 
-    glfwSetWindowSizeLimits(WinApp_main_window, width - left - right, height - top - bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    glfwSetWindowSizeLimits(WinApp_main_window, width - frame.left - frame.right, height - frame.top - frame.bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
 }
 
 // The window moved to a monitor with another scale, or the user changed it. GLFW already changed the size of the window
@@ -511,6 +536,10 @@ static void enter_full_screen(void)
     if (glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED))
     {
         glfwRestoreWindow(WinApp_main_window);
+    }
+    else
+    {
+        update_frame(WinApp_main_window);
     }
 
     full_screen = true;
@@ -595,6 +624,11 @@ static void update_ui_window(void)
 
 static void find_refresh_rates(void)
 {
+    if (!Platform_can_set_refresh_rate())
+    {
+        return;
+    }
+
     GLFWmonitor* monitor = glfwGetPrimaryMonitor();
     const GLFWvidmode* current = monitor != NULL ? glfwGetVideoMode(monitor) : NULL;
     if (current == NULL || current->refreshRate % FRAMES_PER_SECOND == 0)
@@ -715,47 +749,37 @@ static bool load_rect(GLFWwindow* window, WindowRect* rect, int left, int top, i
     // In its monitor before asking for the frame, whose size depends on the scale
     glfwSetWindowPos(window, left, top);
 
-    int frame_left;
-    int frame_top;
-    int frame_right;
-    int frame_bottom;
-    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
-
-    rect->x = left + frame_left;
-    rect->y = top + frame_top;
-    rect->width = max(width - frame_left - frame_right, 1);
-    rect->height = max(height - frame_top - frame_bottom, 1);
+    const WindowFrame frame = get_window_frame(window);
+    rect->x = left + frame.left;
+    rect->y = top + frame.top;
+    rect->width = max(width - frame.left - frame.right, 1);
+    rect->height = max(height - frame.top - frame.bottom, 1);
     return true;
 }
 
-static void save_rect(GLFWwindow* window, const WindowRect* rect, int* left, int* top, int* width, int* height)
+static void save_rect(const WindowRect* rect, const WindowFrame* frame, int* left, int* top, int* width, int* height)
 {
-    int frame_left;
-    int frame_top;
-    int frame_right;
-    int frame_bottom;
-    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
-
-    *left = rect->x - frame_left;
-    *top = rect->y - frame_top;
-    *width = rect->width + frame_left + frame_right;
-    *height = rect->height + frame_top + frame_bottom;
+    *left = rect->x - frame->left;
+    *top = rect->y - frame->top;
+    *width = rect->width + frame->left + frame->right;
+    *height = rect->height + frame->top + frame->bottom;
 }
 
 static void save_windows_layout(void)
 {
     Settings_Windows* windows = &Settings_current.windows;
 
-    // Without the full screen the window has its frame again
+    // Before hiding it: on X11 a hidden window has no frame
+    update_frame(WinApp_main_window);
     windows->main_status = !full_screen && glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
     glfwHideWindow(WinApp_main_window);
-    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
-    save_rect(WinApp_main_window, &main_rect, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
+    save_rect(&main_rect, &main_frame, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
 
     if (windows->ui_detached)
     {
         windows->ui_status = glfwGetWindowAttrib(WinApp_ui_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
-        save_rect(WinApp_ui_window, &ui_rect, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
+        update_frame(WinApp_ui_window);
+        save_rect(&ui_rect, &ui_frame, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
     }
 }
 
@@ -783,11 +807,8 @@ static void place_windows(void)
 {
     const Settings_Windows* windows = &Settings_current.windows;
 
-    int left;
-    int top;
-    int right;
-    int bottom;
-    glfwGetWindowFrameSize(WinApp_main_window, &left, &top, &right, &bottom);
+    main_frame = get_window_frame(WinApp_main_window);
+    ui_frame = get_window_frame(WinApp_ui_window);
 
     if (!load_rect(WinApp_main_window, &main_rect, windows->main_left, windows->main_top, windows->main_width, windows->main_height))
     {
@@ -814,10 +835,10 @@ static void place_windows(void)
             y += (mode->height - height) / 2;
         }
 
-        main_rect.x = x + left;
-        main_rect.y = y + top;
-        main_rect.width = width - left - right;
-        main_rect.height = height - top - bottom;
+        main_rect.x = x + main_frame.left;
+        main_rect.y = y + main_frame.top;
+        main_rect.width = width - main_frame.left - main_frame.right;
+        main_rect.height = height - main_frame.top - main_frame.bottom;
     }
 
     const WindowRect rect = main_rect;

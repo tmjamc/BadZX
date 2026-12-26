@@ -1,4 +1,4 @@
-# Builds the emulated machine on the three systems, and BadZX on Windows, and runs the quick check of the test runner
+# Builds the emulated machine on the three systems, and BadZX on Windows and Linux, and runs the quick check of the test runner
 name: Build
 
 on: [push, pull_request]
@@ -39,17 +39,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux x64 (GCC), image: ubuntu-24.04, preset: linux-release, compiler: gcc }
-          - { name: Linux x64 (Clang), image: ubuntu-24.04, preset: linux-release, compiler: clang }
-          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang }
+          - { name: Linux x64 (GCC), image: ubuntu-24.04, preset: linux-release, compiler: gcc, target: BadZX }
+          - { name: Linux x64 (Clang), image: ubuntu-24.04, preset: linux-release, compiler: clang, target: BadZX }
+          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang, target: test_runner }
     env:
       CC: ${{ matrix.compiler }}
     steps:
       - uses: actions/checkout@v7
-      - name: Build the test runner
+      - name: Install the X11 headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev
+      - name: Build ${{ matrix.target }}
         run: |
           cmake --preset ${{ matrix.preset }}
-          cmake --build build/${{ matrix.preset }} --parallel --target test_runner
+          cmake --build build/${{ matrix.preset }} --parallel --target ${{ matrix.target }}
       - name: Quick check
         run: cmake --build build/${{ matrix.preset }} --target quick_check
       - uses: actions/upload-artifact@v7

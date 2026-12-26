@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <math.h>
-#include <windows.h>
 #include "compiler.h"
 #include "ui_window.h"
 #include "ui_edit.h"

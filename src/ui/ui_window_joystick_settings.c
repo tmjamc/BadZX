@@ -1,6 +1,7 @@
 #include "ui_window_joystick_settings.h"
 
 #include <stdlib.h>
+#include <string.h>
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_main.h"

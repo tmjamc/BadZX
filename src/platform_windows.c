@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <windows.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include "code_page.h"
 #include "str.h"
@@ -343,6 +344,76 @@ uint32_t Platform_lower_case(uint32_t character)
 {
     // CharLowerW takes a character instead of a text when the pointer is below 0x10000
     return character < 0x10000 ? (uint32_t)(uintptr_t)CharLowerW((LPWSTR)(uintptr_t)character) : character;
+}
+
+char* Platform_get_program_folder(void)
+{
+    wchar_t path[MAX_PATH + 1];
+    const DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH + 1);
+    wchar_t* separator = length > 0 && length <= MAX_PATH ? wcsrchr(path, L'\\') : NULL;
+    if (separator == NULL)
+    {
+        return NULL;
+    }
+
+    *separator = L'\0';
+    return Code_page_wide_to_utf8(path);
+}
+
+bool Platform_open_in_browser(const char* path)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    if (wide_path == NULL)
+    {
+        return false;
+    }
+
+    const HRESULT result = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool opened = (INT_PTR)ShellExecuteW(NULL, L"open", wide_path, NULL, NULL, SW_SHOWNORMAL) > 32;
+    if (SUCCEEDED(result))
+    {
+        CoUninitialize();
+    }
+
+    free(wide_path);
+    return opened;
+}
+
+bool Platform_is_double_click(int64_t ticks, int distance_x, int distance_y)
+{
+    return ticks <= GetDoubleClickTime() * PLATFORM_TICKS_PER_MILLISECOND &&
+        abs(distance_x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 && abs(distance_y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+}
+
+void Platform_show_pointer(void)
+{
+    SetCursor(LoadCursor(NULL, IDC_ARROW));
+}
+
+bool Platform_raise_priority(void)
+{
+    return SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
+}
+
+void Platform_keep_awake(bool awake)
+{
+    SetThreadExecutionState(awake ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
+}
+
+void Platform_show_error(const char* message)
+{
+    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+}
+
+void Platform_attach_console(void)
+{
+    // A console handle inherited from the console can't be written without attaching to it
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    const DWORD output_type = (output == NULL || output == INVALID_HANDLE_VALUE) ? FILE_TYPE_UNKNOWN : GetFileType(output);
+    if (output_type != FILE_TYPE_DISK && output_type != FILE_TYPE_PIPE && AttachConsole(ATTACH_PARENT_PROCESS))
+    {
+        freopen("CONOUT$", "w", stdout);
+    }
 }
 
 bool Platform_set_refresh_rate(int refresh_rate)

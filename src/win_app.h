@@ -31,7 +31,7 @@ extern int WinApp_ui_window_height;
 extern int WinApp_refresh_rates[WINAPP_REFRESH_RATES_MAX];
 extern int WinApp_refresh_rate_count;
 
-int WinApp_main(void);
+int WinApp_main(int argument_count, char** arguments);
 
 // These can be called from any thread: the main thread does them later
 void WinApp_close(void);

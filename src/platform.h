@@ -11,8 +11,8 @@
 #include <pthread.h>
 #endif
 
-// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files, folders and resources:
-// platform_windows.c, and platform_posix.c for Linux and macOS
+// What the emulator needs from the operating system, except the windows (GLFW) and the sound (miniaudio): platform_windows.c, and
+// platform_posix.c for Linux and macOS
 
 #define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
 #define PLATFORM_TICKS_PER_MILLISECOND (PLATFORM_TICKS_PER_SECOND / 1000)
@@ -159,6 +159,31 @@ uint32_t Platform_lower_case(uint32_t character);
 
 // The folder where the applications keep their settings. The caller frees it
 char* Platform_get_app_data_folder(void);
+
+// The one of the program, without a separator at its end. The caller frees it. Returns NULL if the system doesn't tell it
+char* Platform_get_program_folder(void);
+
+// Opens a page of the disk in the browser. Returns false if it can't. It can take a while, for a job
+bool Platform_open_in_browser(const char* path);
+
+// Two clicks, with the time and the distance between them, that are a double click for the user
+bool Platform_is_double_click(int64_t ticks, int distance_x, int distance_y);
+
+// Shows again the pointer of the system out of the windows, which GLFW doesn't do on Windows
+void Platform_show_pointer(void);
+
+// Before the emulation starts. Returns false if it isn't possible
+bool Platform_raise_priority(void);
+
+// While it's true the system doesn't sleep nor turn off the monitor. Only on Windows for now
+void Platform_keep_awake(bool awake);
+
+// An error after which the application can't go on: a message box on Windows, and the standard error output on the others
+void Platform_show_error(const char* message);
+
+// Before the first printf. A window application of Windows has no console of its own: unless its output goes to a file or a pipe, it
+// goes to the console the application was started from
+void Platform_attach_console(void);
 
 // Of the primary monitor, for the whole system. Only for the main thread. Returns false if it can't be changed: only Windows can for now
 bool Platform_set_refresh_rate(int refresh_rate);

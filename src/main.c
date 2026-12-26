@@ -2,7 +2,8 @@
 
 #include <stdint.h>
 #include <stdio.h>
-#include <windows.h>
+#include <stdlib.h>
+#include <string.h>
 #include "spectrum.h"
 #include "wd_1793.h"
 #include "display.h"
@@ -621,7 +622,7 @@ void Main_save_rzx(const char* file_name)
 bool Main_start(void)
 {
     // The emulation can go on with the normal priority
-    if (!SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS))
+    if (!Platform_raise_priority())
     {
         UI_window_error_show("Error setting priority class");
     }

@@ -3,7 +3,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include "settings.h"
@@ -235,7 +234,7 @@ static void leave_client_area(GLFWwindow* window)
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
 
     // GLFW doesn't change it outside the window, where the mouse can be while a button is held
-    SetCursor(LoadCursor(NULL, IDC_ARROW));
+    Platform_show_pointer();
 
     WinApp_cursor_outside_client = true;
     UI_process_input_mouse_leave();
@@ -288,8 +287,7 @@ static bool is_double_click(GLFWwindow* window)
     glfwGetCursorPos(window, &x, &y);
     const int64_t tick = Platform_get_ticks();
 
-    const bool double_click = window == last_window && tick - last_tick <= GetDoubleClickTime() * PLATFORM_TICKS_PER_MILLISECOND &&
-        abs((int)(x - last_x)) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 && abs((int)(y - last_y)) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+    const bool double_click = window == last_window && Platform_is_double_click(tick - last_tick, (int)(x - last_x), (int)(y - last_y));
 
     last_window = double_click ? NULL : window;
     last_tick = tick;
@@ -914,21 +912,21 @@ static void show_windows(void)
 
 // Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
 // AVX2 code of this function can run before that check.
-NO_INLINE int WinApp_main(void)
+NO_INLINE int WinApp_main(int argument_count, char** arguments)
 {
     #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
     #endif
 
     // Hidden option to train the PGO profile: no window, and the settings are neither read nor saved
-    if (__argc == 4 && strcmp(__argv[1], PGO_TRAIN_OPTION) == 0)
+    if (argument_count == 4 && strcmp(arguments[1], PGO_TRAIN_OPTION) == 0)
     {
-        return Pgo_train_run(__argv[2], __argv[3]);
+        return Pgo_train_run(arguments[2], arguments[3]);
     }
 
     int exit_code = 1;
 
-    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
+    Platform_keep_awake(true);
 
     Paths_init();
     Settings_init();
@@ -970,8 +968,7 @@ NO_INLINE int WinApp_main(void)
     Paths_clean_up();
     glfwTerminate();
 
-    // Re-enable screen saver and sleep
-    SetThreadExecutionState(ES_CONTINUOUS);
+    Platform_keep_awake(false);
 
     return exit_code;
 }
@@ -1028,6 +1025,6 @@ void WinApp_paste_text(void)
 
 bool WinApp_show_error(const char* message)
 {
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+    Platform_show_error(message);
     return false;
 }

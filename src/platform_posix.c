@@ -4,15 +4,19 @@
 #include <errno.h>
 #include <limits.h>
 #include <locale.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 #include <wchar.h>
 #include <wctype.h>
 #ifdef __APPLE__
 #include <xlocale.h>
+#include <mach-o/dyld.h>
 #include <sys/mount.h>
 #else
 #include <mntent.h>
@@ -30,11 +34,20 @@
 #define MOUNT_SIZE             (PATH_MAX * 2)
 #define VOLUMES_FOLDER         "/Volumes"
 
+#define DOUBLE_CLICK_TICKS     (PLATFORM_TICKS_PER_SECOND / 2)
+#define DOUBLE_CLICK_DISTANCE  4
+#define OPENER_WAIT_MS         3000
+#define OPENER_CHECK_MS        20
+
 #ifdef __APPLE__
 #define SETTINGS_FOLDER "Library/Application Support"
+#define OPENER          "open"
 #else
 #define SETTINGS_FOLDER ".config"
+#define OPENER          "xdg-open"
 #endif
+
+extern char** environ;
 
 struct Platform_Thread
 {
@@ -576,6 +589,83 @@ char* Platform_get_user_folder(Platform_UserFolder folder)
         path = NULL;
     }
     return path;
+}
+
+char* Platform_get_program_folder(void)
+{
+    char path[PATH_MAX];
+#ifdef __APPLE__
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) != 0)
+    {
+        return NULL;
+    }
+#else
+    const ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
+    if (length <= 0 || (size_t)length >= sizeof(path))
+    {
+        return NULL;
+    }
+
+    path[length] = '\0';
+#endif
+
+    const char* separator = strrchr(path, '/');
+    return separator != NULL ? string_copy_n(path, (size_t)(separator - path)) : NULL;
+}
+
+bool Platform_open_in_browser(const char* path)
+{
+    char* const arguments[] = { OPENER, (char*)path, NULL };
+    pid_t process;
+    if (posix_spawnp(&process, OPENER, NULL, NULL, arguments, environ) != 0)
+    {
+        return false;
+    }
+
+    // It usually ends at once, but it can also stay until the browser is closed
+    for (int waited = 0; waited < OPENER_WAIT_MS; waited += OPENER_CHECK_MS)
+    {
+        int status;
+        if (waitpid(process, &status, WNOHANG) == process)
+        {
+            return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        }
+
+        const struct timespec time = { .tv_nsec = OPENER_CHECK_MS * 1000000 };
+        nanosleep(&time, NULL);
+    }
+
+    return true;
+}
+
+bool Platform_is_double_click(int64_t ticks, int distance_x, int distance_y)
+{
+    return ticks <= DOUBLE_CLICK_TICKS && abs(distance_x) <= DOUBLE_CLICK_DISTANCE && abs(distance_y) <= DOUBLE_CLICK_DISTANCE;
+}
+
+void Platform_show_pointer(void)
+{
+}
+
+// The priority of the whole program is only for the administrator. The thread of the sound asks for its own (miniaudio)
+bool Platform_raise_priority(void)
+{
+    return true;
+}
+
+void Platform_keep_awake(bool awake)
+{
+    (void)awake;
+}
+
+void Platform_show_error(const char* message)
+{
+    fprintf(stderr, "BadZX: %s\n", message);
+}
+
+void Platform_attach_console(void)
+{
 }
 
 bool Platform_set_refresh_rate(int refresh_rate)

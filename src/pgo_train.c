@@ -13,7 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 #include "compiler.h"
 #include "settings.h"
 #include "paths.h"
@@ -193,14 +192,7 @@ static bool run_line(int index, const ModelName* model, int frames, Speed speed,
 
 int Pgo_train_run(const char* list_file, const char* base_folder)
 {
-    // A GUI application has no console of its own: unless the output goes to a file or a pipe, it goes to the console it was
-    // started from (a console handle inherited from it can't be written without attaching to it)
-    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
-    const DWORD output_type = (output == NULL || output == INVALID_HANDLE_VALUE) ? FILE_TYPE_UNKNOWN : GetFileType(output);
-    if (output_type != FILE_TYPE_DISK && output_type != FILE_TYPE_PIPE && AttachConsole(ATTACH_PARENT_PROCESS))
-    {
-        freopen("CONOUT$", "w", stdout);
-    }
+    Platform_attach_console();
 
     FILE* list = Platform_open_file(list_file, "r");
     if (list == NULL)

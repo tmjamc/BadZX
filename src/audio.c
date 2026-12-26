@@ -1,8 +1,8 @@
 #include "audio.h"
 
 #include <stdint.h>
-#include <windows.h>
 #include <string.h>
+#include "compiler.h"
 #include "miniaudio.h"
 #include "beeper.h"
 #include "ay_3_8912.h"

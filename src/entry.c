@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <stdlib.h>
 #include <intrin.h>
 #include <immintrin.h>
 #include <windows.h>
@@ -57,5 +58,5 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, 
         return 1;
     }
 
-    return WinApp_main();
+    return WinApp_main(__argc, __argv);
 }

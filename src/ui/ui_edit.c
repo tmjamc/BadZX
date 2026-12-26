@@ -2,7 +2,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 #include "platform.h"
 #include "code_page.h"
 #include "keyboard.h"
@@ -468,10 +467,7 @@ static void mouse_pressed(UI_Edit* edit, int pos)
     const int mouse_x = (int)UI_mouse_x;
     const int mouse_y = (int)UI_mouse_y;
 
-    const bool repeated = last_click_edit == edit &&
-        (now - last_click_tick) * 1000 <= (long long)GetDoubleClickTime() * PLATFORM_TICKS_PER_SECOND &&
-        abs(mouse_x - last_click_x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
-        abs(mouse_y - last_click_y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+    const bool repeated = last_click_edit == edit && Platform_is_double_click(now - last_click_tick, mouse_x - last_click_x, mouse_y - last_click_y);
 
     click_count = repeated ? (click_count % 3) + 1 : 1;
     last_click_edit = edit;

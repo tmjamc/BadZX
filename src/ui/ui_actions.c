@@ -1,9 +1,7 @@
 #include "ui_actions.h"
 
-#include <windows.h>
-#include <shellapi.h>
-#include <objbase.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "compiler.h"
 #include "memory.h"
@@ -41,9 +39,9 @@
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
-#define MANUAL_FILE_NAME       L"manual.html" // Next to the exe
-#define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX.exe."
-#define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "Windows could not open manual.html."
+#define MANUAL_FILE_NAME       "manual.html" // Next to the exe
+#define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
+#define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "The system could not open manual.html."
 
 // What waits for the answer about the recording in progress
 static void(*recording_action)(void);
@@ -357,32 +355,27 @@ void UI_action_joystick_settings(void)
 // Returns the message of the error, or NULL
 static const char* open_manual(void)
 {
-    wchar_t path[MAX_PATH + 1];
-    const DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH + 1);
-    wchar_t* separator = length > 0 && length <= MAX_PATH ? wcsrchr(path, L'\\') : NULL;
-    if (separator == NULL || separator + 1 - path + wcslen(MANUAL_FILE_NAME) > MAX_PATH)
+    char* folder = Platform_get_program_folder();
+    char* path = folder != NULL ? Paths_join(folder, MANUAL_FILE_NAME) : NULL;
+    free(folder);
+
+    const char* message = NULL;
+    if (path == NULL || !Platform_is_file(path))
     {
-        return MESSAGE_MANUAL_MISSING;
+        message = MESSAGE_MANUAL_MISSING;
+    }
+    else if (!Platform_open_in_browser(path))
+    {
+        message = MESSAGE_MANUAL_ERROR;
     }
 
-    wcscpy(separator + 1, MANUAL_FILE_NAME);
-    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES)
-    {
-        return MESSAGE_MANUAL_MISSING;
-    }
-
-    return (INT_PTR)ShellExecuteW(NULL, L"open", path, NULL, NULL, SW_SHOWNORMAL) > 32 ? NULL : MESSAGE_MANUAL_ERROR;
+    free(path);
+    return message;
 }
 
 static void help_work(void* data)
 {
-    const char** message = data;
-    const HRESULT result = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    *message = open_manual();
-    if (SUCCEEDED(result))
-    {
-        CoUninitialize();
-    }
+    *(const char**)data = open_manual();
 }
 
 static void help_done(void* data, bool completed)
@@ -403,7 +396,7 @@ static void help_done(void* data, bool completed)
     Main_set_paused(true); // The browser is over the emulator now
 }
 
-// In a job, because Windows can take a while to start the browser
+// In a job, because the system can take a while to start the browser
 void UI_action_help(void)
 {
     static const char* message;

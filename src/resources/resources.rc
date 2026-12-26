@@ -1,6 +1,7 @@
 #include "resources.h"
 
 IDR_TEXTURE                          PNG    "images/texture.png"
+IDR_TEXTURE_2X                       PNG    "images/texture_2x.png"
 
 IDR_SHADER_TEXT_VERT                 SHADER "shaders/text.vert"
 IDR_SHADER_TEXT_FRAG                 SHADER "shaders/text.frag"

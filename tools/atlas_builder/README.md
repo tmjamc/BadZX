@@ -1,10 +1,14 @@
 # Atlas builder
 
-A console program that puts the pictures of the user interface together in one texture. It reads the `.png` files of
-`src/resources/images/atlas` and writes two files, which are committed with the pictures:
+A console program that puts the pictures of the user interface together in one texture, and makes the same texture at double size for
+the UI scales other than 100 %. It reads the `.png` files of `src/resources/images/atlas` and the font of `src/resources/fonts`, and writes four
+files, which are committed with them. Don't edit them, the next build of the atlas replaces them:
 
-- `src/resources/images/texture.png`: the texture. Don't edit it, the next build of the atlas replaces it.
+- `src/resources/images/texture.png`: the texture.
 - `src/resources/texture_atlas.h`: the position of each picture in the texture.
+- `src/resources/images/texture_2x.png`: the texture at double size. Each picture has twice its coordinates, and for now it's the same picture
+  enlarged. The two fonts are drawn from `selawk.ttf`, under the pictures.
+- `src/resources/texture_fonts_2x.h`: the position and the offsets of each glyph in the texture at double size.
 
 ## Use
 
@@ -31,4 +35,4 @@ To add an icon:
    numbers are the x offset, the y offset and the advance.
 
 The glyph tables of the fonts in `ui_text.c` have the coordinates inside `font_normal.png` and `font_small.png`, as
-exported by snowb.org.
+exported by snowb.org. Their advances are also used with the fonts at double size, so the UI has the same layout at every scale.

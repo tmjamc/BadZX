@@ -120,7 +120,7 @@ Third-party libraries currently used:
 
 Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).
 
-The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), rendered into the texture atlas.
+The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases.
 
 ## References
 

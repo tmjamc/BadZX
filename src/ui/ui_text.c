@@ -5,6 +5,7 @@
 #include "glad/gl.h"
 #include "resources.h"
 #include "texture_atlas.h"
+#include "texture_fonts_2x.h"
 #include "stb_image.h"
 #include "shaders.h"
 #include "ui_theme.h"
@@ -22,6 +23,7 @@
 #define SCRATCH_GLYPHS            2048
 #define RING_VERTS                (64 * 1024)
 #define KERNED_FONT_COUNT         2 // All but the icons
+#define TEXTURE_2X_PIXELS         2.0f // Pixels of texture_2x.png per unit
 
 typedef enum
 {
@@ -57,14 +59,24 @@ typedef struct
     float t;
 } GlyphVertex;
 
+typedef struct
+{
+    float s0;
+    float t0;
+    float s1;
+    float t1;
+} GlyphUV;
+
 static GLint u_screen_size        = -1;
 static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLsizei ring_head          = 0;
 static GlyphVertex scratch[SCRATCH_GLYPHS * VERTS_PER_GLYPH];
-static struct { float s0, t0, s1, t1; } glyph_uv[FONT_COUNT][256];
+static GlyphUV glyph_uv[FONT_COUNT][256];
+static GlyphUV glyph_uv_2x[KERNED_FONT_COUNT][256];
 static int8_t kerning_table[KERNED_FONT_COUNT][256][256];
 
 static GLuint texture             = 0;
+static GLuint texture_2x          = 0; // For the scales other than 100 %, loaded the first time it's needed
 static GLuint shader_id           = 0;
 static GLuint VAO                 = 0;
 static GLuint VBO                 = 0;
@@ -72,10 +84,12 @@ static float texture_width;
 static float texture_height;
 static GLint u_text_rgba          = -1;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
-static bool texture_smooth        = false;
 
 static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, 0.0f };
 static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f };
+
+// From the top of the line to the baseline
+static const float font_baseline[KERNED_FONT_COUNT] = { 18.0f, 17.0f };
 
 static Font current_font = FONT_NORMAL;
 
@@ -933,6 +947,51 @@ static bool select_font(uint8_t c)
     return false;
 }
 
+static GLuint load_texture(int resource_id, GLint filter, float* width, float* height)
+{
+    size_t size;
+    const uint8_t* resource_bytes = File_get_resource(resource_id, "PNG", &size);
+
+    int image_width = 0;
+    int image_height = 0;
+    int channels;
+    stbi_uc* image = resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, &image_width, &image_height, &channels, 4) : NULL;
+
+    GLuint id;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image_width, image_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image);
+
+    stbi_image_free(image);
+
+    *width = (float)image_width;
+    *height = (float)image_height;
+    return id;
+}
+
+// The icons and the keyboard have the same texture coordinates in both textures
+static void load_texture_2x(void)
+{
+    float width;
+    float height;
+    texture_2x = load_texture(IDR_TEXTURE_2X, GL_LINEAR, &width, &height);
+
+    for (int i = 0; i < KERNED_FONT_COUNT; i++)
+    {
+        for (int j = 0; j < 256; j++)
+        {
+            const Texture_Glyph2x* g = &texture_glyphs_2x[i][j];
+            glyph_uv_2x[i][j] = (GlyphUV){ g->x / width, g->y / height, (g->x + g->width) / width, (g->y + g->height) / height };
+        }
+    }
+}
+
 static void begin_render(const float rgba[4])
 {
     glUseProgram(shader_id);
@@ -941,15 +1000,11 @@ static void begin_render(const float rgba[4])
     ui_uniform_set_color(u_text_rgba, cached_text_rgba, rgba);
 
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture);
-
-    const bool smooth = UI_scale != 1.0f;
-    if (smooth != texture_smooth)
+    if (UI_scale != 1.0f && texture_2x == 0)
     {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
-        texture_smooth = smooth;
+        load_texture_2x();
     }
+    glBindTexture(GL_TEXTURE_2D, UI_scale != 1.0f ? texture_2x : texture);
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
@@ -972,30 +1027,7 @@ static void flush_glyphs(size_t glyph_count)
 
 void UI_text_init(void)
 {
-    size_t size;
-    const uint8_t* resource_bytes = File_get_resource(IDR_TEXTURE, "PNG", &size);
-
-    int width = 0;
-    int height = 0;
-    int channels;
-
-    stbi_uc* texture_image_data = resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, &width, &height, &channels, 4) : NULL;
-
-    texture_width = (float)width;
-    texture_height = (float)height;
-
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, texture_image_data);
-
-    stbi_image_free(texture_image_data);
+    texture = load_texture(IDR_TEXTURE, GL_NEAREST, &texture_width, &texture_height);
 
     for (int i = 0; i < FONT_COUNT; i++)
     {
@@ -1042,6 +1074,7 @@ void UI_text_clean_up(void)
     glDeleteBuffers(1, &VBO);
     glDeleteVertexArrays(1, &VAO);
     glDeleteTextures(1, &texture);
+    glDeleteTextures(1, &texture_2x);
 }
 
 void UI_text_render(const char* text, float x, float y, const float rgba[4])
@@ -1122,21 +1155,37 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 x += kerning_table[current_font][prev_c][c];
             }
 
-            const float x0 = UI_to_pixels(x + g->x_offset) / UI_scale;
-            const float x1 = x0 + g->width;
-            const float y0 = UI_to_pixels(y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f)) / UI_scale;
-            const float y1 = y0 + g->height;
-            const float s0 = glyph_uv[current_font][c].s0;
-            const float s1 = glyph_uv[current_font][c].s1;
-            const float t0 = glyph_uv[current_font][c].t0;
-            const float t1 = glyph_uv[current_font][c].t1;
+            float x0;
+            float y0;
+            float width = g->width;
+            float height = g->height;
+            const GlyphUV* uv = &glyph_uv[current_font][c];
 
-            v[0] = (GlyphVertex){ x0, y0, s0, t0 };
-            v[1] = (GlyphVertex){ x1, y0, s1, t0 };
-            v[2] = (GlyphVertex){ x1, y1, s1, t1 };
-            v[3] = (GlyphVertex){ x0, y0, s0, t0 };
-            v[4] = (GlyphVertex){ x1, y1, s1, t1 };
-            v[5] = (GlyphVertex){ x0, y1, s0, t1 };
+            if (UI_scale != 1.0f && current_font < KERNED_FONT_COUNT)
+            {
+                // Only the baseline goes to a whole pixel: rounding the x of each glyph would make uneven gaps between them
+                const Texture_Glyph2x* g_2x = &texture_glyphs_2x[current_font][c];
+                x0 = x + g_2x->x_offset / TEXTURE_2X_PIXELS;
+                y0 = UI_to_pixels(y + font_baseline[current_font]) / UI_scale + g_2x->y_offset / TEXTURE_2X_PIXELS;
+                width = g_2x->width / TEXTURE_2X_PIXELS;
+                height = g_2x->height / TEXTURE_2X_PIXELS;
+                uv = &glyph_uv_2x[current_font][c];
+            }
+            else
+            {
+                x0 = UI_to_pixels(x + g->x_offset) / UI_scale;
+                y0 = UI_to_pixels(y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f)) / UI_scale;
+            }
+
+            const float x1 = x0 + width;
+            const float y1 = y0 + height;
+
+            v[0] = (GlyphVertex){ x0, y0, uv->s0, uv->t0 };
+            v[1] = (GlyphVertex){ x1, y0, uv->s1, uv->t0 };
+            v[2] = (GlyphVertex){ x1, y1, uv->s1, uv->t1 };
+            v[3] = (GlyphVertex){ x0, y0, uv->s0, uv->t0 };
+            v[4] = (GlyphVertex){ x1, y1, uv->s1, uv->t1 };
+            v[5] = (GlyphVertex){ x0, y1, uv->s0, uv->t1 };
             v += VERTS_PER_GLYPH;
 
             x += g->x_advance;

@@ -1,4 +1,5 @@
 #define IDR_TEXTURE                           101
+#define IDR_TEXTURE_2X                        102
 
 #define IDR_SHADER_TEXT_VERT                  200
 #define IDR_SHADER_TEXT_FRAG                  201

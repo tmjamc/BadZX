@@ -195,7 +195,7 @@ THE SOFTWARE.
 
 
 ===============================================================================
-stb_image (used under the MIT License)
+stb_image and stb_truetype (used under the MIT License)
 https://github.com/nothings/stb
 ===============================================================================
 

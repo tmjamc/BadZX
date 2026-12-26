@@ -61,8 +61,8 @@ if(WIN32)
     list(APPEND badzx_core_sources src/platform_windows.c)
     set(badzx_resources src/resources/resources.rc)
 
-    # The resource compiler doesn't notice a change in the texture by itself, and it must match texture_atlas.h
-    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png")
+    # The resource compiler doesn't notice a change in the textures by itself, and they must match texture_atlas.h and texture_fonts_2x.h
+    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png")
 else()
     list(APPEND badzx_core_sources src/platform_posix.c)
 
@@ -259,7 +259,7 @@ add_custom_target(quick_check
 )
 add_dependencies(quick_check test_runner)
 
-# Atlas builder (tools/atlas_builder): --target texture_atlas makes texture.png and texture_atlas.h from src/resources/images/atlas
+# Atlas builder (tools/atlas_builder): --target texture_atlas makes the two textures and their headers from src/resources/images/atlas and src/resources/fonts
 add_executable(atlas_builder EXCLUDE_FROM_ALL
     tools/atlas_builder/atlas_builder.c
     src/libs/miniz/miniz.c

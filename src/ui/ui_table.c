@@ -147,8 +147,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
     float left_x = *x;
     *x -= table->horizontal_scrollbar.client_position;
 
-    glEnable(GL_SCISSOR_TEST);
-    glScissor((int)(left_x + 1.0f), (int)(UI_viewport_height - *y - table->height + 1.0f), (int)(table->width - 2.0f), (int)(table->height - 2.0f));
+    UI_set_scissor(left_x + 1.0f, *y + 1.0f, table->width - 2.0f, table->height - 2.0f);
 
     for (int i = 0; i < table->column_count; i++)
     {
@@ -167,7 +166,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
 
     if (!table->loading)
     {
-        glScissor((int)(left_x + 1.0f), (int)(UI_viewport_height - *y - table->height + 1.0f), (int)(table->width - 2.0f), (int)(table->height - UI_theme_current->LIST_ROW_HEIGHT - 1.0f));
+        UI_set_scissor(left_x + 1.0f, *y + UI_theme_current->LIST_ROW_HEIGHT, table->width - 2.0f, table->height - UI_theme_current->LIST_ROW_HEIGHT - 1.0f);
 
         float top_y = *y;
 

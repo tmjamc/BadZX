@@ -14,6 +14,7 @@
 
 static GLuint  shader_rect_id;
 static GLint   u_resolution;
+static GLint   u_scale;
 static GLint   u_rect_pos;
 static GLint   u_rect_size;
 static GLint   u_corner_radius;
@@ -25,6 +26,7 @@ static GLint   u_border_rgba;
 static GLint   u_shadow_rgba;
 
 static float   cached_resolution[2]                = { -1.0f, -1.0f };
+static float   cached_scale                        = -1.0f;
 static float   cached_title_bar_height             = -1.0f;
 static float   cached_corner_radius                = -1.0f;
 static float   cached_border_width                 = -1.0f;
@@ -44,6 +46,7 @@ void UI_rect_init(void)
 {
     shader_rect_id              = Shader_compile(IDR_SHADER_RECT_VERT, IDR_SHADER_RECT_FRAG);
     u_resolution                = glGetUniformLocation(shader_rect_id, "u_resolution");
+    u_scale                     = glGetUniformLocation(shader_rect_id, "u_scale");
     u_rect_pos                  = glGetUniformLocation(shader_rect_id, "u_rect_pos");
     u_rect_size                 = glGetUniformLocation(shader_rect_id, "u_rect_size");
     u_corner_radius             = glGetUniformLocation(shader_rect_id, "u_corner_radius");
@@ -68,14 +71,25 @@ void UI_rect_clean_up(void)
     glDeleteVertexArrays(1, &VAO);
 }
 
+// The shader works in pixels
 void UI_rect_render(float x, float y, float width, float height, float corner_radius, float title_bar_height, float border_width, const float background_rgba[4], const float title_bar_background_rgba[4], const float border_rgba[4], bool drop_shadow)
 {
     glUseProgram(shader_rect_id);
 
-    ui_uniform_set_resolution(u_resolution, cached_resolution);
+    ui_uniform_set_resolution(u_resolution, cached_resolution, (float)UI_framebuffer_width, (float)UI_framebuffer_height);
 
-    glUniform2f(u_rect_pos, x, y);
-    glUniform2f(u_rect_size, width, height);
+    if (UI_scale != cached_scale)
+    {
+        glUniform1f(u_scale, UI_scale);
+        cached_scale = UI_scale;
+    }
+
+    glUniform2f(u_rect_pos, UI_to_pixels(x), UI_to_pixels(y));
+    glUniform2f(u_rect_size, UI_length_to_pixels(x, width), UI_length_to_pixels(y, height));
+
+    corner_radius *= UI_scale;
+    title_bar_height = UI_length_to_pixels(y, title_bar_height);
+    border_width = UI_to_pixels(border_width);
 
     if (corner_radius != cached_corner_radius)
     {

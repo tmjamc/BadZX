@@ -331,8 +331,8 @@ void Display_in_thread_render(void)
 // Until Display_show_ui_window, everything is drawn in the texture of the detached UI, with the size of UI_set_viewport
 void Display_start_ui_window(const float* background_color)
 {
-    const int width = (int)UI_viewport_width;
-    const int height = (int)UI_viewport_height;
+    const int width = UI_framebuffer_width;
+    const int height = UI_framebuffer_height;
 
     if (ui_texture == 0)
     {

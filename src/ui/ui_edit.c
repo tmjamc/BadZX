@@ -505,12 +505,10 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
     const float* border_color = hover || UI_active_editor == edit ? UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR : UI_theme_current->CONTROLS_BORDER_COLOR;
     UI_rect_render(*x, *y, edit->width, edit->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->WINDOW_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, border_color, false);
 
-    glEnable(GL_SCISSOR_TEST);
-
     *x += EDIT_MARGIN_X;
     *y += EDIT_MARGIN_Y;
 
-    glScissor((int)(*x), (int)(UI_viewport_height - *y - edit->height), (int)(edit->width - 12.0f), (int)(edit->height - 4.0f));
+    UI_set_scissor(*x, *y + 4.0f, edit->width - 12.0f, edit->height - 4.0f);
 
     if (UI_active_editor == edit)
     {

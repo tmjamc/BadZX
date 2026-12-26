@@ -40,6 +40,9 @@
 #define FADE_TICKS                  2000000.0f
 #define INPUT_QUEUE_SIZE            256
 #define CLOSING_WINDOWS_MAX         8
+#define MONITOR_SCALE_MAX           4.0f
+#define VIEWPORT_MIN_WIDTH          700.0f
+#define VIEWPORT_MIN_HEIGHT         540.0f
 
 typedef enum
 {
@@ -89,6 +92,9 @@ float UI_visibility_factor = 0.0f;
 UI_Window* UI_window_under_mouse = NULL;
 float UI_viewport_width = 0.0f;
 float UI_viewport_height = 0.0f;
+float UI_scale = 1.0f;
+int UI_framebuffer_width = 0;
+int UI_framebuffer_height = 0;
 
 void(*UI_hover_action)(void) = NULL;
 void(*UI_hover_wheel)(int16_t delta_x, int16_t delta_y) = NULL;
@@ -117,6 +123,8 @@ static int64_t last_tick;
 static int64_t hide_windows_delay_ticks = 0;
 static float visibility_factor_delta = 0.0f;
 
+static int mouse_pixel_x;
+static int mouse_pixel_y;
 static int initial_dragging_x;
 static int initial_dragging_y;
 static int dragging_x;
@@ -357,22 +365,25 @@ static void process_mouse_button(uint8_t button, bool pressed)
     }
 }
 
+// In pixels
 static void process_mouse_position(int x, int y)
 {
-    if (UI_mouse_x == x && UI_mouse_y == y)
+    if (mouse_pixel_x == x && mouse_pixel_y == y)
     {
         return;
     }
 
-    UI_mouse_x = x;
-    UI_mouse_y = y;
+    mouse_pixel_x = x;
+    mouse_pixel_y = y;
+    UI_mouse_x = (int)((float)x / UI_scale);
+    UI_mouse_y = (int)((float)y / UI_scale);
 
     hide_windows_delay_ticks = UI_HIDE_WINDOWS_DELAY_TICKS;
 
     if (dragging_window != NULL)
     {
-        dragging_window->x += (x - dragging_x);
-        dragging_window->y += (y - dragging_y);
+        dragging_window->x += (UI_mouse_x - dragging_x);
+        dragging_window->y += (UI_mouse_y - dragging_y);
         dragging_x = UI_mouse_x;
         dragging_y = UI_mouse_y;
         return;
@@ -486,6 +497,8 @@ static void process_input(void)
                 UI_mouse_cursor_hidden = true;
                 UI_mouse_x = INT16_MIN;
                 UI_mouse_y = INT16_MIN;
+                mouse_pixel_x = INT16_MIN;
+                mouse_pixel_y = INT16_MIN;
                 break;
 
             case INPUT_PASTE:
@@ -621,8 +634,8 @@ static void render_debug_box(void)
 // With its tooltip
 static void render_mouse_cursor(void)
 {
-    const float mouse_x = (float)UI_mouse_x;
-    const float mouse_y = (float)UI_mouse_y;
+    const float mouse_x = (float)mouse_pixel_x / UI_scale;
+    const float mouse_y = (float)mouse_pixel_y / UI_scale;
 
     if (!UI_mouse_cursor_hidden)
     {
@@ -994,10 +1007,39 @@ int UI_window_find_index(const UI_Window* window)
     return window_index;
 }
 
-void UI_set_viewport(int width, int height)
+float UI_get_scale(float monitor_scale)
 {
-    UI_viewport_width = (float)width;
-    UI_viewport_height = (float)height;
+    if (Settings_current.display.ui_scale >= SETTINGS_DISPLAY_UI_SCALE_MIN)
+    {
+        return (float)Settings_current.display.ui_scale / 100.0f;
+    }
+
+    return min(max(monitor_scale, 1.0f), MONITOR_SCALE_MAX);
+}
+
+void UI_set_viewport(int width, int height, float monitor_scale)
+{
+    UI_scale = UI_get_scale(monitor_scale);
+
+    // The windows must fit, or the user could not reach the display settings to change it back. The detached UI can be made larger
+    if (!Settings_current.windows.ui_detached)
+    {
+        UI_scale = max(min(UI_scale, min((float)width / VIEWPORT_MIN_WIDTH, (float)height / VIEWPORT_MIN_HEIGHT)), 1.0f);
+    }
+
+    UI_framebuffer_width = width;
+    UI_framebuffer_height = height;
+    UI_viewport_width = (float)width / UI_scale;
+    UI_viewport_height = (float)height / UI_scale;
+}
+
+// Only this rectangle is drawn, until glDisable(GL_SCISSOR_TEST)
+void UI_set_scissor(float x, float y, float width, float height)
+{
+    const float pixel_height = UI_length_to_pixels(y, height);
+
+    glEnable(GL_SCISSOR_TEST);
+    glScissor((int)UI_to_pixels(x), (int)((float)UI_framebuffer_height - UI_to_pixels(y) - pixel_height), (int)UI_length_to_pixels(x, width), (int)pixel_height);
 }
 
 // True if the mouse is over this rectangle of the window, and no other window covers it there

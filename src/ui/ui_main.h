@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
 #include <windows.h>
 #include "compiler.h"
 #include "ui_window.h"
@@ -18,8 +19,11 @@ extern bool UI_dbl_click;
 extern int UI_modal_count;
 extern float UI_visibility_factor;
 extern UI_Window* UI_window_under_mouse;
-extern float UI_viewport_width;
+extern float UI_viewport_width;    // In the units of the UI, one pixel at 100 %
 extern float UI_viewport_height;
+extern float UI_scale;             // Pixels of each unit: 1 at 100 %, never less
+extern int UI_framebuffer_width;   // In pixels
+extern int UI_framebuffer_height;
 extern void(*UI_hover_action)(void);
 extern void(*UI_hover_wheel)(int16_t delta_x, int16_t delta_y);
 extern void* UI_hover_sender;
@@ -46,7 +50,9 @@ void UI_forget_mouse_position(void);
 void UI_window_open(UI_Window* window);
 void UI_window_close(UI_Window* window, bool force);
 int UI_window_find_index(const UI_Window* window);
-void UI_set_viewport(int width, int height);
+float UI_get_scale(float monitor_scale); // The one of the settings, or the one of the monitor
+void UI_set_viewport(int width, int height, float monitor_scale); // In pixels
+void UI_set_scissor(float x, float y, float width, float height);
 bool UI_is_mouse_over(const UI_Window* window, float x, float y, float width, float height);
 void UI_set_hover(void* sender, void(*action)(void));
 void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delta_y));
@@ -56,5 +62,17 @@ int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows);
 void UI_set_tooltip(const char* tooltip);
 void UI_set_visibility_factor(float visibility_factor);
 void UI_editor_click(void);
+
+// From units to the nearest whole pixel, so the edges are sharp. At 100 % the value doesn't change
+static inline float UI_to_pixels(float value)
+{
+    return UI_scale == 1.0f ? value : roundf(value * UI_scale);
+}
+
+// The pixels of a length that starts at a position, without gaps to the next one
+static inline float UI_length_to_pixels(float start, float length)
+{
+    return UI_scale == 1.0f ? length : UI_to_pixels(start + length) - UI_to_pixels(start);
+}
 
 #endif

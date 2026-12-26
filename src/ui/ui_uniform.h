@@ -11,11 +11,9 @@
 // Shader uniforms shared by the UI renderers. Each renderer keeps its own cached values, so a uniform is only sent when
 // it changes. The program of the uniform must be in use.
 
-// Sends the size of the viewport. Always sent while the UI is detached, as it's drawn in two contexts.
-static inline void ui_uniform_set_resolution(GLint location, float cache[2])
+// Sends the size of the viewport, in units or in pixels. Always sent while the UI is detached, as it's drawn in two contexts.
+static inline void ui_uniform_set_resolution(GLint location, float cache[2], float width, float height)
 {
-    const float width = UI_viewport_width;
-    const float height = UI_viewport_height;
     if (Settings_current.windows.ui_detached || width != cache[0] || height != cache[1])
     {
         glUniform2f(location, width, height);

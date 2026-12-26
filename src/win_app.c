@@ -31,6 +31,7 @@
 #define REQUEST_COPY        0x08
 #define REQUEST_PASTE       0x10
 #define REQUEST_RATE        0x20
+#define REQUEST_UI_SCALE    0x40
 
 // Position and size of the client area
 typedef struct
@@ -75,6 +76,10 @@ static const KeyCode KEYPAD_CODES[] =
 GLFWwindow* WinApp_main_window = NULL;
 GLFWwindow* WinApp_ui_window = NULL;
 bool WinApp_cursor_outside_client = false;
+float WinApp_main_window_scale = 1.0f;
+float WinApp_ui_window_scale = 1.0f;
+int WinApp_ui_window_width = 0; // Also maximized
+int WinApp_ui_window_height = 0;
 int WinApp_refresh_rates[WINAPP_REFRESH_RATES_MAX];
 int WinApp_refresh_rate_count = 0;
 
@@ -89,8 +94,6 @@ static int previous_refresh_rate = 0; // 0 if it wasn't changed
 
 static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
 static WindowRect ui_rect;
-static int ui_width; // Of the client area, also maximized
-static int ui_height;
 static bool full_screen = false;
 
 static uint8_t held_codes[GLFW_KEY_LAST + 1]; // The code sent when each key was pressed, 0 if it's not pressed
@@ -401,13 +404,8 @@ static void on_framebuffer_size(GLFWwindow* window, int width, int height)
     }
     else
     {
-        ui_width = width;
-        ui_height = height;
-
-        if (Settings_current.windows.ui_detached)
-        {
-            UI_set_viewport(width, height);
-        }
+        WinApp_ui_window_width = width;
+        WinApp_ui_window_height = height;
     }
 }
 
@@ -455,6 +453,48 @@ static GLFWmonitor* get_window_monitor(GLFWwindow* window)
     return monitor != NULL ? monitor : glfwGetPrimaryMonitor();
 }
 
+// The UI must fit in the main window
+static void update_size_limits(void)
+{
+    int left;
+    int top;
+    int right;
+    int bottom;
+    glfwGetWindowFrameSize(WinApp_main_window, &left, &top, &right, &bottom);
+
+    const float scale = UI_get_scale(WinApp_main_window_scale);
+    int width = (int)(MAIN_WINDOW_MIN_WIDTH * scale);
+    int height = (int)(MAIN_WINDOW_MIN_HEIGHT * scale);
+
+    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    if (monitor != NULL)
+    {
+        int area_width;
+        int area_height;
+        glfwGetMonitorWorkarea(monitor, NULL, NULL, &area_width, &area_height);
+        width = min(width, area_width);
+        height = min(height, area_height);
+    }
+
+    glfwSetWindowSizeLimits(WinApp_main_window, width - left - right, height - top - bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
+}
+
+// The window moved to a monitor with another scale, or the user changed it. GLFW already changed the size of the window
+static void on_content_scale(GLFWwindow* window, float scale_x, float scale_y)
+{
+    (void)scale_y;
+
+    if (window == WinApp_main_window)
+    {
+        WinApp_main_window_scale = scale_x;
+        update_size_limits();
+    }
+    else
+    {
+        WinApp_ui_window_scale = scale_x;
+    }
+}
+
 static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
 {
     glfwSetWindowPos(window, rect->x, rect->y);
@@ -495,6 +535,7 @@ static void leave_full_screen(void)
     set_window_rect(WinApp_main_window, &rect);
 
     full_screen = false;
+    update_size_limits(); // The frame takes part of them
 }
 
 // In full screen, a monitor at 50 Hz (or 100, 150...) can show each frame during the same time. A window can't wait for its monitor: with
@@ -663,6 +704,11 @@ static void process_requests(void)
     {
         set_refresh_rate();
     }
+
+    if (pending & REQUEST_UI_SCALE)
+    {
+        update_size_limits();
+    }
 }
 #pragma endregion
 
@@ -671,17 +717,20 @@ static void process_requests(void)
 // it was never saved (all zeros)
 static bool load_rect(GLFWwindow* window, WindowRect* rect, int left, int top, int width, int height)
 {
-    int frame_left;
-    int frame_top;
-    int frame_right;
-    int frame_bottom;
-    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
-
     const WindowRect saved = { left, top, width, height };
     if (find_monitor(&saved) == NULL)
     {
         return false;
     }
+
+    // In its monitor before asking for the frame, whose size depends on the scale
+    glfwSetWindowPos(window, left, top);
+
+    int frame_left;
+    int frame_top;
+    int frame_right;
+    int frame_bottom;
+    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
 
     rect->x = left + frame_left;
     rect->y = top + frame_top;
@@ -750,7 +799,6 @@ static void place_windows(void)
     int right;
     int bottom;
     glfwGetWindowFrameSize(WinApp_main_window, &left, &top, &right, &bottom);
-    glfwSetWindowSizeLimits(WinApp_main_window, MAIN_WINDOW_MIN_WIDTH - left - right, MAIN_WINDOW_MIN_HEIGHT - top - bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
 
     if (!load_rect(WinApp_main_window, &main_rect, windows->main_left, windows->main_top, windows->main_width, windows->main_height))
     {
@@ -762,16 +810,25 @@ static void place_windows(void)
         int height = MAIN_WINDOW_DEFAULT_HEIGHT;
         if (monitor != NULL)
         {
+            float scale;
+            glfwGetMonitorContentScale(monitor, &scale, NULL);
+
+            int area_width;
+            int area_height;
+            glfwGetMonitorWorkarea(monitor, NULL, NULL, &area_width, &area_height);
+            width = min((int)(MAIN_WINDOW_DEFAULT_WIDTH * scale), area_width);
+            height = min((int)(MAIN_WINDOW_DEFAULT_HEIGHT * scale), area_height);
+
             const GLFWvidmode* mode = glfwGetVideoMode(monitor);
             glfwGetMonitorPos(monitor, &x, &y);
-            width = mode->width;
-            height = mode->height;
+            x += (mode->width - width) / 2;
+            y += (mode->height - height) / 2;
         }
 
-        main_rect.x = x + (width - MAIN_WINDOW_DEFAULT_WIDTH) / 2 + left;
-        main_rect.y = y + (height - MAIN_WINDOW_DEFAULT_HEIGHT) / 2 + top;
-        main_rect.width = MAIN_WINDOW_DEFAULT_WIDTH - left - right;
-        main_rect.height = MAIN_WINDOW_DEFAULT_HEIGHT - top - bottom;
+        main_rect.x = x + left;
+        main_rect.y = y + top;
+        main_rect.width = width - left - right;
+        main_rect.height = height - top - bottom;
     }
 
     const WindowRect rect = main_rect;
@@ -791,20 +848,22 @@ static void place_windows(void)
         glfwSetWindowPosCallback(both[i], on_position);
         glfwSetWindowSizeCallback(both[i], on_size);
         glfwSetFramebufferSizeCallback(both[i], on_framebuffer_size);
-        update_rect(both[i]);
+        glfwSetWindowContentScaleCallback(both[i], on_content_scale);
 
         int width;
         int height;
         glfwGetFramebufferSize(both[i], &width, &height);
         on_framebuffer_size(both[i], width, height);
+
+        float scale;
+        glfwGetWindowContentScale(both[i], &scale, NULL);
+        on_content_scale(both[i], scale, scale);
+        update_rect(both[i]);
     }
 }
 
 static bool create_windows(void)
 {
-    // GLFW would tell Windows that BadZX adapts itself to the scale of the monitor, which the UI doesn't do yet. The first call counts
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
-
     if (!glfwInit())
     {
         return WinApp_show_error("Error starting GLFW");
@@ -819,6 +878,7 @@ static bool create_windows(void)
     glfwWindowHint(GLFW_STENCIL_BITS, 0);
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_WIN32_KEYBOARD_MENU, GLFW_TRUE); // Alt + Space
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE); // The windows keep their apparent size when they change of monitor
 
     WinApp_main_window = create_window(NULL);
     if (WinApp_main_window == NULL)
@@ -940,16 +1000,17 @@ void WinApp_toggle_detach_ui(void)
 {
     Settings_current.windows.ui_detached = !Settings_current.windows.ui_detached;
 
-    if (Settings_current.windows.ui_detached)
-    {
-        UI_set_viewport(ui_width, ui_height);
-    }
-    else
+    if (!Settings_current.windows.ui_detached)
     {
         Display_set_viewport(Display_viewport_width, Display_viewport_height);
     }
 
     add_request(REQUEST_UI_DETACH);
+}
+
+void WinApp_update_ui_scale(void)
+{
+    add_request(REQUEST_UI_SCALE);
 }
 
 void WinApp_set_refresh_rate(int refresh_rate, bool change_back)

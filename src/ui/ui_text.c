@@ -72,6 +72,7 @@ static float texture_width;
 static float texture_height;
 static GLint u_text_rgba          = -1;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
+static bool texture_smooth        = false;
 
 static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, 0.0f };
 static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f };
@@ -936,11 +937,19 @@ static void begin_render(const float rgba[4])
 {
     glUseProgram(shader_id);
 
-    ui_uniform_set_resolution(u_screen_size, cached_resolution);
+    ui_uniform_set_resolution(u_screen_size, cached_resolution, UI_viewport_width, UI_viewport_height);
     ui_uniform_set_color(u_text_rgba, cached_text_rgba, rgba);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
+
+    const bool smooth = UI_scale != 1.0f;
+    if (smooth != texture_smooth)
+    {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
+        texture_smooth = smooth;
+    }
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
@@ -1113,9 +1122,9 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 x += kerning_table[current_font][prev_c][c];
             }
 
-            const float x0 = x + g->x_offset;
+            const float x0 = UI_to_pixels(x + g->x_offset) / UI_scale;
             const float x1 = x0 + g->width;
-            const float y0 = y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f);
+            const float y0 = UI_to_pixels(y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f)) / UI_scale;
             const float y1 = y0 + g->height;
             const float s0 = glyph_uv[current_font][c].s0;
             const float s1 = glyph_uv[current_font][c].s1;
@@ -1165,6 +1174,8 @@ void UI_text_render_image(float src_x, float src_y, float width, float height, f
     const float s1 = (src_x + width) / texture_width;
     const float t0 = src_y / texture_height;
     const float t1 = (src_y + height) / texture_height;
+    x = UI_to_pixels(x) / UI_scale;
+    y = UI_to_pixels(y) / UI_scale;
     const float x1 = x + width;
     const float y1 = y + height;
 

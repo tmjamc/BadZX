@@ -378,20 +378,29 @@ static inline void process_requests(void)
     }
 }
 
+static void set_ui_viewport(bool ui_detached)
+{
+    if (ui_detached)
+    {
+        UI_set_viewport(WinApp_ui_window_width, WinApp_ui_window_height, WinApp_ui_window_scale);
+    }
+    else
+    {
+        UI_set_viewport((int)Display_viewport_width, (int)Display_viewport_height, WinApp_main_window_scale);
+    }
+}
+
 static inline void render_frame(void)
 {
     const bool ui_detached = Settings_current.windows.ui_detached; // It can change while the UI is processed
 
     Display_in_thread_render();
+    set_ui_viewport(ui_detached);
 
     if (ui_detached)
     {
         glFlush();
         Display_start_ui_window(UI_theme_current->UI_BACKGROUND_COLOR);
-    }
-    else
-    {
-        UI_set_viewport((int)Display_viewport_width, (int)Display_viewport_height);
     }
 
     UI_render();
@@ -438,6 +447,7 @@ static void thread_run(void* data)
     int64_t last_render_tick = 0;
 
     Display_in_thread_init();
+    set_ui_viewport(Settings_current.windows.ui_detached); // Some windows are placed when they open
     UI_init();
 
     while (Platform_atomic_load(&thread_running))

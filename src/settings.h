@@ -14,6 +14,9 @@
 #define SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE           0
 #define SETTINGS_DISPLAY_NOISE_LEVELS                   10      // Jailbars, bus noise and power ripple: 0 (off) to 10
 #define SETTINGS_DEFAULT_DISPLAY_GIGASCREEN             SETTINGS_GIGASCREEN_LOW
+#define SETTINGS_DEFAULT_DISPLAY_UI_SCALE               0       // Automatic: the one of the monitor
+#define SETTINGS_DISPLAY_UI_SCALE_MIN                   100     // Percent
+#define SETTINGS_DISPLAY_UI_SCALE_MAX                   200
 #define SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN            true
 #define SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE     1
 #define SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME            100
@@ -100,6 +103,7 @@ typedef struct
     int bus_noise;
     int power_ripple;
     Settings_Gigascreen gigascreen;
+    int ui_scale; // Percent, automatic below the minimum
     bool full_screen;
     bool check_refresh_rate;
 } Settings_Display;

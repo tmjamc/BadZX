@@ -8,6 +8,7 @@
 #include "ui_text.h"
 #include "settings.h"
 #include "display.h"
+#include "win_app.h"
 #include "ula.h"
 #include "ui_main.h"
 #include "ui_check.h"
@@ -19,14 +20,19 @@
 #include <crtdbg.h>
 #endif
 
-#define SHADER_COUNT 6
+#define SHADER_COUNT   6
+#define UI_SCALE_COUNT 6
 
 static int gigascreen;
+static int ui_scale_index;
 static bool full_screen;
 static bool check_refresh_rate;
 
 static const int shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
 static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
+
+static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
+static const char* const ui_scale_options[UI_SCALE_COUNT] = { "auto", "100 %", "125 %", "150 %", "175 %", "200 %" };
 
 static UI_List shader_list =
 {
@@ -51,6 +57,19 @@ static void set_shader_list_index(int shader_id)
     }
 }
 
+static void set_ui_scale_index(int ui_scale)
+{
+    ui_scale_index = 0;
+    for (int i = 0; i < UI_SCALE_COUNT; i++)
+    {
+        if (ui_scales[i] == ui_scale)
+        {
+            ui_scale_index = i;
+            break;
+        }
+    }
+}
+
 static void button_defaults_click(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
@@ -60,6 +79,7 @@ static void button_defaults_click(void)
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
+    set_ui_scale_index(SETTINGS_DEFAULT_DISPLAY_UI_SCALE);
     full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
 }
@@ -87,6 +107,12 @@ static void button_ok_click(void)
     }
 
     Settings_current.display.gigascreen = gigascreen;
+
+    if (Settings_current.display.ui_scale != ui_scales[ui_scale_index])
+    {
+        Settings_current.display.ui_scale = ui_scales[ui_scale_index];
+        WinApp_update_ui_scale();
+    }
 
     if (Settings_current.display.full_screen != full_screen)
     {
@@ -118,6 +144,16 @@ static void button_gigascreen_inc_click(void)
     {
         gigascreen = 0;
     }
+}
+
+static void button_ui_scale_dec_click(void)
+{
+    ui_scale_index = (ui_scale_index + UI_SCALE_COUNT - 1) % UI_SCALE_COUNT;
+}
+
+static void button_ui_scale_inc_click(void)
+{
+    ui_scale_index = (ui_scale_index + 1) % UI_SCALE_COUNT;
 }
 
 static void check_refresh_rate_click(void)
@@ -196,6 +232,15 @@ static void render(UI_Window* window)
     render_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
     #pragma endregion
 
+    #pragma region UI scale
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render("UI scale:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += 162.0f;
+    UI_option_render(window, &(UI_Option){ ui_scale_options[ui_scale_index], 54.0f, 0, button_ui_scale_dec_click, button_ui_scale_inc_click }, &x, &y);
+    #pragma endregion
+
     #pragma region full screen
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
@@ -230,7 +275,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_display_settings =
 {
-    "Display settings", 0.0f, 0.0f, 536.0f, 358.0f,
+    "Display settings", 0.0f, 0.0f, 536.0f, 390.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
     render,
     .on_accept = button_ok_click
@@ -250,6 +295,7 @@ void UI_window_display_settings_open(void)
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = Settings_current.display.gigascreen;
+    set_ui_scale_index(Settings_current.display.ui_scale);
     full_screen = Settings_current.display.full_screen;
     check_refresh_rate = Settings_current.display.check_refresh_rate;
 

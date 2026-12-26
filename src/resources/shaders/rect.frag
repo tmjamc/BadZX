@@ -13,9 +13,10 @@ uniform vec4  u_background_rgba;              // Rectangle color (RGBA)
 uniform vec4  u_title_bar_background_rgba;
 uniform vec4  u_border_rgba;
 uniform vec4  u_shadow_rgba;                  // Drop shadow color (RGBA)
+uniform float u_scale;                        // Pixels of each unit of the UI, only for the shadow: the rest is already in pixels
 
-vec2          shadow_offset = vec2(3.0, 3.0); // Offset in pixels (+x right, +y down)
-float         shadow_blur = 25.0;             // Blur radius in pixels (CSS box-shadow style)
+vec2          shadow_offset = vec2(3.0, 3.0); // Offset in pixels at 100 % (+x right, +y down)
+float         shadow_blur = 25.0;             // Blur radius in pixels at 100 % (CSS box-shadow style)
 float         shadow_spread = 0.0;            // Grow (+) or shrink (-) the shadow shape in pixels
 
 float rounded_box_sdf(vec2 p, vec2 b, float r)
@@ -43,9 +44,9 @@ void main()
     {
         vec2 sh_half = max(half_size + shadow_spread, 0.0);
         float sh_radius = clamp(radius + shadow_spread, 0.0, min(sh_half.x, sh_half.y));
-        float sh_dist = rounded_box_sdf(p - shadow_offset, sh_half, sh_radius);
+        float sh_dist = rounded_box_sdf(p - shadow_offset * u_scale, sh_half, sh_radius);
 
-        float blur = max(shadow_blur, 0.5); // avoid a degenerate smoothstep
+        float blur = max(shadow_blur * u_scale, 0.5); // avoid a degenerate smoothstep
         shadow_alpha = (1.0 - smoothstep(-blur, blur, sh_dist)) * u_shadow_rgba.a;
         shadow_alpha *= 1.0 - alpha;
     }

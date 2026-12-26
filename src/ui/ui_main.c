@@ -391,7 +391,7 @@ static void process_mouse_position(int x, int y)
 
     if (resizing_window != NULL)
     {
-        resizing_window->width = (float)(initial_dragging_x + x - dragging_x);
+        resizing_window->width = (float)(initial_dragging_x + UI_mouse_x - dragging_x);
         if (resizing_window->max_width > 0.0f)
         {
             resizing_window->width = min(resizing_window->width, resizing_window->max_width);
@@ -401,7 +401,7 @@ static void process_mouse_position(int x, int y)
             resizing_window->width = max(resizing_window->width, resizing_window->min_width);
         }
 
-        resizing_window->height = (float)(initial_dragging_y + y - dragging_y);
+        resizing_window->height = (float)(initial_dragging_y + UI_mouse_y - dragging_y);
         if (resizing_window->max_height > 0.0f)
         {
             resizing_window->height = min(resizing_window->height, resizing_window->max_height);

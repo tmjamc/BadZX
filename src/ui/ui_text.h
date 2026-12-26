@@ -61,6 +61,8 @@
 #define UI_TEXT_ICON_RECORD               UI_TEXT_FONT_ICONS "\x39" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_BOOKMARK             UI_TEXT_FONT_ICONS "\x3a" UI_TEXT_FONT_NORMAL
 
+// The texts are UTF-8. The fonts only have the characters of cp1252: the others are drawn as a similar one, or ?
+
 void UI_text_init(void);
 void UI_text_clean_up(void);
 void UI_text_render(const char* text, float x, float y, const float rgba[4]);
@@ -70,6 +72,7 @@ void UI_text_render_image(float src_x, float src_y, float width, float height, f
 float UI_text_line_height(void);
 float UI_text_width(const char* text);
 float UI_text_height(const char* text);
+// The width of the first count bytes, or with a length, the bytes of the characters that reach it
 uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length);
 bool UI_text_is_valid_char(const char c);
 void UI_text_set_font(const char* font);

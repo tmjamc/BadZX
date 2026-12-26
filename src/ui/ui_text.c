@@ -12,6 +12,7 @@
 #include "ui_main.h"
 #include "settings.h"
 #include "file.h"
+#include "code_page.h"
 #include "ui_uniform.h"
 #include "str.h"
 
@@ -1106,8 +1107,14 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
     const float start_x = x;
     // The end of the last glyph, before the spaces that follow it
     float glyphs_end_x = x;
-    for (const uint8_t* p = (const uint8_t*)text; !trimmed && (c = *p) != 0; p++, prev_c = c)
+    for (const char* p = text; !trimmed; prev_c = c)
     {
+        p += Code_page_read_character(p, &c);
+        if (c == 0)
+        {
+            break;
+        }
+
         if (c == '\n')
         {
             x = start_x;
@@ -1263,17 +1270,19 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
 
     const Font previous_font = current_font;
 
-    int len = 0;
     int max_length = 0;
     int text_length = 0;
     uint8_t prev_c = 0;
     uint8_t c = 0;
-    for (const char* p = text; (c = *p) != 0 && count; p++, prev_c = c, count--)
+    const char* p = text;
+    for (; *p != '\0' && p - text < count; prev_c = c)
     {
         if (text_length >= length)
         {
-            return (uint16_t)(p - text);
+            break;
         }
+
+        p += Code_page_read_character(p, &c);
 
         if (c == '\n')
         {
@@ -1293,7 +1302,6 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
         if (c == ' ')
         {
             text_length += (int)font_space_width[current_font];
-            len++;
             continue;
         }
 
@@ -1307,13 +1315,11 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
             text_length += kerning_table[current_font][prev_c][c];
         }
         text_length += (int)glyphs[current_font][c].x_advance;
-
-        len++;
     }
 
     current_font = previous_font;
 
-    return (uint16_t)(length == (uint16_t)-1 ? (text_length > max_length ? text_length : max_length) : len);
+    return (uint16_t)(length == (uint16_t)-1 ? (text_length > max_length ? text_length : max_length) : p - text);
 }
 
 bool UI_text_is_valid_char(const char c)

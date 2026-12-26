@@ -10,7 +10,6 @@
 #endif
 
 #define UNKNOWN_CHARACTER '?'
-#define REPLACEMENT       0xfffd // What an invalid UTF-8 sequence is read as
 
 typedef struct
 {
@@ -147,34 +146,56 @@ char Code_page_unicode_to_cp1252(uint32_t character)
     return UNKNOWN_CHARACTER;
 }
 
-// Reads a character and moves the text to the next one
-static uint32_t read_utf8(const uint8_t** text)
+// Returns the bytes of the first character of the text, or 0 if they aren't valid UTF-8
+static size_t decode_utf8(const uint8_t* text, uint32_t* character)
 {
-    const uint8_t first = *(*text)++;
+    const uint8_t first = text[0];
     if (first < 0x80)
     {
-        return first;
+        *character = first;
+        return 1;
     }
 
-    const int following = first >= 0xf0 && first <= 0xf4 ? 3 : first >= 0xe0 && first < 0xf0 ? 2 : first >= 0xc2 && first < 0xe0 ? 1 : 0;
-    if (following == 0)
+    const size_t length = first >= 0xf0 && first <= 0xf4 ? 4 : first >= 0xe0 && first < 0xf0 ? 3 : first >= 0xc2 && first < 0xe0 ? 2 : 0;
+    if (length == 0)
     {
-        return REPLACEMENT;
+        return 0;
     }
 
-    uint32_t character = first & (0x3f >> following);
-    for (int i = 0; i < following; i++)
+    uint32_t result = first & (0x7f >> length);
+    for (size_t i = 1; i < length; i++)
     {
         // Also stops at the end of the text
-        if ((**text & 0xc0) != 0x80)
+        if ((text[i] & 0xc0) != 0x80)
         {
-            return REPLACEMENT;
+            return 0;
         }
 
-        character = character << 6 | (*(*text)++ & 0x3f);
+        result = result << 6 | (text[i] & 0x3f);
     }
 
-    return character;
+    // Written with more bytes than needed, half of a UTF-16 pair, or after the last character of Unicode
+    if ((length == 3 && result < 0x800) || (length == 4 && result < 0x10000) || (result >= 0xd800 && result < 0xe000) || result > 0x10ffff)
+    {
+        return 0;
+    }
+
+    *character = result;
+    return length;
+}
+
+size_t Code_page_read_character(const char* text, uint8_t* character)
+{
+    uint32_t unicode;
+    const size_t length = decode_utf8((const uint8_t*)text, &unicode);
+    if (length == 0)
+    {
+        *character = (uint8_t)text[0];
+        return 1;
+    }
+
+    *character = (uint8_t)Code_page_unicode_to_cp1252(unicode);
+    return length;
 }
 
 bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size)
@@ -189,7 +210,10 @@ bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size)
             return false;
         }
 
-        buffer[length++] = Code_page_unicode_to_cp1252(read_utf8(&next));
+        uint32_t character;
+        const size_t character_length = decode_utf8(next, &character);
+        buffer[length++] = character_length > 0 ? Code_page_unicode_to_cp1252(character) : UNKNOWN_CHARACTER;
+        next += character_length > 0 ? character_length : 1;
     }
 
     buffer[length] = '\0';

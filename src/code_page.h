@@ -10,6 +10,10 @@
 
 char Code_page_unicode_to_cp1252(uint32_t character);
 
+// Reads the first character of a UTF-8 text, converted to cp1252, and returns its length in bytes. A byte that isn't valid UTF-8 is
+// read as a character in cp1252, as in the texts of the tapes. At the end of the text the character is 0
+size_t Code_page_read_character(const char* text, uint8_t* character);
+
 // Both return false if the text doesn't fit
 bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size);
 bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size);

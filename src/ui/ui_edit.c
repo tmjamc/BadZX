@@ -4,6 +4,7 @@
 #include <string.h>
 #include <windows.h>
 #include "platform.h"
+#include "code_page.h"
 #include "keyboard.h"
 #include "win_app.h"
 #include "ui_main.h"
@@ -20,6 +21,8 @@
 #define UI_CARET_BLINK_TICKS      PLATFORM_TICKS_PER_SECOND
 #define UI_CARET_BLINK_TICKS_HALF (UI_CARET_BLINK_TICKS / 2)
 #define UI_CARET_DELAY_TICKS      (UI_CARET_BLINK_TICKS / 2)
+
+#define UTF8_MAX_LENGTH           4
 
 #define EDIT_MARGIN_X             6.0f
 #define EDIT_MARGIN_Y             2.0f
@@ -71,6 +74,32 @@ static int text_length(const UI_Edit* edit)
     return (int)strlen(edit->text);
 }
 
+// The positions are in bytes, and a character can have up to 4
+static int next_character(const UI_Edit* edit, int pos)
+{
+    uint8_t character;
+    return edit->text[pos] != '\0' ? pos + (int)Code_page_read_character(edit->text + pos, &character) : pos;
+}
+
+// If the position is inside a character, returns its start
+static int character_start(const UI_Edit* edit, int pos)
+{
+    for (int start = pos - 1; start >= 0 && start > pos - UTF8_MAX_LENGTH; start--)
+    {
+        if (next_character(edit, start) > pos)
+        {
+            return start;
+        }
+    }
+
+    return pos;
+}
+
+static int previous_character(const UI_Edit* edit, int pos)
+{
+    return pos > 0 ? character_start(edit, pos - 1) : 0;
+}
+
 static bool is_editable(const UI_Edit* edit)
 {
     return (edit->flags & (UI_EDIT_DISABLED | UI_EDIT_READ_ONLY)) == 0;
@@ -99,6 +128,10 @@ static void clamp_carets(UI_Edit* edit)
     {
         edit->caret_start = len;
     }
+
+    // The text could have changed
+    edit->caret_position = character_start(edit, edit->caret_position);
+    edit->caret_start = character_start(edit, edit->caret_start);
 }
 
 static void selection_bounds(const UI_Edit* edit, int* start, int* end)
@@ -141,9 +174,9 @@ static int caret_index_at(const UI_Edit* edit, float x)
     }
 
     const float left = width_of(edit, count);
-    const float right = width_of(edit, count + 1);
+    const float right = width_of(edit, next_character(edit, count));
 
-    return (x - left >= (right - left) * 0.5f) ? count + 1 : count;
+    return (x - left >= (right - left) * 0.5f) ? next_character(edit, count) : count;
 }
 
 static int char_class(char c)
@@ -291,7 +324,16 @@ static int insert_text(UI_Edit* edit, const char* s, int count)
 
     if (count > room)
     {
-        count = room;
+        // Only whole characters
+        int length = 0;
+        int next = 0;
+        while (next <= room)
+        {
+            uint8_t character;
+            length = next;
+            next += (int)Code_page_read_character(s + next, &character);
+        }
+        count = length;
     }
 
     if (count <= 0)
@@ -646,7 +688,7 @@ static void erase(UI_Edit* edit, bool backwards, bool by_word)
         }
 
         end = edit->caret_position;
-        start = by_word ? previous_word(edit, end) : end - 1;
+        start = by_word ? previous_word(edit, end) : previous_character(edit, end);
         begin_edit(edit, by_word ? EDIT_KIND_OTHER : EDIT_KIND_BACKSPACE);
     }
     else
@@ -657,7 +699,7 @@ static void erase(UI_Edit* edit, bool backwards, bool by_word)
         }
 
         start = edit->caret_position;
-        end = by_word ? next_word(edit, start) : start + 1;
+        end = by_word ? next_word(edit, start) : next_character(edit, start);
         begin_edit(edit, by_word ? EDIT_KIND_OTHER : EDIT_KIND_DELETE);
     }
 
@@ -707,7 +749,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             else
             {
-                move_caret(edit, edit->caret_position > 0 ? edit->caret_position - 1 : 0, shift);
+                move_caret(edit, previous_character(edit, edit->caret_position), shift);
             }
             break;
 
@@ -724,7 +766,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             else
             {
-                move_caret(edit, edit->caret_position < len ? edit->caret_position + 1 : len, shift);
+                move_caret(edit, next_character(edit, edit->caret_position), shift);
             }
             break;
 

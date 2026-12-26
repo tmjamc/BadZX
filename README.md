@@ -112,6 +112,7 @@ Third-party libraries currently used:
 
 - [cJSON](https://github.com/davegamble/cjson)
 - [glad](https://github.com/dav1dde/glad)
+- [GLFW](https://github.com/glfw/glfw) (only in a prototype for now)
 - [HIDAPI](https://github.com/libusb/hidapi)
 - [miniaudio](https://github.com/mackron/miniaudio)
 - [miniz](https://github.com/richgel999/miniz)

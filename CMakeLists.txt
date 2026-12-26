@@ -272,3 +272,23 @@ add_custom_target(texture_atlas
     COMMAND atlas_builder "${CMAKE_CURRENT_SOURCE_DIR}/src/resources"
     VERBATIM
 )
+
+# Prototype of the window code with GLFW (tools/glfw_prototype): only built on request, and only on Windows for now
+if(WIN32)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
+
+    add_executable(glfw_prototype EXCLUDE_FROM_ALL
+        tools/glfw_prototype/glfw_prototype.c
+        tools/glfw_prototype/screen_reader.c
+        src/platform_windows.c
+        src/code_page.c
+        src/libs/glad/src/gl.c
+    )
+
+    target_include_directories(glfw_prototype PRIVATE ${badzx_include_directories})
+    target_compile_definitions(glfw_prototype PRIVATE ${badzx_compile_definitions})
+    target_link_libraries(glfw_prototype PRIVATE glfw d3d11 dxgi dwmapi)
+    set_property(SOURCE tools/glfw_prototype/glfw_prototype.c tools/glfw_prototype/screen_reader.c APPEND PROPERTY COMPILE_OPTIONS "/W4")
+endif()

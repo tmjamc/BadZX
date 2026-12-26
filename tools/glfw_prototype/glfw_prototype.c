@@ -25,15 +25,18 @@
 #define BAR_DISTANCE         176
 #define BAR_WIDTH            24
 #define FRAME_NUMBERS        65536
+#define RATE_FIRST_FRAME     50   // The first ones may be irregular
 #define SETTLE_MILLISECONDS  1000
 #define MEASURE_MILLISECONDS 4000
 #define EVENTS_SECONDS       0.01
+#define POINTER_SIZE         48
 
 typedef enum
 {
     PRESENT_SINGLE,     // Without a second buffer and glFlush, as BadZX does now
     PRESENT_SWAP,       // Swapping the buffers when the frame is ready
     PRESENT_SWAP_VSYNC, // Swapping them in step with the monitor, which sets the speed
+    PRESENT_SWAP_WAIT,  // The same, waiting until the driver has no frames queued
     PRESENT_COUNT
 } Present;
 
@@ -45,7 +48,7 @@ typedef enum
     SCREEN_COUNT
 } Screen;
 
-static const char* const present_names[PRESENT_COUNT] = { "single buffer", "swap", "swap + vsync" };
+static const char* const present_names[PRESENT_COUNT] = { "single buffer", "swap", "swap + vsync", "vsync, no queue" };
 static const char* const screen_names[SCREEN_COUNT] = { "window", "borderless", "full screen" };
 
 static GLFWwindow* window = NULL;
@@ -60,6 +63,7 @@ static Platform_Thread* thread = NULL;
 static Platform_Atomic running;
 static Platform_Atomic viewport; // Width and height, 16 bits each
 static Platform_Atomic ui_shown;
+static Platform_Atomic pointer;  // Position of the mouse in the window, 16 bits each
 
 // Written by the render thread. A measure reads them when the frames that it needs are finished
 static int64_t start_ticks[FRAME_NUMBERS];
@@ -109,6 +113,10 @@ static void draw_frame(int width, int height, uint32_t frame)
         fill(x, 2 * MARK_CELL_SIZE, BAR_WIDTH, height - 4 * MARK_CELL_SIZE, 0.9f, 0.9f, 0.9f);
     }
 
+    // Follows the mouse: its distance to the pointer of Windows shows the delay
+    const long position = Platform_atomic_load(&pointer);
+    fill((position >> 16) - POINTER_SIZE / 2, height - (position & 0xffff) - POINTER_SIZE / 2, POINTER_SIZE, POINTER_SIZE, 1.0f, 0.6f, 0.0f);
+
     draw_mark(0, (uint16_t)frame);
     glDisable(GL_SCISSOR_TEST);
 }
@@ -122,6 +130,11 @@ static void show(GLFWwindow* target)
     else
     {
         glfwSwapBuffers(target);
+    }
+
+    if (present == PRESENT_SWAP_WAIT && target == window)
+    {
+        glFinish();
     }
 }
 
@@ -195,15 +208,21 @@ static void render_run(void* data)
     const GLuint ui_framebuffer = create_framebuffer(texture);
 
     glfwMakeContextCurrent(window);
-    glfwSwapInterval(present == PRESENT_SWAP_VSYNC ? 1 : 0);
+    glfwSwapInterval(present >= PRESENT_SWAP_VSYNC ? 1 : 0);
     const GLuint framebuffer = create_framebuffer(texture);
 
     uint32_t frame = 0;
+    int64_t rate_tick = 0;
     int64_t next_tick = Platform_get_ticks();
 
     while (Platform_atomic_load(&running))
     {
         const int64_t start_tick = Platform_get_ticks();
+        if (frame == RATE_FIRST_FRAME)
+        {
+            rate_tick = start_tick;
+        }
+
         start_ticks[frame % FRAME_NUMBERS] = start_tick;
 
         const long size = Platform_atomic_load(&viewport);
@@ -227,7 +246,7 @@ static void render_run(void* data)
         frame++;
         Platform_atomic_store(&frames_rendered, (long)frame);
 
-        if (present != PRESENT_SWAP_VSYNC)
+        if (present < PRESENT_SWAP_VSYNC)
         {
             next_tick += FRAME_TICKS;
             if (next_tick < Platform_get_ticks())
@@ -237,6 +256,12 @@ static void render_run(void* data)
 
             wait_until(next_tick);
         }
+    }
+
+    if (frame > RATE_FIRST_FRAME)
+    {
+        const double seconds = (double)(Platform_get_ticks() - rate_tick) / (double)PLATFORM_TICKS_PER_SECOND;
+        printf("%s, %s: %.3f frames/s\n", present_names[present], screen_names[screen], (frame - RATE_FIRST_FRAME) / seconds);
     }
 
     const GLenum error = glGetError();
@@ -302,6 +327,12 @@ static void on_framebuffer_size(GLFWwindow* target, int width, int height)
     Platform_atomic_store(&viewport, (long)width << 16 | height);
 }
 
+static void on_cursor(GLFWwindow* target, double x, double y)
+{
+    (void)target;
+    Platform_atomic_store(&pointer, (long)max(x, 0.0) << 16 | ((long)max(y, 0.0) & 0xffff));
+}
+
 static void on_content_scale(GLFWwindow* target, float x, float y)
 {
     int width;
@@ -350,7 +381,8 @@ static void on_key(GLFWwindow* target, int key, int scancode, int action, int mo
     {
         case GLFW_KEY_1:
         case GLFW_KEY_2:
-        case GLFW_KEY_3: requested_present = (Present)(key - GLFW_KEY_1); break;
+        case GLFW_KEY_3:
+        case GLFW_KEY_4: requested_present = (Present)(key - GLFW_KEY_1); break;
         case GLFW_KEY_B: requested_screen = screen == SCREEN_BORDERLESS ? SCREEN_WINDOW : SCREEN_BORDERLESS; break;
         case GLFW_KEY_F: requested_screen = screen == SCREEN_FULL ? SCREEN_WINDOW : SCREEN_FULL; break;
         case GLFW_KEY_M: requested_monitor = monitor_index + 1; break;
@@ -419,6 +451,7 @@ static bool start(void)
 
     glfwSetKeyCallback(window, on_key);
     glfwSetKeyCallback(ui_window, on_key);
+    glfwSetCursorPosCallback(window, on_cursor);
     glfwSetFramebufferSizeCallback(window, on_framebuffer_size);
     glfwSetWindowContentScaleCallback(window, on_content_scale);
 
@@ -600,7 +633,7 @@ static bool measure_all(void)
                 Platform_thread_wait_from_window(reader);
             }
 
-            printf("%-13s %-11s%s: %.1f frames/s, drawn in %.2f ms, max %.2f ms\n", present_names[present], screen_names[screen], with_ui ? " + UI" : "",
+            printf("%-15s %-11s%s: %.1f frames/s, drawn in %.2f ms, max %.2f ms\n", present_names[present], screen_names[screen], with_ui ? " + UI" : "",
                    rate, (double)Platform_atomic_load(&render_total) / 1000.0 / max(frames, 1), (double)Platform_atomic_load(&render_microseconds) / 1000.0);
             print_result(&measure.result);
             fflush(stdout);
@@ -670,7 +703,7 @@ int main(int argc, char** argv)
     }
     else
     {
-        printf("1 single buffer, 2 swap, 3 swap + vsync, B borderless, F full screen, U second window, M next monitor, ESC exit\n");
+        printf("1 single buffer, 2 swap, 3 swap + vsync, 4 vsync without queue, B borderless, F full screen, U second window, M next monitor, ESC exit\n");
         fflush(stdout);
 
         ok = start();

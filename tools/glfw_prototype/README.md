@@ -8,13 +8,15 @@ cmake --build build/x64-release --target glfw_prototype
 build\x64-release\glfw_prototype.exe
 ```
 
-It draws 50 frames per second with bars that move at a constant speed: any irregularity is easy to see.
+It draws 50 frames per second with bars that move at a constant speed: any irregularity is easy to see. The orange square follows the mouse, and
+its distance to the pointer shows the delay.
 
 | Key | Action |
 |---|---|
 | 1 | Single buffer and `glFlush`, as BadZX does now |
 | 2 | Swap the buffers when the frame is ready |
 | 3 | Swap them in step with the monitor (vsync), which then sets the speed |
+| 4 | The same, waiting until the driver has no frames queued (less delay) |
 | B | Borderless window that fills the monitor, as the full screen of BadZX now |
 | F | Full screen of GLFW |
 | U | Second window, as the detached UI |

@@ -119,6 +119,7 @@ Third-party libraries currently used:
 - [stb](https://github.com/nothings/stb)
 
 Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).
+The picture of the on-screen keyboard is by Jan Bobrowski ([torinak.com](https://torinak.com)).
 
 The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases.
 

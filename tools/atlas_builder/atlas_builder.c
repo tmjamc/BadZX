@@ -1,5 +1,5 @@
 // Atlas builder: puts the pictures of src/resources/images/atlas together in texture.png and writes their coordinates in texture_atlas.h.
-// It also makes texture_2x.png, the same atlas at double size with the fonts drawn from selawk.ttf, and texture_fonts_2x.h.
+// It also makes texture_2x.png, the same atlas with the pictures of images/atlas_2x and the fonts drawn at double size from selawk.ttf, and texture_fonts_2x.h.
 // See README.md in this folder.
 
 #include <limits.h>
@@ -41,6 +41,7 @@ typedef struct
     char name[NAME_LENGTH_MAX]; // In upper case, as in the header
     bool is_icon;
     uint8_t* pixels;
+    uint8_t* pixels_2x;         // Without a picture at double size, NULL
     int width;
     int height;
     int x;
@@ -114,7 +115,36 @@ static bool set_picture_name(Picture* picture, const char* file_name)
     return true;
 }
 
-static bool load_folder(const char* folder, bool is_icon)
+// The picture at double size has the same name in another folder, and may not exist
+static bool load_picture_2x(Picture* picture, const char* folder_2x, const char* file_name)
+{
+    char path[MAX_PATH];
+    snprintf(path, sizeof(path), "%s\\%s", folder_2x, file_name);
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
+    {
+        return true;
+    }
+
+    int width;
+    int height;
+    int channels;
+    picture->pixels_2x = stbi_load(path, &width, &height, &channels, BYTES_PER_PIXEL);
+    if (picture->pixels_2x == NULL)
+    {
+        printf("%s can't be read: %s\n", path, stbi_failure_reason());
+        return false;
+    }
+
+    if (width != picture->width * 2 || height != picture->height * 2)
+    {
+        printf("%s must be %d x %d\n", path, picture->width * 2, picture->height * 2);
+        return false;
+    }
+
+    return true;
+}
+
+static bool load_folder(const char* folder, const char* folder_2x, bool is_icon)
 {
     char path[MAX_PATH];
     snprintf(path, sizeof(path), "%s\\*.png", folder);
@@ -152,6 +182,12 @@ static bool load_folder(const char* folder, bool is_icon)
         if (picture->pixels == NULL)
         {
             printf("%s can't be read: %s\n", path, stbi_failure_reason());
+            result = false;
+            break;
+        }
+
+        if (!load_picture_2x(picture, folder_2x, found.cFileName))
+        {
             result = false;
             break;
         }
@@ -223,17 +259,21 @@ static bool place_pictures(void)
     return true;
 }
 
+static void copy_pixels(uint8_t* target, int target_width, int x, int y, const uint8_t* pixels, int width, int height)
+{
+    const size_t line_size = (size_t)width * BYTES_PER_PIXEL;
+    for (int i = 0; i < height; i++)
+    {
+        memcpy(&target[((y + i) * target_width + x) * BYTES_PER_PIXEL], &pixels[i * line_size], line_size);
+    }
+}
+
 static void draw_pictures(void)
 {
     for (int i = 0; i < picture_count; i++)
     {
         const Picture* picture = &pictures[i];
-        const size_t line_size = (size_t)picture->width * BYTES_PER_PIXEL;
-
-        for (int y = 0; y < picture->height; y++)
-        {
-            memcpy(&atlas[((picture->y + y) * ATLAS_WIDTH + picture->x) * BYTES_PER_PIXEL], &picture->pixels[y * line_size], line_size);
-        }
+        copy_pixels(atlas, ATLAS_WIDTH, picture->x, picture->y, picture->pixels, picture->width, picture->height);
     }
 }
 
@@ -283,9 +323,15 @@ static void draw_pictures_2x(void)
 {
     for (int i = 0; i < picture_count; i++)
     {
-        if (!is_font(&pictures[i]))
+        const Picture* picture = &pictures[i];
+        if (picture->pixels_2x != NULL)
         {
-            draw_enlarged_picture(&pictures[i]);
+            copy_pixels(atlas_2x, ATLAS_2X_WIDTH, picture->x * 2, picture->y * 2, picture->pixels_2x, picture->width * 2, picture->height * 2);
+        }
+        else if (!is_font(picture))
+        {
+            printf("%s has no picture at double size: enlarged\n", picture->name);
+            draw_enlarged_picture(picture);
         }
     }
 }
@@ -586,6 +632,8 @@ int main(int argc, char** argv)
 
     char pictures_folder[MAX_PATH];
     char icons_folder[MAX_PATH];
+    char pictures_2x_folder[MAX_PATH];
+    char icons_2x_folder[MAX_PATH];
     char texture_name[MAX_PATH];
     char header_name[MAX_PATH];
     char texture_2x_name[MAX_PATH];
@@ -593,13 +641,15 @@ int main(int argc, char** argv)
     char font_name[MAX_PATH];
     snprintf(pictures_folder, MAX_PATH, "%s\\images\\atlas", argv[1]);
     snprintf(icons_folder, MAX_PATH, "%s\\images\\atlas\\icons", argv[1]);
+    snprintf(pictures_2x_folder, MAX_PATH, "%s\\images\\atlas_2x", argv[1]);
+    snprintf(icons_2x_folder, MAX_PATH, "%s\\images\\atlas_2x\\icons", argv[1]);
     snprintf(texture_name, MAX_PATH, "%s\\images\\texture.png", argv[1]);
     snprintf(header_name, MAX_PATH, "%s\\texture_atlas.h", argv[1]);
     snprintf(texture_2x_name, MAX_PATH, "%s\\images\\texture_2x.png", argv[1]);
     snprintf(fonts_header_name, MAX_PATH, "%s\\texture_fonts_2x.h", argv[1]);
     snprintf(font_name, MAX_PATH, "%s\\fonts\\selawk.ttf", argv[1]);
 
-    if (!load_folder(pictures_folder, false) || !load_folder(icons_folder, true) || !place_pictures())
+    if (!load_folder(pictures_folder, pictures_2x_folder, false) || !load_folder(icons_folder, icons_2x_folder, true) || !place_pictures())
     {
         return 1;
     }

@@ -31,6 +31,9 @@
 #define NAME_COLUMN_PADDING 40.0f
 #define SIZE_COLUMN_PADDING 20.0f
 #define DATE_COLUMN_PADDING 8.0f
+#define DEFAULT_WIDTH       800.0f
+#define DEFAULT_HEIGHT      560.0f
+#define AUTO_LOAD_WIDTH     312.0f // The check and the model
 #define SIZE_COLUMN_WIDTH   60.0f
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
@@ -683,6 +686,12 @@ static void render(UI_Window* window)
 
     float top_y = y;
 
+    // Narrower in a small dialog, as the buttons, to leave room for the auto load options
+    const float lists_width = min(window->width - 540.0f, 200.0f);
+    volumes_list.width = lists_width;
+    user_folders_list.width = lists_width;
+    recent_folders_table.width = lists_width;
+
     UI_list_render(window, &volumes_list, &x, &y);
 
     y += UI_theme_current->CONTROLS_MARGIN;
@@ -719,6 +728,9 @@ static void render(UI_Window* window)
     y = top_y + UI_theme_current->CONTROLS_MARGIN * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE + files_table.height + 2.0f;
     UI_check_render(window, &(UI_Check){ "Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click }, &x, &y);
 
+    const float button_width = min((window->width - (left_x - window->x) - AUTO_LOAD_WIDTH - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 2.0f) / 2.0f, 100.0f);
+    const float buttons_x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - button_width * 2.0f;
+
     if (mode == UI_OPEN_FILE_MODE_OPEN)
     {
         x = left_x;
@@ -735,18 +747,18 @@ static void render(UI_Window* window)
     {
         x = left_x;
         y -= 2.0f;
-        edit_file_name.width = window->width - 456.0f;
+        edit_file_name.width = buttons_x - left_x - UI_theme_current->CONTROLS_MARGIN;
         edit_file_name.height = UI_theme_current->BUTTON_HEIGHT;
         UI_edit_render(window, &edit_file_name, &x, &y);
         y += 2.0f;
     }
 
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
+    x = buttons_x;
     y -= 2.0f;
-    UI_button_render(window, &(UI_Button){ mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Cancel", button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 
     x = left_x;
     y = top_y;
@@ -899,7 +911,7 @@ UI_Window UI_window_open_file =
     NULL, 0.0f, 0.0f, 0.0f, 0.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED,
     render, on_close,
-    800.0f, 560.0f, 0.0f, 0.0f,
+    700.0f, 540.0f, 0.0f, 0.0f, // It fits in the smallest main window
     button_ok_click, on_key, on_char
 };
 
@@ -949,10 +961,10 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (!UI_window_restore_layout(&UI_window_open_file, &Settings_current.windows.open_file))
     {
-        UI_window_open_file.x = UI_viewport_width * 0.2f;
-        UI_window_open_file.y = UI_viewport_height * 0.1f;
-        UI_window_open_file.width = UI_viewport_width * 0.6f;
-        UI_window_open_file.height = UI_viewport_height * 0.8f;
+        // At least DEFAULT_WIDTH x DEFAULT_HEIGHT, or what fits in a smaller main window
+        UI_window_open_file.width = max(min(max(UI_viewport_width * 0.6f, DEFAULT_WIDTH), UI_viewport_width), UI_window_open_file.min_width);
+        UI_window_open_file.height = max(min(max(UI_viewport_height * 0.8f, DEFAULT_HEIGHT), UI_viewport_height), UI_window_open_file.min_height);
+        UI_window_open_file.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
     }
 
     Volumes* volumes = calloc(1, sizeof(Volumes));

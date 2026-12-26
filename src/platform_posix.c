@@ -197,6 +197,12 @@ char* Platform_get_app_data_folder(void)
     return string_format("%s/" SETTINGS_FOLDER, home != NULL ? home : "");
 }
 
+bool Platform_set_refresh_rate(int refresh_rate)
+{
+    (void)refresh_rate;
+    return false;
+}
+
 const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* size)
 {
     for (size_t i = 0; i < Embedded_resources_count; i++)

@@ -1,28 +1,26 @@
 #include "ui_window_optimal_refresh_rate.h"
 
-#include <stdlib.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_text.h"
 #include "ui_check.h"
 #include "ui_button.h"
 #include "settings.h"
-#include "str.h"
 #include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-static DEVMODE current_mode;
-static DEVMODE* optimal_modes = NULL;
-static UI_Check* optimal_mode_checks = NULL;
-static int optimal_modes_count = 0;
+#define CHECK_TEXT_SIZE 48
+
+static UI_Check rate_checks[WINAPP_REFRESH_RATES_MAX];
+static char rate_check_texts[WINAPP_REFRESH_RATES_MAX][CHECK_TEXT_SIZE];
 
 static bool change_back = true;
 static bool dont_show_again = false;
-static bool display_mode_changed = false;
 
 static void check_change_refresh_rate(void)
 {
@@ -39,14 +37,14 @@ static void check_change_refresh_rate(void)
         return;
     }
 
-    for (int i = 0; i < optimal_modes_count; i++)
+    for (int i = 0; i < WinApp_refresh_rate_count; i++)
     {
-        if (optimal_mode_checks + i == UI_hover_sender)
+        if (rate_checks + i == UI_hover_sender)
         {
             continue;
         }
 
-        optimal_mode_checks[i].checked = 0;
+        rate_checks[i].checked = 0;
     }
 }
 
@@ -67,13 +65,11 @@ static void button_cancel_click(void)
 
 static void button_ok_click(void)
 {
-    for (int i = 0; i < optimal_modes_count; i++)
+    for (int i = 0; i < WinApp_refresh_rate_count; i++)
     {
-        if (optimal_mode_checks[i].checked)
+        if (rate_checks[i].checked)
         {
-            ChangeDisplaySettingsA(&optimal_modes[i], CDS_UPDATEREGISTRY);
-            display_mode_changed = true;
-            WinApp_update_full_screen(); // It can follow the new rate
+            WinApp_set_refresh_rate(WinApp_refresh_rates[i], change_back);
             break;
         }
     }
@@ -88,7 +84,7 @@ static void button_ok_click(void)
 
 static void render(UI_Window* window)
 {
-    window->height = 240.0f + optimal_modes_count * (UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN);
+    window->height = 240.0f + WinApp_refresh_rate_count * (UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN);
 
     if (!UI_window_render(window))
     {
@@ -102,10 +98,10 @@ static void render(UI_Window* window)
     UI_text_render("Your monitor supports a refresh rate compatible with PAL (50 Hz).\nUsing it is recommended for a better experience, especially in demos\nand smooth-scrolling games.", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     y += UI_text_line_height() * 3.0f + UI_theme_current->WINDOW_CLIENT_PADDING;
-    for (int i = 0; i < optimal_modes_count; i++)
+    for (int i = 0; i < WinApp_refresh_rate_count; i++)
     {
         x = left_x;
-        UI_check_render(window, &optimal_mode_checks[i], &x, &y);
+        UI_check_render(window, &rate_checks[i], &x, &y);
         y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
     }
 
@@ -134,87 +130,18 @@ UI_Window UI_window_optimal_refresh_rate =
 
 void UI_window_optimal_refresh_rate_check(void)
 {
-    if (!Settings_current.display.check_refresh_rate)
+    if (!Settings_current.display.check_refresh_rate || WinApp_refresh_rate_count == 0)
     {
         return;
     }
 
-    current_mode.dmSize = sizeof(DEVMODE);
-
-    EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &current_mode);
-
-    if (current_mode.dmDisplayFrequency % 50 == 0)
+    for (int i = 0; i < WinApp_refresh_rate_count; i++)
     {
-        return;
-    }
-
-    optimal_modes_count = 0;
-    optimal_modes = NULL;
-    DEVMODE mode;
-    mode.dmSize = sizeof(DEVMODE);
-    for (int i = 0; EnumDisplaySettingsA(NULL, i, &mode); i++)
-    {
-        if (mode.dmPelsWidth == current_mode.dmPelsWidth && mode.dmPelsHeight == current_mode.dmPelsHeight && mode.dmDisplayFrequency % 50 == 0)
-        {
-            DEVMODE* modes = realloc(optimal_modes, sizeof(DEVMODE) * (optimal_modes_count + 1));
-            if (modes == NULL)
-            {
-                break;
-            }
-            optimal_modes = modes;
-            optimal_modes[optimal_modes_count] = mode;
-            optimal_modes_count++;
-        }
-    }
-
-    if (!optimal_modes_count)
-    {
-        return;
-    }
-
-    // Without memory the window isn't shown: the emulator works the same at any refresh rate
-    optimal_mode_checks = calloc(optimal_modes_count, sizeof(UI_Check));
-    if (optimal_mode_checks == NULL)
-    {
-        UI_window_optimal_refresh_rate_clean_up();
-        return;
-    }
-    for (int i = 0; i < optimal_modes_count; i++)
-    {
-        optimal_mode_checks[i] = (UI_Check){ string_format("Change refresh rate to %d Hz", (int)(optimal_modes[i].dmDisplayFrequency)), 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == optimal_modes_count - 1, check_change_refresh_rate };
-        if (optimal_mode_checks[i].text == NULL)
-        {
-            UI_window_optimal_refresh_rate_clean_up();
-            return;
-        }
+        snprintf(rate_check_texts[i], CHECK_TEXT_SIZE, "Change refresh rate to %d Hz", WinApp_refresh_rates[i]);
+        rate_checks[i] = (UI_Check){ rate_check_texts[i], 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == WinApp_refresh_rate_count - 1, check_change_refresh_rate };
     }
 
     UI_window_optimal_refresh_rate.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
 
     UI_window_open(&UI_window_optimal_refresh_rate);
-}
-
-void UI_window_optimal_refresh_rate_change_back(void)
-{
-    if (display_mode_changed && change_back)
-    {
-        ChangeDisplaySettingsA(&current_mode, CDS_UPDATEREGISTRY);
-    }
-}
-
-void UI_window_optimal_refresh_rate_clean_up(void)
-{
-    if (optimal_mode_checks != NULL)
-    {
-        for (int i = 0; i < optimal_modes_count; i++)
-        {
-            free((char*)optimal_mode_checks[i].text); // Made by string_format
-        }
-        free(optimal_mode_checks);
-        optimal_mode_checks = NULL;
-    }
-
-    free(optimal_modes);
-    optimal_modes = NULL;
-    optimal_modes_count = 0;
 }

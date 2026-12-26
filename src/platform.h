@@ -74,8 +74,8 @@ Platform_Thread* Platform_thread_start(Platform_ThreadFunction function, void* d
 // Waits for the thread to end and frees it. Returns false if it's still running after that time: it's left alone, and can't be used again
 bool Platform_thread_wait(Platform_Thread* thread, int milliseconds);
 
-// The same without a limit, for the thread that owns the windows: it answers the messages sent to them meanwhile. When the other
-// thread changes the refresh rate of the monitor, it can be blocked until they are answered
+// The same without a limit, for the thread that owns the windows: it answers the messages sent to them meanwhile. The driver can
+// send them from the other thread when it shows a frame (DXGI does), and blocks it until they are answered
 void Platform_thread_wait_from_window(Platform_Thread* thread);
 
 // The locks aren't recursive
@@ -101,6 +101,9 @@ void Platform_create_folder(const char* path);
 
 // The folder where the applications keep their settings. The caller frees it
 char* Platform_get_app_data_folder(void);
+
+// Of the primary monitor, for the whole system. Only for the main thread. Returns false if it can't be changed: only Windows can for now
+bool Platform_set_refresh_rate(int refresh_rate);
 
 // Called by File_get_resource. Returns NULL if it's missing
 const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* size);

@@ -13,10 +13,17 @@ typedef struct GLFWwindow GLFWwindow;
 #define MAIN_WINDOW_MIN_WIDTH       721
 #define MAIN_WINDOW_MIN_HEIGHT      584
 
+#define WINAPP_REFRESH_RATES_MAX     16
+
 // Only for the main thread, except their OpenGL contexts, which the emulation thread uses
 extern GLFWwindow* WinApp_main_window;
 extern GLFWwindow* WinApp_ui_window;
 extern bool WinApp_cursor_outside_client;
+
+// The ones of the primary monitor that suit the 50 frames per second of the emulation. None if it already has one of them. They don't
+// change after the start
+extern int WinApp_refresh_rates[WINAPP_REFRESH_RATES_MAX];
+extern int WinApp_refresh_rate_count;
 
 int WinApp_main(void);
 
@@ -24,6 +31,7 @@ int WinApp_main(void);
 void WinApp_close(void);
 void WinApp_update_full_screen(void); // As in Settings_current
 void WinApp_toggle_detach_ui(void);
+void WinApp_set_refresh_rate(int refresh_rate, bool change_back); // Back to the previous one at the end
 void WinApp_copy_text(const char* text, size_t length); // To the clipboard
 void WinApp_paste_text(void); // It arrives with UI_process_input_paste, if the clipboard has any text
 

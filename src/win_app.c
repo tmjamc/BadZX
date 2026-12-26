@@ -30,6 +30,7 @@
 #define REQUEST_UI_DETACH   0x04
 #define REQUEST_COPY        0x08
 #define REQUEST_PASTE       0x10
+#define REQUEST_RATE        0x20
 
 // Position and size of the client area
 typedef struct
@@ -74,11 +75,17 @@ static const KeyCode KEYPAD_CODES[] =
 GLFWwindow* WinApp_main_window = NULL;
 GLFWwindow* WinApp_ui_window = NULL;
 bool WinApp_cursor_outside_client = false;
+int WinApp_refresh_rates[WINAPP_REFRESH_RATES_MAX];
+int WinApp_refresh_rate_count = 0;
 
 static Platform_Atomic requests;
 
 static Platform_Lock copied_text_lock = PLATFORM_LOCK_INIT;
 static char* copied_text = NULL; // UTF-8, waiting for the main thread
+
+static Platform_Atomic requested_refresh_rate;
+static Platform_Atomic change_refresh_rate_back;
+static int previous_refresh_rate = 0; // 0 if it wasn't changed
 
 static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
 static WindowRect ui_rect;
@@ -547,6 +554,44 @@ static void update_ui_window(void)
     }
 }
 
+static void find_refresh_rates(void)
+{
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* current = monitor != NULL ? glfwGetVideoMode(monitor) : NULL;
+    if (current == NULL || current->refreshRate % FRAMES_PER_SECOND == 0)
+    {
+        return;
+    }
+
+    int count;
+    const GLFWvidmode* modes = glfwGetVideoModes(monitor, &count);
+    for (int i = 0; i < count && WinApp_refresh_rate_count < WINAPP_REFRESH_RATES_MAX; i++)
+    {
+        const GLFWvidmode* mode = &modes[i];
+        if (mode->width == current->width && mode->height == current->height && mode->redBits == current->redBits && mode->refreshRate % FRAMES_PER_SECOND == 0)
+        {
+            WinApp_refresh_rates[WinApp_refresh_rate_count++] = mode->refreshRate;
+        }
+    }
+}
+
+static void set_refresh_rate(void)
+{
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    if (monitor == NULL)
+    {
+        return;
+    }
+
+    const int current = glfwGetVideoMode(monitor)->refreshRate;
+    if (Platform_set_refresh_rate((int)Platform_atomic_load(&requested_refresh_rate)) && Platform_atomic_load(&change_refresh_rate_back))
+    {
+        previous_refresh_rate = current;
+    }
+
+    update_swap_interval();
+}
+
 // GLFW only uses the clipboard from the main thread
 static char* replace_copied_text(char* text)
 {
@@ -612,6 +657,11 @@ static void process_requests(void)
     if (pending & REQUEST_PASTE)
     {
         paste_text();
+    }
+
+    if (pending & REQUEST_RATE)
+    {
+        set_refresh_rate();
     }
 }
 #pragma endregion
@@ -834,6 +884,8 @@ NO_INLINE int WinApp_main(void)
 
     if (create_windows())
     {
+        find_refresh_rates();
+
         if (Main_init())
         {
             show_windows();
@@ -847,6 +899,11 @@ NO_INLINE int WinApp_main(void)
                 }
 
                 Main_stop();
+
+                if (previous_refresh_rate != 0)
+                {
+                    Platform_set_refresh_rate(previous_refresh_rate);
+                }
 
                 save_windows_layout();
                 Settings_save();
@@ -893,6 +950,13 @@ void WinApp_toggle_detach_ui(void)
     }
 
     add_request(REQUEST_UI_DETACH);
+}
+
+void WinApp_set_refresh_rate(int refresh_rate, bool change_back)
+{
+    Platform_atomic_store(&requested_refresh_rate, refresh_rate);
+    Platform_atomic_store(&change_refresh_rate_back, change_back);
+    add_request(REQUEST_RATE);
 }
 
 void WinApp_copy_text(const char* text, size_t length)

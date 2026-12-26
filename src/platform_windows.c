@@ -175,6 +175,19 @@ char* Platform_get_app_data_folder(void)
     return result;
 }
 
+bool Platform_set_refresh_rate(int refresh_rate)
+{
+    DEVMODEA mode = { .dmSize = sizeof(mode) };
+    if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &mode))
+    {
+        return false;
+    }
+
+    mode.dmDisplayFrequency = (DWORD)refresh_rate;
+    mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYFREQUENCY;
+    return ChangeDisplaySettingsA(&mode, CDS_UPDATEREGISTRY) == DISP_CHANGE_SUCCESSFUL;
+}
+
 const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* size)
 {
     *size = 0;

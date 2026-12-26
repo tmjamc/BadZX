@@ -380,18 +380,14 @@ static inline void process_requests(void)
 
 static inline void render_frame(void)
 {
-    Display_set_main_gl_context();
+    const bool ui_detached = Settings_current.windows.ui_detached; // It can change while the UI is processed
+
     Display_in_thread_render();
 
-    if (Settings_current.windows.ui_detached)
+    if (ui_detached)
     {
-        const float* color = UI_theme_current->UI_BACKGROUND_COLOR;
-
         glFlush();
-        Display_set_ui_gl_context();
-        glViewport(0, 0, (int)UI_viewport_width, (int)UI_viewport_height);
-        glClearColor(color[0], color[1], color[2], color[3]);
-        glClear(GL_COLOR_BUFFER_BIT);
+        Display_start_ui_window(UI_theme_current->UI_BACKGROUND_COLOR);
     }
     else
     {
@@ -400,7 +396,10 @@ static inline void render_frame(void)
 
     UI_render();
 
-    glFlush();
+    if (ui_detached)
+    {
+        Display_show_ui_window();
+    }
 }
 
 static inline void wait_for_next_frame(int64_t spin_start_tick)
@@ -420,6 +419,15 @@ static inline void wait_for_next_frame(int64_t spin_start_tick)
         {
             Platform_pause_cpu();
         }
+    }
+}
+
+// It only waits if the driver doesn't wait for the monitor, or if the window is shown at another rate (something covers it)
+static void wait_for_audio_queue(void)
+{
+    while (Platform_atomic_load(&thread_running) && Audio_is_queue_full())
+    {
+        Platform_wait_briefly();
     }
 }
 
@@ -470,7 +478,9 @@ static void thread_run(void* data)
         // While throttled the frames run back to back: render about 60 times per second, not after each one
         const bool throttled = !Main_paused && Spectrum_throttle;
 
-        if (!throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS)
+        const bool rendered = !throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
+
+        if (rendered)
         {
             render_frame();
             last_render_tick = frame_start_tick;
@@ -478,12 +488,23 @@ static void thread_run(void* data)
 
         Main_frame_time = (float)(Platform_get_ticks() - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
 
+        // In full screen at 50 Hz the monitor sets the pace, otherwise the audio device
+        const bool synchronized = rendered && Display_show_main_window(!throttled);
+        Audio_set_queue_enabled(synchronized);
+
         if (!Main_paused && Spectrum_update_throttling())
         {
             continue;
         }
 
-        wait_for_next_frame(frame_start_spin_tick);
+        if (synchronized)
+        {
+            wait_for_audio_queue();
+        }
+        else
+        {
+            wait_for_next_frame(frame_start_spin_tick);
+        }
     }
 
     UI_clean_up();
@@ -514,7 +535,6 @@ void Main_clean_up(void)
     Game_controller_clean_up();
 
     Audio_clean_up();
-    Display_clean_up();
 }
 
 void Main_reset(void)

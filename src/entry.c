@@ -46,11 +46,16 @@ static bool cpu_has_avx2(void)
 
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
 {
+    (void)instance;
+    (void)prev_instance;
+    (void)cmd_line;
+    (void)cmd_show;
+
     if (!cpu_has_avx2())
     {
         MessageBoxA(NULL, AVX2_REQUIRED_MESSAGE, "BadZX", MB_OK | MB_ICONERROR);
         return 1;
     }
 
-    return WinApp_main(instance, prev_instance, cmd_line, cmd_show);
+    return WinApp_main();
 }

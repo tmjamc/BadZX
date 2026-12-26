@@ -9,6 +9,7 @@
 #include "ui_button.h"
 #include "settings.h"
 #include "str.h"
+#include "win_app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -72,6 +73,7 @@ static void button_ok_click(void)
         {
             ChangeDisplaySettingsA(&optimal_modes[i], CDS_UPDATEREGISTRY);
             display_mode_changed = true;
+            WinApp_update_full_screen(); // It can follow the new rate
             break;
         }
     }

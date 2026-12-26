@@ -27,6 +27,14 @@
 
 #define SAMPLE_TACT_MASK        0x0f
 
+// While the monitor sets the pace, the frames wait in a queue. All in samples
+#define QUEUE_SIZE              (SAMPLES_PER_FRAME * 8)
+#define QUEUE_TARGET            (SAMPLES_PER_FRAME + 240) // One frame and 5 ms, for the callbacks that come early
+#define QUEUE_MARGIN            480
+#define QUEUE_CORRECTION        0.01f                     // Part of the error corrected in each frame
+#define QUEUE_MAX_CORRECTION    5.0f                      // 0.5 % of a frame, too little to be heard
+#define QUEUE_FRAME_MAX         (SAMPLES_PER_FRAME + 16)
+
 // The small speaker of a TV can't reproduce the lowest and highest frequencies
 #define TV_SPEAKER_LOW_HZ       250
 #define TV_SPEAKER_HIGH_HZ      4000
@@ -61,17 +69,71 @@ static ma_lpf tv_speaker_low_pass;
 static Platform_Atomic next_frame_requested;
 static Platform_Atomic paused;
 
+static Platform_Lock queue_lock = PLATFORM_LOCK_INIT; // For the variables of the queue
+static bool queue_enabled = false;
+static int16_t queue[QUEUE_SIZE][CHANNEL_COUNT];
+static int queue_start = 0;
+static int queue_count = 0;
+static int64_t last_callback_tick = 0;
+
 static bool muted = false;
+
+static void take_from_queue(int16_t* output, int count)
+{
+    for (int i = 0; i < count && queue_count > 0; i++)
+    {
+        memcpy(&output[i * CHANNEL_COUNT], queue[queue_start], BYTES_PER_SAMPLE_FRAME);
+        queue_start = (queue_start + 1) % QUEUE_SIZE;
+        queue_count--;
+    }
+}
+
+// With silence if there are no samples
+static void add_to_queue(const int16_t* samples, int count)
+{
+    for (int i = 0; i < count && queue_count < QUEUE_SIZE; i++)
+    {
+        int16_t* const sample = queue[(queue_start + queue_count) % QUEUE_SIZE];
+        if (samples != NULL)
+        {
+            memcpy(sample, &samples[i * CHANNEL_COUNT], BYTES_PER_SAMPLE_FRAME);
+        }
+        else
+        {
+            memset(sample, 0, BYTES_PER_SAMPLE_FRAME);
+        }
+        queue_count++;
+    }
+}
+
+// The device takes a whole frame at once. This is what would be left if it took the samples one by one, so it doesn't depend on when the
+// last callback came
+static int get_queue_level(void)
+{
+    const int64_t elapsed = (Platform_get_ticks() - last_callback_tick) * OUTPUT_HZ / PLATFORM_TICKS_PER_SECOND;
+    return queue_count - (int)min(elapsed, SAMPLES_PER_FRAME);
+}
 
 static void data_callback(ma_device* device_ptr, void* output, const void* input, uint32_t frame_count)
 {
     (void)device_ptr;
     (void)input;
 
+    Platform_lock(&queue_lock);
+    last_callback_tick = Platform_get_ticks();
+
     if (!Platform_atomic_load(&paused))
     {
-        memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
+        if (queue_enabled)
+        {
+            take_from_queue(output, (int)frame_count);
+        }
+        else
+        {
+            memcpy(output, out_buffer, frame_count * BYTES_PER_SAMPLE_FRAME);
+        }
     }
+    Platform_unlock(&queue_lock);
 
     // After the copy, as the emulation thread writes the next frame in the same buffer
     Platform_atomic_store(&next_frame_requested, true);
@@ -179,6 +241,27 @@ bool Audio_take_next_frame_request(void)
     return Platform_atomic_exchange(&next_frame_requested, false);
 }
 
+void Audio_set_queue_enabled(bool enabled)
+{
+    Platform_lock(&queue_lock);
+    if (enabled != queue_enabled)
+    {
+        queue_enabled = enabled;
+        queue_start = 0;
+        queue_count = 0;
+        memset(out_buffer, 0, sizeof(out_buffer));
+    }
+    Platform_unlock(&queue_lock);
+}
+
+bool Audio_is_queue_full(void)
+{
+    Platform_lock(&queue_lock);
+    const bool full = get_queue_level() > QUEUE_TARGET + QUEUE_MARGIN;
+    Platform_unlock(&queue_lock);
+    return full;
+}
+
 void Audio_start_frame(void)
 {
     in_buffer_index = 0;
@@ -252,7 +335,7 @@ void Audio_tact(void)
 // The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.
 static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
 {
-    static float buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
+    static float buffer[QUEUE_FRAME_MAX * CHANNEL_COUNT];
 
     ma_pcm_s16_to_f32(buffer, samples, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
     ma_hpf_process_pcm_frames(&tv_speaker_high_pass, buffer, buffer, frame_count);
@@ -260,31 +343,64 @@ static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
     ma_pcm_f32_to_s16(samples, buffer, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
 }
 
-void Audio_end_frame(void)
+// Resamples the frame to about length samples, at most max_count. Returns how many
+static int make_output(int16_t* output, float length, int max_count)
 {
     // Silence, and the waves of the sound manager keep the last frame
     if (muted)
     {
-        memset(out_buffer, 0, sizeof(out_buffer));
-        Floppy_sound_mix(out_buffer, SAMPLES_PER_FRAME);
-        return;
+        memset(output, 0, SAMPLES_PER_FRAME * BYTES_PER_SAMPLE_FRAME);
+        Floppy_sound_mix(output, SAMPLES_PER_FRAME);
+        return SAMPLES_PER_FRAME;
     }
 
     Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
 
     ma_uint64 frames_in = Audio_wave_sample_count;
-    ma_uint64 frames_out = SAMPLES_PER_FRAME;
+    ma_uint64 frames_out = max_count;
 
-    ma_resampler_set_rate_ratio(&resampler, (float)frames_in / (float)frames_out);
-    ma_resampler_process_pcm_frames(&resampler, in_buffer, &frames_in, out_buffer, &frames_out);
+    ma_resampler_set_rate_ratio(&resampler, (float)frames_in / length);
+    ma_resampler_process_pcm_frames(&resampler, in_buffer, &frames_in, output, &frames_out);
 
     if (Settings_current.sound.speaker == SETTINGS_SPEAKER_TV)
     {
-        apply_tv_speaker(out_buffer, frames_out);
+        apply_tv_speaker(output, frames_out);
     }
 
     // After the filter, because the drive isn't heard through the speaker
-    Floppy_sound_mix(out_buffer, (int)frames_out);
+    Floppy_sound_mix(output, (int)frames_out);
+
+    return (int)frames_out;
+}
+
+void Audio_end_frame(void)
+{
+    // Only this thread changes it
+    if (!queue_enabled)
+    {
+        make_output(out_buffer, SAMPLES_PER_FRAME, SAMPLES_PER_FRAME);
+        return;
+    }
+
+    Platform_lock(&queue_lock);
+    int missing = QUEUE_TARGET - SAMPLES_PER_FRAME - get_queue_level();
+
+    // The queue has just started, or a frame came too late
+    if (missing > QUEUE_MARGIN)
+    {
+        add_to_queue(NULL, missing);
+        missing = 0;
+    }
+    Platform_unlock(&queue_lock);
+
+    // The clocks of the monitor and the sound card are never equal: a slightly longer or shorter frame keeps the level of the queue
+    static int16_t frame[QUEUE_FRAME_MAX * CHANNEL_COUNT];
+    const float correction = max(-QUEUE_MAX_CORRECTION, min(missing * QUEUE_CORRECTION, QUEUE_MAX_CORRECTION));
+    const int count = make_output(frame, SAMPLES_PER_FRAME + correction, QUEUE_FRAME_MAX);
+
+    Platform_lock(&queue_lock);
+    add_to_queue(frame, count);
+    Platform_unlock(&queue_lock);
 }
 
 void Audio_clear_buffers(void)

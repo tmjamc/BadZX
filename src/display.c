@@ -2,8 +2,11 @@
 
 #include <stddef.h>
 #include "win_app.h"
+#include "ui_main.h"
 #include "shaders.h"
-#include "glad/wgl.h"
+#include "glad/gl.h"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include "settings.h"
 #include "ula.h"
 #include "models.h"
@@ -25,12 +28,6 @@
 
 enum
 {
-    CONTEXT_MAIN,
-    CONTEXT_UI
-};
-
-enum
-{
     BOTTOM_LEFT,
     TOP_LEFT,
     BOTTOM_RIGHT,
@@ -49,11 +46,6 @@ typedef struct
 float Display_viewport_width;
 float Display_viewport_height;
 
-static HDC main_dc = NULL;
-static HDC ui_dc = NULL;
-static HGLRC tmp_ctx = NULL;
-static HGLRC gl_ctx = NULL;
-static int current_context = CONTEXT_MAIN;
 static GLuint texture;
 static GLuint jailbars_frame_texture;      // The frame with the jailbars applied, drawn by jailbars_shader_id
 static GLuint jailbars_framebuffer;
@@ -72,9 +64,9 @@ static int shader_resource_id;
 static bool shader_changed = false;
 // Set by the window thread too, after the values that changed
 static Platform_Atomic viewport_changed;
-static Platform_Atomic full_screen_changed;
+static Platform_Atomic swap_interval;
+static int current_swap_interval = 0;
 static int u_time = -1;
-static WINDOWPLACEMENT wp;
 
 static Vertex vertices[VERTEX_COUNT] =
 {
@@ -93,62 +85,13 @@ static float screen_x;
 static float screen_y;
 static int u_viewport_size;
 
-static void make_context_current(int context, HDC dc)
-{
-    if (current_context == context)
-    {
-        return;
-    }
-
-    wglMakeCurrent(dc, gl_ctx);
-    current_context = context;
-}
-
-static void enter_full_screen(void)
-{
-    wp.length = sizeof(wp);
-    GetWindowPlacement(WinApp_main_window, &wp);
-
-    WinApp_save_main_window_rect(&wp.rcNormalPosition);
-
-    MONITORINFO mi = { sizeof(mi) };
-    GetMonitorInfo(MonitorFromWindow(WinApp_main_window, MONITOR_DEFAULTTOPRIMARY), &mi);
-
-    LONG_PTR style = GetWindowLongPtr(WinApp_main_window, GWL_STYLE);
-    style &= ~WS_OVERLAPPEDWINDOW;
-    SetWindowLongPtr(WinApp_main_window, GWL_STYLE, style);
-
-    SetWindowPos(WinApp_main_window, HWND_TOP,
-                 mi.rcMonitor.left, mi.rcMonitor.top,
-                 mi.rcMonitor.right - mi.rcMonitor.left,
-                 mi.rcMonitor.bottom - mi.rcMonitor.top,
-                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-}
-
-static void leave_full_screen(void)
-{
-    SetWindowLongPtr(WinApp_main_window, GWL_STYLE, WS_OVERLAPPEDWINDOW);
-
-    wp.flags &= ~WPF_RESTORETOMAXIMIZED;
-    wp.showCmd = SW_SHOWNORMAL;
-    SetWindowPlacement(WinApp_main_window, &wp);
-}
-
-static void update_full_screen(void)
-{
-    if (Settings_current.display.full_screen)
-    {
-        enter_full_screen();
-    }
-    else
-    {
-        leave_full_screen();
-    }
-
-    RECT rect;
-    GetClientRect(WinApp_main_window, &rect);
-    Display_set_viewport((float)(rect.right - rect.left), (float)(rect.bottom - rect.top));
-}
+// The detached UI is drawn in a texture with the main context, and the context of its window copies it: the contexts share the textures,
+// but not the VAOs and the framebuffers
+static GLuint ui_texture = 0;
+static GLuint ui_framebuffer = 0;        // Of the main context
+static GLuint ui_window_framebuffer = 0; // Of the context of the window
+static int ui_texture_width = 0;
+static int ui_texture_height = 0;
 
 static void update_shader(void)
 {
@@ -282,114 +225,23 @@ static GLuint apply_jailbars(bool jailbars, bool bus_noise, bool power_ripple)
 
 bool Display_init(void)
 {
-    main_dc = GetDC(WinApp_main_window);
-    if (main_dc == NULL)
-    {
-        return WinApp_show_error("Error getting main window device context");
-    }
+    glfwMakeContextCurrent(WinApp_main_window);
 
-    ui_dc = GetDC(WinApp_ui_window);
-    if (ui_dc == NULL)
-    {
-        return WinApp_show_error("Error getting ui window device context");
-    }
-
-    PIXELFORMATDESCRIPTOR pfd = { 0 };
-    pfd.nSize = sizeof(pfd);
-    pfd.nVersion = 1;
-    pfd.dwFlags = PFD_SUPPORT_OPENGL | PFD_DEPTH_DONTCARE | PFD_DOUBLEBUFFER_DONTCARE;
-    pfd.iPixelType = PFD_TYPE_RGBA;
-    pfd.cColorBits = 32;
-    pfd.iLayerType = PFD_MAIN_PLANE;
-
-    const int format = ChoosePixelFormat(main_dc, &pfd);
-    if (format == 0 || SetPixelFormat(main_dc, format, &pfd) == FALSE || SetPixelFormat(ui_dc, format, &pfd) == FALSE)
-    {
-        return WinApp_show_error("Error setting pixel format");
-    }
-
-    tmp_ctx = wglCreateContext(main_dc);
-    if (tmp_ctx == NULL)
-    {
-        return WinApp_show_error("Error creating temporary OpenGL context");
-    }
-
-    if (wglMakeCurrent(main_dc, tmp_ctx) == FALSE)
-    {
-        return WinApp_show_error("Error activating temporary OpenGL context");
-    }
-
-    if (!gladLoaderLoadWGL(main_dc) || wglCreateContextAttribsARB == NULL)
-    {
-        return WinApp_show_error("Error loading required WGL extensions");
-    }
-
-    const int attributes[] =
-    {
-        WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
-        WGL_CONTEXT_MINOR_VERSION_ARB, 3,
-        WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
-        0
-    };
-
-    gl_ctx = wglCreateContextAttribsARB(main_dc, NULL, attributes);
-    if (gl_ctx == NULL)
-    {
-        return WinApp_show_error("Error creating OpenGL 3.3 context");
-    }
-
-    wglMakeCurrent(main_dc, NULL);
-    wglDeleteContext(tmp_ctx);
-    tmp_ctx = NULL;
-
-    if (wglMakeCurrent(main_dc, gl_ctx) == FALSE)
-    {
-        return WinApp_show_error("Error activating OpenGL context");
-    }
-
-    if (!gladLoaderLoadGL())
+    if (!gladLoadGL(glfwGetProcAddress))
     {
         return WinApp_show_error("GLAD loader failed");
     }
 
-    wglMakeCurrent(main_dc, NULL);
+    glfwMakeContextCurrent(NULL);
 
     return true;
 }
 
-// Called by Main_clean_up also when Display_init failed
-void Display_clean_up(void)
-{
-    if (gl_ctx != NULL)
-    {
-        wglDeleteContext(gl_ctx);
-        gl_ctx = NULL;
-    }
-
-    if (tmp_ctx != NULL)
-    {
-        wglDeleteContext(tmp_ctx);
-        tmp_ctx = NULL;
-    }
-
-    if (main_dc != NULL)
-    {
-        wglMakeCurrent(main_dc, NULL);
-        ReleaseDC(WinApp_main_window, main_dc);
-        main_dc = NULL;
-    }
-
-    if (ui_dc != NULL)
-    {
-        wglMakeCurrent(ui_dc, NULL);
-        ReleaseDC(WinApp_ui_window, ui_dc);
-        ui_dc = NULL;
-    }
-}
-
 void Display_in_thread_init(void)
 {
-    wglMakeCurrent(main_dc, gl_ctx);
+    glfwMakeContextCurrent(WinApp_main_window);
+    glfwSwapInterval(0);
+    current_swap_interval = 0;
 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
@@ -416,7 +268,7 @@ void Display_in_thread_init(void)
     init_jailbars();
 
     glClear(GL_COLOR_BUFFER_BIT);
-    glFlush();
+    glfwSwapBuffers(WinApp_main_window);
 
     Platform_atomic_store(&viewport_changed, true);
 
@@ -425,12 +277,6 @@ void Display_in_thread_init(void)
 
 void Display_in_thread_render(void)
 {
-    // Cleared before reading the values, so a change that arrives meanwhile is applied in the next frame
-    if (Platform_atomic_exchange(&full_screen_changed, false))
-    {
-        update_full_screen();
-    }
-
     if (shader_changed)
     {
         update_shader();
@@ -439,6 +285,7 @@ void Display_in_thread_render(void)
 
     bool update_screen_parameters = false;
 
+    // Cleared before reading the values, so a change that arrives meanwhile is applied in the next frame
     if (Platform_atomic_exchange(&viewport_changed, false) || Settings_current.windows.ui_detached)
     {
         glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
@@ -481,8 +328,66 @@ void Display_in_thread_render(void)
     glDrawElements(GL_TRIANGLES, INDEX_COUNT, GL_UNSIGNED_INT, NULL);
 }
 
+// Until Display_show_ui_window, everything is drawn in the texture of the detached UI, with the size of UI_set_viewport
+void Display_start_ui_window(const float* background_color)
+{
+    const int width = (int)UI_viewport_width;
+    const int height = (int)UI_viewport_height;
+
+    if (ui_texture == 0)
+    {
+        ui_texture = create_texture(GL_NEAREST);
+        glGenFramebuffers(1, &ui_framebuffer);
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, ui_framebuffer);
+
+    if (width != ui_texture_width || height != ui_texture_height)
+    {
+        glBindTexture(GL_TEXTURE_2D, ui_texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ui_texture, 0);
+        ui_texture_width = width;
+        ui_texture_height = height;
+    }
+
+    glViewport(0, 0, width, height);
+    glClearColor(background_color[0], background_color[1], background_color[2], background_color[3]);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void Display_show_ui_window(void)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    // The other context waits until the texture is finished
+    GLsync finished = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glFlush();
+
+    glfwMakeContextCurrent(WinApp_ui_window);
+    glWaitSync(finished, 0, GL_TIMEOUT_IGNORED);
+    glDeleteSync(finished);
+
+    if (ui_window_framebuffer == 0)
+    {
+        glfwSwapInterval(0); // Only the main window can wait for its monitor
+        glGenFramebuffers(1, &ui_window_framebuffer);
+    }
+
+    // Attached in every frame, or this context could see an old version of the texture
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, ui_window_framebuffer);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ui_texture, 0);
+    glBlitFramebuffer(0, 0, ui_texture_width, ui_texture_height, 0, 0, ui_texture_width, ui_texture_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glfwSwapBuffers(WinApp_ui_window);
+
+    glfwMakeContextCurrent(WinApp_main_window);
+}
+
 void Display_in_thread_clean_up(void)
 {
+    // The framebuffer of the other context ends with its window
+    glDeleteTextures(1, &ui_texture);
+    glDeleteFramebuffers(1, &ui_framebuffer);
     glDeleteTextures(1, &texture);
     glDeleteTextures(1, &jailbars_frame_texture);
     glDeleteTextures(1, &bus_noise_texture);
@@ -492,7 +397,35 @@ void Display_in_thread_clean_up(void)
     glDeleteBuffers(1, &VBO);
     glDeleteVertexArrays(1, &VAO);
     glDeleteProgram(shader_id);
-    wglMakeCurrent(main_dc, NULL);
+    glfwMakeContextCurrent(NULL);
+}
+
+// Returns true if it waited until the monitor showed the frame
+bool Display_show_main_window(bool wait)
+{
+    const int interval = wait ? (int)Platform_atomic_load(&swap_interval) : 0;
+    if (interval != current_swap_interval)
+    {
+        glfwSwapInterval(interval);
+        current_swap_interval = interval;
+    }
+
+    glfwSwapBuffers(WinApp_main_window);
+
+    if (interval == 0)
+    {
+        return false;
+    }
+
+    // Without it the driver keeps several frames waiting, which delays the picture
+    glFinish();
+    return true;
+}
+
+// The refreshes of the monitor that each frame lasts, or 0 to show the frames at once
+void Display_set_swap_interval(int interval)
+{
+    Platform_atomic_store(&swap_interval, interval);
 }
 
 void Display_set_viewport(float width, float height)
@@ -511,15 +444,5 @@ void Display_set_shader(int resource_id)
 void Display_set_full_screen(bool full_screen)
 {
     Settings_current.display.full_screen = full_screen;
-    Platform_atomic_store(&full_screen_changed, true);
-}
-
-void Display_set_main_gl_context(void)
-{
-    make_context_current(CONTEXT_MAIN, main_dc);
-}
-
-void Display_set_ui_gl_context(void)
-{
-    make_context_current(CONTEXT_UI, ui_dc);
+    WinApp_update_full_screen();
 }

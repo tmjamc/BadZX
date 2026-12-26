@@ -86,6 +86,13 @@ else()
     )
 endif()
 
+# The windows, the OpenGL contexts, the keyboard and the mouse. Only on Windows for now
+if(WIN32)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
+endif()
+
 add_executable(BadZX
 WIN32
     src/entry.c
@@ -102,7 +109,6 @@ WIN32
     src/libs/hidapi/windows/hid.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
-    src/libs/glad/src/wgl.c
     src/libs/stb/stb_image.h
     src/libs/miniaudio/miniaudio.c
     ${badzx_resources}
@@ -203,11 +209,9 @@ if(MSVC)
     endif()
 endif()
 
-target_link_libraries(BadZX
-PRIVATE
-    opengl32
-    XInput
-)
+if(WIN32)
+    target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32)
+endif()
 
 # The manual goes next to the exe, where the Help command looks for it
 add_custom_target(manual
@@ -275,10 +279,6 @@ add_custom_target(texture_atlas
 
 # Prototype of the window code with GLFW (tools/glfw_prototype): only built on request, and only on Windows for now
 if(WIN32)
-    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-    add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
-
     add_executable(glfw_prototype EXCLUDE_FROM_ALL
         tools/glfw_prototype/glfw_prototype.c
         tools/glfw_prototype/screen_reader.c

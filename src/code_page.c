@@ -106,7 +106,7 @@ static const CharacterPair unicode_to_cp1252[] =
 
 #define PAIR_COUNT (sizeof(unicode_to_cp1252) / sizeof(unicode_to_cp1252[0]))
 
-static char to_cp1252(uint32_t character)
+char Code_page_unicode_to_cp1252(uint32_t character)
 {
     // ASCII, the upper half of Latin-1, and the five codes that cp1252 doesn't define
     if (character < 0x80 || (character >= 0xa0 && character <= 0xff)
@@ -180,7 +180,7 @@ bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size)
             return false;
         }
 
-        buffer[length++] = to_cp1252(read_utf8(&next));
+        buffer[length++] = Code_page_unicode_to_cp1252(read_utf8(&next));
     }
 
     buffer[length] = '\0';
@@ -198,7 +198,7 @@ bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size)
     for (size_t i = 0; i < length; i++)
     {
         const uint8_t c = (uint8_t)text[i];
-        buffer[i] = c < 0x80 ? (char)c : to_cp1252(cp437_to_unicode[c - 0x80]);
+        buffer[i] = c < 0x80 ? (char)c : Code_page_unicode_to_cp1252(cp437_to_unicode[c - 0x80]);
     }
 
     buffer[length] = '\0';
@@ -221,7 +221,7 @@ char* Code_page_wide_to_cp1252(const wchar_t* text)
 
     for (size_t i = 0; i < length; i++)
     {
-        result[i] = to_cp1252((uint32_t)text[i]);
+        result[i] = Code_page_unicode_to_cp1252((uint32_t)text[i]);
     }
 
     result[length] = '\0';

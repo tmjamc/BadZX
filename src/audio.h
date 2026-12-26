@@ -26,6 +26,11 @@ bool Audio_init(void);
 void Audio_clean_up(void);
 void Audio_set_paused(bool paused);
 bool Audio_take_next_frame_request(void);
+
+// For the frames that follow the pace of the monitor instead of the requests of the audio device. Only for the emulation thread
+void Audio_set_queue_enabled(bool enabled);
+bool Audio_is_queue_full(void);
+
 void Audio_start_frame(void);
 void Audio_tact(void);
 void Audio_end_frame(void);

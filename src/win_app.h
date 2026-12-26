@@ -1,25 +1,28 @@
 #ifndef WIN_APP_H
 #define WIN_APP_H
 
-#include <stdint.h>
 #include <stdbool.h>
-#include <windows.h>
+#include "compiler.h"
 
+typedef struct GLFWwindow GLFWwindow;
+
+// With the frame of the window
 #define MAIN_WINDOW_DEFAULT_WIDTH  1074
 #define MAIN_WINDOW_DEFAULT_HEIGHT  856
 #define MAIN_WINDOW_MIN_WIDTH       721
 #define MAIN_WINDOW_MIN_HEIGHT      584
 
-extern HINSTANCE WinApp_instance;
-extern HWND WinApp_main_window;
-extern HWND WinApp_ui_window;
+// Only for the main thread, except their OpenGL contexts, which the emulation thread uses
+extern GLFWwindow* WinApp_main_window;
+extern GLFWwindow* WinApp_ui_window;
 extern bool WinApp_cursor_outside_client;
 
-int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show);
-void WinApp_toggle_detach_ui(void);
+int WinApp_main(void);
 
-// Stores the normal position and size of the main window (not maximized nor full screen) in the settings.
-void WinApp_save_main_window_rect(const RECT* rect);
+// These can be called from any thread: the main thread does them later
+void WinApp_close(void);
+void WinApp_update_full_screen(void); // As in Settings_current
+void WinApp_toggle_detach_ui(void);
 
 // Shows a message box with an error. Always returns false, so a failed initialization can end with return WinApp_show_error(...).
 // For errors after which the application can't go on: they end it. The others use UI_window_error_show.

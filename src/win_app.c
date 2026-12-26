@@ -1,439 +1,767 @@
 #include "win_app.h"
 
-#include <string.h>
+#include <stdint.h>
 #include <stdlib.h>
-#include <windowsx.h>
-#include <Dbt.h>
+#include <string.h>
+#include <windows.h>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include "settings.h"
 #include "paths.h"
+#include "platform.h"
+#include "code_page.h"
+#include "keyboard.h"
 #include "main.h"
 #include "display.h"
 #include "ui_main.h"
-#include "game_controller.h"
-#include "audio.h"
 #include "pgo_train.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-#define WM_UI_DETACH_CHANGE (WM_USER + 0x0001)
+#define WINDOW_TITLE        "BadZX"
+#define WHEEL_UNITS         120  // Of the UI, for each step of the wheel
+#define FRAMES_PER_SECOND   50
 
-HINSTANCE WinApp_instance;
-HWND WinApp_main_window;
-HWND WinApp_ui_window;
+// What the other threads ask the main thread, the only one that can use the windows
+#define REQUEST_CLOSE       0x01
+#define REQUEST_FULL_SCREEN 0x02
+#define REQUEST_UI_DETACH   0x04
+
+// Position and size of the client area
+typedef struct
+{
+    int x;
+    int y;
+    int width;
+    int height;
+} WindowRect;
+
+typedef struct
+{
+    int key;
+    uint8_t code;
+} KeyCode;
+
+static const KeyCode KEY_CODES[] =
+{
+    { GLFW_KEY_BACKSPACE, KEYBOARD_KEY_BACKSPACE }, { GLFW_KEY_ENTER, KEYBOARD_KEY_RETURN }, { GLFW_KEY_KP_ENTER, KEYBOARD_KEY_RETURN },
+    { GLFW_KEY_LEFT_SHIFT, KEYBOARD_KEY_SHIFT }, { GLFW_KEY_RIGHT_SHIFT, KEYBOARD_KEY_SHIFT },
+    { GLFW_KEY_LEFT_CONTROL, KEYBOARD_KEY_CONTROL }, { GLFW_KEY_RIGHT_CONTROL, KEYBOARD_KEY_CONTROL },
+    { GLFW_KEY_LEFT_ALT, KEYBOARD_KEY_ALT }, { GLFW_KEY_RIGHT_ALT, KEYBOARD_KEY_ALT },
+    { GLFW_KEY_CAPS_LOCK, KEYBOARD_KEY_CAPS_LOCK }, { GLFW_KEY_ESCAPE, KEYBOARD_KEY_ESCAPE }, { GLFW_KEY_SPACE, KEYBOARD_KEY_SPACE },
+    { GLFW_KEY_PAGE_UP, KEYBOARD_KEY_PAGE_UP }, { GLFW_KEY_PAGE_DOWN, KEYBOARD_KEY_PAGE_DOWN },
+    { GLFW_KEY_END, KEYBOARD_KEY_END }, { GLFW_KEY_HOME, KEYBOARD_KEY_HOME },
+    { GLFW_KEY_LEFT, KEYBOARD_KEY_LEFT }, { GLFW_KEY_UP, KEYBOARD_KEY_UP }, { GLFW_KEY_RIGHT, KEYBOARD_KEY_RIGHT }, { GLFW_KEY_DOWN, KEYBOARD_KEY_DOWN },
+    { GLFW_KEY_INSERT, KEYBOARD_KEY_INSERT }, { GLFW_KEY_DELETE, KEYBOARD_KEY_DELETE },
+    { GLFW_KEY_F1, KEYBOARD_KEY_F1 }, { GLFW_KEY_F2, KEYBOARD_KEY_F2 }, { GLFW_KEY_F3, KEYBOARD_KEY_F3 }, { GLFW_KEY_F5, KEYBOARD_KEY_F5 },
+    { GLFW_KEY_F6, KEYBOARD_KEY_F6 }, { GLFW_KEY_F8, KEYBOARD_KEY_F8 }, { GLFW_KEY_F9, KEYBOARD_KEY_F9 }, { GLFW_KEY_F11, KEYBOARD_KEY_F11 },
+    { GLFW_KEY_F12, KEYBOARD_KEY_F12 },
+};
+
+// The numeric keypad without the number lock
+static const KeyCode KEYPAD_CODES[] =
+{
+    { GLFW_KEY_KP_0, KEYBOARD_KEY_INSERT }, { GLFW_KEY_KP_DECIMAL, KEYBOARD_KEY_DELETE },
+    { GLFW_KEY_KP_1, KEYBOARD_KEY_END }, { GLFW_KEY_KP_2, KEYBOARD_KEY_DOWN }, { GLFW_KEY_KP_3, KEYBOARD_KEY_PAGE_DOWN },
+    { GLFW_KEY_KP_4, KEYBOARD_KEY_LEFT }, { GLFW_KEY_KP_6, KEYBOARD_KEY_RIGHT },
+    { GLFW_KEY_KP_7, KEYBOARD_KEY_HOME }, { GLFW_KEY_KP_8, KEYBOARD_KEY_UP }, { GLFW_KEY_KP_9, KEYBOARD_KEY_PAGE_UP },
+};
+
+GLFWwindow* WinApp_main_window = NULL;
+GLFWwindow* WinApp_ui_window = NULL;
 bool WinApp_cursor_outside_client = false;
 
-static const char* const MAIN_WINDOW_CLASS_NAME = "MainWindowClass";
-static const char* const MAIN_WINDOW_TITLE = "BadZX";
-static const char* const UI_WINDOW_CLASS_NAME = "UiWindowClass";
-static const char* const UI_WINDOW_TITLE = "BadZX";
+static Platform_Atomic requests;
 
-// GUID_DEVINTERFACE_HID of hidclass.h
-static const GUID HID_INTERFACE_GUID = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
+static WindowRect ui_rect;
+static int ui_width; // Of the client area, also maximized
+static int ui_height;
+static bool full_screen = false;
 
-static HCURSOR cursor_arrow;
-static HCURSOR cursor_none;
-static bool mouse_tracking = false;
+static uint8_t held_codes[GLFW_KEY_LAST + 1]; // The code sent when each key was pressed, 0 if it's not pressed
 
-static HDEVNOTIFY device_notify = NULL;
-
-static void clean_up(void)
+static void add_request(long request)
 {
-    if (WinApp_main_window != NULL)
+    Platform_atomic_or(&requests, request);
+    glfwPostEmptyEvent();
+}
+
+#pragma region Keyboard
+static uint8_t find_code(const KeyCode* codes, size_t count, int key)
+{
+    for (size_t i = 0; i < count; i++)
     {
-        DestroyWindow(WinApp_main_window);
+        if (codes[i].key == key)
+        {
+            return codes[i].code;
+        }
     }
 
-    if (WinApp_instance != NULL)
+    return 0;
+}
+
+// GLFW gives the position of the key, with the name that it has on a US keyboard. The letters are the ones of the layout of the user.
+// Returns 0 for the keys that BadZX doesn't use
+static uint8_t get_code(int key, int scancode, int mods)
+{
+    if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9)
     {
-        UnregisterClass(MAIN_WINDOW_CLASS_NAME, WinApp_instance);
-        UnregisterClass(UI_WINDOW_CLASS_NAME, WinApp_instance);
+        return (uint8_t)key;
+    }
+
+    const char* name = glfwGetKeyName(key, scancode);
+    if (name != NULL && name[1] == '\0' && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= 'A' && name[0] <= 'Z')))
+    {
+        return (uint8_t)(name[0] & ~0x20);
+    }
+
+    // A layout with other letters (Greek, Cyrillic): their positions
+    if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z && (name == NULL || (uint8_t)name[0] >= 0x80))
+    {
+        return (uint8_t)key;
+    }
+
+    if ((mods & GLFW_MOD_NUM_LOCK) == 0)
+    {
+        const uint8_t code = find_code(KEYPAD_CODES, sizeof(KEYPAD_CODES) / sizeof(KEYPAD_CODES[0]), key);
+        if (code != 0)
+        {
+            return code;
+        }
+    }
+
+    return find_code(KEY_CODES, sizeof(KEY_CODES) / sizeof(KEY_CODES[0]), key);
+}
+
+// Several keys can have the same code (both SHIFT). AltGr is also CONTROL, as in Windows
+static bool is_code_held(uint8_t code)
+{
+    if (code == KEYBOARD_KEY_CONTROL && held_codes[GLFW_KEY_RIGHT_ALT] != 0)
+    {
+        return true;
+    }
+
+    return memchr(held_codes, code, sizeof(held_codes)) != NULL;
+}
+
+static void release_code(uint8_t code)
+{
+    if (!is_code_held(code))
+    {
+        UI_process_input_keyboard(code, false, false);
     }
 }
 
-static void leave_client_window(void)
+static void on_key(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    SetCursor(cursor_arrow);
+    (void)window;
+
+    if (key < 0 || key > GLFW_KEY_LAST)
+    {
+        return;
+    }
+
+    // The code sent when it was pressed, even if the layout or the number lock changed meanwhile
+    if (action == GLFW_RELEASE)
+    {
+        const uint8_t code = held_codes[key];
+        held_codes[key] = 0;
+
+        if (code != 0)
+        {
+            release_code(code);
+
+            if (key == GLFW_KEY_RIGHT_ALT)
+            {
+                release_code(KEYBOARD_KEY_CONTROL);
+            }
+        }
+
+        return;
+    }
+
+    const uint8_t code = held_codes[key] != 0 ? held_codes[key] : get_code(key, scancode, mods);
+
+    // Alt + F4 and Alt + Space (the menu of the window, which takes the release of the key) are for the system
+    if (code == 0 || ((key == GLFW_KEY_F4 || key == GLFW_KEY_SPACE) && (mods & GLFW_MOD_ALT)))
+    {
+        return;
+    }
+
+    held_codes[key] = code;
+
+    if (key == GLFW_KEY_RIGHT_ALT)
+    {
+        UI_process_input_keyboard(KEYBOARD_KEY_CONTROL, true, action == GLFW_REPEAT);
+    }
+
+    UI_process_input_keyboard(code, true, action == GLFW_REPEAT);
+}
+
+static void on_char(GLFWwindow* window, unsigned int character)
+{
+    (void)window;
+    UI_process_input_character((uint8_t)Code_page_unicode_to_cp1252(character), true);
+}
+#pragma endregion
+
+#pragma region Mouse
+// The window that shows the UI hides the pointer of the system: the UI draws its own
+static bool has_ui(const GLFWwindow* window)
+{
+    return Settings_current.windows.ui_detached ? window == WinApp_ui_window : window == WinApp_main_window;
+}
+
+static void leave_client_area(GLFWwindow* window)
+{
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+
+    // GLFW doesn't change it outside the window, where the mouse can be while a button is held
+    SetCursor(LoadCursor(NULL, IDC_ARROW));
+
     WinApp_cursor_outside_client = true;
     UI_process_input_mouse_leave();
 }
 
-static void ui_detach_change(HWND hwnd)
+static void on_mouse_position(GLFWwindow* window, double x, double y)
 {
-    if (mouse_tracking)
+    if (!has_ui(window))
     {
-        TRACKMOUSEEVENT tme;
-        tme.cbSize = sizeof(TRACKMOUSEEVENT);
-        tme.dwFlags = TME_CANCEL | TME_LEAVE;
-        tme.hwndTrack = hwnd;
-        tme.dwHoverTime = 0;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        return;
+    }
 
-        if (TrackMouseEvent(&tme))
+    UI_process_input_mouse_position((int)x, (int)y);
+
+    int width;
+    int height;
+    glfwGetWindowSize(window, &width, &height);
+
+    if (x >= 0.0 && x <= width && y >= 0.0 && y <= height)
+    {
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+        WinApp_cursor_outside_client = false;
+        UI_process_input_mouse_enter();
+    }
+    else
+    {
+        leave_client_area(window);
+    }
+}
+
+static void on_mouse_enter(GLFWwindow* window, int entered)
+{
+    if (!entered && has_ui(window))
+    {
+        leave_client_area(window);
+    }
+}
+
+// GLFW has no double click. The third click in a row is a normal one again
+static bool is_double_click(GLFWwindow* window)
+{
+    static const GLFWwindow* last_window = NULL; // NULL after a double click
+    static int64_t last_tick = 0;
+    static double last_x = 0.0;
+    static double last_y = 0.0;
+
+    double x;
+    double y;
+    glfwGetCursorPos(window, &x, &y);
+    const int64_t tick = Platform_get_ticks();
+
+    const bool double_click = window == last_window && tick - last_tick <= GetDoubleClickTime() * PLATFORM_TICKS_PER_MILLISECOND &&
+        abs((int)(x - last_x)) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 && abs((int)(y - last_y)) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+
+    last_window = double_click ? NULL : window;
+    last_tick = tick;
+    last_x = x;
+    last_y = y;
+
+    return double_click;
+}
+
+static void on_mouse_button(GLFWwindow* window, int button, int action, int mods)
+{
+    (void)mods;
+
+    if (button > GLFW_MOUSE_BUTTON_MIDDLE)
+    {
+        return;
+    }
+
+    // The click that detached the UI is released in the window that had it
+    if (action == GLFW_RELEASE)
+    {
+        UI_process_input_mouse_button((uint8_t)button, false);
+    }
+    else if (has_ui(window))
+    {
+        if (button == GLFW_MOUSE_BUTTON_LEFT && is_double_click(window))
         {
-            mouse_tracking = false;
+            UI_process_input_mouse_dbl_click();
+        }
+        else
+        {
+            UI_process_input_mouse_button((uint8_t)button, true);
+        }
+    }
+}
+
+static void on_scroll(GLFWwindow* window, double x, double y)
+{
+    if (!has_ui(window))
+    {
+        return;
+    }
+
+    if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS)
+    {
+        x += y;
+        y = 0.0;
+    }
+
+    UI_process_input_mouse_wheel((int16_t)(x * WHEEL_UNITS), (int16_t)(y * WHEEL_UNITS));
+}
+
+static void on_focus(GLFWwindow* window, int focused)
+{
+    // The refresh rate can have changed meanwhile
+    if (focused)
+    {
+        add_request(REQUEST_FULL_SCREEN);
+    }
+
+    if (!focused && has_ui(window))
+    {
+        leave_client_area(window);
+    }
+}
+#pragma endregion
+
+#pragma region Windows
+static void update_rect(GLFWwindow* window)
+{
+    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == WinApp_main_window && full_screen))
+    {
+        return;
+    }
+
+    WindowRect* rect = window == WinApp_main_window ? &main_rect : &ui_rect;
+    glfwGetWindowPos(window, &rect->x, &rect->y);
+    glfwGetWindowSize(window, &rect->width, &rect->height);
+}
+
+static void on_position(GLFWwindow* window, int x, int y)
+{
+    (void)x;
+    (void)y;
+    update_rect(window);
+
+    // It can be in another monitor (Windows + Shift + an arrow key)
+    if (full_screen && window == WinApp_main_window)
+    {
+        add_request(REQUEST_FULL_SCREEN);
+    }
+}
+
+static void on_size(GLFWwindow* window, int width, int height)
+{
+    (void)width;
+    (void)height;
+    update_rect(window);
+}
+
+static void on_framebuffer_size(GLFWwindow* window, int width, int height)
+{
+    // Minimized
+    if (width == 0 || height == 0)
+    {
+        return;
+    }
+
+    if (window == WinApp_main_window)
+    {
+        Display_set_viewport((float)width, (float)height);
+    }
+    else
+    {
+        ui_width = width;
+        ui_height = height;
+
+        if (Settings_current.windows.ui_detached)
+        {
+            UI_set_viewport(width, height);
+        }
+    }
+}
+
+static void on_ui_window_close(GLFWwindow* window)
+{
+    glfwSetWindowShouldClose(window, GLFW_FALSE);
+    WinApp_toggle_detach_ui();
+}
+
+// The monitor that shows the largest part of a rectangle, or NULL if it's outside all of them
+static GLFWmonitor* find_monitor(const WindowRect* rect)
+{
+    int count;
+    GLFWmonitor** monitors = glfwGetMonitors(&count);
+    GLFWmonitor* best = NULL;
+    int64_t best_area = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+        int x;
+        int y;
+        glfwGetMonitorPos(monitors[i], &x, &y);
+
+        const int64_t width = min((int64_t)rect->x + rect->width, (int64_t)x + mode->width) - max(rect->x, x);
+        const int64_t height = min((int64_t)rect->y + rect->height, (int64_t)y + mode->height) - max(rect->y, y);
+
+        if (width > 0 && height > 0 && width * height > best_area)
+        {
+            best_area = width * height;
+            best = monitors[i];
         }
     }
 
-    ReleaseCapture();
+    return best;
+}
+
+static GLFWmonitor* get_window_monitor(GLFWwindow* window)
+{
+    WindowRect rect;
+    glfwGetWindowPos(window, &rect.x, &rect.y);
+    glfwGetWindowSize(window, &rect.width, &rect.height);
+
+    GLFWmonitor* monitor = find_monitor(&rect);
+    return monitor != NULL ? monitor : glfwGetPrimaryMonitor();
+}
+
+static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
+{
+    glfwSetWindowPos(window, rect->x, rect->y);
+    glfwSetWindowSize(window, rect->width, rect->height);
+}
+
+// A window without frame that fills its monitor
+static void enter_full_screen(void)
+{
+    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    if (monitor == NULL)
+    {
+        return;
+    }
+
+    if (glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED))
+    {
+        glfwRestoreWindow(WinApp_main_window);
+    }
+
+    full_screen = true;
+
+    WindowRect rect;
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+    glfwGetMonitorPos(monitor, &rect.x, &rect.y);
+    rect.width = mode->width;
+    rect.height = mode->height;
+
+    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_FALSE);
+    set_window_rect(WinApp_main_window, &rect);
+}
+
+static void leave_full_screen(void)
+{
+    const WindowRect rect = main_rect;
+
+    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
+    set_window_rect(WinApp_main_window, &rect);
+
+    full_screen = false;
+}
+
+// In full screen, a monitor at 50 Hz (or 100, 150...) can show each frame during the same time. A window can't wait for its monitor: with
+// several monitors, the system shows it at the rate of another one
+static void update_swap_interval(void)
+{
+    int interval = 0;
+
+    GLFWmonitor* monitor = full_screen ? get_window_monitor(WinApp_main_window) : NULL;
+    if (monitor != NULL)
+    {
+        const int refresh_rate = glfwGetVideoMode(monitor)->refreshRate;
+        if (refresh_rate % FRAMES_PER_SECOND == 0)
+        {
+            interval = refresh_rate / FRAMES_PER_SECOND;
+        }
+    }
+
+    Display_set_swap_interval(interval);
+}
+
+static void update_full_screen(void)
+{
+    if (Settings_current.display.full_screen != full_screen)
+    {
+        if (full_screen)
+        {
+            leave_full_screen();
+        }
+        else
+        {
+            enter_full_screen();
+        }
+    }
+
+    update_swap_interval();
+}
+
+static void update_ui_window(void)
+{
     WinApp_cursor_outside_client = true;
     UI_forget_mouse_position();
 
-    if (Settings_current.windows.ui_detached && Settings_current.display.full_screen) // && strncmp(Settings_current.windows.main_monitor, Settings_current.windows.ui_monitor, SETTINGS_MONITOR_SIZE) == 0
+    if (!Settings_current.windows.ui_detached)
     {
-        WINDOWPLACEMENT wp = { 0 };
-        wp.length = sizeof(wp);
+        glfwHideWindow(WinApp_ui_window);
+        return;
+    }
 
-        if (GetWindowPlacement(WinApp_main_window, &wp))
-        {
-            HMONITOR hmon = MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONULL);
+    glfwShowWindow(WinApp_ui_window);
 
-            if (GetWindowPlacement(WinApp_ui_window, &wp) && hmon == MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONULL))
-            {
-                Display_set_full_screen(false);
-            }
-        }
+    // The main window would cover it
+    if (full_screen && get_window_monitor(WinApp_main_window) == get_window_monitor(WinApp_ui_window))
+    {
+        Settings_current.display.full_screen = false;
+        update_full_screen();
     }
 }
 
-// The keys pressed with Alt arrive as WM_SYSKEYDOWN and WM_SYSKEYUP. The WM_SYSCHAR between them is ignored: it brings a character,
-// not a key, and the lowercase letters have the codes of the function keys ('t' is VK_F5)
-static LRESULT keyboard_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_param)
+static void process_requests(void)
 {
-    (void)hwnd;
+    const long pending = Platform_atomic_exchange(&requests, 0);
 
-    switch (message)
+    if (pending & REQUEST_CLOSE)
     {
-        case WM_SYSKEYDOWN:
-            // Alt + F4 and Alt + Space (the menu of the window, which takes the release of the key) are for Windows
-            if ((w_param == VK_F4 || w_param == VK_SPACE) && (HIWORD(l_param) & KF_ALTDOWN))
-            {
-                break;
-            }
-
-            UI_process_input_keyboard(w_param & 0xff, true, HIWORD(l_param) & KF_REPEAT);
-            break;
-
-        case WM_SYSKEYUP:
-            UI_process_input_keyboard(w_param & 0xff, false, HIWORD(l_param) & KF_REPEAT);
-            break;
-
-        case WM_KEYDOWN:
-            UI_process_input_keyboard(w_param & 0xff, true, HIWORD(l_param) & KF_REPEAT);
-            break;
-
-        case WM_KEYUP:
-            UI_process_input_keyboard(w_param & 0xff, false, HIWORD(l_param) & KF_REPEAT);
-            break;
-
-        case WM_CHAR:
-        {
-            UI_process_input_character(w_param & 0xff, (HIWORD(l_param) & KF_UP) == 0);
-            break;
-        }
+        glfwSetWindowShouldClose(WinApp_main_window, GLFW_TRUE);
     }
 
-    return 1;
+    if (pending & REQUEST_FULL_SCREEN)
+    {
+        update_full_screen();
+    }
+
+    if (pending & REQUEST_UI_DETACH)
+    {
+        update_ui_window();
+    }
+}
+#pragma endregion
+
+#pragma region Start and end
+// The settings keep the position and size of the windows with their frame. Returns false if no monitor shows any part of the window, or if
+// it was never saved (all zeros)
+static bool load_rect(GLFWwindow* window, WindowRect* rect, int left, int top, int width, int height)
+{
+    int frame_left;
+    int frame_top;
+    int frame_right;
+    int frame_bottom;
+    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
+
+    const WindowRect saved = { left, top, width, height };
+    if (find_monitor(&saved) == NULL)
+    {
+        return false;
+    }
+
+    rect->x = left + frame_left;
+    rect->y = top + frame_top;
+    rect->width = max(width - frame_left - frame_right, 1);
+    rect->height = max(height - frame_top - frame_bottom, 1);
+    return true;
 }
 
-static LRESULT main_mouse_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_param)
+static void save_rect(GLFWwindow* window, const WindowRect* rect, int* left, int* top, int* width, int* height)
 {
-    switch (message)
-    {
-        case WM_LBUTTONDOWN:
-            UI_process_input_mouse_button(0, true);
-            SetCapture(hwnd);
-            return 0;
+    int frame_left;
+    int frame_top;
+    int frame_right;
+    int frame_bottom;
+    glfwGetWindowFrameSize(window, &frame_left, &frame_top, &frame_right, &frame_bottom);
 
-        case WM_RBUTTONDOWN:
-            UI_process_input_mouse_button(1, true);
-            return 0;
-
-        case WM_MBUTTONDOWN:
-            UI_process_input_mouse_button(2, true);
-            return 0;
-
-        case WM_LBUTTONUP:
-            UI_process_input_mouse_button(0, false);
-            ReleaseCapture();
-            return 0;
-
-        case WM_RBUTTONUP:
-            UI_process_input_mouse_button(1, false);
-            return 0;
-
-        case WM_MBUTTONUP:
-            UI_process_input_mouse_button(2, false);
-            return 0;
-
-        case WM_LBUTTONDBLCLK:
-            UI_process_input_mouse_dbl_click();
-            return 0;
-
-        case WM_MOUSEWHEEL:
-        {
-            int16_t delta = GET_WHEEL_DELTA_WPARAM(w_param);
-            if (GET_KEYSTATE_WPARAM(w_param) & MK_SHIFT)
-            {
-                UI_process_input_mouse_wheel(delta, 0);
-            }
-            else
-            {
-                UI_process_input_mouse_wheel(0, delta);
-            }
-            return 0;
-        }
-
-        case WM_MOUSEMOVE:
-        {
-            const int x = GET_X_LPARAM(l_param);
-            const int y = GET_Y_LPARAM(l_param);
-
-            UI_process_input_mouse_position(x, y);
-
-            RECT rect;
-            GetClientRect(hwnd, &rect);
-            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)
-            {
-                SetCursor(cursor_none);
-                WinApp_cursor_outside_client = false;
-                UI_process_input_mouse_enter();
-            }
-            else
-            {
-                leave_client_window();
-            }
-
-            if (!mouse_tracking)
-            {
-                TRACKMOUSEEVENT tme;
-                tme.cbSize = sizeof(TRACKMOUSEEVENT);
-                tme.dwFlags = TME_LEAVE;
-                tme.hwndTrack = hwnd;
-                tme.dwHoverTime = 0;
-
-                if (TrackMouseEvent(&tme))
-                {
-                    mouse_tracking = true;
-                }
-            }
-
-            return 0;
-        }
-
-        case WM_MOUSELEAVE:
-            mouse_tracking = false;
-            leave_client_window();
-            return 0;
-
-        case WM_KILLFOCUS:
-            leave_client_window();
-            break;
-    }
-
-    return 1;
-}
-
-static LRESULT CALLBACK ui_window_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_param)
-{
-    switch (message)
-    {
-        case WM_UI_DETACH_CHANGE:
-            ui_detach_change(hwnd);
-            return 0;
-
-        case WM_CLOSE:
-            WinApp_toggle_detach_ui();
-            return 0;
-
-        case WM_SIZE:
-            if (w_param != SIZE_MINIMIZED)
-            {
-                UI_set_viewport(LOWORD(l_param), HIWORD(l_param));
-            }
-            return 0;
-    }
-
-    if (!main_mouse_proc(hwnd, message, w_param, l_param))
-    {
-        return 0;
-    }
-
-    if (!keyboard_proc(hwnd, message, w_param, l_param))
-    {
-        return 0;
-    }
-
-    return DefWindowProc(hwnd, message, w_param, l_param);
-}
-
-void WinApp_save_main_window_rect(const RECT* rect)
-{
-    Settings_current.windows.main_left = rect->left;
-    Settings_current.windows.main_top = rect->top;
-    Settings_current.windows.main_width = rect->right - rect->left;
-    Settings_current.windows.main_height = rect->bottom - rect->top;
+    *left = rect->x - frame_left;
+    *top = rect->y - frame_top;
+    *width = rect->width + frame_left + frame_right;
+    *height = rect->height + frame_top + frame_bottom;
 }
 
 static void save_windows_layout(void)
 {
-    HMONITOR hmon;
+    Settings_Windows* windows = &Settings_current.windows;
 
-    MONITORINFOEX mi;
-    mi.cbSize = sizeof(mi);
+    // Without the full screen the window has its frame again
+    windows->main_status = !full_screen && glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+    glfwHideWindow(WinApp_main_window);
+    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
+    save_rect(WinApp_main_window, &main_rect, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
 
-    WINDOWPLACEMENT wp = { 0 };
-    wp.length = sizeof(wp);
-
-    if (GetWindowPlacement(WinApp_main_window, &wp))
+    if (windows->ui_detached)
     {
-        hmon = MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
-        GetMonitorInfo(hmon, (MONITORINFO*)&mi);
-        strcpy_s(Settings_current.windows.main_monitor, SETTINGS_MONITOR_SIZE, mi.szDevice);
-
-        Settings_current.windows.main_status = wp.showCmd;
-        if (!Settings_current.display.full_screen)
-        {
-            WinApp_save_main_window_rect(&wp.rcNormalPosition);
-        }
-    }
-
-    if (Settings_current.windows.ui_detached && GetWindowPlacement(WinApp_ui_window, &wp))
-    {
-        hmon = MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
-        GetMonitorInfo(hmon, (MONITORINFO*)&mi);
-        strcpy_s(Settings_current.windows.ui_monitor, SETTINGS_MONITOR_SIZE, mi.szDevice);
-
-        Settings_current.windows.ui_status = wp.showCmd;
-        Settings_current.windows.ui_left = wp.rcNormalPosition.left;
-        Settings_current.windows.ui_top = wp.rcNormalPosition.top;
-        Settings_current.windows.ui_width = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
-        Settings_current.windows.ui_height = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+        windows->ui_status = glfwGetWindowAttrib(WinApp_ui_window, GLFW_MAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        save_rect(WinApp_ui_window, &ui_rect, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
     }
 }
 
-static LRESULT CALLBACK main_window_proc(HWND hwnd, UINT message, WPARAM w_param, LPARAM l_param)
+static GLFWwindow* create_window(GLFWwindow* share)
 {
-    switch (message)
+    GLFWwindow* window = glfwCreateWindow(MAIN_WINDOW_DEFAULT_WIDTH, MAIN_WINDOW_DEFAULT_HEIGHT, WINDOW_TITLE, NULL, share);
+    if (window == NULL)
     {
-        case WM_UI_DETACH_CHANGE:
-            ui_detach_change(hwnd);
-            return 0;
-
-        case WM_DESTROY:
-        {
-            save_windows_layout();
-            PostQuitMessage(0);
-            return 0;
-        }
-
-        case WM_CLOSE:
-            Main_stop();
-            DestroyWindow(hwnd);
-            return 0;
-
-        case WM_GETMINMAXINFO:
-        {
-            MINMAXINFO* mmi = (MINMAXINFO*)l_param;
-            mmi->ptMinTrackSize.x = MAIN_WINDOW_MIN_WIDTH;
-            mmi->ptMinTrackSize.y = MAIN_WINDOW_MIN_HEIGHT;
-            return 0;
-        }
-
-        case WM_SIZE:
-            if (w_param != SIZE_MINIMIZED)
-            {
-                Display_set_viewport((float)LOWORD(l_param), (float)HIWORD(l_param));
-            }
-            return 0;
-
-        case WM_DEVICECHANGE:
-        {
-            PDEV_BROADCAST_HDR hdr = (PDEV_BROADCAST_HDR)l_param;
-            if (w_param == DBT_DEVICEREMOVECOMPLETE || (w_param == DBT_DEVICEARRIVAL && hdr && hdr->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE))
-            {
-                Game_controller_update_devices(true, false);
-            }
-            break;
-        }
-
-        case WM_MOUSEMOVE:
-        {
-            if (Settings_current.windows.ui_detached)
-            {
-                SetCursor(cursor_arrow);
-            }
-            break;
-        }
+        return NULL;
     }
 
-    if (!Settings_current.windows.ui_detached)
+    glfwSetInputMode(window, GLFW_LOCK_KEY_MODS, GLFW_TRUE);
+    glfwSetKeyCallback(window, on_key);
+    glfwSetCharCallback(window, on_char);
+    glfwSetCursorPosCallback(window, on_mouse_position);
+    glfwSetCursorEnterCallback(window, on_mouse_enter);
+    glfwSetMouseButtonCallback(window, on_mouse_button);
+    glfwSetScrollCallback(window, on_scroll);
+    glfwSetWindowFocusCallback(window, on_focus);
+    return window;
+}
+
+// Called before showing them, with the size and the position of the settings
+static void place_windows(void)
+{
+    const Settings_Windows* windows = &Settings_current.windows;
+
+    int left;
+    int top;
+    int right;
+    int bottom;
+    glfwGetWindowFrameSize(WinApp_main_window, &left, &top, &right, &bottom);
+    glfwSetWindowSizeLimits(WinApp_main_window, MAIN_WINDOW_MIN_WIDTH - left - right, MAIN_WINDOW_MIN_HEIGHT - top - bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
+
+    if (!load_rect(WinApp_main_window, &main_rect, windows->main_left, windows->main_top, windows->main_width, windows->main_height))
     {
-        if (!main_mouse_proc(hwnd, message, w_param, l_param))
+        // In the middle of the primary monitor
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        int x = 0;
+        int y = 0;
+        int width = MAIN_WINDOW_DEFAULT_WIDTH;
+        int height = MAIN_WINDOW_DEFAULT_HEIGHT;
+        if (monitor != NULL)
         {
-            return 0;
+            const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+            glfwGetMonitorPos(monitor, &x, &y);
+            width = mode->width;
+            height = mode->height;
         }
+
+        main_rect.x = x + (width - MAIN_WINDOW_DEFAULT_WIDTH) / 2 + left;
+        main_rect.y = y + (height - MAIN_WINDOW_DEFAULT_HEIGHT) / 2 + top;
+        main_rect.width = MAIN_WINDOW_DEFAULT_WIDTH - left - right;
+        main_rect.height = MAIN_WINDOW_DEFAULT_HEIGHT - top - bottom;
     }
 
-    if (!keyboard_proc(hwnd, message, w_param, l_param))
+    const WindowRect rect = main_rect;
+    set_window_rect(WinApp_main_window, &rect);
+
+    // Without a saved position, the system chooses it
+    if (load_rect(WinApp_ui_window, &ui_rect, windows->ui_left, windows->ui_top, windows->ui_width, windows->ui_height))
     {
-        return 0;
+        set_window_rect(WinApp_ui_window, &ui_rect);
     }
 
-    return DefWindowProc(hwnd, message, w_param, l_param);
+    glfwSetWindowCloseCallback(WinApp_ui_window, on_ui_window_close);
+
+    GLFWwindow* const both[] = { WinApp_main_window, WinApp_ui_window };
+    for (size_t i = 0; i < sizeof(both) / sizeof(both[0]); i++)
+    {
+        glfwSetWindowPosCallback(both[i], on_position);
+        glfwSetWindowSizeCallback(both[i], on_size);
+        glfwSetFramebufferSizeCallback(both[i], on_framebuffer_size);
+        update_rect(both[i]);
+
+        int width;
+        int height;
+        glfwGetFramebufferSize(both[i], &width, &height);
+        on_framebuffer_size(both[i], width, height);
+    }
 }
 
-bool WinApp_show_error(const char* message)
+static bool create_windows(void)
 {
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
-    return false;
+    // GLFW would tell Windows that BadZX adapts itself to the scale of the monitor, which the UI doesn't do yet. The first call counts
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
+
+    if (!glfwInit())
+    {
+        return WinApp_show_error("Error starting GLFW");
+    }
+
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_ALPHA_BITS, 0);
+    glfwWindowHint(GLFW_DEPTH_BITS, 0);
+    glfwWindowHint(GLFW_STENCIL_BITS, 0);
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_WIN32_KEYBOARD_MENU, GLFW_TRUE); // Alt + Space
+
+    WinApp_main_window = create_window(NULL);
+    if (WinApp_main_window == NULL)
+    {
+        return WinApp_show_error("Error creating the main window.\nBadZX needs OpenGL 3.3.");
+    }
+
+    // It shares the textures: display.c draws the UI in one of them
+    WinApp_ui_window = create_window(WinApp_main_window);
+    if (WinApp_ui_window == NULL)
+    {
+        return WinApp_show_error("Error creating the window of the UI");
+    }
+
+    place_windows();
+    return true;
 }
 
-static bool register_window_class(HINSTANCE instance, const char* name, WNDPROC window_proc)
+static void show_windows(void)
 {
-    WNDCLASSEX window_class = { 0 };
-    window_class.cbSize = sizeof(window_class);
-    window_class.style = CS_OWNDC | CS_DBLCLKS;
-    window_class.lpfnWndProc = window_proc;
-    window_class.hInstance = instance;
-    window_class.hCursor = cursor_none;
-    window_class.lpszClassName = name;
+    if (Settings_current.display.full_screen)
+    {
+        update_full_screen();
+    }
+    else if (Settings_current.windows.main_status == SW_SHOWMAXIMIZED)
+    {
+        glfwMaximizeWindow(WinApp_main_window);
+    }
 
-    return RegisterClassEx(&window_class) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-}
+    glfwShowWindow(WinApp_main_window);
 
-// Returns false if no monitor shows any part of the rectangle, or if it was never saved (all zeros)
-static bool is_on_monitor(int left, int top, int width, int height)
-{
-    const RECT rect = { left, top, left + width, top + height };
+    if (Settings_current.windows.ui_detached)
+    {
+        if (Settings_current.windows.ui_status == SW_SHOWMAXIMIZED)
+        {
+            glfwMaximizeWindow(WinApp_ui_window);
+        }
 
-    return MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) != NULL && (rect.left != 0 || rect.top != 0 || rect.right != 0 || rect.bottom != 0);
-}
-
-static HWND create_window(const char* class_name, const char* title, int left, int top, int width, int height)
-{
-    return CreateWindowExA(0, class_name, title, WS_OVERLAPPEDWINDOW, left, top, width, height, NULL, NULL, WinApp_instance, NULL);
-}
-
-// The main window receives a message (WM_DEVICECHANGE) when a controller is plugged in or out
-static void register_device_notification(void)
-{
-    DEV_BROADCAST_DEVICEINTERFACE filter = { 0 };
-    filter.dbcc_size = sizeof(filter);
-    filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
-    filter.dbcc_classguid = HID_INTERFACE_GUID;
-
-    device_notify = RegisterDeviceNotification(WinApp_main_window, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+        glfwShowWindow(WinApp_ui_window);
+    }
 }
 
 // Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
 // AVX2 code of this function can run before that check.
-__declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
+NO_INLINE int WinApp_main(void)
 {
-    (void)prev_instance;
-    (void)cmd_line;
-    (void)cmd_show;
-
     #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
     #endif
@@ -451,118 +779,50 @@ __declspec(noinline) int WinApp_main(HINSTANCE instance, HINSTANCE prev_instance
     Paths_init();
     Settings_init();
 
-    cursor_arrow = LoadCursor(NULL, IDC_ARROW);
-    cursor_none = NULL;
-
-    if (!register_window_class(instance, MAIN_WINDOW_CLASS_NAME, main_window_proc))
+    if (create_windows())
     {
-        WinApp_show_error("Error registering main window class");
-        goto exit_2;
+        if (Main_init())
+        {
+            show_windows();
+
+            if (Main_start())
+            {
+                while (!glfwWindowShouldClose(WinApp_main_window))
+                {
+                    glfwWaitEvents();
+                    process_requests();
+                }
+
+                Main_stop();
+
+                save_windows_layout();
+                Settings_save();
+
+                exit_code = 0;
+            }
+        }
+
+        Main_clean_up();
     }
 
-    if (!register_window_class(instance, UI_WINDOW_CLASS_NAME, ui_window_proc))
-    {
-        WinApp_show_error("Error registering ui window class");
-        goto exit_2;
-    }
-
-    // Default size and position of the windows without a saved one, or saved outside the monitors
-
-    if (!is_on_monitor(Settings_current.windows.main_left, Settings_current.windows.main_top, Settings_current.windows.main_width, Settings_current.windows.main_height))
-    {
-        Settings_current.windows.main_left = (GetSystemMetrics(SM_CXSCREEN) - MAIN_WINDOW_DEFAULT_WIDTH) / 2;
-        Settings_current.windows.main_top = (GetSystemMetrics(SM_CYSCREEN) - MAIN_WINDOW_DEFAULT_HEIGHT) / 2;
-        Settings_current.windows.main_width = MAIN_WINDOW_DEFAULT_WIDTH;
-        Settings_current.windows.main_height = MAIN_WINDOW_DEFAULT_HEIGHT;
-    }
-
-    if (!is_on_monitor(Settings_current.windows.ui_left, Settings_current.windows.ui_top, Settings_current.windows.ui_width, Settings_current.windows.ui_height))
-    {
-        Settings_current.windows.ui_left = CW_USEDEFAULT;
-        Settings_current.windows.ui_top = CW_USEDEFAULT;
-        Settings_current.windows.ui_width = CW_USEDEFAULT;
-        Settings_current.windows.ui_height = CW_USEDEFAULT;
-    }
-
-    WinApp_instance = instance;
-
-    WinApp_main_window = create_window(MAIN_WINDOW_CLASS_NAME, MAIN_WINDOW_TITLE,
-        Settings_current.windows.main_left, Settings_current.windows.main_top, Settings_current.windows.main_width, Settings_current.windows.main_height);
-    if (WinApp_main_window == NULL)
-    {
-        WinApp_show_error("Error creating main window instance");
-        goto exit_2;
-    }
-
-    WinApp_ui_window = create_window(UI_WINDOW_CLASS_NAME, UI_WINDOW_TITLE,
-        Settings_current.windows.ui_left, Settings_current.windows.ui_top, Settings_current.windows.ui_width, Settings_current.windows.ui_height);
-    if (WinApp_ui_window == NULL)
-    {
-        WinApp_show_error("Error creating ui window instance");
-        goto exit_2;
-    }
-
-    if (!Main_init())
-    {
-        goto exit_1;
-    }
-
-    if (Settings_current.display.full_screen)
-    {
-        Display_set_full_screen(1);
-    }
-
-    // Show main window
-    ShowWindow(WinApp_main_window, Settings_current.display.full_screen ? SW_SHOWNORMAL : Settings_current.windows.main_status);
-    UpdateWindow(WinApp_main_window);
-
-    // Show ui window
-    if (Settings_current.windows.ui_detached)
-    {
-        ShowWindow(WinApp_ui_window, Settings_current.windows.ui_status);
-        UpdateWindow(WinApp_ui_window);
-    }
-
-    register_device_notification();
-
-    // Start emulation
-    if (!Main_start())
-    {
-        goto exit_1;
-    }
-
-    // Run the message loop.
-    MSG msg = { 0 };
-    while (GetMessage(&msg, NULL, 0, 0) > 0)
-    {
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-    }
-
-    // Save settings
-    Settings_save();
-
-    exit_code = 0;
-
-    // Exit points and clean-up
-
-exit_1:
-    Main_clean_up();
-
-exit_2:
     Paths_clean_up();
-    clean_up();
-
-    if (device_notify)
-    {
-        UnregisterDeviceNotification(device_notify);
-        device_notify = NULL;
-    }
+    glfwTerminate();
 
     // Re-enable screen saver and sleep
     SetThreadExecutionState(ES_CONTINUOUS);
 
     return exit_code;
+}
+#pragma endregion
+
+void WinApp_close(void)
+{
+    add_request(REQUEST_CLOSE);
+}
+
+void WinApp_update_full_screen(void)
+{
+    add_request(REQUEST_FULL_SCREEN);
 }
 
 void WinApp_toggle_detach_ui(void)
@@ -571,20 +831,18 @@ void WinApp_toggle_detach_ui(void)
 
     if (Settings_current.windows.ui_detached)
     {
-        PostMessage(WinApp_main_window, WM_UI_DETACH_CHANGE, 0, 0);
-        ShowWindow(WinApp_ui_window, SW_NORMAL);
-
-        RECT rect;
-        GetClientRect(WinApp_ui_window, &rect);
-        UI_set_viewport(rect.right - rect.left, rect.bottom - rect.top);
+        UI_set_viewport(ui_width, ui_height);
     }
     else
     {
-        PostMessage(WinApp_ui_window, WM_UI_DETACH_CHANGE, 0, 0);
-        ShowWindow(WinApp_ui_window, SW_HIDE);
-
-        RECT rect;
-        GetClientRect(WinApp_main_window, &rect);
-        Display_set_viewport((float)(rect.right - rect.left), (float)(rect.bottom - rect.top));
+        Display_set_viewport(Display_viewport_width, Display_viewport_height);
     }
+
+    add_request(REQUEST_UI_DETACH);
+}
+
+bool WinApp_show_error(const char* message)
+{
+    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+    return false;
 }

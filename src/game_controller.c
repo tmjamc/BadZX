@@ -3,6 +3,7 @@
 #include <string.h>
 #include <windows.h>
 #include <Xinput.h>
+#include <cfgmgr32.h>
 #include "str.h"
 #include "bytes.h"
 #include "code_page.h"
@@ -22,6 +23,11 @@
 #define STICK_THRESHOLD_12_BIT    0x300     // Switch Pro: 12 bit axes centred on 0x800
 #define STICK_THRESHOLD_8_BIT     0x30      // DS4 / DualSense: 8 bit axes centred on 0x80
 #define NOTIFICATION_MESSAGE_SIZE 300
+
+// GUID_DEVINTERFACE_HID of hidclass.h
+static const GUID HID_INTERFACE_GUID = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+
+static HCMNOTIFICATION device_notification = NULL;
 
 // What Game_controller_update_devices asks for
 #define UPDATE_REQUESTED          0x01
@@ -594,6 +600,32 @@ static void start_update(void)
     Jobs_run(update_work, update_done, update);
 }
 
+// Windows calls it from another thread when a controller is plugged in or out
+static DWORD CALLBACK on_device_change(HCMNOTIFICATION notification, void* context, CM_NOTIFY_ACTION action, CM_NOTIFY_EVENT_DATA* data, DWORD size)
+{
+    (void)notification;
+    (void)context;
+    (void)data;
+    (void)size;
+
+    if (action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL || action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL)
+    {
+        Game_controller_update_devices(true, false);
+    }
+
+    return ERROR_SUCCESS;
+}
+
+static void register_device_notification(void)
+{
+    CM_NOTIFY_FILTER filter = { .cbSize = sizeof(filter), .FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE, .u.DeviceInterface.ClassGuid = HID_INTERFACE_GUID };
+
+    if (CM_Register_Notification(&filter, NULL, on_device_change, &device_notification) != CR_SUCCESS)
+    {
+        device_notification = NULL;
+    }
+}
+
 void Game_controller_init(void)
 {
     // Before the other threads start. The first controller found is also a new one
@@ -601,10 +633,18 @@ void Game_controller_init(void)
 
     update_work(&update);
     replace_devices(&update);
+
+    register_device_notification();
 }
 
 void Game_controller_clean_up(void)
 {
+    if (device_notification != NULL)
+    {
+        CM_Unregister_Notification(device_notification);
+        device_notification = NULL;
+    }
+
     close_devices(Game_controller_devices, Game_controller_devices_count);
     Game_controller_devices_count = 0;
 }

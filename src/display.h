@@ -17,14 +17,15 @@ extern float Display_viewport_width;
 extern float Display_viewport_height;
 
 bool Display_init(void);
-void Display_clean_up(void);
 void Display_in_thread_init(void);
 void Display_in_thread_render(void);
+void Display_start_ui_window(const float* background_color);
+void Display_show_ui_window(void);
+bool Display_show_main_window(bool wait);
 void Display_in_thread_clean_up(void);
 void Display_set_viewport(float width, float height);
+void Display_set_swap_interval(int interval);
 void Display_set_shader(int resource_id);
 void Display_set_full_screen(bool full_screen);
-void Display_set_main_gl_context(void);
-void Display_set_ui_gl_context(void);
 
 #endif

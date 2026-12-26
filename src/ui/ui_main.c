@@ -12,7 +12,7 @@
 #include "ui_text.h"
 #include "ui_line.h"
 #include "ui_theme.h"
-#include "glad/wgl.h"
+#include "glad/gl.h"
 #include "ui_window_top_menu.h"
 #include "ui_window_select_model.h"
 #include "ui_window_optimal_refresh_rate.h"

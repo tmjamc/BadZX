@@ -416,5 +416,5 @@ void UI_action_help(void)
 void UI_action_quit(void)
 {
     close_context();
-    PostMessage(WinApp_main_window, WM_CLOSE, 0, 0);
+    WinApp_close();
 }

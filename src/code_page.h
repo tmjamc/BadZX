@@ -3,9 +3,12 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // Conversions to cp1252, the code page of the texts and the file names, with the tables of Windows. A character that cp1252 doesn't
 // have becomes a similar one, or ?
+
+char Code_page_unicode_to_cp1252(uint32_t character);
 
 // Both return false if the text doesn't fit
 bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size);

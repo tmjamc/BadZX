@@ -915,21 +915,23 @@ static void show_windows(void)
     {
         update_full_screen();
     }
-    else if (Settings_current.windows.main_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
+
+    glfwShowWindow(WinApp_main_window);
+
+    // Maximized after showing them: Windows doesn't keep the normal position and size of a window maximized while it's hidden
+    if (!Settings_current.display.full_screen && Settings_current.windows.main_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
     {
         glfwMaximizeWindow(WinApp_main_window);
     }
 
-    glfwShowWindow(WinApp_main_window);
-
     if (Settings_current.windows.ui_detached)
     {
+        glfwShowWindow(WinApp_ui_window);
+
         if (Settings_current.windows.ui_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
         {
             glfwMaximizeWindow(WinApp_ui_window);
         }
-
-        glfwShowWindow(WinApp_ui_window);
     }
 }
 

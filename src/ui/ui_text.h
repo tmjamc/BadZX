@@ -74,7 +74,7 @@ float UI_text_width(const char* text);
 float UI_text_height(const char* text);
 // The width of the first count bytes, or with a length, the bytes of the characters that reach it
 uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length);
-bool UI_text_is_valid_char(const char c);
+bool UI_text_is_valid_char(uint32_t c); // Unicode. Not a control character, nor one drawn as nothing
 void UI_text_set_font(const char* font);
 
 #endif

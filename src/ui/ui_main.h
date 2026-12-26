@@ -37,7 +37,7 @@ extern bool UI_initialized;
 void UI_init(void);
 void UI_clean_up(void);
 void UI_render(void);
-void UI_process_input_character(uint8_t c, bool pressed);
+void UI_process_input_character(uint32_t c, bool pressed);
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat);
 void UI_process_input_mouse_button(uint8_t button, bool pressed);
 void UI_process_input_mouse_dbl_click(void);

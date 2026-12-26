@@ -15,6 +15,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "paths.h"
+#include "platform.h"
 #include "win_app.h"
 #include "display.h"
 #include "ui_main.h"
@@ -35,8 +36,6 @@
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
-
-#define PATH_SIZE (MAX_PATH * 4) // The files inside a zip can have longer paths than the ones of Windows
 
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
@@ -78,7 +77,7 @@ void UI_action_ask_recording(const char* title, const char* end_reason, void(*ac
 }
 
 // The file chosen in the open dialog, kept while it asks about the recording
-static char selected_file[PATH_SIZE];
+static char selected_file[PATHS_SIZE];
 
 static void load_selected_snapshot(void)
 {
@@ -128,7 +127,7 @@ static void on_select_file(const char* file_name)
 }
 
 // The file that waits for the user to confirm that it is replaced, and what saves it
-static char replace_path[MAX_PATH];
+static char replace_path[PATHS_SIZE];
 static void(*replace_save)(const char*);
 
 static void replace_file(void)
@@ -140,9 +139,9 @@ static void replace_file(void)
 // Calls save with the path chosen in the save dialog plus an extension (it can be empty), after asking if the file exists
 static void save_file(const char* file_name, const char* extension, const char* too_long_message, void(*save)(const char*))
 {
-    char path[MAX_PATH]; // The limit of Windows, which includes the final zero
+    char path[PATHS_SIZE];
     const int length = snprintf(path, sizeof(path), "%s%s", file_name, extension);
-    if (length < 0 || length >= (int)sizeof(path))
+    if (length < 0 || length >= (int)sizeof(path) || !Platform_is_path_length_valid(path))
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, too_long_message);
         return;
@@ -151,7 +150,7 @@ static void save_file(const char* file_name, const char* extension, const char* 
     // Asked over the save dialog, which stays open until the answer
     if (Paths_file_exists(path))
     {
-        static char message[MAX_PATH + 64];
+        static char message[PATHS_SIZE + 64];
         strcpy(replace_path, path);
         replace_save = save;
         snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to replace it?", Paths_get_file_name(path));

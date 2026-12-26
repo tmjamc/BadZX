@@ -2,11 +2,11 @@
 #define MAIN_H
 
 #include <stdbool.h>
-#include <windows.h>
+#include "paths.h"
 
 extern bool Main_paused;
 extern float Main_frame_time;
-extern char Main_rzx_name[MAX_PATH]; // The last recording played or recorded, without its path. Empty if there is none
+extern char Main_rzx_name[PATHS_SIZE]; // The last recording played or recorded, without its path. Empty if there is none
 
 bool Main_init(void);
 void Main_clean_up(void);

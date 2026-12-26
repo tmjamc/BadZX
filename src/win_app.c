@@ -9,7 +9,7 @@
 #include "settings.h"
 #include "paths.h"
 #include "platform.h"
-#include "code_page.h"
+#include "str.h"
 #include "keyboard.h"
 #include "main.h"
 #include "display.h"
@@ -86,7 +86,7 @@ int WinApp_refresh_rate_count = 0;
 static Platform_Atomic requests;
 
 static Platform_Lock copied_text_lock = PLATFORM_LOCK_INIT;
-static char* copied_text = NULL; // UTF-8, waiting for the main thread
+static char* copied_text = NULL; // Waiting for the main thread
 
 static Platform_Atomic requested_refresh_rate;
 static Platform_Atomic change_refresh_rate_back;
@@ -219,7 +219,7 @@ static void on_key(GLFWwindow* window, int key, int scancode, int action, int mo
 static void on_char(GLFWwindow* window, unsigned int character)
 {
     (void)window;
-    UI_process_input_character((uint8_t)Code_page_unicode_to_cp1252(character), true);
+    UI_process_input_character(character, true);
 }
 #pragma endregion
 
@@ -656,19 +656,10 @@ static void copy_text(void)
 static void paste_text(void)
 {
     const char* text = glfwGetClipboardString(NULL);
-    if (text == NULL)
+    if (text != NULL)
     {
-        return;
+        UI_process_input_paste(text);
     }
-
-    // Never longer in cp1252
-    const size_t size = strlen(text) + 1;
-    char* converted = malloc(size);
-    if (converted != NULL && Code_page_utf8_to_cp1252(text, converted, size))
-    {
-        UI_process_input_paste(converted);
-    }
-    free(converted);
 }
 
 static void process_requests(void)
@@ -1022,10 +1013,10 @@ void WinApp_set_refresh_rate(int refresh_rate, bool change_back)
 
 void WinApp_copy_text(const char* text, size_t length)
 {
-    char* converted = Code_page_cp1252_to_utf8(text, length);
-    if (converted != NULL)
+    char* copy = string_copy_n(text, length);
+    if (copy != NULL)
     {
-        free(replace_copied_text(converted));
+        free(replace_copied_text(copy));
         add_request(REQUEST_COPY);
     }
 }

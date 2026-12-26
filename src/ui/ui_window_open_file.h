@@ -2,8 +2,8 @@
 #define UI_WINDOW_OPEN_FILE_H
 
 #include <stdint.h>
-#include <windows.h>
 #include "ui_window.h"
+#include "ui_edit.h"
 #include "models.h"
 
 #define UI_FILE_FILTER_TAPE         0x0001
@@ -23,7 +23,7 @@ typedef enum
 } UI_OpenFileMode;
 
 extern Model_Id UI_window_open_file_selected_model_id;
-extern char UI_window_open_file_name[MAX_PATH + 1];
+extern char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1];
 extern UI_Window UI_window_open_file;
 
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*));

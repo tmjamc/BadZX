@@ -5,6 +5,7 @@
 #include "models.h"
 #include "display.h"
 #include "joystick.h"
+#include "paths.h"
 
 #define SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE 48
 #define SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE   40
@@ -27,7 +28,6 @@
 #define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
-#define SETTINGS_PATH_SIZE                              261
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
 
 // The values of the file are the ones that Windows gives to them
@@ -90,8 +90,8 @@ typedef struct
     Settings_WindowLayout rzx_manager;
     Settings_WindowLayout keyboard;
     Settings_WindowLayout open_file;
-    char open_file_path[SETTINGS_PATH_SIZE + 1];
-    char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][SETTINGS_PATH_SIZE + 1];
+    char open_file_path[PATHS_SIZE];
+    char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][PATHS_SIZE];
 } Settings_Windows;
 
 typedef struct

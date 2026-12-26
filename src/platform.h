@@ -2,6 +2,7 @@
 #define PLATFORM_H
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -92,6 +93,14 @@ void Platform_atomic_store(Platform_Atomic* atomic, long value);
 // Both return the value it had
 long Platform_atomic_exchange(Platform_Atomic* atomic, long value);
 long Platform_atomic_or(Platform_Atomic* atomic, long bits);
+
+// The paths are UTF-8
+
+// As fopen
+FILE* Platform_open_file(const char* path, const char* mode);
+
+// If it isn't too long for the system
+bool Platform_is_path_length_valid(const char* path);
 
 // False for a folder
 bool Platform_is_file(const char* path);

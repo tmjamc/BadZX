@@ -6,6 +6,7 @@
 #include <string.h>
 #include "main.h"
 #include "platform.h"
+#include "code_page.h"
 #include "keyboard.h"
 #include "ui_actions.h"
 #include "ui_rect.h"
@@ -62,6 +63,7 @@ typedef struct
 {
     InputType type;
     uint8_t code;
+    uint32_t character; // Unicode
     bool pressed;
     bool shift;
     bool ctrl;
@@ -436,14 +438,14 @@ static void process_input(void)
             case INPUT_CHAR:
                 if (UI_active_editor != NULL)
                 {
-                    UI_edit_char_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
+                    UI_edit_char_event(UI_active_editor, event->character, event->pressed, event->shift, event->ctrl, event->alt);
                 }
                 else if (UI_modal_count && event->pressed)
                 {
                     const UI_Window* window = window_list[window_count - 1];
                     if (window->flags & UI_WINDOW_MODAL && window->on_char != NULL)
                     {
-                        window->on_char((char)event->code);
+                        window->on_char(event->character);
                     }
                 }
                 break;
@@ -803,9 +805,9 @@ void UI_render(void)
     update_modal_pause();
 }
 
-void UI_process_input_character(uint8_t c, bool pressed)
+void UI_process_input_character(uint32_t c, bool pressed)
 {
-    add_input((InputEvent){ .type = INPUT_CHAR, .code = c, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_CHAR, .character = c, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 }
 
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
@@ -878,11 +880,13 @@ void UI_process_input_paste(const char* text)
 {
     Platform_lock(&input_lock);
     size_t length = 0;
-    for (; *text != '\0' && *text != '\r' && *text != '\n' && length < UI_EDIT_MAX_LENGTH; text++)
+    while (*text != '\0' && *text != '\r' && *text != '\n' && length + CODE_PAGE_UTF8_MAX_LENGTH <= UI_EDIT_MAX_LENGTH)
     {
-        if (UI_text_is_valid_char(*text))
+        uint32_t character;
+        text += Code_page_read_utf8(text, &character);
+        if (UI_text_is_valid_char(character))
         {
-            pasted_text[length++] = *text;
+            length += Code_page_write_utf8(character, pasted_text + length);
         }
     }
     pasted_text[length] = '\0';

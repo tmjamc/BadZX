@@ -22,8 +22,6 @@
 #define UI_CARET_BLINK_TICKS_HALF (UI_CARET_BLINK_TICKS / 2)
 #define UI_CARET_DELAY_TICKS      (UI_CARET_BLINK_TICKS / 2)
 
-#define UTF8_MAX_LENGTH           4
-
 #define EDIT_MARGIN_X             6.0f
 #define EDIT_MARGIN_Y             2.0f
 
@@ -84,7 +82,7 @@ static int next_character(const UI_Edit* edit, int pos)
 // If the position is inside a character, returns its start
 static int character_start(const UI_Edit* edit, int pos)
 {
-    for (int start = pos - 1; start >= 0 && start > pos - UTF8_MAX_LENGTH; start--)
+    for (int start = pos - 1; start >= 0 && start > pos - CODE_PAGE_UTF8_MAX_LENGTH; start--)
     {
         if (next_character(edit, start) > pos)
         {
@@ -809,7 +807,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
     }
 }
 
-void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ctrl, bool alt)
+void UI_edit_char_event(UI_Edit* edit, uint32_t c, bool pressed, bool shift, bool ctrl, bool alt)
 {
     (void)shift;
 
@@ -820,7 +818,7 @@ void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ct
 
     reset_caret_blink();
 
-    if ((unsigned char)c < 32 || c == 127)
+    if (c < 32 || c == 127)
     {
         if (skip_control_char)
         {
@@ -849,12 +847,14 @@ void UI_edit_char_event(UI_Edit* edit, char c, bool pressed, bool shift, bool ct
 
     clamp_carets(edit);
 
-    if (free_room(edit) <= 0)
+    char text[CODE_PAGE_UTF8_MAX_LENGTH];
+    const int length = (int)Code_page_write_utf8(c, text);
+    if (free_room(edit) < length)
     {
         return;
     }
 
     begin_edit(edit, EDIT_KIND_TYPE);
-    insert_text(edit, &c, 1);
+    insert_text(edit, text, length);
     end_edit(edit);
 }

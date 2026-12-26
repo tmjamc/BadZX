@@ -1,6 +1,7 @@
 #include "platform.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -170,6 +171,16 @@ long Platform_atomic_exchange(Platform_Atomic* atomic, long value)
 long Platform_atomic_or(Platform_Atomic* atomic, long bits)
 {
     return __atomic_fetch_or(&atomic->value, bits, __ATOMIC_SEQ_CST);
+}
+
+FILE* Platform_open_file(const char* path, const char* mode)
+{
+    return fopen(path, mode);
+}
+
+bool Platform_is_path_length_valid(const char* path)
+{
+    return strlen(path) < PATH_MAX;
 }
 
 bool Platform_is_file(const char* path)

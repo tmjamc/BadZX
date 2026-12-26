@@ -1,7 +1,7 @@
 #include "pgo_train.h"
 
 // Each line of the list is "model | frames | file | speed", the file relative to the base folder (a path inside a zip
-// works too). Empty lines and lines starting with # are ignored. The list is ANSI, like the paths of BadZX.
+// works too). Empty lines and lines starting with # are ignored. The list is UTF-8.
 //   model: 16k, 48k, 128k, plus2, plus2a, plus3, inves or pentagon. A .z80 or .sna file uses its own model.
 //   speed: of a tape, optional: normal, fast (the default) or fastest. A tape is loaded with the LOAD "" snapshot of
 //          the model, starts and stops on its own, and the emulator throttles while it loads fast, as in the app.
@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "paths.h"
 #include "platform.h"
+#include "paths.h"
 #include "audio.h"
 #include "keyboard.h"
 #include "spectrum.h"
@@ -201,7 +202,7 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
         freopen("CONOUT$", "w", stdout);
     }
 
-    FILE* list = fopen(list_file, "r");
+    FILE* list = Platform_open_file(list_file, "r");
     if (list == NULL)
     {
         printf("The list %s could not be opened\n", list_file);
@@ -258,7 +259,7 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
             continue;
         }
 
-        char path[MAX_PATH];
+        char path[PATHS_SIZE];
         snprintf(path, sizeof(path), "%s\\%s", base_folder, fields[2]);
 
         if (!run_line(++index, model, frames, (Speed)speed, path))

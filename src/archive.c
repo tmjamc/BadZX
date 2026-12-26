@@ -7,6 +7,7 @@
 #include "code_page.h"
 #include "miniz.h"
 #include "paths.h"
+#include "platform.h"
 #include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -16,7 +17,7 @@
 #define ZIP_EXTENSION        ".zip"
 #define ZIP_EXTENSION_LENGTH 4
 #define ZIP_FLAG_UTF8_NAME   0x0800
-#define ENTRY_NAME_SIZE      MZ_ZIP_MAX_ARCHIVE_FILENAME_SIZE
+#define ENTRY_NAME_SIZE      (MZ_ZIP_MAX_ARCHIVE_FILENAME_SIZE * CODE_PAGE_UTF8_MAX_LENGTH)
 
 #define GZ_HEADER_SIZE       10
 #define GZ_TRAILER_SIZE      8 // CRC-32 and unpacked size
@@ -56,15 +57,15 @@ const char* Archive_get_zip_entry(const char* path)
     return NULL;
 }
 
-// Converts the name of an entry to the code page and path separator used by the emulator
+// Converts the name of an entry to UTF-8 and the path separator used by the emulator
 static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
 {
     // The names without the UTF-8 flag are in code page 437
-    const bool converted = (stat->m_bit_flag & ZIP_FLAG_UTF8_NAME) != 0
-        ? Code_page_utf8_to_cp1252(stat->m_filename, name, ENTRY_NAME_SIZE)
-        : Code_page_cp437_to_cp1252(stat->m_filename, name, ENTRY_NAME_SIZE);
-
-    if (!converted)
+    if ((stat->m_bit_flag & ZIP_FLAG_UTF8_NAME) != 0)
+    {
+        strcpy(name, stat->m_filename);
+    }
+    else if (!Code_page_cp437_to_utf8(stat->m_filename, name, ENTRY_NAME_SIZE))
     {
         return false;
     }
@@ -82,8 +83,7 @@ static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
 
 bool Archive_list_zip(const char* zip_name, Archive_ZipEntryCallback callback, void* data)
 {
-    // The file is opened here because miniz expects UTF-8 names
-    FILE* file = fopen(zip_name, "rb");
+    FILE* file = Platform_open_file(zip_name, "rb");
     if (file == NULL)
     {
         return false;
@@ -181,7 +181,7 @@ File_ReadResult Archive_read_zip_entry(const char* path, const char* entry, size
         return FILE_READ_ERR_NO_MEMORY;
     }
 
-    FILE* file = fopen(zip_name, "rb");
+    FILE* file = Platform_open_file(zip_name, "rb");
     free(zip_name);
     if (file == NULL)
     {

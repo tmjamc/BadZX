@@ -18,7 +18,7 @@ static File_ReadResult read_file(const char* file_name, size_t max_length, uint8
     *buffer = NULL;
     *length = 0;
 
-    FILE* file = fopen(file_name, "rb");
+    FILE* file = Platform_open_file(file_name, "rb");
     if (file == NULL)
     {
         return FILE_READ_ERR_OPEN;
@@ -85,7 +85,7 @@ File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** bu
 
 File_WriteResult File_write(const char* file_name, const void* buffer, size_t length)
 {
-    FILE* file = fopen(file_name, "wb");
+    FILE* file = Platform_open_file(file_name, "wb");
     if (file == NULL)
     {
         return FILE_WRITE_ERR_OPEN;

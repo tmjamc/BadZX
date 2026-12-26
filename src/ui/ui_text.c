@@ -1322,9 +1322,9 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
     return (uint16_t)(length == (uint16_t)-1 ? (text_length > max_length ? text_length : max_length) : p - text);
 }
 
-bool UI_text_is_valid_char(const char c)
+bool UI_text_is_valid_char(uint32_t c)
 {
-    return glyphs_large[(uint8_t)c].x_advance != 0.0f;
+    return (c < 0x7f || c >= 0xa0) && glyphs_large[(uint8_t)Code_page_unicode_to_cp1252(c)].x_advance != 0.0f;
 }
 
 void UI_text_set_font(const char* font)

@@ -57,7 +57,7 @@ typedef struct
 
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
-char Main_rzx_name[MAX_PATH] = "";
+char Main_rzx_name[PATHS_SIZE] = "";
 
 static Platform_Thread* thread = NULL;
 static Platform_Atomic thread_running; // Written by the window thread, read by the emulation thread
@@ -66,7 +66,7 @@ static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
 static bool rzx_was_playing = false;
 static bool rzx_was_recording = false;
-static char rzx_record_path[MAX_PATH]; // The file of the recording that starts
+static char rzx_record_path[PATHS_SIZE]; // The file of the recording that starts
 static bool rzx_take_over_was_pending = false;
 static char rzx_message[128]; // The notification keeps the pointer
 

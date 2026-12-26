@@ -155,22 +155,47 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits)
     return InterlockedOr(&atomic->value, bits);
 }
 
+FILE* Platform_open_file(const char* path, const char* mode)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    wchar_t* wide_mode = Code_page_utf8_to_wide(mode);
+    FILE* file = wide_path != NULL && wide_mode != NULL ? _wfopen(wide_path, wide_mode) : NULL;
+    free(wide_path);
+    free(wide_mode);
+    return file;
+}
+
+bool Platform_is_path_length_valid(const char* path)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    const bool valid = wide_path != NULL && wcslen(wide_path) < MAX_PATH;
+    free(wide_path);
+    return valid;
+}
+
 bool Platform_is_file(const char* path)
 {
-    const DWORD attributes = GetFileAttributesA(path);
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    const DWORD attributes = wide_path != NULL ? GetFileAttributesW(wide_path) : INVALID_FILE_ATTRIBUTES;
+    free(wide_path);
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
 void Platform_create_folder(const char* path)
 {
-    CreateDirectoryA(path, NULL);
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    if (wide_path != NULL)
+    {
+        CreateDirectoryW(wide_path, NULL);
+        free(wide_path);
+    }
 }
 
 char* Platform_get_app_data_folder(void)
 {
     PWSTR path;
     SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, NULL, &path);
-    char* result = Code_page_wide_to_cp1252(path);
+    char* result = Code_page_wide_to_utf8(path);
     CoTaskMemFree(path);
     return result;
 }

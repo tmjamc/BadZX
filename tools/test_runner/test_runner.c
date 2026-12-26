@@ -3,7 +3,7 @@
 //   test_runner <list file> <tests folder> <output folder>
 //
 // Each line of the list is "model | frames | file | events", the file relative to the tests folder (a path
-// inside a zip works too). Empty lines and lines starting with # are ignored. The list can be UTF-8 or ANSI.
+// inside a zip works too). Empty lines and lines starting with # are ignored. The list is UTF-8.
 //   model:  16k, 48k, 128k, plus2, plus2a, plus3, inves or pentagon. For .z80 and .sna files the snapshot's own
 //           model is used.
 //   events: optional, separated by spaces. "frame:KEY" holds a key for KEY_HOLD_FRAMES frames (keys joined with +
@@ -59,10 +59,6 @@
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
-#endif
-
-#ifdef _WIN32
-#include <windows.h>
 #endif
 
 #define LINE_SIZE        2048
@@ -213,22 +209,6 @@ static char* trim(char* text)
     }
 
     return text;
-}
-
-// In Windows the paths of BadZX are ANSI: a line of a UTF-8 list is converted. A line that isn't valid UTF-8 is left as ANSI
-static void utf8_to_ansi(char* line, size_t size)
-{
-#ifdef _WIN32
-    wchar_t wide[LINE_SIZE];
-    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line, -1, wide, LINE_SIZE);
-    if (length > 0)
-    {
-        WideCharToMultiByte(CP_ACP, 0, wide, -1, line, (int)size, NULL, NULL);
-    }
-#else
-    (void)line;
-    (void)size;
-#endif
 }
 
 static const ModelName* find_model(const char* name)
@@ -439,7 +419,7 @@ static bool save_png(const char* file_name)
     *out++ = (uint8_t)(adler >> 8);
     *out++ = (uint8_t)adler;
 
-    FILE* file = fopen(file_name, "wb");
+    FILE* file = Platform_open_file(file_name, "wb");
     if (file != NULL)
     {
         static const uint8_t signature[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
@@ -528,7 +508,7 @@ static bool read_screen_line(int row, char* line)
 
 static void save_text(const char* file_name)
 {
-    FILE* file = fopen(file_name, "w");
+    FILE* file = Platform_open_file(file_name, "w");
     if (file == NULL)
     {
         return;
@@ -575,7 +555,7 @@ static void save_transcript(const char* output_folder, int index, const char* pa
     char name[PATH_SIZE];
     snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s.log", output_folder, index, Paths_get_file_name(path));
 
-    FILE* file = fopen(name, "w");
+    FILE* file = Platform_open_file(name, "w");
     if (file == NULL)
     {
         return;
@@ -1096,7 +1076,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    FILE* list = fopen(argv[1], "r");
+    FILE* list = Platform_open_file(argv[1], "r");
     if (list == NULL)
     {
         printf("The list %s could not be opened\n", argv[1]);
@@ -1126,7 +1106,6 @@ int main(int argc, char** argv)
             memmove(line, line + 3, strlen(line + 3) + 1);
         }
 
-        utf8_to_ansi(line, sizeof(line));
         char* text = trim(line);
         if (*text == '\0' || *text == '#')
         {

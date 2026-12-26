@@ -189,11 +189,10 @@ static void get_hidapi_devices(Update* update)
 
         if (dev->product_string != NULL)
         {
-            char* desc = Code_page_wide_to_cp1252(dev->product_string);
+            char* desc = Code_page_wide_to_utf8(dev->product_string);
             if (desc != NULL)
             {
-                strncpy(d->description, desc, GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE);
-                d->description[GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE] = '\0';
+                Code_page_copy_utf8(d->description, sizeof(d->description), desc);
                 free(desc);
             }
         }

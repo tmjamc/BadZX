@@ -36,8 +36,7 @@ test_runner <list file> <tests folder> <output folder>
 ```
 
 Each line of the list is `model | frames | file | events`, with the file relative to the tests folder. A path inside a
-zip works, as in the emulator (`pack.zip\folder\test.tap`). The list can be UTF-8 or ANSI: UTF-8 lines are converted
-to ANSI, the encoding of BadZX's paths (not on Linux, where the list must be UTF-8).
+zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
 
 - **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves` or `pentagon`. Tapes are loaded with the
   `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. The snapshots (`.z80`, `.sna`, `.szx`, `.sp`, `.sem`) use their own model. An `.rzx` lists its blocks and plays the recording until its end (or the frames of the line), then prints whether it finished or lost sync (the frame, and the INs read and recorded).

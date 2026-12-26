@@ -7,6 +7,8 @@
 #include "compiler.h"
 #include "paths.h"
 #include "file.h"
+#include "platform.h"
+#include "code_page.h"
 #include "models.h"
 #include "ula.h"
 
@@ -124,12 +126,14 @@ static void read_shader_id(const cJSON* object, const char* key, Display_ShaderI
     }
 }
 
-// Copies the string of the key, cut to the size of the buffer.
+// Copies the string of the key, cut to the size of the buffer. v0.4.0 and the older ones wrote the paths in cp1252
 static void read_string(const cJSON* item, char* buffer, size_t size)
 {
     if (cJSON_IsString(item))
     {
-        snprintf(buffer, size, "%s", item->valuestring);
+        char* converted = Code_page_is_utf8(item->valuestring) ? NULL : Code_page_cp1252_to_utf8(item->valuestring);
+        Code_page_copy_utf8(buffer, size, converted != NULL ? converted : item->valuestring);
+        free(converted);
     }
 }
 
@@ -378,7 +382,7 @@ void Settings_save(void)
 
     Paths_create_folders(Paths_settings);
 
-    FILE* file = fopen(Paths_settings, "w");
+    FILE* file = Platform_open_file(Paths_settings, "w");
 
     if (file != NULL)
     {

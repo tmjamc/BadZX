@@ -12,6 +12,9 @@
 #define PATHS_SEPARATOR_TEXT "/"
 #endif
 
+// Bytes, with the final zero. The paths are UTF-8, and the ones inside a zip can be longer than the ones of the system
+#define PATHS_SIZE 2048
+
 extern char* Paths_roaming_app_data;
 extern char* Paths_settings;
 

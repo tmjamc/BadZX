@@ -10,6 +10,7 @@
 #endif
 
 #define UNKNOWN_CHARACTER '?'
+#define REPLACEMENT       0xfffd // The character for what can't be converted: half of a UTF-16 pair
 
 typedef struct
 {
@@ -184,114 +185,179 @@ static size_t decode_utf8(const uint8_t* text, uint32_t* character)
     return length;
 }
 
-size_t Code_page_read_character(const char* text, uint8_t* character)
+static uint32_t cp1252_character(uint8_t c)
 {
-    uint32_t unicode;
-    const size_t length = decode_utf8((const uint8_t*)text, &unicode);
+    return c >= 0x80 && c < 0xa0 ? cp1252_to_unicode[c - 0x80] : c;
+}
+
+size_t Code_page_read_utf8(const char* text, uint32_t* character)
+{
+    const size_t length = decode_utf8((const uint8_t*)text, character);
     if (length == 0)
     {
-        *character = (uint8_t)text[0];
+        *character = cp1252_character((uint8_t)text[0]);
         return 1;
     }
 
+    return length;
+}
+
+size_t Code_page_write_utf8(uint32_t character, char* text)
+{
+    if (character < 0x80)
+    {
+        text[0] = (char)character;
+        return 1;
+    }
+
+    const size_t length = character < 0x800 ? 2 : character < 0x10000 ? 3 : 4;
+    for (size_t i = length - 1; i > 0; i--)
+    {
+        text[i] = (char)(0x80 | (character & 0x3f));
+        character >>= 6;
+    }
+
+    text[0] = (char)(0xf00 >> length | character);
+    return length;
+}
+
+size_t Code_page_read_character(const char* text, uint8_t* character)
+{
+    uint32_t unicode;
+    const size_t length = Code_page_read_utf8(text, &unicode);
     *character = (uint8_t)Code_page_unicode_to_cp1252(unicode);
     return length;
 }
 
-bool Code_page_utf8_to_cp1252(const char* text, char* buffer, size_t size)
+bool Code_page_is_utf8(const char* text)
 {
-    const uint8_t* next = (const uint8_t*)text;
-    size_t length = 0;
-
-    while (*next != '\0')
+    while (*text != '\0')
     {
-        if (length + 1 >= size)
+        uint32_t character;
+        const size_t length = decode_utf8((const uint8_t*)text, &character);
+        if (length == 0)
         {
             return false;
         }
 
+        text += length;
+    }
+
+    return true;
+}
+
+void Code_page_copy_utf8(char* buffer, size_t size, const char* text)
+{
+    size_t length = 0;
+    while (text[length] != '\0')
+    {
         uint32_t character;
-        const size_t character_length = decode_utf8(next, &character);
-        buffer[length++] = character_length > 0 ? Code_page_unicode_to_cp1252(character) : UNKNOWN_CHARACTER;
-        next += character_length > 0 ? character_length : 1;
+        const size_t next = length + Code_page_read_utf8(text + length, &character);
+        if (next >= size)
+        {
+            break;
+        }
+
+        length = next;
+    }
+
+    memcpy(buffer, text, length);
+    buffer[length] = '\0';
+}
+
+bool Code_page_cp437_to_utf8(const char* text, char* buffer, size_t size)
+{
+    size_t length = 0;
+    for (; *text != '\0'; text++)
+    {
+        if (length + CODE_PAGE_UTF8_MAX_LENGTH >= size)
+        {
+            return false;
+        }
+
+        const uint8_t c = (uint8_t)*text;
+        length += Code_page_write_utf8(c < 0x80 ? c : cp437_to_unicode[c - 0x80], buffer + length);
     }
 
     buffer[length] = '\0';
     return true;
 }
 
-bool Code_page_cp437_to_cp1252(const char* text, char* buffer, size_t size)
+char* Code_page_cp1252_to_utf8(const char* text)
 {
-    const size_t length = strlen(text);
-    if (length >= size)
-    {
-        return false;
-    }
-
-    for (size_t i = 0; i < length; i++)
-    {
-        const uint8_t c = (uint8_t)text[i];
-        buffer[i] = c < 0x80 ? (char)c : Code_page_unicode_to_cp1252(cp437_to_unicode[c - 0x80]);
-    }
-
-    buffer[length] = '\0';
-    return true;
-}
-
-char* Code_page_cp1252_to_utf8(const char* text, size_t length)
-{
-    char* result = malloc(length * 3 + 1);
+    char* result = malloc(strlen(text) * CODE_PAGE_UTF8_MAX_LENGTH + 1);
     if (result == NULL)
     {
         return NULL;
     }
 
-    char* next = result;
-    for (size_t i = 0; i < length; i++)
+    size_t length = 0;
+    for (; *text != '\0'; text++)
     {
-        const uint8_t c = (uint8_t)text[i];
-        const uint16_t character = c >= 0x80 && c < 0xa0 ? cp1252_to_unicode[c - 0x80] : c;
-
-        if (character < 0x80)
-        {
-            *next++ = (char)character;
-        }
-        else if (character < 0x800)
-        {
-            *next++ = (char)(0xc0 | character >> 6);
-            *next++ = (char)(0x80 | (character & 0x3f));
-        }
-        else
-        {
-            *next++ = (char)(0xe0 | character >> 12);
-            *next++ = (char)(0x80 | (character >> 6 & 0x3f));
-            *next++ = (char)(0x80 | (character & 0x3f));
-        }
+        length += Code_page_write_utf8(cp1252_character((uint8_t)*text), result + length);
     }
 
-    *next = '\0';
+    result[length] = '\0';
     return result;
 }
 
-char* Code_page_wide_to_cp1252(const wchar_t* text)
+char* Code_page_wide_to_utf8(const wchar_t* text)
 {
     if (text == NULL)
     {
         return NULL;
     }
 
-    const size_t length = wcslen(text);
-    char* result = malloc(length + 1);
+    char* result = malloc(wcslen(text) * CODE_PAGE_UTF8_MAX_LENGTH + 1);
     if (result == NULL)
     {
         return NULL;
     }
 
-    for (size_t i = 0; i < length; i++)
+    size_t length = 0;
+    for (; *text != L'\0'; text++)
     {
-        result[i] = Code_page_unicode_to_cp1252((uint32_t)text[i]);
+        uint32_t character = (uint32_t)*text;
+        if (character >= 0xd800 && character < 0xdc00 && (uint32_t)text[1] >= 0xdc00 && (uint32_t)text[1] < 0xe000)
+        {
+            character = 0x10000 + ((character - 0xd800) << 10) + ((uint32_t)*++text - 0xdc00);
+        }
+        else if (character >= 0xd800 && character < 0xe000)
+        {
+            character = REPLACEMENT;
+        }
+
+        length += Code_page_write_utf8(character, result + length);
     }
 
     result[length] = '\0';
+    return result;
+}
+
+wchar_t* Code_page_utf8_to_wide(const char* text)
+{
+    // Never more than one for each byte: only a character of 4 bytes needs two
+    wchar_t* result = malloc((strlen(text) + 1) * sizeof(wchar_t));
+    if (result == NULL)
+    {
+        return NULL;
+    }
+
+    size_t length = 0;
+    while (*text != '\0')
+    {
+        uint32_t character;
+        text += Code_page_read_utf8(text, &character);
+
+        if (sizeof(wchar_t) == 2 && character >= 0x10000)
+        {
+            result[length++] = (wchar_t)(0xd800 + ((character - 0x10000) >> 10));
+            character = 0xdc00 + ((character - 0x10000) & 0x3ff);
+        }
+
+        result[length++] = (wchar_t)character;
+    }
+
+    result[length] = L'\0';
     return result;
 }

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
 #include <shlobj.h>
 #include <math.h>
 #include "settings.h"
@@ -34,14 +35,17 @@
 #define SIZE_COLUMN_WIDTH   60.0f
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
+#define DRIVES_SIZE         512
 #define ICON_LENGTH         4 // Icon and space before the file name
 #define UNIX_EPOCH_FILETIME 116444736000000000ULL
 #define FILETIME_PER_SECOND 10000000ULL
 
+#define DATE_SIZE           128
 #define SIZE_UNIT_COUNT     5
 #define SIZE_UNIT_SIZE      1024.0
 #define VOLUME_ICON_COUNT   7
 
+#define SEARCH_SIZE         256
 #define SEARCH_TIMEOUT      PLATFORM_TICKS_PER_SECOND // Characters typed after this time start a new search
 
 enum
@@ -55,12 +59,12 @@ enum
 typedef struct
 {
     int id;
-    char path[MAX_PATH];
-    char previous_path[MAX_PATH];
+    char path[PATHS_SIZE];
+    char previous_path[PATHS_SIZE];
     bool show_hidden;
     bool show_archives;
     uint16_t filter;
-    char selected_file[MAX_PATH]; // File or folder to select, or empty
+    char selected_file[PATHS_SIZE]; // File or folder to select, or empty
     UI_TableRow* rows;
     int count;
     int folder_count;
@@ -82,7 +86,7 @@ static const char* const SIZE_UNITS[SIZE_UNIT_COUNT] = { "B", "KB", "MB", "GB", 
 static const char* const volumes_icons[VOLUME_ICON_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
 static char* user_folders_paths[7];
 static const char* const user_folders_descriptions[7] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
-static char current_path[MAX_PATH] = "";
+static char current_path[PATHS_SIZE] = "";
 static int listing_id = 0;
 static bool listing_pending = false;
 static bool open_single_file = false; // Open the file directly if the pending listing is a zip with only one
@@ -94,7 +98,7 @@ static uint16_t file_filter;
 static int model_id_index = 0;
 static UI_OpenFileMode mode = UI_OPEN_FILE_MODE_OPEN;
 
-static char search_text[MAX_PATH];
+static uint32_t search_text[SEARCH_SIZE]; // Unicode, in lower case
 static int search_length = 0;
 static int64_t search_time = 0;
 
@@ -131,7 +135,7 @@ static UI_Table recent_folders_table =
     200.0f, 0.0f, 0, 1, recent_folders_columns
 };
 
-static char recording_name[MAX_PATH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
+static char recording_name[UI_EDIT_MAX_LENGTH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
 
 static UI_Edit edit_file_name =
 {
@@ -198,14 +202,14 @@ static char* file_icon(const char* name, uint16_t filter)
     return NULL;
 }
 
-static char* disk_file_icon(const WIN32_FIND_DATAA* fd, const Listing* listing)
+static char* disk_file_icon(const char* name, bool folder, const Listing* listing)
 {
-    if (fd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+    if (folder)
     {
         return UI_TEXT_ICON_CLOSED_FOLDER;
     }
 
-    const char* ext = Paths_get_file_extension(fd->cFileName);
+    const char* ext = Paths_get_file_extension(name);
     if (ext != NULL && _stricmp(ext, "zip") == 0)
     {
         return listing->show_archives ? UI_TEXT_ICON_FOLDER_ZIP : NULL;
@@ -214,7 +218,7 @@ static char* disk_file_icon(const WIN32_FIND_DATAA* fd, const Listing* listing)
     {
         return NULL;
     }
-    return file_icon(fd->cFileName, listing->filter);
+    return file_icon(name, listing->filter);
 }
 
 // Zips are opened like folders
@@ -249,17 +253,15 @@ static char* format_date(const FILETIME* time)
         return string_copy("");
     }
 
-    char date[64];
-    char clock[64];
-    if (!GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, date, sizeof(date)))
+    wchar_t text[DATE_SIZE];
+    int length = GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, text, DATE_SIZE);
+    length = length > 0 ? length - 1 : 0;
+    text[length++] = L' ';
+    if (!GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, text + length, DATE_SIZE - length))
     {
-        date[0] = '\0';
+        text[length] = L'\0';
     }
-    if (!GetTimeFormatA(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, clock, sizeof(clock)))
-    {
-        clock[0] = '\0';
-    }
-    return string_format("%s %s", date, clock);
+    return Code_page_wide_to_utf8(text);
 }
 
 static float column_width(const UI_TableRow* rows, int count, int column, float padding)
@@ -315,11 +317,18 @@ static bool add_row(Listing* listing, const char* icon, const char* name, bool f
 
 static void list_folder(Listing* listing)
 {
-    char pattern[MAX_PATH];
-    snprintf(pattern, MAX_PATH, "%s\\*", listing->path);
+    char pattern[PATHS_SIZE + 2];
+    snprintf(pattern, sizeof(pattern), "%s\\*", listing->path);
 
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pattern, &fd);
+    wchar_t* wide_pattern = Code_page_utf8_to_wide(pattern);
+    if (wide_pattern == NULL)
+    {
+        return;
+    }
+
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(wide_pattern, &fd);
+    free(wide_pattern);
     if (h == INVALID_HANDLE_VALUE)
     {
         return;
@@ -328,24 +337,27 @@ static void list_folder(Listing* listing)
     do
     {
         const bool hidden = (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
-        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..") || (!listing->show_hidden && hidden))
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..") || (!listing->show_hidden && hidden))
         {
             continue;
         }
 
-        const char* icon = disk_file_icon(&fd, listing);
-        if (icon == NULL)
+        char* name = Code_page_wide_to_utf8(fd.cFileName);
+        if (name == NULL)
         {
-            continue;
+            break;
         }
 
         const bool folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (!add_row(listing, icon, fd.cFileName, folder, hidden, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, &fd.ftLastWriteTime))
+        const char* icon = disk_file_icon(name, folder, listing);
+        const bool added = icon == NULL || add_row(listing, icon, name, folder, hidden, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, &fd.ftLastWriteTime);
+        free(name);
+        if (!added)
         {
             break;
         }
     }
-    while (FindNextFileA(h, &fd));
+    while (FindNextFileW(h, &fd));
 
     FindClose(h);
 }
@@ -400,7 +412,7 @@ static void listing_work(void* data)
     Listing* listing = data;
 
     // With the final backslash, the zip itself is also a path inside the zip
-    char path[MAX_PATH + 1];
+    char path[PATHS_SIZE + 1];
     snprintf(path, sizeof(path), "%s\\", listing->path);
 
     const char* zip_folder = Archive_get_zip_entry(path);
@@ -437,7 +449,7 @@ static void remove_last_folder(char* path)
 // If the path is a zip or is inside one, changes it to the folder of the zip
 static void leave_zip(char* path)
 {
-    char buffer[MAX_PATH + 1];
+    char buffer[PATHS_SIZE + 1];
     snprintf(buffer, sizeof(buffer), "%s\\", path);
 
     const char* zip_entry = Archive_get_zip_entry(buffer);
@@ -451,7 +463,7 @@ static void leave_zip(char* path)
 static void select_file(const char* file_name)
 {
     // Zips are not added to the recent folders, only the folder that contains them
-    char folder[MAX_PATH];
+    char folder[PATHS_SIZE];
     strcpy(folder, current_path);
     leave_zip(folder);
 
@@ -548,7 +560,7 @@ static void listing_done(void* data, bool completed)
 
 static void get_files(const char* path, const char* selected_file)
 {
-    char new_path[MAX_PATH];
+    char new_path[PATHS_SIZE];
     snprintf(new_path, sizeof(new_path), "%s", path);
 
     // Files can't be saved in a zip, but the last used folder can be inside one
@@ -591,23 +603,25 @@ static void volumes_work(void* data)
 {
     Volumes* volumes = data;
 
-    char drives[512];
-    const DWORD length = GetLogicalDriveStringsA(sizeof(drives), drives);
-    if (length == 0 || length > sizeof(drives))
+    wchar_t drives[DRIVES_SIZE];
+    const DWORD length = GetLogicalDriveStringsW(DRIVES_SIZE, drives);
+    if (length == 0 || length > DRIVES_SIZE)
     {
         return;
     }
 
     const UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
 
-    for (const char* p = drives; *p && volumes->count < MAX_VOLUMES; p += strlen(p) + 1)
+    for (const wchar_t* p = drives; *p && volumes->count < MAX_VOLUMES; p += wcslen(p) + 1)
     {
-        char label[MAX_PATH] = "";
-        GetVolumeInformationA(p, label, MAX_PATH, NULL, NULL, NULL, NULL, 0);
+        wchar_t label[MAX_PATH] = L"";
+        GetVolumeInformationW(p, label, MAX_PATH, NULL, NULL, NULL, NULL, 0);
+        char* name = Code_page_wide_to_utf8(label);
 
-        const UINT type = GetDriveTypeA(p);
-        volumes->descriptions[volumes->count] = string_format("%s %s (%c%c)", volumes_icons[type < VOLUME_ICON_COUNT ? type : 0], label[0] ? label : "Local Disk", p[0], p[1]);
-        volumes->paths[volumes->count] = string_copy(p);
+        const UINT type = GetDriveTypeW(p);
+        volumes->descriptions[volumes->count] = string_format("%s %s (%c%c)", volumes_icons[type < VOLUME_ICON_COUNT ? type : 0], name != NULL && name[0] ? name : "Local Disk", (char)p[0], (char)p[1]);
+        volumes->paths[volumes->count] = Code_page_wide_to_utf8(p);
+        free(name);
         volumes->count++;
     }
 
@@ -666,7 +680,7 @@ static void home_folders_list_click(void)
 
 static void button_parent_click(void)
 {
-    char buffer[MAX_PATH + 1];
+    char buffer[PATHS_SIZE + 1];
     strcpy(buffer, current_path);
     remove_last_folder(buffer);
 
@@ -678,7 +692,7 @@ static void button_refresh_click(void)
 {
     const char* selected_file = files_table.selected_row_id >= 0 && files_table.selected_row_id < files_table.row_count ? files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH : NULL;
 
-    char buffer[MAX_PATH + 1];
+    char buffer[PATHS_SIZE + 1];
     strcpy(buffer, current_path);
     current_path[0] = '\0';
     get_files(buffer, selected_file);
@@ -850,7 +864,7 @@ static void render(UI_Window* window)
         const char* name = files_table.rows[files_table.selected_row_id].column_values[0];
         if (!is_folder(name))
         {
-            snprintf(edit_file_name.text, MAX_PATH, "%s", files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH);
+            Code_page_copy_utf8(edit_file_name.text, UI_EDIT_MAX_LENGTH + 1, files_table.rows[files_table.selected_row_id].column_values[0] + ICON_LENGTH);
             edit_file_name.offset_x = 0.0f;
             edit_file_name.caret_position = (int)strlen(edit_file_name.text);
         }
@@ -885,18 +899,19 @@ static void on_key(uint8_t key)
 }
 
 // The functions of the C library only change the case of the ASCII letters
-static char lower_case(char c)
+static uint32_t lower_case(uint32_t c)
 {
-    CharLowerBuffA(&c, 1);
-    return c;
+    return c < 0x10000 ? (uint32_t)(uintptr_t)CharLowerW((LPWSTR)(uintptr_t)c) : c;
 }
 
 // The text must be in lower case
-static bool starts_with(const char* name, const char* text, int length)
+static bool starts_with(const char* name, const uint32_t* text, int length)
 {
     for (int i = 0; i < length; i++)
     {
-        if (lower_case(name[i]) != text[i])
+        uint32_t character;
+        name += Code_page_read_utf8(name, &character);
+        if (lower_case(character) != text[i])
         {
             return false;
         }
@@ -906,7 +921,7 @@ static bool starts_with(const char* name, const char* text, int length)
 }
 
 // Goes to the next file or folder that starts with the typed text, like the Windows Explorer
-static void search_file(char c)
+static void search_file(uint32_t c)
 {
     const int64_t time = Platform_get_ticks();
     if (time - search_time > SEARCH_TIMEOUT)
@@ -915,7 +930,7 @@ static void search_file(char c)
     }
     search_time = time;
 
-    if (listing_pending || files_table.row_count == 0 || search_length == sizeof(search_text))
+    if (listing_pending || files_table.row_count == 0 || search_length == SEARCH_SIZE)
     {
         return;
     }
@@ -943,10 +958,10 @@ static void search_file(char c)
     }
 }
 
-static void on_char(char c)
+static void on_char(uint32_t c)
 {
     // Control characters: RETURN, BACKSPACE, Ctrl + letter...
-    if ((unsigned char)c < ' ' || c == 127)
+    if (c < ' ' || c == 127)
     {
         return;
     }
@@ -976,7 +991,7 @@ static char* get_known_folder(const KNOWNFOLDERID* id)
 {
     PWSTR path;
     SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
-    char* result = Code_page_wide_to_cp1252(path);
+    char* result = Code_page_wide_to_utf8(path);
     CoTaskMemFree(path);
     return result;
 }
@@ -991,7 +1006,7 @@ static void user_folders_clean_up(void)
 }
 
 Model_Id UI_window_open_file_selected_model_id;
-char UI_window_open_file_name[MAX_PATH + 1] = "";
+char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 UI_Window UI_window_open_file =
 {

@@ -6,6 +6,7 @@
 #include "ula.h"
 #include "str.h"
 #include "paths.h"
+#include "platform.h"
 #include "file.h"
 #include "random.h"
 #include "bytes.h"
@@ -2114,7 +2115,7 @@ bool UPD_save_disk(uint8_t unit, const char* file_name)
         }
     }
 
-    FILE* file = fopen(file_name, "wb");
+    FILE* file = Platform_open_file(file_name, "wb");
     if (file == NULL)
     {
         return false;

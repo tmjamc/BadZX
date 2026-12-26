@@ -75,7 +75,7 @@ typedef enum
     RENDER_PASS_COUNT
 } RenderPass;
 
-bool UI_key_pressed[0x100];
+bool UI_key_pressed[KEYBOARD_KEY_COUNT];
 bool UI_mouse_button_pressed[3];
 int UI_mouse_x;
 int UI_mouse_y;
@@ -208,7 +208,7 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
     (void)ctrl;
     (void)alt;
 
-    if (pressed && key == VK_ESCAPE)
+    if (pressed && key == KEYBOARD_KEY_ESCAPE)
     {
         if (UI_modal_count)
         {
@@ -217,49 +217,49 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
         return;
     }
 
-    if (pressed && key == VK_F11)
+    if (pressed && key == KEYBOARD_KEY_F11)
     {
         UI_action_toggle_full_screen();
         return;
     }
 
-    if (pressed && key == VK_F12)
+    if (pressed && key == KEYBOARD_KEY_F12)
     {
         show_debug = !show_debug;
         return;
     }
 
-    if (pressed && key == VK_F1)
+    if (pressed && key == KEYBOARD_KEY_F1)
     {
         UI_action_help();
         return;
     }
 
-    if (pressed && key == VK_F2)
+    if (pressed && key == KEYBOARD_KEY_F2)
     {
         UI_action_save_media();
         return;
     }
 
-    if (pressed && key == VK_F3)
+    if (pressed && key == KEYBOARD_KEY_F3)
     {
         UI_action_open_media();
         return;
     }
 
-    if (pressed && key == VK_F5)
+    if (pressed && key == KEYBOARD_KEY_F5)
     {
         UI_action_reset();
         return;
     }
 
-    if (pressed && key == VK_F8)
+    if (pressed && key == KEYBOARD_KEY_F8)
     {
         UI_action_tape_manager();
         return;
     }
 
-    if (pressed && key == VK_F9)
+    if (pressed && key == KEYBOARD_KEY_F9)
     {
         UI_action_select_model();
         return;
@@ -434,11 +434,11 @@ static void process_input(void)
                 break;
 
             case INPUT_KEY:
-                if (UI_modal_count && event->pressed && event->code == VK_RETURN)
+                if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
                 {
                     accept_modal_window();
                 }
-                else if (UI_active_editor == NULL || event->code == VK_ESCAPE)
+                else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE)
                 {
                     process_keyboard(event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
@@ -784,25 +784,25 @@ void UI_render(void)
 
 void UI_process_input_character(uint8_t c, bool pressed)
 {
-    add_input((InputEvent){ .type = INPUT_CHAR, .code = c, .pressed = pressed, .shift = UI_key_pressed[VK_SHIFT], .ctrl = UI_key_pressed[VK_CONTROL], .alt = UI_key_pressed[VK_MENU] });
+    add_input((InputEvent){ .type = INPUT_CHAR, .code = c, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 }
 
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
 {
     // RETURN accepts the modal windows, so the Spectrum must not see it when they close, and holding it must not accept twice
-    const bool return_pressed = key == VK_RETURN && pressed;
+    const bool return_pressed = key == KEYBOARD_KEY_RETURN && pressed;
     if (return_pressed && repeat)
     {
         return;
     }
 
     // Holding F1 must not open the manual many times
-    if (key == VK_F1 && pressed && repeat)
+    if (key == KEYBOARD_KEY_F1 && pressed && repeat)
     {
         return;
     }
 
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .shift = UI_key_pressed[VK_SHIFT], .ctrl = UI_key_pressed[VK_CONTROL], .alt = UI_key_pressed[VK_MENU] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 
     if (return_pressed && UI_modal_count)
     {
@@ -1008,27 +1008,27 @@ int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows)
 {
     switch (key)
     {
-        case VK_UP:
+        case KEYBOARD_KEY_UP:
             row--;
             break;
 
-        case VK_DOWN:
+        case KEYBOARD_KEY_DOWN:
             row++;
             break;
 
-        case VK_PRIOR:
+        case KEYBOARD_KEY_PAGE_UP:
             row -= page_rows;
             break;
 
-        case VK_NEXT:
+        case KEYBOARD_KEY_PAGE_DOWN:
             row += page_rows;
             break;
 
-        case VK_HOME:
+        case KEYBOARD_KEY_HOME:
             row = 0;
             break;
 
-        case VK_END:
+        case KEYBOARD_KEY_END:
             row = row_count - 1;
             break;
 

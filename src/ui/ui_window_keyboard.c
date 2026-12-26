@@ -1,6 +1,5 @@
 #include "ui_window_keyboard.h"
 
-#include <windows.h>
 #include "keyboard.h"
 #include "settings.h"
 #include "texture_atlas.h"
@@ -51,12 +50,12 @@ static const Key KEYS[] =
     { 'A', 92.0f, 243.0f, 65.0f, 44.0f }, { 'S', 186.0f, 243.0f, 65.0f, 44.0f }, { 'D', 280.0f, 243.0f, 65.0f, 44.0f },
     { 'F', 374.0f, 243.0f, 65.0f, 44.0f }, { 'G', 467.0f, 243.0f, 66.0f, 44.0f }, { 'H', 561.0f, 243.0f, 66.0f, 44.0f },
     { 'J', 655.0f, 243.0f, 66.0f, 44.0f }, { 'K', 749.0f, 243.0f, 65.0f, 44.0f }, { 'L', 843.0f, 243.0f, 65.0f, 44.0f },
-    { VK_RETURN, 937.0f, 243.0f, 65.0f, 44.0f },
+    { KEYBOARD_KEY_RETURN, 937.0f, 243.0f, 65.0f, 44.0f },
 
-    { VK_SHIFT, 23.0f, 336.0f, 91.0f, 45.0f }, { 'Z', 142.0f, 336.0f, 65.0f, 45.0f }, { 'X', 237.0f, 336.0f, 64.0f, 45.0f },
+    { KEYBOARD_KEY_SHIFT, 23.0f, 336.0f, 91.0f, 45.0f }, { 'Z', 142.0f, 336.0f, 65.0f, 45.0f }, { 'X', 237.0f, 336.0f, 64.0f, 45.0f },
     { 'C', 331.0f, 336.0f, 64.0f, 45.0f }, { 'V', 424.0f, 336.0f, 65.0f, 45.0f }, { 'B', 519.0f, 336.0f, 64.0f, 45.0f },
-    { 'N', 611.0f, 336.0f, 66.0f, 45.0f }, { 'M', 705.0f, 336.0f, 66.0f, 45.0f }, { VK_CONTROL, 799.0f, 336.0f, 66.0f, 45.0f },
-    { VK_SPACE, 893.0f, 336.0f, 109.0f, 45.0f },
+    { 'N', 611.0f, 336.0f, 66.0f, 45.0f }, { 'M', 705.0f, 336.0f, 66.0f, 45.0f }, { KEYBOARD_KEY_CONTROL, 799.0f, 336.0f, 66.0f, 45.0f },
+    { KEYBOARD_KEY_SPACE, 893.0f, 336.0f, 109.0f, 45.0f },
 };
 
 #define KEY_COUNT ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
@@ -71,12 +70,12 @@ static bool symbol_shift_latched;
 
 static void update_virtual_keys(void)
 {
-    Keyboard_virtual_key_pressed[VK_SHIFT] = caps_shift_latched;
-    Keyboard_virtual_key_pressed[VK_CONTROL] = symbol_shift_latched;
+    Keyboard_virtual_key_pressed[KEYBOARD_KEY_SHIFT] = caps_shift_latched;
+    Keyboard_virtual_key_pressed[KEYBOARD_KEY_CONTROL] = symbol_shift_latched;
 
     for (int i = 0; i < KEY_COUNT; i++)
     {
-        if (KEYS[i].virtual_key != VK_SHIFT && KEYS[i].virtual_key != VK_CONTROL)
+        if (KEYS[i].virtual_key != KEYBOARD_KEY_SHIFT && KEYS[i].virtual_key != KEYBOARD_KEY_CONTROL)
         {
             Keyboard_virtual_key_pressed[KEYS[i].virtual_key] = false;
         }
@@ -101,7 +100,7 @@ static void release_held_key(void)
 {
     const uint8_t virtual_key = KEYS[held_key].virtual_key;
 
-    if (virtual_key == VK_SHIFT || virtual_key == VK_CONTROL)
+    if (virtual_key == KEYBOARD_KEY_SHIFT || virtual_key == KEYBOARD_KEY_CONTROL)
     {
         caps_shift_latched = false;
         symbol_shift_latched = false;
@@ -128,11 +127,11 @@ static void key_click(void)
 
     const uint8_t virtual_key = KEYS[hovered_key].virtual_key;
 
-    if (virtual_key == VK_SHIFT && !symbol_shift_latched)
+    if (virtual_key == KEYBOARD_KEY_SHIFT && !symbol_shift_latched)
     {
         caps_shift_latched = !caps_shift_latched;
     }
-    else if (virtual_key == VK_CONTROL && !caps_shift_latched)
+    else if (virtual_key == KEYBOARD_KEY_CONTROL && !caps_shift_latched)
     {
         symbol_shift_latched = !symbol_shift_latched;
     }
@@ -148,7 +147,7 @@ static bool is_key_down(int key)
 {
     const uint8_t virtual_key = KEYS[key].virtual_key;
 
-    return key == held_key || (virtual_key == VK_SHIFT && caps_shift_latched) || (virtual_key == VK_CONTROL && symbol_shift_latched);
+    return key == held_key || (virtual_key == KEYBOARD_KEY_SHIFT && caps_shift_latched) || (virtual_key == KEYBOARD_KEY_CONTROL && symbol_shift_latched);
 }
 
 static void render(UI_Window* window)

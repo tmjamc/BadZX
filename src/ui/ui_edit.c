@@ -4,6 +4,7 @@
 #include <string.h>
 #include <windows.h>
 #include "platform.h"
+#include "keyboard.h"
 #include "ui_main.h"
 #include "ui_rect.h"
 #include "ui_text.h"
@@ -524,7 +525,7 @@ static void mouse_pressed(UI_Edit* edit, int pos)
     }
     else
     {
-        if ((GetKeyState(VK_SHIFT) & 0x8000) == 0)
+        if (!UI_key_pressed[KEYBOARD_KEY_SHIFT])
         {
             edit->caret_start = pos;
         }
@@ -753,7 +754,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             case 'X': UI_edit_cut(edit); skip_control_char = true; return;
             case 'V': UI_edit_paste(edit); skip_control_char = true; return;
             case 'Z': UI_edit_undo(edit); skip_control_char = true; return;
-            case VK_INSERT: UI_edit_copy(edit); return;
+            case KEYBOARD_KEY_INSERT: UI_edit_copy(edit); return;
         }
     }
 
@@ -761,7 +762,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
 
     switch (key)
     {
-        case VK_LEFT:
+        case KEYBOARD_KEY_LEFT:
             if (ctrl)
             {
                 move_caret(edit, previous_word(edit, edit->caret_position), shift);
@@ -778,7 +779,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             break;
 
-        case VK_RIGHT:
+        case KEYBOARD_KEY_RIGHT:
             if (ctrl)
             {
                 move_caret(edit, next_word(edit, edit->caret_position), shift);
@@ -795,15 +796,15 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             break;
 
-        case VK_HOME:
+        case KEYBOARD_KEY_HOME:
             move_caret(edit, 0, shift);
             break;
 
-        case VK_END:
+        case KEYBOARD_KEY_END:
             move_caret(edit, len, shift);
             break;
 
-        case VK_DELETE:
+        case KEYBOARD_KEY_DELETE:
             if (shift && !ctrl)
             {
                 UI_edit_cut(edit);
@@ -814,7 +815,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             break;
 
-        case VK_BACK:
+        case KEYBOARD_KEY_BACKSPACE:
             if (alt && !ctrl && !shift)
             {
                 UI_edit_undo(edit);
@@ -825,7 +826,7 @@ void UI_edit_key_event(UI_Edit* edit, uint8_t key, bool pressed, bool shift, boo
             }
             break;
 
-        case VK_INSERT:
+        case KEYBOARD_KEY_INSERT:
             if (shift && !ctrl)
             {
                 UI_edit_paste(edit);

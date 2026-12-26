@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "paths.h"
 #include "platform.h"
+#include "keyboard.h"
 #include "code_page.h"
 #include "str.h"
 #include "jobs.h"
@@ -864,7 +865,7 @@ static void render(UI_Window* window)
 
 static void on_key(uint8_t key)
 {
-    if (key == VK_BACK)
+    if (key == KEYBOARD_KEY_BACKSPACE)
     {
         button_parent_click();
     }
@@ -872,11 +873,11 @@ static void on_key(uint8_t key)
     // The model for the auto load, like its buttons
     if (mode == UI_OPEN_FILE_MODE_OPEN && Settings_current.devices.auto_load_media)
     {
-        if (key == VK_LEFT)
+        if (key == KEYBOARD_KEY_LEFT)
         {
             button_model_dec_click();
         }
-        else if (key == VK_RIGHT)
+        else if (key == KEYBOARD_KEY_RIGHT)
         {
             button_model_inc_click();
         }

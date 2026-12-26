@@ -7,8 +7,9 @@
 #include "compiler.h"
 #include "ui_window.h"
 #include "ui_edit.h"
+#include "keyboard.h"
 
-extern bool UI_key_pressed[0x100];
+extern bool UI_key_pressed[KEYBOARD_KEY_COUNT];
 extern bool UI_mouse_button_pressed[3];
 extern int UI_mouse_x;
 extern int UI_mouse_y;

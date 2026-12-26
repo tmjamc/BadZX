@@ -3,8 +3,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <windows.h>
-#include <shlobj.h>
+#include <time.h>
 #include <math.h>
 #include "settings.h"
 #include "paths.h"
@@ -35,15 +34,10 @@
 #define SIZE_COLUMN_WIDTH   60.0f
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
-#define DRIVES_SIZE         512
 #define ICON_LENGTH         4 // Icon and space before the file name
-#define UNIX_EPOCH_FILETIME 116444736000000000ULL
-#define FILETIME_PER_SECOND 10000000ULL
 
-#define DATE_SIZE           128
 #define SIZE_UNIT_COUNT     5
 #define SIZE_UNIT_SIZE      1024.0
-#define VOLUME_ICON_COUNT   7
 
 #define SEARCH_SIZE         256
 #define SEARCH_TIMEOUT      PLATFORM_TICKS_PER_SECOND // Characters typed after this time start a new search
@@ -76,16 +70,15 @@ typedef struct
 typedef struct
 {
     int count;
-    char* descriptions[MAX_VOLUMES];
-    char* paths[MAX_VOLUMES];
+    Platform_Volume list[MAX_VOLUMES];
 } Volumes;
 
 static char* volumes_paths[MAX_VOLUMES];
 static char* volumes_descriptions[MAX_VOLUMES];
 static const char* const SIZE_UNITS[SIZE_UNIT_COUNT] = { "B", "KB", "MB", "GB", "TB" };
-static const char* const volumes_icons[VOLUME_ICON_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
-static char* user_folders_paths[7];
-static const char* const user_folders_descriptions[7] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
+static const char* const volumes_icons[PLATFORM_VOLUME_KIND_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
+static char* user_folders_paths[PLATFORM_USER_FOLDER_COUNT];
+static const char* const user_folders_descriptions[PLATFORM_USER_FOLDER_COUNT] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
 static char current_path[PATHS_SIZE] = "";
 static int listing_id = 0;
 static bool listing_pending = false;
@@ -109,7 +102,7 @@ static UI_List volumes_list =
 
 static UI_List user_folders_list =
 {
-    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 7, user_folders_descriptions
+    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, PLATFORM_USER_FOLDER_COUNT, user_folders_descriptions
 };
 
 static UI_TableColumn files_columns[COLUMN_COUNT] =
@@ -244,26 +237,6 @@ static char* format_size(uint64_t size)
     return string_format(value < 10.0 ? "%.1f %s" : "%.0f %s", value, SIZE_UNITS[unit]);
 }
 
-static char* format_date(const FILETIME* time)
-{
-    SYSTEMTIME utc;
-    SYSTEMTIME local;
-    if (!FileTimeToSystemTime(time, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local))
-    {
-        return string_copy("");
-    }
-
-    wchar_t text[DATE_SIZE];
-    int length = GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, text, DATE_SIZE);
-    length = length > 0 ? length - 1 : 0;
-    text[length++] = L' ';
-    if (!GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, text + length, DATE_SIZE - length))
-    {
-        text[length] = L'\0';
-    }
-    return Code_page_wide_to_utf8(text);
-}
-
 static float column_width(const UI_TableRow* rows, int count, int column, float padding)
 {
     float width = 0.0f;
@@ -280,7 +253,7 @@ static float column_width(const UI_TableRow* rows, int count, int column, float 
 }
 
 // Adds a row sorted by name, folders first. Folders of a zip have no date.
-static bool add_row(Listing* listing, const char* icon, const char* name, bool folder, bool hidden, uint64_t size, const FILETIME* time)
+static bool add_row(Listing* listing, const char* icon, const char* name, bool folder, bool hidden, uint64_t size, const time_t* time)
 {
     char** values = calloc(COLUMN_COUNT, sizeof(char*));
     char* text = string_format("%s %s", icon, name);
@@ -306,7 +279,7 @@ static bool add_row(Listing* listing, const char* icon, const char* name, bool f
 
     values[COLUMN_NAME] = text;
     values[COLUMN_SIZE] = folder ? string_copy("") : format_size(size);
-    values[COLUMN_DATE] = time != NULL ? format_date(time) : string_copy("");
+    values[COLUMN_DATE] = time != NULL ? Platform_format_date(*time) : string_copy("");
     rows[i].dimmed = hidden;
     rows[i].column_values = values;
 
@@ -315,51 +288,12 @@ static bool add_row(Listing* listing, const char* icon, const char* name, bool f
     return true;
 }
 
-static void list_folder(Listing* listing)
+static bool add_file(void* data, const char* name, bool folder, bool hidden, uint64_t size, time_t time)
 {
-    char pattern[PATHS_SIZE + 2];
-    snprintf(pattern, sizeof(pattern), "%s\\*", listing->path);
+    Listing* listing = data;
 
-    wchar_t* wide_pattern = Code_page_utf8_to_wide(pattern);
-    if (wide_pattern == NULL)
-    {
-        return;
-    }
-
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(wide_pattern, &fd);
-    free(wide_pattern);
-    if (h == INVALID_HANDLE_VALUE)
-    {
-        return;
-    }
-
-    do
-    {
-        const bool hidden = (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
-        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..") || (!listing->show_hidden && hidden))
-        {
-            continue;
-        }
-
-        char* name = Code_page_wide_to_utf8(fd.cFileName);
-        if (name == NULL)
-        {
-            break;
-        }
-
-        const bool folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        const char* icon = disk_file_icon(name, folder, listing);
-        const bool added = icon == NULL || add_row(listing, icon, name, folder, hidden, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, &fd.ftLastWriteTime);
-        free(name);
-        if (!added)
-        {
-            break;
-        }
-    }
-    while (FindNextFileW(h, &fd));
-
-    FindClose(h);
+    const char* icon = !hidden || listing->show_hidden ? disk_file_icon(name, folder, listing) : NULL;
+    return icon == NULL || add_row(listing, icon, name, folder, hidden, size, &time);
 }
 
 static void add_zip_entry(void* data, const char* name, uint64_t size, time_t time)
@@ -387,9 +321,7 @@ static void add_zip_entry(void* data, const char* name, uint64_t size, time_t ti
     const char* separator = strchr(name, '\\');
     if (separator == NULL)
     {
-        const uint64_t ticks = (uint64_t)time * FILETIME_PER_SECOND + UNIX_EPOCH_FILETIME;
-        const FILETIME file_time = { (DWORD)ticks, (DWORD)(ticks >> 32) };
-        add_row(listing, icon, name, false, false, size, &file_time);
+        add_row(listing, icon, name, false, false, size, &time);
         return;
     }
 
@@ -425,7 +357,7 @@ static void listing_work(void* data)
     }
     else
     {
-        list_folder(listing);
+        Platform_list_folder(listing->path, add_file, listing);
     }
 
     for (int i = 0; i < listing->count; i++)
@@ -602,30 +534,7 @@ static void get_files(const char* path, const char* selected_file)
 static void volumes_work(void* data)
 {
     Volumes* volumes = data;
-
-    wchar_t drives[DRIVES_SIZE];
-    const DWORD length = GetLogicalDriveStringsW(DRIVES_SIZE, drives);
-    if (length == 0 || length > DRIVES_SIZE)
-    {
-        return;
-    }
-
-    const UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
-
-    for (const wchar_t* p = drives; *p && volumes->count < MAX_VOLUMES; p += wcslen(p) + 1)
-    {
-        wchar_t label[MAX_PATH] = L"";
-        GetVolumeInformationW(p, label, MAX_PATH, NULL, NULL, NULL, NULL, 0);
-        char* name = Code_page_wide_to_utf8(label);
-
-        const UINT type = GetDriveTypeW(p);
-        volumes->descriptions[volumes->count] = string_format("%s %s (%c%c)", volumes_icons[type < VOLUME_ICON_COUNT ? type : 0], name != NULL && name[0] ? name : "Local Disk", (char)p[0], (char)p[1]);
-        volumes->paths[volumes->count] = Code_page_wide_to_utf8(p);
-        free(name);
-        volumes->count++;
-    }
-
-    SetErrorMode(old_mode);
+    volumes->count = Platform_get_volumes(volumes->list, MAX_VOLUMES);
 }
 
 static void volumes_clean_up(void)
@@ -646,20 +555,22 @@ static void volumes_done(void* data, bool completed)
     if (completed)
     {
         volumes_clean_up();
-        for (int i = 0; i < volumes->count; i++)
-        {
-            volumes_descriptions[i] = volumes->descriptions[i];
-            volumes_paths[i] = volumes->paths[i];
-        }
         volumes_list.count = (uint16_t)volumes->count;
     }
-    else
+
+    for (int i = 0; i < volumes->count; i++)
     {
-        for (int i = 0; i < volumes->count; i++)
+        const Platform_Volume* volume = &volumes->list[i];
+        if (completed)
         {
-            free(volumes->descriptions[i]);
-            free(volumes->paths[i]);
+            volumes_descriptions[i] = string_format("%s %s", volumes_icons[volume->kind], volume->name);
+            volumes_paths[i] = volume->path;
         }
+        else
+        {
+            free(volume->path);
+        }
+        free(volume->name);
     }
 
     free(volumes);
@@ -898,12 +809,6 @@ static void on_key(uint8_t key)
     }
 }
 
-// The functions of the C library only change the case of the ASCII letters
-static uint32_t lower_case(uint32_t c)
-{
-    return c < 0x10000 ? (uint32_t)(uintptr_t)CharLowerW((LPWSTR)(uintptr_t)c) : c;
-}
-
 // The text must be in lower case
 static bool starts_with(const char* name, const uint32_t* text, int length)
 {
@@ -911,7 +816,7 @@ static bool starts_with(const char* name, const uint32_t* text, int length)
     {
         uint32_t character;
         name += Code_page_read_utf8(name, &character);
-        if (lower_case(character) != text[i])
+        if (Platform_lower_case(character) != text[i])
         {
             return false;
         }
@@ -935,7 +840,7 @@ static void search_file(uint32_t c)
         return;
     }
 
-    search_text[search_length++] = lower_case(c);
+    search_text[search_length++] = Platform_lower_case(c);
 
     // Repeating a character goes through all the names that start with it
     bool repeated = true;
@@ -987,18 +892,9 @@ static void on_close(void)
     strcpy(Settings_current.windows.open_file_path, current_path);
 }
 
-static char* get_known_folder(const KNOWNFOLDERID* id)
-{
-    PWSTR path;
-    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
-    char* result = Code_page_wide_to_utf8(path);
-    CoTaskMemFree(path);
-    return result;
-}
-
 static void user_folders_clean_up(void)
 {
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < PLATFORM_USER_FOLDER_COUNT; i++)
     {
         free(user_folders_paths[i]);
         user_folders_paths[i] = NULL;
@@ -1076,13 +972,10 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     }
 
     user_folders_clean_up();
-    user_folders_paths[0] = get_known_folder(&FOLDERID_Profile);
-    user_folders_paths[1] = get_known_folder(&FOLDERID_Desktop);
-    user_folders_paths[2] = get_known_folder(&FOLDERID_Documents);
-    user_folders_paths[3] = get_known_folder(&FOLDERID_Downloads);
-    user_folders_paths[4] = get_known_folder(&FOLDERID_Pictures);
-    user_folders_paths[5] = get_known_folder(&FOLDERID_Music);
-    user_folders_paths[6] = get_known_folder(&FOLDERID_Videos);
+    for (int i = 0; i < PLATFORM_USER_FOLDER_COUNT; i++)
+    {
+        user_folders_paths[i] = Platform_get_user_folder((Platform_UserFolder)i);
+    }
 
     UI_table_clean_up(&recent_folders_table);
 
@@ -1109,7 +1002,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (!current_path[0])
     {
-        get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : user_folders_paths[0], NULL);
+        get_files(Settings_current.windows.open_file_path[0] ? Settings_current.windows.open_file_path : user_folders_paths[PLATFORM_USER_FOLDER_HOME], NULL);
     }
     else
     {

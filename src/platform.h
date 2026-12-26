@@ -5,12 +5,13 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 
 #ifndef _WIN32
 #include <pthread.h>
 #endif
 
-// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files and resources:
+// What the emulator needs from the operating system: clock, waits, threads, locks, atomic values, files, folders and resources:
 // platform_windows.c, and platform_posix.c for Linux and macOS
 
 #define PLATFORM_TICKS_PER_SECOND      10000000LL // The same on every system
@@ -60,6 +61,39 @@ typedef struct
     volatile long value;
 } Platform_Atomic;
 
+// Returns false to stop the list
+typedef bool (*Platform_FolderFunction)(void* data, const char* name, bool folder, bool hidden, uint64_t size, time_t time);
+
+typedef enum
+{
+    PLATFORM_VOLUME_UNKNOWN,
+    PLATFORM_VOLUME_REMOVABLE,
+    PLATFORM_VOLUME_HARD_DISK,
+    PLATFORM_VOLUME_NETWORK,
+    PLATFORM_VOLUME_CD_DVD,
+    PLATFORM_VOLUME_MEMORY,
+    PLATFORM_VOLUME_KIND_COUNT
+} Platform_VolumeKind;
+
+typedef struct
+{
+    char* path;
+    char* name; // For the user
+    Platform_VolumeKind kind;
+} Platform_Volume;
+
+typedef enum
+{
+    PLATFORM_USER_FOLDER_HOME,
+    PLATFORM_USER_FOLDER_DESKTOP,
+    PLATFORM_USER_FOLDER_DOCUMENTS,
+    PLATFORM_USER_FOLDER_DOWNLOADS,
+    PLATFORM_USER_FOLDER_PICTURES,
+    PLATFORM_USER_FOLDER_MUSIC,
+    PLATFORM_USER_FOLDER_VIDEOS,
+    PLATFORM_USER_FOLDER_COUNT
+} Platform_UserFolder;
+
 // A clock that never goes back, only useful to measure times
 int64_t Platform_get_ticks(void);
 
@@ -107,6 +141,21 @@ bool Platform_is_file(const char* path);
 
 // Does nothing if it already exists
 void Platform_create_folder(const char* path);
+
+// Calls the function with each file and folder in it, in any order and without "." and "..", until it returns false
+void Platform_list_folder(const char* path, Platform_FolderFunction function, void* data);
+
+// Local date and time, without the seconds, in the format of the user. The caller frees it
+char* Platform_format_date(time_t time);
+
+// The disks. The caller frees their texts. Returns how many there are. It can take a while, for a job
+int Platform_get_volumes(Platform_Volume* volumes, int max_count);
+
+// The caller frees it. Returns NULL if the system doesn't have it
+char* Platform_get_user_folder(Platform_UserFolder folder);
+
+// Of a Unicode character of any alphabet: the functions of the C library only change the ASCII letters
+uint32_t Platform_lower_case(uint32_t character);
 
 // The folder where the applications keep their settings. The caller frees it
 char* Platform_get_app_data_folder(void);

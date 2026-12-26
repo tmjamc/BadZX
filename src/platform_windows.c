@@ -4,10 +4,16 @@
 #include <windows.h>
 #include <shlobj.h>
 #include "code_page.h"
+#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define DRIVES_SIZE         512
+#define DATE_SIZE           128
+#define FILETIME_PER_SECOND 10000000ULL
+#define FILETIME_UNIX_EPOCH 11644473600LL // Seconds from 1601
 
 struct Platform_Thread
 {
@@ -191,13 +197,152 @@ void Platform_create_folder(const char* path)
     }
 }
 
-char* Platform_get_app_data_folder(void)
+void Platform_list_folder(const char* path, Platform_FolderFunction function, void* data)
+{
+    char* pattern = string_format("%s\\*", path);
+    wchar_t* wide_pattern = pattern != NULL ? Code_page_utf8_to_wide(pattern) : NULL;
+    free(pattern);
+    if (wide_pattern == NULL)
+    {
+        return;
+    }
+
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileW(wide_pattern, &found);
+    free(wide_pattern);
+    if (search == INVALID_HANDLE_VALUE)
+    {
+        return;
+    }
+
+    bool more = true;
+    do
+    {
+        if (wcscmp(found.cFileName, L".") == 0 || wcscmp(found.cFileName, L"..") == 0)
+        {
+            continue;
+        }
+
+        const bool folder = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        const bool hidden = (found.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
+        const uint64_t size = ((uint64_t)found.nFileSizeHigh << 32) | found.nFileSizeLow;
+        const uint64_t file_time = ((uint64_t)found.ftLastWriteTime.dwHighDateTime << 32) | found.ftLastWriteTime.dwLowDateTime;
+
+        char* name = Code_page_wide_to_utf8(found.cFileName);
+        more = name != NULL && function(data, name, folder, hidden, size, (time_t)(file_time / FILETIME_PER_SECOND) - FILETIME_UNIX_EPOCH);
+        free(name);
+    }
+    while (more && FindNextFileW(search, &found));
+
+    FindClose(search);
+}
+
+char* Platform_format_date(time_t time)
+{
+    const uint64_t ticks = (uint64_t)(time + FILETIME_UNIX_EPOCH) * FILETIME_PER_SECOND;
+    const FILETIME file_time = { (DWORD)ticks, (DWORD)(ticks >> 32) };
+    SYSTEMTIME utc;
+    SYSTEMTIME local;
+    if (!FileTimeToSystemTime(&file_time, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local))
+    {
+        return string_copy("");
+    }
+
+    wchar_t text[DATE_SIZE];
+    int length = GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, text, DATE_SIZE);
+    length = length > 0 ? length - 1 : 0;
+    text[length++] = L' ';
+    if (!GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, text + length, DATE_SIZE - length))
+    {
+        text[length] = L'\0';
+    }
+    return Code_page_wide_to_utf8(text);
+}
+
+static Platform_VolumeKind get_volume_kind(const wchar_t* drive)
+{
+    switch (GetDriveTypeW(drive))
+    {
+        case DRIVE_REMOVABLE:
+            return PLATFORM_VOLUME_REMOVABLE;
+        case DRIVE_FIXED:
+            return PLATFORM_VOLUME_HARD_DISK;
+        case DRIVE_REMOTE:
+            return PLATFORM_VOLUME_NETWORK;
+        case DRIVE_CDROM:
+            return PLATFORM_VOLUME_CD_DVD;
+        case DRIVE_RAMDISK:
+            return PLATFORM_VOLUME_MEMORY;
+        default:
+            return PLATFORM_VOLUME_UNKNOWN;
+    }
+}
+
+int Platform_get_volumes(Platform_Volume* volumes, int max_count)
+{
+    wchar_t drives[DRIVES_SIZE];
+    const DWORD length = GetLogicalDriveStringsW(DRIVES_SIZE, drives);
+    if (length == 0 || length > DRIVES_SIZE)
+    {
+        return 0;
+    }
+
+    // Without a message for a drive that has no disk
+    const UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
+
+    int count = 0;
+    for (const wchar_t* drive = drives; *drive && count < max_count; drive += wcslen(drive) + 1)
+    {
+        wchar_t wide_label[MAX_PATH] = L"";
+        GetVolumeInformationW(drive, wide_label, MAX_PATH, NULL, NULL, NULL, NULL, 0);
+        char* label = Code_page_wide_to_utf8(wide_label);
+
+        volumes[count].path = Code_page_wide_to_utf8(drive);
+        volumes[count].name = string_format("%s (%c%c)", label != NULL && label[0] ? label : "Local Disk", (char)drive[0], (char)drive[1]);
+        volumes[count].kind = get_volume_kind(drive);
+        count++;
+
+        free(label);
+    }
+
+    SetErrorMode(old_mode);
+    return count;
+}
+
+static char* get_known_folder(const KNOWNFOLDERID* id)
 {
     PWSTR path;
-    SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, NULL, &path);
+    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
     char* result = Code_page_wide_to_utf8(path);
     CoTaskMemFree(path);
     return result;
+}
+
+char* Platform_get_user_folder(Platform_UserFolder folder)
+{
+    static const KNOWNFOLDERID* const FOLDERS[PLATFORM_USER_FOLDER_COUNT] =
+    {
+        [PLATFORM_USER_FOLDER_HOME]      = &FOLDERID_Profile,
+        [PLATFORM_USER_FOLDER_DESKTOP]   = &FOLDERID_Desktop,
+        [PLATFORM_USER_FOLDER_DOCUMENTS] = &FOLDERID_Documents,
+        [PLATFORM_USER_FOLDER_DOWNLOADS] = &FOLDERID_Downloads,
+        [PLATFORM_USER_FOLDER_PICTURES]  = &FOLDERID_Pictures,
+        [PLATFORM_USER_FOLDER_MUSIC]     = &FOLDERID_Music,
+        [PLATFORM_USER_FOLDER_VIDEOS]    = &FOLDERID_Videos
+    };
+
+    return get_known_folder(FOLDERS[folder]);
+}
+
+char* Platform_get_app_data_folder(void)
+{
+    return get_known_folder(&FOLDERID_RoamingAppData);
+}
+
+uint32_t Platform_lower_case(uint32_t character)
+{
+    // CharLowerW takes a character instead of a text when the pointer is below 0x10000
+    return character < 0x10000 ? (uint32_t)(uintptr_t)CharLowerW((LPWSTR)(uintptr_t)character) : character;
 }
 
 bool Platform_set_refresh_rate(int refresh_rate)

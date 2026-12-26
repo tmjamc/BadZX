@@ -165,16 +165,13 @@ static int caret_index_at(const UI_Edit* edit, float x)
         return len;
     }
 
-    int count = (int)UI_text_width_count(edit->text, (uint16_t)-1, (uint16_t)x);
-    if (count >= len)
-    {
-        return len;
-    }
+    // The character under x is between start and end: the caret goes to the closest side
+    const int end = (int)UI_text_width_count(edit->text, (uint16_t)-1, (uint16_t)x);
+    const int start = previous_character(edit, end);
+    const float left = width_of(edit, start);
+    const float right = width_of(edit, end);
 
-    const float left = width_of(edit, count);
-    const float right = width_of(edit, next_character(edit, count));
-
-    return (x - left >= (right - left) * 0.5f) ? next_character(edit, count) : count;
+    return x - left >= (right - left) * 0.5f ? end : start;
 }
 
 static int char_class(char c)

@@ -6,7 +6,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
-> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It is being ported to Linux and macOS: on **Linux (x64)** it can already be [built from source](#linux-experimental), still without game controllers, and on macOS only its test runner can be built. See [Building from source](#building-from-source).
+> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It is being ported to Linux and macOS: on **Linux (x64)** it can already be [built from source](#linux-experimental), and on macOS only its test runner can be built. See [Building from source](#building-from-source).
 
 ## User manual
 
@@ -236,7 +236,7 @@ cmake --build build/linux-release --parallel
 ./build/linux-release/BadZX
 ```
 
-It uses X11, also in a Wayland session, and PulseAudio (or PipeWire) or ALSA for the sound. Game controllers don't work yet.
+It uses X11, also in a Wayland session, and PulseAudio (or PipeWire) or ALSA for the sound. Game controllers are read through GLFW, which knows the layout of the usual ones; with any other, the first stick or the D-pad moves and every button fires.
 
 ### CPU requirements
 

@@ -12,6 +12,7 @@
 #include "keyboard.h"
 #include "main.h"
 #include "display.h"
+#include "game_controller.h"
 #include "ui_main.h"
 #include "pgo_train.h"
 
@@ -22,6 +23,7 @@
 #define WINDOW_TITLE        "BadZX"
 #define WHEEL_UNITS         120  // Of the UI, for each step of the wheel
 #define FRAMES_PER_SECOND   50
+#define CONTROLLER_POLL_SECONDS 0.004 // While a controller is connected
 
 // What the other threads ask the main thread, the only one that can use the windows
 #define REQUEST_CLOSE       0x01
@@ -964,7 +966,15 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
             {
                 while (!glfwWindowShouldClose(WinApp_main_window))
                 {
-                    glfwWaitEvents();
+                    if (Game_controller_poll())
+                    {
+                        glfwWaitEventsTimeout(CONTROLLER_POLL_SECONDS);
+                    }
+                    else
+                    {
+                        glfwWaitEvents();
+                    }
+
                     process_requests();
                 }
 

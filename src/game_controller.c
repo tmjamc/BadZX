@@ -740,6 +740,12 @@ void Game_controller_frame(void)
     Joystick_update();
 }
 
+bool Game_controller_poll(void)
+{
+    // The emulation thread reads them, in Game_controller_frame
+    return false;
+}
+
 void Game_controller_update_devices(bool notify, bool open_settings)
 {
     Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0) | (open_settings ? UPDATE_OPEN_SETTINGS : 0));

@@ -48,6 +48,8 @@ extern Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT
 void Game_controller_init(void);
 void Game_controller_clean_up(void);
 void Game_controller_frame(void);
+// Reads the controllers on the main thread, where GLFW needs it. Returns true if it must be called again soon
+bool Game_controller_poll(void);
 // Asks for a new list of the connected controllers, from any thread. A job builds it. With notify the changes are shown in a notification,
 // and if no joystick is configured, a controller that has just been plugged in is bound. open_settings opens the joystick settings with it.
 void Game_controller_update_devices(bool notify, bool open_settings);

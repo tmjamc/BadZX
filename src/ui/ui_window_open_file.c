@@ -390,6 +390,34 @@ static void leave_zip(char* path)
     }
 }
 
+static void update_recent_folders(void)
+{
+    UI_table_clean_up(&recent_folders_table);
+
+    while (recent_folders_table.row_count < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES && Settings_current.windows.open_file_recent_paths[recent_folders_table.row_count][0])
+    {
+        recent_folders_table.row_count++;
+    }
+
+    if (recent_folders_table.row_count)
+    {
+        recent_folders_table.selected_row_id = 0;
+        recent_folders_table.rows = malloc(recent_folders_table.row_count * sizeof(UI_TableRow));
+
+        for (int i = 0; i < (int)recent_folders_table.row_count; i++)
+        {
+            recent_folders_table.rows[i].id = i;
+            recent_folders_table.rows[i].dimmed = false;
+
+            // The root of a disk has no name
+            const char* path = Settings_current.windows.open_file_recent_paths[i];
+            const char* file_name = Paths_get_file_name(path);
+            recent_folders_table.rows[i].column_values = malloc(sizeof(char*));
+            recent_folders_table.rows[i].column_values[0] = string_copy(file_name[0] ? file_name : path);
+        }
+    }
+}
+
 static void select_file(const char* file_name)
 {
     // Zips are not added to the recent folders, only the folder that contains them
@@ -424,6 +452,10 @@ static void select_file(const char* file_name)
     if (!keep_open)
     {
         UI_window_close(&UI_window_open_file, true);
+    }
+    else
+    {
+        update_recent_folders();
     }
 }
 
@@ -997,31 +1029,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
         }
     }
 
-    UI_table_clean_up(&recent_folders_table);
-
-    recent_folders_table.row_count = 0;
-    while (recent_folders_table.row_count < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES && Settings_current.windows.open_file_recent_paths[recent_folders_table.row_count][0])
-    {
-        recent_folders_table.row_count++;
-    }
-
-    if (recent_folders_table.row_count)
-    {
-        recent_folders_table.selected_row_id = 0;
-        recent_folders_table.rows = malloc(recent_folders_table.row_count * sizeof(UI_TableRow));
-
-        for (int i = 0; i < (int)recent_folders_table.row_count; i++)
-        {
-            recent_folders_table.rows[i].id = i;
-            recent_folders_table.rows[i].dimmed = false;
-
-            // The root of a disk has no name
-            const char* path = Settings_current.windows.open_file_recent_paths[i];
-            const char* file_name = Paths_get_file_name(path);
-            recent_folders_table.rows[i].column_values = malloc(sizeof(char*));
-            recent_folders_table.rows[i].column_values[0] = string_copy(file_name[0] ? file_name : path);
-        }
-    }
+    update_recent_folders();
 
     if (!current_path[0])
     {

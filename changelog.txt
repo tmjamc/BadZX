@@ -37,6 +37,8 @@ User interface
   the mouse hadn't moved.
 - Closing a window with Esc while dragging a scrollbar left the lists of files,
   models and tape blocks without the mouse.
+- Save window: after answering no to replacing a file, the recent folders could
+  open a different one.
 - Text boxes: a double click on the right half of the last letter of a word
   selects that word, not what comes after it.
 - RZX: opening a recording while another one plays shows its message too.

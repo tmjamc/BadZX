@@ -23,6 +23,7 @@
 #define SHADER_COUNT   6
 #define UI_SCALE_COUNT 6
 
+static bool scanlines;
 static int gigascreen;
 static int ui_scale_index;
 static bool full_screen;
@@ -73,6 +74,7 @@ static void set_ui_scale_index(int ui_scale)
 static void button_defaults_click(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
+    scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
     jailbars_slider.value = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
     bus_noise_slider.value = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
     power_ripple_slider.value = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
@@ -92,6 +94,7 @@ static void button_ok_click(void)
         Display_set_shader(shader_ids[shader_list.selected_index]);
     }
 
+    Settings_current.display.scanlines = scanlines;
     Settings_current.display.jailbars = (int)roundf(jailbars_slider.value);
     Settings_current.display.bus_noise = (int)roundf(bus_noise_slider.value);
     Settings_current.display.power_ripple = (int)roundf(power_ripple_slider.value);
@@ -154,6 +157,11 @@ static void button_ui_scale_dec_click(void)
 static void button_ui_scale_inc_click(void)
 {
     ui_scale_index = (ui_scale_index + 1) % UI_SCALE_COUNT;
+}
+
+static void check_scanlines_click(void)
+{
+    scanlines = !scanlines;
 }
 
 static void check_refresh_rate_click(void)
@@ -260,6 +268,14 @@ static void render(UI_Window* window)
     UI_list_render(window, &shader_list, &x, &y);
     #pragma endregion
 
+    #pragma region scanlines
+    // Only the CRT shaders have them. Disabled it's shown unchecked but keeps its value
+    const bool has_scanlines = !sharp && shader_ids[shader_list.selected_index] != DISPLAY_SHADER_ID_BILINEAR;
+    x = left_x;
+    y += UI_theme_current->CONTROLS_MARGIN * 2.0f;
+    UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
+    #pragma endregion
+
     #pragma region buttons
     x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
@@ -289,6 +305,7 @@ void UI_window_display_settings_open(void)
     }
 
     set_shader_list_index(Settings_current.display.shader_id);
+    scanlines = Settings_current.display.scanlines;
     jailbars_slider.value = (float)Settings_current.display.jailbars;
     bus_noise_slider.value = (float)Settings_current.display.bus_noise;
     power_ripple_slider.value = (float)Settings_current.display.power_ripple;

@@ -7,6 +7,7 @@ out vec4 frag_color;
 uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
 uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
 uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform bool u_scanlines;         // draw the dark gaps between the lines
 uniform float u_time;            // seconds, drives the RF noise animation
 
 #define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
@@ -148,7 +149,7 @@ void main()
 
     // Scanlines (skipped entirely when the output isn't taller than the input)
     float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
-    if (lineFade > 0.0)
+    if (u_scanlines && lineFade > 0.0)
     {
         float line = tex_coord.y * u_frame_size.y;
         float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));

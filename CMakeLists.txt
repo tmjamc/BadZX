@@ -64,8 +64,9 @@ if(WIN32)
     list(APPEND badzx_core_sources src/platform_windows.c)
     set(badzx_resources src/resources/resources.rc)
 
-    # The resource compiler doesn't notice a change in the textures by itself, and they must match texture_atlas.h and texture_fonts_2x.h
-    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.ico;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.png")
+    # The resource compiler doesn't notice a change in these files by itself: the textures must match texture_atlas.h and texture_fonts_2x.h, and the shaders the code
+    file(GLOB badzx_shaders CONFIGURE_DEPENDS src/resources/shaders/*)
+    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.ico;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.png;${badzx_shaders}")
 else()
     list(APPEND badzx_core_sources src/platform_posix.c)
 

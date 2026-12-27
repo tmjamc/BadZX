@@ -53,6 +53,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.display.horizontal_border_size = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     Settings_current.display.vertical_border_size = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     Settings_current.display.shader_id = SETTINGS_DEFAULT_DISPLAY_SHADER_ID;
+    Settings_current.display.scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
     Settings_current.display.jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
     Settings_current.display.bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
     Settings_current.display.power_ripple = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
@@ -250,6 +251,7 @@ void Settings_init(void)
             read_int(display, "horizontalBorderSize", &d->horizontal_border_size, 0, ULA_FRAME_BORDER);
             read_int(display, "verticalBorderSize", &d->vertical_border_size, 0, ULA_FRAME_BORDER);
             read_shader_id(display, "shaderId", &d->shader_id);
+            read_bool(display, "scanlines", &d->scanlines);
             read_int(display, "jailbars", &d->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "busNoise", &d->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
             read_int(display, "powerRipple", &d->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
@@ -339,6 +341,7 @@ void Settings_save(void)
     cJSON_AddNumberToObject(display, "horizontalBorderSize", Settings_current.display.horizontal_border_size);
     cJSON_AddNumberToObject(display, "verticalBorderSize", Settings_current.display.vertical_border_size);
     cJSON_AddNumberToObject(display, "shaderId", Settings_current.display.shader_id);
+    cJSON_AddBoolToObject(display, "scanlines", Settings_current.display.scanlines);
     cJSON_AddNumberToObject(display, "jailbars", Settings_current.display.jailbars);
     cJSON_AddNumberToObject(display, "busNoise", Settings_current.display.bus_noise);
     cJSON_AddNumberToObject(display, "powerRipple", Settings_current.display.power_ripple);

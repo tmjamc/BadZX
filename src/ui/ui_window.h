@@ -14,7 +14,7 @@
 #define UI_WINDOW_FIXED_CENTER_Y       0x0040
 #define UI_WINDOW_INITIAL_CENTER_X     0x0080
 #define UI_WINDOW_INITIAL_CENTER_Y     0x0100
-#define UI_WINDOW_NO_TAB               0x0200 // TAB doesn't move the focus yet
+#define UI_WINDOW_ARROWS_MOVE_FOCUS    0x0200 // Like TAB, in a menu
 #define UI_WINDOW_STAY_ON_TOP          0x2000
 #define UI_WINDOW_CLOSE_MODAL_ON_CLICK 0x4000
 #define UI_WINDOW_MODAL                0x8000

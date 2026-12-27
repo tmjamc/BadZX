@@ -37,6 +37,12 @@ int UI_focus_next_number(const UI_Window* parent_window)
     return focus_window != NULL && parent_window == focus_window && control_count < UI_FOCUS_CONTROLS_MAX ? control_count + 1 : 0;
 }
 
+bool UI_focus_is_next_marked(const UI_Window* parent_window)
+{
+    const int number = UI_focus_next_number(parent_window);
+    return number > 0 && focus_window->focus == number && is_mark_visible(focus_window);
+}
+
 void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height)
 {
     if (UI_focus_next_number(parent_window) == 0)
@@ -68,7 +74,6 @@ void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control
     }
 }
 
-// The default control has the focus again, without the mark
 void UI_focus_reset(UI_Window* window)
 {
     window->focus = 0;
@@ -145,14 +150,34 @@ bool UI_focus_return(const UI_Window* window)
     return true;
 }
 
+static bool menu_key(UI_Window* window, uint8_t key)
+{
+    if (key == KEYBOARD_KEY_HOME || key == KEYBOARD_KEY_END)
+    {
+        window->focus = 0;
+    }
+    else if (key != KEYBOARD_KEY_UP && key != KEYBOARD_KEY_DOWN)
+    {
+        return false;
+    }
+
+    move_focus(window, key == KEYBOARD_KEY_UP || key == KEYBOARD_KEY_END);
+    return true;
+}
+
 bool UI_focus_key(UI_Window* window, uint8_t key, bool repeat, bool shift)
 {
     if (key == KEYBOARD_KEY_TAB)
     {
-        if (window == focus_window && ~window->flags & UI_WINDOW_NO_TAB)
+        if (window == focus_window)
         {
             move_focus(window, shift);
         }
+        return true;
+    }
+
+    if (window == focus_window && window->flags & UI_WINDOW_ARROWS_MOVE_FOCUS && menu_key(window, key))
+    {
         return true;
     }
 

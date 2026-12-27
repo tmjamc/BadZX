@@ -8,6 +8,7 @@
 #define UI_LIST_AUTO_HEIGHT    0x0001
 #define UI_LIST_DISABLED       0x0002
 #define UI_LIST_SHOW_SELECTION 0x0004
+#define UI_LIST_KEYS_ONLY_MARK 0x0008 // The arrows only mark a row, and SPACE or RETURN click it
 
 typedef struct
 {

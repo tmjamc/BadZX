@@ -27,9 +27,10 @@ User interface
   the model for auto load) open a list with all of them, instead of changing
   with two arrows. In the list, the arrow keys, Enter and Esc also work.
 - Tab and Shift + Tab move through the controls of the windows that wait for an
-  answer, but the one that opens files. Space or Enter press the marked button,
-  Space changes a check or opens a list of options, and the arrow keys change a
-  slider or an option.
+  answer. Space or Enter press the marked button, Space changes a check or opens
+  a list of options, and the arrow keys change a slider or an option. In the
+  drives and folders of the open window, Space or Enter open the marked one.
+- The arrow keys, Tab, Space and Enter also work in the context menu.
 - The Cancel button of the model window is now called Close.
 - Long lines in the error window no longer go past its edge.
 - The first click after opening or closing a window with the keyboard was lost if

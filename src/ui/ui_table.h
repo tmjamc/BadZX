@@ -40,7 +40,8 @@ typedef struct
     UI_Scrollbar vertical_scrollbar;
     int hover_index;
     bool loading;
-    bool default_focus; // It receives the keys from the start
+    bool default_focus;  // It receives the keys from the start
+    bool keys_only_mark; // The arrows only mark a row, and SPACE or RETURN click it. The selected row is only shown with the focus
 } UI_Table;
 
 bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, float* y);

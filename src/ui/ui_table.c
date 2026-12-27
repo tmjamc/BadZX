@@ -83,6 +83,20 @@ static void table_key(uint8_t key)
     }
 
     UI_table_go_to_row(table, row);
+    if (table->keys_only_mark)
+    {
+        table->row_clicked_count = 0;
+    }
+}
+
+static void table_press(void)
+{
+    UI_Table* table = (UI_Table*)UI_hover_sender;
+
+    if (table->selected_row_id >= 0)
+    {
+        table->row_clicked_count = 1;
+    }
 }
 
 static void table_wheel(int16_t delta_x, int16_t delta_y)
@@ -162,6 +176,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
     }
 
     table->hover_index = -1;
+    const bool show_selection = !table->keys_only_mark || UI_focus_is_next_marked(parent_window);
 
     if (!table->loading)
     {
@@ -181,7 +196,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
 
             const float* text_color = table->rows[i].dimmed ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
 
-            const bool selected_row = table->rows[i].id == table->selected_row_id;
+            const bool selected_row = show_selection && table->rows[i].id == table->selected_row_id;
             if (selected_row)
             {
                 UI_rect_fill(left_x, *y, table->width, UI_theme_current->LIST_ROW_HEIGHT, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
@@ -229,7 +244,7 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
     UI_scrollbar_render(parent_window, &table->horizontal_scrollbar);
     UI_scrollbar_render(parent_window, &table->vertical_scrollbar);
 
-    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = true, .is_default = table->default_focus, .sender = table, .key = table_key }, table_x, table_y, table->width, table->height);
+    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !table->keys_only_mark || table->row_count > 0, .is_default = table->default_focus, .return_presses = table->keys_only_mark, .sender = table, .press = table->keys_only_mark ? table_press : NULL, .key = table_key }, table_x, table_y, table->width, table->height);
 
     if (table->hover_index > -1 && (table->vertical_scrollbar.client_size < table->vertical_scrollbar.parent_size || UI_mouse_x < table->vertical_scrollbar.x) && (table->horizontal_scrollbar.client_size < table->horizontal_scrollbar.parent_size || UI_mouse_y < table->horizontal_scrollbar.y))
     {

@@ -20,6 +20,7 @@
 #include "ui_table.h"
 #include "ui_button.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 #include "ui_check.h"
 #include "ui_dropdown.h"
 #include "ui_window_select_model.h"
@@ -101,12 +102,12 @@ static int64_t search_time = 0;
 
 static UI_List volumes_list =
 {
-    "Volumes", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 0, (const char* const*)volumes_descriptions
+    "Volumes", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_KEYS_ONLY_MARK, 0, (const char* const*)volumes_descriptions
 };
 
 static UI_List user_folders_list =
 {
-    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT, 0, user_folders_descriptions
+    "User folders", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_KEYS_ONLY_MARK, 0, user_folders_descriptions
 };
 
 static UI_TableColumn files_columns[COLUMN_COUNT] =
@@ -129,7 +130,8 @@ static UI_TableColumn recent_folders_columns[1] =
 
 static UI_Table recent_folders_table =
 {
-    200.0f, 0.0f, 0, 1, recent_folders_columns
+    200.0f, 0.0f, 0, 1, recent_folders_columns,
+    .keys_only_mark = true
 };
 
 static char recording_name[UI_EDIT_MAX_LENGTH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
@@ -690,6 +692,13 @@ static void render(UI_Window* window)
         return;
     }
 
+    // The name being edited is for a file, not for the selected folder, that the save button would open
+    if (mode == UI_OPEN_FILE_MODE_SAVE && UI_active_editor == &edit_file_name)
+    {
+        files_table.selected_row_id = -1;
+        files_table.row_clicked_count = 0;
+    }
+
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
@@ -712,16 +721,26 @@ static void render(UI_Window* window)
     {
         get_files(Settings_current.windows.open_file_recent_paths[recent_folders_table.selected_row_id], NULL);
     }
-    recent_folders_table.selected_row_id = -1;
     recent_folders_table.row_clicked_count = 0;
 
     y += UI_theme_current->CONTROLS_MARGIN;
     recent_folders_table.height = window->height + window->y - y - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->BUTTON_HEIGHT;
     UI_table_render(window, &recent_folders_table, &x, &y);
 
+    files_table.width = window->width - volumes_list.width - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
+
+    x = left_x;
+    y = top_y;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ENTER_UP, .flags = UI_SMALL_BUTTON, .click = button_parent_click }, "Go to parent folder", &x, &y);
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REFRESH, .flags = UI_SMALL_BUTTON, .click = button_refresh_click }, "Refresh", &x, &y);
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + files_table.width - x);
+
     x = left_x;
     y = top_y + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
-    files_table.width = window->width - volumes_list.width - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
     files_table.height = window->height - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - UI_theme_current->CONTROLS_MARGIN * 2.0f - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->BUTTON_HEIGHT;
     files_table.columns[COLUMN_SIZE].width = min_column_size_width > SIZE_COLUMN_WIDTH ? min_column_size_width : SIZE_COLUMN_WIDTH;
     files_table.columns[COLUMN_DATE].width = min_column_date_width > DATE_COLUMN_WIDTH ? min_column_date_width : DATE_COLUMN_WIDTH;
@@ -768,16 +787,6 @@ static void render(UI_Window* window)
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){ "Cancel", button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
-
-    x = left_x;
-    y = top_y;
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ENTER_UP, .flags = UI_SMALL_BUTTON, .click = button_parent_click }, "Go to parent folder", &x, &y);
-
-    x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REFRESH, .flags = UI_SMALL_BUTTON, .click = button_refresh_click }, "Refresh", &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render_trim(current_path, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + files_table.width - x);
 
     if (mode == UI_OPEN_FILE_MODE_SAVE && files_table.row_clicked_count == 1)
     {
@@ -883,6 +892,8 @@ static void on_char(uint32_t c)
 
     if (mode == UI_OPEN_FILE_MODE_OPEN)
     {
+        // Then RETURN opens the file found, not the control with the focus
+        UI_focus_reset(&UI_window_open_file);
         search_file(c);
         return;
     }
@@ -918,7 +929,7 @@ char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
 UI_Window UI_window_open_file =
 {
     NULL, 0.0f, 0.0f, 0.0f, 0.0f,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_NO_TAB,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED,
     render, on_close,
     700.0f, 540.0f, 0.0f, 0.0f, // It fits in the smallest main window
     button_ok_click, on_key, on_char
@@ -996,6 +1007,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (recent_folders_table.row_count)
     {
+        recent_folders_table.selected_row_id = 0;
         recent_folders_table.rows = malloc(recent_folders_table.row_count * sizeof(UI_TableRow));
 
         for (int i = 0; i < (int)recent_folders_table.row_count; i++)
@@ -1021,6 +1033,8 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
         button_refresh_click();
     }
 
+    volumes_list.selected_index = 0;
+    user_folders_list.selected_index = 0;
     volumes_list.click = volumes_list_click;
     user_folders_list.click = home_folders_list_click;
 

@@ -36,7 +36,17 @@ static void key_pressed(uint8_t key)
 
     list->selected_index = row;
 
-    if (list->click != NULL)
+    if (list->click != NULL && ~list->flags & UI_LIST_KEYS_ONLY_MARK)
+    {
+        list->click();
+    }
+}
+
+static void press(void)
+{
+    UI_List* list = (UI_List*)UI_hover_sender;
+
+    if (list->selected_index >= 0 && list->selected_index < list->count && list->click != NULL)
     {
         list->click();
     }
@@ -81,12 +91,18 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
     }
 
     const float left_x = *x;
+    const bool keys_only_mark = (list->flags & UI_LIST_KEYS_ONLY_MARK) != 0;
+    const int marked_row = keys_only_mark && UI_focus_is_next_marked(parent_window) ? list->selected_index : -1;
 
     for (int i = 0; i < list->count; i++)
     {
         *x = left_x + text_margin;
 
-        if (list->hover_index == i)
+        if (marked_row == i)
+        {
+            UI_rect_fill(left_x, *y, list->width, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
+        }
+        else if (list->hover_index == i)
         {
             UI_rect_fill(left_x, *y, list->width, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR);
         }
@@ -96,13 +112,13 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
             UI_text_render(UI_TEXT_ICON_VERTICAL_MARK, left_x + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN, *y + 2.0f, mark_color);
         }
 
-        const float* row_text_color = list->hover_index == i ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : text_color;
+        const float* row_text_color = marked_row == i ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : (list->hover_index == i ? UI_theme_current->LIST_ROW_HOVER_TEXT_COLOR : text_color);
         UI_text_render(list->options[i], *x + UI_theme_current->LIST_ROW_LEFT_PADDING, *y + UI_theme_current->LIST_ROW_TOP_PADDING, row_text_color);
 
         *y += UI_theme_current->LIST_ROW_HEIGHT;
     }
 
-    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !disabled, .sender = list, .key = key_pressed }, left_x, top_y, list->width, list->height);
+    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !disabled && (!keys_only_mark || list->count > 0), .return_presses = keys_only_mark, .sender = list, .press = keys_only_mark ? press : NULL, .key = key_pressed }, left_x, top_y, list->width, list->height);
 
     if (list->hover_index > -1)
     {

@@ -527,7 +527,8 @@ static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
     glfwSetWindowSize(window, rect->width, rect->height);
 }
 
-// A window without frame that fills its monitor
+// On Windows, a window without frame that fills its monitor. The desktops of the other systems keep their bars and docks over such a
+// window, so there it's the full screen of the system, with the mode that the monitor already has
 static void enter_full_screen(void)
 {
     GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
@@ -547,22 +548,31 @@ static void enter_full_screen(void)
 
     full_screen = true;
 
-    WindowRect rect;
     const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+
+#ifdef _WIN32
+    WindowRect rect;
     glfwGetMonitorPos(monitor, &rect.x, &rect.y);
     rect.width = mode->width;
     rect.height = mode->height;
 
     glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_FALSE);
     set_window_rect(WinApp_main_window, &rect);
+#else
+    glfwSetWindowMonitor(WinApp_main_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+#endif
 }
 
 static void leave_full_screen(void)
 {
     const WindowRect rect = main_rect;
 
+#ifdef _WIN32
     glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
     set_window_rect(WinApp_main_window, &rect);
+#else
+    glfwSetWindowMonitor(WinApp_main_window, NULL, rect.x, rect.y, rect.width, rect.height, GLFW_DONT_CARE);
+#endif
 
     full_screen = false;
     update_size_limits(); // The frame takes part of them
@@ -893,6 +903,7 @@ static bool create_windows(void)
     glfwWindowHint(GLFW_DEPTH_BITS, 0);
     glfwWindowHint(GLFW_STENCIL_BITS, 0);
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_AUTO_ICONIFY, GLFW_FALSE); // In full screen, it stays when another window has the focus
     glfwWindowHint(GLFW_WIN32_KEYBOARD_MENU, GLFW_TRUE); // Alt + Space
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE); // The windows keep their apparent size when they change of monitor
 

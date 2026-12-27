@@ -19,6 +19,8 @@
 #define TAPE_HZ                3500000
 #define TAPE_SAMPLE_LEVEL      3000
 #define RECORDING_TACTS_SHIFT  14 // About the time of a byte of the ROM, for the progress
+#define RECORDING_IDLE_SECONDS 3
+#define RECORDING_MAX_SAMPLES  4096
 #define NO_FLAG_BYTE           0x40
 #define LAST_EAR_LEVEL         0x20
 
@@ -74,6 +76,12 @@ static int64_t last_ear_bit_checked_tact = 0;
 static uint8_t ear_bit_mask;
 static float progress_total = 0.0f;
 static int auto_stop_counter = 0;
+
+// The last place of a recording that a loader read, where it goes on after it stops by itself
+static int recording_block_index = -1; // -1 when it isn't stopped there
+static uint32_t recording_data_index;
+static uint8_t recording_bits_mask;
+static int64_t recording_read_tact;
 
 static bool block_type_is_played(Tape_BlockType type)
 {
@@ -199,7 +207,7 @@ static inline bool data_ended(const Tape_Block* block)
     return data_index == block->data_length || (block->used_bits_mask && data_index == block->data_length - 1 && (data_bits_mask & block->used_bits_mask));
 }
 
-// Sets the level of the next samples of a recording, a bit each, and returns how many have it
+// Sets the level of the next samples of a recording, a bit each, and returns how many have it. A long silence is taken in parts
 static int take_recorded_samples(const Tape_Block* block)
 {
     int count = 0;
@@ -210,9 +218,31 @@ static int take_recorded_samples(const Tape_Block* block)
         count++;
         next_data_bit();
     }
-    while (!data_ended(block) && ((block->data[data_index] & data_bits_mask) != 0) == tape_signal);
+    while (count < RECORDING_MAX_SAMPLES && !data_ended(block) && ((block->data[data_index] & data_bits_mask) != 0) == tape_signal);
 
     return count;
+}
+
+// Keeps the place where a recording goes on, that Tape_player_stop forgets
+static void stop_by_itself(void)
+{
+    const int block_index = recording_block_index;
+    Tape_player_stop();
+    recording_block_index = block_index;
+}
+
+// A recording has no blocks to stop at, so it stops when no loader has read it for some seconds
+static bool recording_must_stop(void)
+{
+    if (Tape_player_loader_active && ULA_tacts - last_ear_bit_checked_tact < Model_current->tacts_per_frame)
+    {
+        recording_data_index = data_index;
+        recording_bits_mask = data_bits_mask;
+        recording_read_tact = ULA_tacts;
+        return false;
+    }
+
+    return Settings_current.devices.tape_auto_start_stop && ULA_tacts - recording_read_tact > (int64_t)Model_current->cpu_hz * RECORDING_IDLE_SECONDS;
 }
 
 // Returns the first step of the block. The blocks without edges are skipped
@@ -246,8 +276,15 @@ static Step prepare_block(const Tape_Block* block)
         case TAPE_BLOCK_DIRECT_RECORDING:
             if (block->data_length > 0)
             {
-                data_index = 0;
-                data_bits_mask = 0x80;
+                if (recording_block_index != Tape_player_block_index)
+                {
+                    recording_data_index = 0;
+                    recording_bits_mask = 0x80;
+                }
+                recording_block_index = -1;
+                recording_read_tact = ULA_tacts;
+                data_index = recording_data_index;
+                data_bits_mask = recording_bits_mask;
                 return STEP_RECORDING;
             }
             break;
@@ -291,7 +328,7 @@ static NO_INLINE bool process_edges(void)
             case STEP_PREPARE_BLOCK:
                 if (Settings_current.devices.tape_auto_start_stop && !Tape_player_loader_active)
                 {
-                    Tape_player_stop();
+                    stop_by_itself();
                 }
                 else
                 {
@@ -417,6 +454,11 @@ static NO_INLINE bool process_edges(void)
                 if (data_ended(block))
                 {
                     current_step = STEP_PAUSE_START;
+                }
+                else if (recording_must_stop())
+                {
+                    recording_block_index = Tape_player_block_index;
+                    stop_by_itself();
                 }
                 else
                 {
@@ -753,6 +795,7 @@ void Tape_player_stop(void)
     current_step = STEP_PREPARE_BLOCK;
     data_index = 0;
     pulses_count = 0;
+    recording_block_index = -1;
 
     Tape_player_ear_bit_tracking = false;
     port_read_count = 0;
@@ -996,6 +1039,10 @@ float Tape_player_get_progress(void)
             if (current_step == STEP_RECORDING)
             {
                 progress += get_recording_progress(block, data_index);
+            }
+            else if (recording_block_index == Tape_player_block_index)
+            {
+                progress += get_recording_progress(block, recording_data_index);
             }
             break;
     }

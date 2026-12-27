@@ -1,5 +1,4 @@
 #include <stdbool.h>
-#include <stdlib.h>
 #include <intrin.h>
 #include <immintrin.h>
 #include <windows.h>
@@ -45,18 +44,13 @@ static bool cpu_has_avx2(void)
     return (info[1] & CPUID_7_EBX_AVX2) != 0;
 }
 
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, int cmd_show)
+int main(int argc, char** argv)
 {
-    (void)instance;
-    (void)prev_instance;
-    (void)cmd_line;
-    (void)cmd_show;
-
     if (!cpu_has_avx2())
     {
         MessageBoxA(NULL, AVX2_REQUIRED_MESSAGE, "BadZX", MB_OK | MB_ICONERROR);
         return 1;
     }
 
-    return App_main(__argc, __argv);
+    return App_main(argc, argv);
 }

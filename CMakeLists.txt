@@ -189,7 +189,7 @@ if(MSVC)
     list(FILTER badzx_own_sources EXCLUDE REGEX "^src/libs/")
     set_source_files_properties(${badzx_own_sources} PROPERTIES COMPILE_OPTIONS "/W4")
 
-    # AVX2 is the minimum CPU for every file except entry.c: it holds WinMain and checks the CPU at startup,
+    # AVX2 is the minimum CPU for every file except entry.c: it holds main and checks the CPU at startup,
     # so it must run on any x64 CPU to show an error message instead of crashing.
     list(FILTER badzx_sources EXCLUDE REGEX "^src/entry\\.c$")
     set_property(SOURCE ${badzx_sources} APPEND PROPERTY COMPILE_OPTIONS "/arch:AVX2")
@@ -222,6 +222,8 @@ endif()
 
 if(WIN32)
     target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32)
+    # The C runtime calls main, as on the other systems, instead of the WinMain of the programs without a console
+    target_link_options(BadZX PRIVATE /ENTRY:mainCRTStartup)
 else()
     find_package(Threads REQUIRED)
     target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m ${badzx_core_libraries})

@@ -1104,7 +1104,7 @@ static void show_windows(void)
     }
 }
 
-// Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
+// Called from main (entry.c) once the CPU is known to support AVX2. Never inlined into main, so none of the
 // AVX2 code of this function can run before that check.
 NO_INLINE int App_main(int argument_count, char** arguments)
 {

@@ -9,6 +9,11 @@ Display
 - CRT TV (RF) filter: all the lines have the same height at any window size.
   Some were a pixel taller than others.
 
+User interface
+--------------
+- Text boxes: a double click on the right half of the last letter of a word
+  selects that word, not what comes after it.
+
 Linux
 -----
 - The package has a script, add-to-menu.sh, that adds BadZX to the applications

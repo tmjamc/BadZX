@@ -150,7 +150,8 @@ static float width_of(const UI_Edit* edit, int count)
     return count <= 0 ? 0.0f : (float)UI_text_width_count(edit->text, (uint16_t)count, (uint16_t)-1);
 }
 
-static int caret_index_at(const UI_Edit* edit, float x)
+// The character under x, or the length of the text after the last one
+static int character_index_at(const UI_Edit* edit, float x)
 {
     const int len = text_length(edit);
 
@@ -164,9 +165,14 @@ static int caret_index_at(const UI_Edit* edit, float x)
         return len;
     }
 
-    // The character under x is between start and end: the caret goes to the closest side
-    const int end = (int)UI_text_width_count(edit->text, (uint16_t)-1, (uint16_t)x);
-    const int start = previous_character(edit, end);
+    return previous_character(edit, (int)UI_text_width_count(edit->text, (uint16_t)-1, (uint16_t)(x + 1.0f)));
+}
+
+// The closest side of the character under x
+static int caret_index_at(const UI_Edit* edit, float x)
+{
+    const int start = character_index_at(edit, x);
+    const int end = next_character(edit, start);
     const float left = width_of(edit, start);
     const float right = width_of(edit, end);
 
@@ -460,7 +466,7 @@ void UI_edit_undo(UI_Edit* edit)
     reset_caret_blink();
 }
 
-static void mouse_pressed(UI_Edit* edit, int pos)
+static void mouse_pressed(UI_Edit* edit, float x)
 {
     const int64_t now = Platform_get_ticks();
 
@@ -480,7 +486,7 @@ static void mouse_pressed(UI_Edit* edit, int pos)
 
     if (click_count == 2)
     {
-        word_range_at(edit, pos, &drag_anchor_start, &drag_anchor_end);
+        word_range_at(edit, character_index_at(edit, x), &drag_anchor_start, &drag_anchor_end);
         edit->caret_start = drag_anchor_start;
         edit->caret_position = drag_anchor_end;
         drag_mode = DRAG_WORDS;
@@ -492,6 +498,8 @@ static void mouse_pressed(UI_Edit* edit, int pos)
     }
     else
     {
+        const int pos = caret_index_at(edit, x);
+
         if (!UI_key_pressed[KEYBOARD_KEY_SHIFT])
         {
             edit->caret_start = pos;
@@ -501,16 +509,16 @@ static void mouse_pressed(UI_Edit* edit, int pos)
     }
 }
 
-static void mouse_dragged(UI_Edit* edit, int pos)
+static void mouse_dragged(UI_Edit* edit, float x)
 {
     if (drag_mode == DRAG_CHARACTERS)
     {
-        edit->caret_position = pos;
+        edit->caret_position = caret_index_at(edit, x);
     }
     else if (drag_mode == DRAG_WORDS)
     {
         int start, end;
-        word_range_at(edit, pos, &start, &end);
+        word_range_at(edit, character_index_at(edit, x), &start, &end);
 
         if (start < drag_anchor_start)
         {
@@ -561,15 +569,15 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
         if (edit->clicked_x != 0.0f)
         {
-            const int pos = caret_index_at(edit, edit->clicked_x - *x - edit->offset_x);
+            const float text_x = edit->clicked_x - *x - edit->offset_x;
 
             if (dragging && drag_edit == edit)
             {
-                mouse_dragged(edit, pos);
+                mouse_dragged(edit, text_x);
             }
             else
             {
-                mouse_pressed(edit, pos);
+                mouse_pressed(edit, text_x);
             }
 
             edit->clicked_x = 0.0f;

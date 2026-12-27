@@ -5,6 +5,8 @@
 #include <stdarg.h>
 #include "str.h"
 #include "tape_player.h"
+#include "tape_wav.h"
+#include "paths.h"
 #include "bytes.h"
 #include "file.h"
 
@@ -13,11 +15,14 @@
 #endif
 
 #define MAX_FILE_SIZE               (16 * 1024 * 1024)
+#define MAX_WAV_FILE_SIZE           (400 * 1024 * 1024) // More than half an hour with the quality of a CD
 
 #define TZX_SIGNATURE               "ZXTape!\x1a"
 #define TZX_SIGNATURE_SIZE          8
 #define TZX_HEADER_SIZE             10
 #define TZX_MAJOR_VERSION           1
+
+#define TAPE_HZ                     3500000
 
 #define ROM_PILOT_PULSE             2168
 #define ROM_PILOT_COUNT_HEADER      8063
@@ -149,7 +154,7 @@ static Tape_Block* add_block(BlockList* list)
 
 static Tape_LoadResult read_file(const char* file_name, uint8_t** buffer, size_t* length)
 {
-    switch (File_read(file_name, MAX_FILE_SIZE, buffer, length))
+    switch (File_read(file_name, Paths_has_file_extension(file_name, "wav") ? MAX_WAV_FILE_SIZE : MAX_FILE_SIZE, buffer, length))
     {
         case FILE_READ_OK:            return TAPE_LOAD_OK;
         case FILE_READ_ERR_OPEN:      return TAPE_LOAD_ERR_OPEN;
@@ -325,7 +330,7 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
             block->used_bits_mask = get_bits_mask(p[4]);
             block->data = v;
             block->data_length = variable;
-            describe(block, indentation, "Direct recording");
+            describe(block, indentation, "Direct recording: %d s", (int)((int64_t)variable * 8 * block->value / TAPE_HZ));
             break;
 
         case TAPE_BLOCK_CSW_RECORDING:
@@ -453,6 +458,26 @@ static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList
     return TAPE_LOAD_OK;
 }
 
+// Replaces the recording of a tape by the .tzx made from it
+static Tape_LoadResult convert_wav(uint8_t** buffer, size_t* length)
+{
+    uint8_t* tzx = NULL;
+    size_t tzx_length = 0;
+
+    switch (Tape_wav_to_tzx(*buffer, *length, &tzx, &tzx_length))
+    {
+        case TAPE_WAV_OK:            break;
+        case TAPE_WAV_ERR_HEADER:    return TAPE_LOAD_ERR_BAD_HEADER;
+        case TAPE_WAV_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
+        default:                     return TAPE_LOAD_ERR_WAV_FORMAT;
+    }
+
+    free(*buffer);
+    *buffer = tzx;
+    *length = tzx_length;
+    return TAPE_LOAD_OK;
+}
+
 Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
 {
     uint8_t* buffer = NULL;
@@ -462,6 +487,16 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
     if (*result != TAPE_LOAD_OK)
     {
         return NULL;
+    }
+
+    if (Tape_wav_is_wav(buffer, length))
+    {
+        *result = convert_wav(&buffer, &length);
+        if (*result != TAPE_LOAD_OK)
+        {
+            free(buffer);
+            return NULL;
+        }
     }
 
     BlockList list = { NULL, 0, 0 };

@@ -23,6 +23,10 @@ Models
 
 Tapes
 -----
+- Recordings of real tapes in .wav, with 8 or 16 bits. The blocks with the speed
+  of the ROM become normal ones, with their names, auto load and instant load,
+  and the rest plays as it was recorded. Several ways of reading the signal are
+  tried, and the best one is used for each part.
 - The direct recording blocks of .tzx tapes are played. They were skipped.
 
 Keyboard

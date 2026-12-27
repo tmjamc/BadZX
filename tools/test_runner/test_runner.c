@@ -798,7 +798,7 @@ static bool load_test(const ModelName* model, const char* path)
         return load_rom(path);
     }
 
-    if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx"))
+    if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx") || Paths_has_file_extension(path, "wav"))
     {
         Tape_LoadResult result;
         Tape_Image* image = Tape_read_file(path, &result);

@@ -510,6 +510,7 @@ static const char* tape_result_message(Tape_LoadResult result)
         case TAPE_LOAD_ERR_EMPTY:      return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file is empty.";
         case TAPE_LOAD_ERR_BAD_HEADER: return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The header is not valid.";
         case TAPE_LOAD_ERR_TRUNCATED:  return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "The file is truncated or corrupted.";
+        case TAPE_LOAD_ERR_WAV_FORMAT: return MESSAGE_TAPE_NOT_LOADED UI_TEXT_DETAIL "Only .wav files with 8 or 16 bits are supported.";
         default:                       return MESSAGE_TAPE_NOT_LOADED;
     }
 }
@@ -684,7 +685,7 @@ void UI_window_tape_manager_clean_up(void)
 
 void UI_window_tape_manager_open_file(const char* file_name)
 {
-    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap")))
+    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap") && !Paths_has_file_extension(file_name, "wav")))
     {
         return;
     }

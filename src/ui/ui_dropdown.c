@@ -163,7 +163,7 @@ static void render_list(UI_Window* window)
     }
 
     float y = top_y - roundf(scrollbar.client_position);
-    const float text_x = x + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN + UI_theme_current->LIST_ROW_LEFT_PADDING;
+    const float text_x = x + UI_theme_current->LIST_ROW_LEFT_PADDING;
     for (int i = 0; i < list.count; i++)
     {
         if (y > top_y - UI_theme_current->LIST_ROW_HEIGHT && y < top_y + height)
@@ -172,11 +172,6 @@ static void render_list(UI_Window* window)
             if (marked)
             {
                 UI_rect_fill(x, y, width, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR);
-            }
-
-            if (i == list.selected_index)
-            {
-                UI_text_render(UI_TEXT_ICON_VERTICAL_MARK, x + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN, y + 2.0f, UI_theme_current->LIST_SELECTED_MARK_COLOR);
             }
 
             const float* text_color = marked ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
@@ -209,7 +204,7 @@ static void open_list(void)
         text_width = max(text_width, (float)UI_text_width(list.get_option(i)));
     }
 
-    const float row_padding = UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f + (has_scrollbar ? UI_theme_current->SCROLLBAR_WIDTH : 0.0f);
+    const float row_padding = UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f + (has_scrollbar ? UI_theme_current->SCROLLBAR_WIDTH : 0.0f);
     list_window.width = min(max(list.width, ceilf(text_width) + row_padding + LIST_PADDING * 2.0f), UI_viewport_width);
     list_window.height = (float)visible_rows * UI_theme_current->LIST_ROW_HEIGHT + LIST_PADDING * 2.0f;
 

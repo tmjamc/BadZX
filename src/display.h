@@ -17,6 +17,10 @@ extern float Display_viewport_width;
 extern float Display_viewport_height;
 
 bool Display_init(void);
+// The emulation thread only draws, and uses OpenGL, between these two. On macOS the main thread also uses it (window_macos.h)
+void Display_lock(void);
+void Display_unlock(void);
+
 void Display_in_thread_init(void);
 void Display_in_thread_render(void);
 void Display_start_ui_window(const float* background_color);

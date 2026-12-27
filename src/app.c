@@ -19,6 +19,9 @@
 #ifdef __linux__
 #include "window_x11.h"
 #endif
+#ifdef __APPLE__
+#include "window_macos.h"
+#endif
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -29,6 +32,8 @@
 #define FRAMES_PER_SECOND   50
 #define CONTROLLER_POLL_SECONDS 0.004 // While a controller is connected
 
+#define CAPS_LOCK_TICKS     (PLATFORM_TICKS_PER_SECOND * 60 / 1000) // Three frames
+
 // What the other threads ask the main thread, the only one that can use the windows
 #define REQUEST_CLOSE       0x01
 #define REQUEST_FULL_SCREEN 0x02
@@ -37,6 +42,7 @@
 #define REQUEST_PASTE       0x10
 #define REQUEST_RATE        0x20
 #define REQUEST_UI_SCALE    0x40
+#define REQUEST_UI_CLOSE    0x80
 
 // Position and size of the client area
 typedef struct
@@ -186,14 +192,64 @@ static void release_code(uint8_t code)
     }
 }
 
+#ifdef __APPLE__
+// Command + another key is a shortcut of the UI, as with CONTROL on the other systems, but the Spectrum doesn't receive it.
+// Returns false if the key is processed as usual
+static bool process_mac_key(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    // macOS tells when its light goes on and off, not when the key is pressed and released. It isn't one of those when GLFW releases the
+    // keys because the window lost the focus
+    if (key == GLFW_KEY_CAPS_LOCK)
+    {
+        if (glfwGetWindowAttrib(window, GLFW_FOCUSED))
+        {
+            UI_process_input_keyboard(KEYBOARD_KEY_CAPS_LOCK, true, false);
+            const int64_t end = Platform_get_ticks() + CAPS_LOCK_TICKS;
+            while (Platform_get_ticks() < end)
+            {
+                Platform_wait_briefly();
+            }
+            UI_process_input_keyboard(KEYBOARD_KEY_CAPS_LOCK, false, false);
+        }
+        return true;
+    }
+
+    const bool modifier = key >= GLFW_KEY_LEFT_SHIFT && key <= GLFW_KEY_RIGHT_SUPER;
+    if (action == GLFW_RELEASE || modifier || held_codes[key] != 0)
+    {
+        return false;
+    }
+
+    if (mods & GLFW_MOD_SUPER)
+    {
+        const uint8_t code = get_code(key, scancode, mods);
+        if (code != 0 && code < KEYBOARD_KEY_F1)
+        {
+            UI_process_input_shortcut(code);
+        }
+        return true;
+    }
+
+    // Still held after releasing Command
+    return action == GLFW_REPEAT;
+}
+#endif
+
 static void on_key(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    (void)window;
-
     if (key < 0 || key > GLFW_KEY_LAST)
     {
         return;
     }
+
+#ifdef __APPLE__
+    if (process_mac_key(window, key, scancode, action, mods))
+    {
+        return;
+    }
+#else
+    (void)window;
+#endif
 
     // The code sent when it was pressed, even if the layout or the number lock changed meanwhile
     if (action == GLFW_RELEASE)
@@ -246,6 +302,16 @@ static bool has_ui(const GLFWwindow* window)
     return Settings_current.windows.ui_detached ? window == App_ui_window : window == App_main_window;
 }
 
+// The pixels of each unit of the size of a window and of the positions in it. They are the same but on the Retina screens of macOS
+static float get_pixels_per_unit(GLFWwindow* window)
+{
+    int width;
+    int pixels;
+    glfwGetWindowSize(window, &width, NULL);
+    glfwGetFramebufferSize(window, &pixels, NULL);
+    return width > 0 && pixels > 0 ? (float)pixels / width : 1.0f;
+}
+
 static void leave_client_area(GLFWwindow* window)
 {
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
@@ -265,7 +331,8 @@ static void on_mouse_position(GLFWwindow* window, double x, double y)
         return;
     }
 
-    UI_process_input_mouse_position((int)x, (int)y);
+    const float pixels = get_pixels_per_unit(window);
+    UI_process_input_mouse_position((int)(x * pixels), (int)(y * pixels));
 
     int width;
     int height;
@@ -427,7 +494,7 @@ static void on_framebuffer_size(GLFWwindow* window, int width, int height)
 static void on_ui_window_close(GLFWwindow* window)
 {
     glfwSetWindowShouldClose(window, GLFW_FALSE);
-    App_toggle_detach_ui();
+    add_request(REQUEST_UI_CLOSE);
 }
 
 // The monitor that shows the largest part of a rectangle, or NULL if it's outside all of them
@@ -491,7 +558,7 @@ static void update_size_limits(void)
 {
     const WindowFrame frame = get_window_frame(App_main_window);
 
-    const float scale = UI_get_scale(App_main_window_scale);
+    const float scale = UI_get_scale(App_main_window_scale) / get_pixels_per_unit(App_main_window);
     int width = (int)(MAIN_WINDOW_MIN_WIDTH * scale);
     int height = (int)(MAIN_WINDOW_MIN_HEIGHT * scale);
 
@@ -523,6 +590,14 @@ static void on_content_scale(GLFWwindow* window, float scale_x, float scale_y)
         App_ui_window_scale = scale_x;
     }
 }
+
+#ifdef __APPLE__
+static void toggle_full_screen(void)
+{
+    UI_process_input_keyboard(KEYBOARD_KEY_F11, true, false);
+    UI_process_input_keyboard(KEYBOARD_KEY_F11, false, false);
+}
+#endif
 
 static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
 {
@@ -581,6 +656,9 @@ static void leave_full_screen(void)
     set_window_rect(App_main_window, &rect);
 #else
     glfwSetWindowMonitor(App_main_window, NULL, rect.x, rect.y, rect.width, rect.height, GLFW_DONT_CARE);
+#ifdef __APPLE__
+    Window_macos_disable_full_screen_button(App_main_window);
+#endif
 #endif
 
     full_screen = false;
@@ -633,7 +711,17 @@ static void update_ui_window(void)
 
     if (!Settings_current.windows.ui_detached)
     {
+#ifdef __APPLE__
+        // The other systems give the focus to the main window by themselves
+        const bool focused = glfwGetWindowAttrib(App_ui_window, GLFW_FOCUSED);
+#endif
         glfwHideWindow(App_ui_window);
+#ifdef __APPLE__
+        if (focused)
+        {
+            glfwFocusWindow(App_main_window);
+        }
+#endif
         return;
     }
 
@@ -726,6 +814,12 @@ static void process_requests(void)
     if (pending & REQUEST_CLOSE)
     {
         glfwSetWindowShouldClose(App_main_window, GLFW_TRUE);
+    }
+
+    // Closing the detached UI attaches it again. Not when both windows are closed at once (Command + Q), or the setting would be saved changed
+    if ((pending & REQUEST_UI_CLOSE) && !glfwWindowShouldClose(App_main_window))
+    {
+        App_toggle_detach_ui();
     }
 
     if (pending & REQUEST_FULL_SCREEN)
@@ -845,8 +939,10 @@ static void place_windows(void)
         int height = MAIN_WINDOW_DEFAULT_HEIGHT;
         if (monitor != NULL)
         {
-            float scale;
+            float scale = 1.0f;
+#ifndef __APPLE__ // Its windows already have the units of 100 %
             glfwGetMonitorContentScale(monitor, &scale, NULL);
+#endif
 
             int area_width;
             int area_height;
@@ -950,6 +1046,12 @@ static bool create_windows(void)
     }
 
     place_windows();
+
+    Window_macos_protect_context(App_main_window);
+    Window_macos_protect_context(App_ui_window);
+    Window_macos_set_full_screen_action(toggle_full_screen);
+    Window_macos_disable_full_screen_button(App_main_window);
+    Window_macos_disable_full_screen_button(App_ui_window);
 #endif
 
     return true;

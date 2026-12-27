@@ -448,9 +448,11 @@ static void thread_run(void* data)
 
     int64_t last_render_tick = 0;
 
+    Display_lock();
     Display_in_thread_init();
     set_ui_viewport(Settings_current.windows.ui_detached); // Some windows are placed when they open
     UI_init();
+    Display_unlock();
 
     while (Platform_atomic_load(&thread_running))
     {
@@ -492,6 +494,8 @@ static void thread_run(void* data)
 
         const bool rendered = !throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
 
+        Display_lock();
+
         if (rendered)
         {
             render_frame();
@@ -503,6 +507,7 @@ static void thread_run(void* data)
 
         // In full screen at 50 Hz the monitor sets the pace, otherwise the audio device
         const bool synchronized = rendered && Display_show_main_window(!throttled);
+        Display_unlock();
         Audio_set_queue_enabled(synchronized);
 
         if (throttled)
@@ -529,8 +534,10 @@ static void thread_run(void* data)
         }
     }
 
+    Display_lock();
     UI_clean_up();
     Display_in_thread_clean_up();
+    Display_unlock();
 }
 
 bool Main_init(void)

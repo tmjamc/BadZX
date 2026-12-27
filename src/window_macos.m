@@ -1,0 +1,81 @@
+#include "window_macos.h"
+
+#define GL_SILENCE_DEPRECATION
+#define GLFW_EXPOSE_NATIVE_COCOA
+#define GLFW_EXPOSE_NATIVE_NSGL
+#include <GLFW/glfw3native.h>
+#import <Cocoa/Cocoa.h>
+#import <OpenGL/OpenGL.h>
+#import <objc/runtime.h>
+
+// The full screen of the system puts the window in a desktop of its own without BadZX knowing it: its size would be saved as the normal one
+
+@interface BadZXFullScreenItem : NSObject
+@property void (*action)(void);
+@end
+
+@implementation BadZXFullScreenItem
+- (void)toggle:(id)sender
+{
+    (void)sender;
+    self.action();
+}
+@end
+
+// Without fields of its own, so the context that GLFW created can change to this class
+@interface BadZXContext : NSOpenGLContext
+@end
+
+@implementation BadZXContext
+- (void)update
+{
+    CGLLockContext([self CGLContextObj]);
+    [super update];
+    CGLUnlockContext([self CGLContextObj]);
+}
+@end
+
+void Window_macos_set_full_screen_action(void (*action)(void))
+{
+    @autoreleasepool
+    {
+        BadZXFullScreenItem* target = [[BadZXFullScreenItem alloc] init]; // The menu doesn't own it: it's kept until the end
+        target.action = action;
+
+        for (NSMenuItem* menu in [[NSApp mainMenu] itemArray])
+        {
+            for (NSMenuItem* item in [[menu submenu] itemArray])
+            {
+                if ([item action] == @selector(toggleFullScreen:))
+                {
+                    [item setTitle:@"Full Screen"];
+                    [item setTarget:target];
+                    [item setAction:@selector(toggle:)];
+                }
+            }
+        }
+    }
+}
+
+void Window_macos_disable_full_screen_button(GLFWwindow* window)
+{
+    @autoreleasepool
+    {
+        [(NSWindow*)glfwGetCocoaWindow(window) setCollectionBehavior:NSWindowCollectionBehaviorFullScreenNone | NSWindowCollectionBehaviorManaged];
+    }
+}
+
+void Window_macos_protect_context(GLFWwindow* window)
+{
+    object_setClass(glfwGetNSGLContext(window), [BadZXContext class]);
+}
+
+void Window_macos_lock_context(GLFWwindow* window)
+{
+    CGLLockContext([(NSOpenGLContext*)glfwGetNSGLContext(window) CGLContextObj]);
+}
+
+void Window_macos_unlock_context(GLFWwindow* window)
+{
+    CGLUnlockContext([(NSOpenGLContext*)glfwGetNSGLContext(window) CGLContextObj]);
+}

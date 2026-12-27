@@ -13,6 +13,9 @@
 #include "resources.h"
 #include "platform.h"
 #include "measure.h"
+#ifdef __APPLE__
+#include "window_macos.h"
+#endif
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -236,6 +239,22 @@ bool Display_init(void)
     glfwMakeContextCurrent(NULL);
 
     return true;
+}
+
+void Display_lock(void)
+{
+#ifdef __APPLE__
+    Window_macos_lock_context(App_main_window);
+    Window_macos_lock_context(App_ui_window);
+#endif
+}
+
+void Display_unlock(void)
+{
+#ifdef __APPLE__
+    Window_macos_unlock_context(App_ui_window);
+    Window_macos_unlock_context(App_main_window);
+#endif
 }
 
 void Display_in_thread_init(void)

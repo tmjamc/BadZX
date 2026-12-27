@@ -96,6 +96,9 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 # On Linux only X11, which also works in a Wayland session: Wayland doesn't tell nor change the position of the windows
 set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+if(APPLE)
+    enable_language(OBJC) # GLFW and window_macos.m
+endif()
 add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 
 if(WIN32)
@@ -220,7 +223,11 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m ${badzx_core_libraries})
 
-    if(NOT APPLE)
+    if(APPLE)
+        target_sources(BadZX PRIVATE src/window_macos.m)
+        set_source_files_properties(src/window_macos.m PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+        target_link_libraries(BadZX PRIVATE "-framework Cocoa" "-framework OpenGL")
+    else()
         find_package(X11 REQUIRED)
         target_sources(BadZX PRIVATE src/window_x11.c)
         target_link_libraries(BadZX PRIVATE X11::X11)

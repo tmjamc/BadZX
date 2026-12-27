@@ -842,6 +842,11 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
     Keyboard_update();
 }
 
+void UI_process_input_shortcut(uint8_t key)
+{
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+}
+
 void UI_process_input_mouse_button(uint8_t button, bool pressed)
 {
     add_input((InputEvent){ .type = INPUT_MOUSE_BUTTON, .code = button, .pressed = pressed });

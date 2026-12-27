@@ -9,6 +9,11 @@ Display
 - CRT TV (RF) filter: all the lines have the same height at any window size.
   Some were a pixel taller than others.
 
+Linux
+-----
+- The package has a script, add-to-menu.sh, that adds BadZX to the applications
+  menu of the desktop, with its icon in the menu and in the dock.
+
 BadZX v0.5.0-alpha - changes since v0.4.0-alpha (25 December 2026)
 ===================================================================
 

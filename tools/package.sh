@@ -55,6 +55,8 @@ else
 
     cp "$build/BadZX" "$work/$folder"
     strip "$work/$folder/BadZX"
+    install -m 755 tools/add-to-menu.sh "$work/$folder"
+    cp src/resources/images/icon/badzx.png "$work/$folder" # For add-to-menu.sh
     add_documents "$work/$folder"
 
     glibc=$(objdump -T "$work/$folder/BadZX" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)

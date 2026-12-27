@@ -8,6 +8,7 @@
 #include "wd_1793.h"
 #include "display.h"
 #include "audio.h"
+#include "keyboard.h"
 #include "app.h"
 #include "snapshot.h"
 #include "ui_theme.h"
@@ -479,6 +480,7 @@ static void thread_run(void* data)
 
         if (!Main_paused)
         {
+            Keyboard_type_frame();
             Spectrum_emulate_frame();
 
             if (WD_led)

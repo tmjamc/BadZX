@@ -1,6 +1,7 @@
 #ifndef KEYBOARD_H
 #define KEYBOARD_H
 
+#include <stdint.h>
 #include <stdbool.h>
 
 // Codes of the keys, on every system. The letters and the digits are their ASCII character ('A', '0'), and the others have the values
@@ -42,6 +43,18 @@ typedef enum
 // Keys pressed on the on-screen keyboard (KEYBOARD_KEY_SHIFT is CAPS SHIFT, KEYBOARD_KEY_CONTROL is SYMBOL SHIFT)
 extern bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
 
+typedef struct
+{
+    uint8_t key; // 0 for only the shift keys
+    bool caps_shift;
+    bool symbol_shift;
+} Keyboard_Stroke;
+
 void Keyboard_update(void);
+
+// Keys typed by BadZX, one after the other. Meanwhile, the Spectrum doesn't receive the PC keyboard, the joysticks nor the on-screen keyboard
+void Keyboard_type(const Keyboard_Stroke* stroke);
+bool Keyboard_is_typing(void);
+void Keyboard_type_frame(void); // Before each emulated frame
 
 #endif

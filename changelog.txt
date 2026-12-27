@@ -21,6 +21,12 @@ Models
 - Older versions don't know the custom models: using one of them deletes the
   list.
 
+Keyboard
+--------
+- Symbols and commands window: Tab opens and closes it. Typing part of a name
+  finds the symbol or the BASIC command, with its Spectrum keys, and Enter or a
+  double click types it on the Spectrum. In the 128K BASIC, only the symbols.
+
 User interface
 --------------
 - The settings with several values (Gigascreen, UI scale, AY stereo, Speaker, and

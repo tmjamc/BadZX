@@ -123,6 +123,7 @@ WIN32
     src/display.c
     src/audio.c
     src/keyboard.c
+    src/basic_keys.c
     src/jobs.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
@@ -154,6 +155,7 @@ WIN32
     src/ui/ui_window_error.c
     src/ui/ui_window_confirm.c
     src/ui/ui_window_keyboard.c
+    src/ui/ui_window_basic_keys.c
     src/ui/ui_window_open_file.c
     src/ui/ui_window_tape_manager.c
     src/ui/ui_window_notification.c

@@ -30,6 +30,7 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
+#include "ui_window_basic_keys.h"
 #include "ui_window_confirm.h"
 #include "ui_window_error.h"
 #include "ui_window_notification.h"
@@ -43,6 +44,7 @@
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
+#define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
 #define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
 #define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "The system could not open manual.html."
 
@@ -374,6 +376,17 @@ void UI_action_rzx_manager(void)
 void UI_action_keyboard(void)
 {
     toggle_manager(&UI_window_keyboard, UI_window_keyboard_open);
+}
+
+void UI_action_basic_keys(void)
+{
+    if (Rzx_playing)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_KEYS_RZX_PLAYING);
+        return;
+    }
+
+    UI_window_basic_keys_open();
 }
 
 void UI_action_toggle_full_screen(void)

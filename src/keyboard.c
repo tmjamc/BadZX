@@ -1,7 +1,9 @@
 #include "keyboard.h"
 
 #include <stdint.h>
+#include <string.h>
 #include "ula.h"
+#include "memory.h"
 #include "ui_main.h"
 #include "joystick.h"
 
@@ -10,6 +12,14 @@
 #endif
 
 #define KEYBOARD_ROWS 8
+
+#define STROKES_MAX       32
+#define HOLD_FRAMES       4
+#define RELEASE_FRAMES    6  // The ROM needs 5 without the key to accept the same one again
+#define READ_FRAMES_MAX   25 // The most to wait until the BASIC reads the key. Other programs don't use its variable
+
+#define FLAGS_ADDRESS     23611
+#define FLAGS_NEW_KEY     0x20
 
 typedef struct
 {
@@ -35,10 +45,51 @@ static const KeyMapping KEY_MAPPINGS[] =
 
 bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
 
+static Keyboard_Stroke strokes[STROKES_MAX];
+static int stroke_count = 0;
+static int stroke_frames = 0; // Of the first one
+
+static void press(uint8_t* rows, uint8_t key)
+{
+    for (size_t i = 0; i < sizeof(KEY_MAPPINGS) / sizeof(KEY_MAPPINGS[0]); i++)
+    {
+        if (KEY_MAPPINGS[i].key == key)
+        {
+            rows[KEY_MAPPINGS[i].row] |= (uint8_t)(1 << KEY_MAPPINGS[i].bit);
+        }
+    }
+}
+
+static void press_stroke(uint8_t* rows, const Keyboard_Stroke* stroke)
+{
+    if (stroke->key != 0)
+    {
+        press(rows, stroke->key);
+    }
+    if (stroke->caps_shift)
+    {
+        press(rows, KEYBOARD_KEY_SHIFT);
+    }
+    if (stroke->symbol_shift)
+    {
+        press(rows, KEYBOARD_KEY_CONTROL);
+    }
+}
+
 void Keyboard_update(void)
 {
     uint8_t rows[KEYBOARD_ROWS] = { 0 };
     const bool blocked = UI_modal_count > 0; // The keys are for the modal window, not for the Spectrum
+
+    if (stroke_count > 0)
+    {
+        if (stroke_frames <= HOLD_FRAMES)
+        {
+            press_stroke(rows, &strokes[0]);
+        }
+        ULA_set_keyboard_rows(rows);
+        return;
+    }
 
     for (size_t i = 0; i < sizeof(KEY_MAPPINGS) / sizeof(KEY_MAPPINGS[0]); i++)
     {
@@ -51,4 +102,37 @@ void Keyboard_update(void)
     }
 
     ULA_set_keyboard_rows(rows);
+}
+
+void Keyboard_type(const Keyboard_Stroke* stroke)
+{
+    if (stroke_count < STROKES_MAX)
+    {
+        strokes[stroke_count++] = *stroke;
+    }
+}
+
+bool Keyboard_is_typing(void)
+{
+    return stroke_count > 0;
+}
+
+void Keyboard_type_frame(void)
+{
+    if (stroke_count == 0)
+    {
+        return;
+    }
+
+    stroke_frames++;
+
+    const bool unread = Memory_read(FLAGS_ADDRESS) & FLAGS_NEW_KEY && stroke_frames <= HOLD_FRAMES + READ_FRAMES_MAX;
+    if (stroke_frames > HOLD_FRAMES + RELEASE_FRAMES && !unread)
+    {
+        stroke_count--;
+        memmove(strokes, strokes + 1, stroke_count * sizeof(Keyboard_Stroke));
+        stroke_frames = stroke_count > 0 ? 1 : 0;
+    }
+
+    Keyboard_update();
 }

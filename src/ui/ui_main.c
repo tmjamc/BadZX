@@ -25,6 +25,7 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
+#include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
 #include "ui_window_context_menu.h"
 #include "app.h"
@@ -283,6 +284,12 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         return;
     }
 
+    if (pressed && key == KEYBOARD_KEY_TAB && !repeat && !ctrl && !alt && !UI_modal_count)
+    {
+        UI_action_basic_keys();
+        return;
+    }
+
     // Without a modal window the keys are for the Spectrum
     if (!pressed || !UI_modal_count)
     {
@@ -305,6 +312,28 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
     {
         window->on_key(key);
     }
+}
+
+// The keys of a list with a text box that filters it. Returns true if the key was used
+static bool process_list_key(const InputEvent* event)
+{
+    if (!UI_modal_count || !event->pressed)
+    {
+        return false;
+    }
+
+    const UI_Window* window = window_list[window_count - 1];
+    const bool is_tab = event->code == KEYBOARD_KEY_TAB && !event->ctrl && !event->alt;
+    if (~window->flags & UI_WINDOW_LIST_KEYS || (!is_tab && event->code != KEYBOARD_KEY_UP && event->code != KEYBOARD_KEY_DOWN && event->code != KEYBOARD_KEY_PAGE_UP && event->code != KEYBOARD_KEY_PAGE_DOWN))
+    {
+        return false;
+    }
+
+    if (!is_tab || !event->repeat)
+    {
+        window->on_key(event->code);
+    }
+    return true;
 }
 
 static void process_mouse_button(uint8_t button, bool pressed)
@@ -481,6 +510,10 @@ static void process_input(void)
                 if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
                 {
                     accept_modal_window();
+                }
+                else if (process_list_key(event))
+                {
+                    break;
                 }
                 else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE || event->code == KEYBOARD_KEY_TAB)
                 {

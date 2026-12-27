@@ -124,6 +124,7 @@ function toggleTheme()
             <li><a href="#shortcuts">Emulator shortcuts</a></li>
             <li><a href="#mac-keys">On a Mac</a></li>
             <li><a href="#spectrum-keys">Spectrum keys</a></li>
+            <li><a href="#basic-keys">Symbols and commands window</a></li>
             <li><a href="#screen-keyboard">On-screen keyboard</a></li>
         </ul></li>
     <li><a href="#joysticks">Joysticks</a></li>
@@ -413,6 +414,7 @@ function toggleTheme()
     <tr><td><kbd>F6</kbd> (hold)</td><td>Fast forward</td></tr>
     <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
     <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td><a href="#basic-keys">Symbols and commands</a> of the Spectrum</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>Full screen or window</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Exit</td></tr>
 </table>
@@ -443,8 +445,23 @@ function toggleTheme()
     <tr><td><kbd>Shift</kbd> + <kbd>Space</kbd></td><td>BREAK</td></tr>
 </table>
 </div>
-<p>The punctuation keys of your PC do nothing on the Spectrum. Type those symbols as on the real machine, with SYMBOL SHIFT: for example, <kbd>Ctrl</kbd> + <kbd>P</kbd> for <code>"</code>.</p>
+<p>The punctuation keys of your PC do nothing on the Spectrum. Type those symbols as on the real machine, with SYMBOL SHIFT: for example, <kbd>Ctrl</kbd> + <kbd>P</kbd> for <code>"</code>. If you don't know the keys, press <kbd>Tab</kbd> and <a href="#basic-keys">find the symbol</a>.</p>
 <p>A 48K Spectrum in BASIC types whole words with one key: <kbd>J</kbd> is <code>LOAD</code> and <kbd>P</kbd> is <code>PRINT</code>. The <a href="#screen-keyboard">on-screen keyboard</a> shows what each key does.</p>
+
+<h3 id="basic-keys">Symbols and commands window</h3>
+<p>It finds any symbol or BASIC command, shows its Spectrum keys and types it for you:</p>
+<ol>
+    <li>Press <kbd>Tab</kbd>.</li>
+    <li>Type the symbol or part of the name, such as <code>pri</code> for <code>PRINT</code>. <kbd>↑</kbd> and <kbd>↓</kbd> move in the list.</li>
+    <li>Press <kbd>Enter</kbd> to type it on the Spectrum and close the window.</li>
+</ol>
+<p>With the mouse, a double click types it and leaves the window open for more. <kbd>Tab</kbd> or <kbd>Esc</kbd> closes it.</p>
+<p>The dimmed ones can't be typed at that moment:</p>
+<ul>
+    <li><b>48K BASIC:</b> commands such as <code>PRINT</code> need the <b>K</b> cursor, at the start of a line or after <code>:</code> or <code>THEN</code>.</li>
+    <li><b>128K and +3 BASIC:</b> commands have no keys there, so type their letters. The symbols work.</li>
+</ul>
+<p>The window doesn't open while an <a href="#rzx">RZX recording</a> plays.</p>
 
 <h3 id="screen-keyboard">On-screen keyboard</h3>
 <p>Choose <b>Keyboard</b> in either menu to see the Spectrum's keyboard, with the words and symbols of each key.</p>

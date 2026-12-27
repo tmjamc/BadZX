@@ -16,6 +16,9 @@
 #include "ui_main.h"
 #include "pgo_train.h"
 #include "measure.h"
+#ifdef _WIN32
+#include "window_windows.h"
+#endif
 #ifdef __linux__
 #include "window_x11.h"
 #include "ui_text.h"
@@ -251,6 +254,22 @@ static void on_key(GLFWwindow* window, int key, int scancode, int action, int mo
     }
 #else
     (void)window;
+
+    // Alt + ENTER changes between full screen and window, without the Spectrum receiving it. AltGr is also CONTROL on Windows
+    if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) && held_codes[key] == 0)
+    {
+        if (action == GLFW_PRESS && (mods & (GLFW_MOD_ALT | GLFW_MOD_CONTROL)) == GLFW_MOD_ALT)
+        {
+            UI_process_input_full_screen();
+            return;
+        }
+
+        // Still held after releasing Alt
+        if (action == GLFW_REPEAT)
+        {
+            return;
+        }
+    }
 #endif
 
     // The code sent when it was pressed, even if the layout or the number lock changed meanwhile
@@ -592,14 +611,6 @@ static void on_content_scale(GLFWwindow* window, float scale_x, float scale_y)
         App_ui_window_scale = scale_x;
     }
 }
-
-#ifdef __APPLE__
-static void toggle_full_screen(void)
-{
-    UI_process_input_keyboard(KEYBOARD_KEY_F11, true, false);
-    UI_process_input_keyboard(KEYBOARD_KEY_F11, false, false);
-}
-#endif
 
 static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
 {
@@ -1044,6 +1055,11 @@ static bool create_windows(void)
 
     place_windows();
 
+#ifdef _WIN32
+    Window_windows_silence_alt_enter(App_main_window);
+    Window_windows_silence_alt_enter(App_ui_window);
+#endif
+
 #ifdef __linux__
     set_window_icons();
 #endif
@@ -1070,7 +1086,7 @@ static bool create_windows(void)
 
     Window_macos_protect_context(App_main_window);
     Window_macos_protect_context(App_ui_window);
-    Window_macos_set_full_screen_action(toggle_full_screen);
+    Window_macos_set_full_screen_action(UI_process_input_full_screen);
     Window_macos_disable_full_screen_button(App_main_window);
     Window_macos_disable_full_screen_button(App_ui_window);
 #endif

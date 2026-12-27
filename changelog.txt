@@ -30,6 +30,7 @@ User interface
 - Files with any letter in their names can be opened and saved, also inside
   zips: Czech, Polish, Cyrillic, Greek, Japanese... The letters that the fonts
   don't have are shown as a similar one or as "?".
+- Alt + Enter changes between full screen and window, instead of F11.
 - New picture of the on-screen keyboard, drawn from photos of a real one.
 - BadZX has an icon.
 

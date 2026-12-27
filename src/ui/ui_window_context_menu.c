@@ -16,6 +16,14 @@
 #define BUTTON_WIDTH      250.0f
 #define MENU_HEIGHT       566.0f // Without the item that stops a playback; render sets the height of the items drawn
 
+#ifdef __APPLE__
+#define SHORTCUT_FULL_SCREEN "Ctrl + Cmd + F"
+#define SHORTCUT_EXIT        "Cmd + Q"
+#else
+#define SHORTCUT_FULL_SCREEN "Alt + Enter"
+#define SHORTCUT_EXIT        "Alt + F4"
+#endif
+
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
     UI_text_render(shortcut, x + BUTTON_WIDTH - UI_text_width(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
@@ -76,7 +84,7 @@ static void render(UI_Window* window)
 
     render_separator(left_x, &y);
 
-    render_item(window, Settings_current.display.full_screen ? UI_TEXT_ICON_CHECKMARK " Full screen" : "      Full screen", UI_action_toggle_full_screen, "F11", left_x, &y);
+    render_item(window, Settings_current.display.full_screen ? UI_TEXT_ICON_CHECKMARK " Full screen" : "      Full screen", UI_action_toggle_full_screen, SHORTCUT_FULL_SCREEN, left_x, &y);
     render_item(window, Settings_current.windows.ui_detached ? UI_TEXT_ICON_CHECKMARK " UI Detached" : "      UI Detached", UI_action_toggle_detach_ui, NULL, left_x, &y);
     render_item(window, Settings_current.display.gigascreen ? (Settings_current.display.gigascreen == 1 ? UI_TEXT_ICON_CHECKMARK " GigaScreen: low" : UI_TEXT_ICON_FLASH " GigaScreen: high") : UI_TEXT_ICON_CROSS " GigaScreen: off", UI_action_change_giga_screen, NULL, left_x, &y);
 
@@ -88,7 +96,7 @@ static void render(UI_Window* window)
     render_separator(left_x, &y);
 
     render_item(window, "      Help", UI_action_help, "F1", left_x, &y);
-    render_item(window, "      Exit emulator", UI_action_quit, "Alt + F4", left_x, &y);
+    render_item(window, "      Exit emulator", UI_action_quit, SHORTCUT_EXIT, left_x, &y);
 
     // The items change with the RZX playback, also while the menu is open
     window->height = y + UI_theme_current->CONTROLS_MARGIN - window->y;

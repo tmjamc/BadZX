@@ -49,6 +49,7 @@ typedef enum
 {
     INPUT_KEY,
     INPUT_CHAR,
+    INPUT_FULL_SCREEN,
     INPUT_MOUSE_BUTTON,
     INPUT_MOUSE_DBL_CLICK,
     INPUT_MOUSE_POSITION,
@@ -226,12 +227,6 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
         {
             UI_window_close(NULL, true);
         }
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F11)
-    {
-        UI_action_toggle_full_screen();
         return;
     }
 
@@ -463,6 +458,10 @@ static void process_input(void)
                 {
                     UI_edit_key_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
+                break;
+
+            case INPUT_FULL_SCREEN:
+                UI_action_toggle_full_screen();
                 break;
 
             case INPUT_MOUSE_BUTTON:
@@ -845,6 +844,11 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
 void UI_process_input_shortcut(uint8_t key)
 {
     add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+}
+
+void UI_process_input_full_screen(void)
+{
+    add_input((InputEvent){ .type = INPUT_FULL_SCREEN });
 }
 
 void UI_process_input_mouse_button(uint8_t button, bool pressed)

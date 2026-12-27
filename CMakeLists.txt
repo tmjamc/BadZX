@@ -105,7 +105,7 @@ endif()
 add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 
 if(WIN32)
-    set(badzx_system_sources src/entry.c src/game_controller.c src/libs/hidapi/windows/hid.c)
+    set(badzx_system_sources src/entry.c src/game_controller.c src/window_windows.c src/libs/hidapi/windows/hid.c)
 else()
     set(badzx_system_sources src/entry_posix.c src/game_controller_glfw.c)
 endif()

@@ -35,6 +35,7 @@
 #define DATE_SIZE              128
 #define MOUNT_SIZE             (PATH_MAX * 2)
 #define VOLUMES_FOLDER         "/Volumes"
+#define APP_PROGRAM_FOLDER     ".app/Contents/MacOS"
 
 #define DOUBLE_CLICK_TICKS     (PLATFORM_TICKS_PER_SECOND / 2)
 #define DOUBLE_CLICK_DISTANCE  4
@@ -697,8 +698,24 @@ char* Platform_get_program_folder(void)
     path[length] = '\0';
 #endif
 
-    const char* separator = strrchr(path, '/');
-    return separator != NULL ? string_copy_n(path, (size_t)(separator - path)) : NULL;
+    char* separator = strrchr(path, '/');
+    if (separator == NULL)
+    {
+        return NULL;
+    }
+    *separator = '\0';
+
+#ifdef __APPLE__
+    // An application keeps its other files in another folder
+    const size_t length = strlen(path);
+    const size_t app_length = strlen(APP_PROGRAM_FOLDER);
+    if (length > app_length && strcmp(path + length - app_length, APP_PROGRAM_FOLDER) == 0)
+    {
+        return string_format("%.*s/Resources", (int)(length - strlen("/MacOS")), path);
+    }
+#endif
+
+    return string_copy(path);
 }
 
 bool Platform_open_in_browser(const char* path)

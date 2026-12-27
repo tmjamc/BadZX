@@ -160,7 +160,8 @@ uint32_t Platform_lower_case(uint32_t character);
 // The folder where the applications keep their settings. The caller frees it
 char* Platform_get_app_data_folder(void);
 
-// The one of the program, without a separator at its end. The caller frees it. Returns NULL if the system doesn't tell it
+// The one of the program (or of the files of its .app on macOS), without a separator at its end. The caller frees it.
+// Returns NULL if the system doesn't tell it
 char* Platform_get_program_folder(void);
 
 // Opens a page of the disk in the browser. Returns false if it can't. It can take a while, for a job

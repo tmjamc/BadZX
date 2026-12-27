@@ -1,5 +1,8 @@
 ﻿cmake_minimum_required(VERSION 3.28...4.3)
 
+# The oldest macOS for the processors of Apple (also in Info.plist). Without it, BadZX would need the version of the Mac that builds it
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
+
 project("BadZX" C)
 
 set(CMAKE_C_STANDARD 17)

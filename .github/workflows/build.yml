@@ -55,6 +55,14 @@ jobs:
           cmake --build build/${{ matrix.preset }} --parallel --target ${{ matrix.target }}
       - name: Quick check
         run: cmake --build build/${{ matrix.preset }} --target quick_check
+      - name: Package
+        if: matrix.compiler == 'gcc' || runner.os == 'macOS'
+        run: bash tools/package.sh build/${{ matrix.preset }} package
+      - uses: actions/upload-artifact@v7
+        if: matrix.compiler == 'gcc' || runner.os == 'macOS'
+        with:
+          name: package-${{ matrix.preset }}
+          path: package
       # GitHub's Mac has no graphics card and GLFW asks for one. The copy built above isn't started, only this one, which also tells the errors of GLFW
       - name: Build BadZX without needing a graphics card
         if: runner.os == 'macOS'
@@ -66,10 +74,12 @@ jobs:
           git diff .
           cd ../../../..
           cmake --build build/${{ matrix.preset }} --parallel --target BadZX
+          bash tools/package.sh build/${{ matrix.preset }} package_check
+          cd package_check && unzip -q *.zip
       - name: Start and close BadZX
         if: runner.os == 'macOS'
         continue-on-error: true
-        run: bash tools/start_check.sh build/${{ matrix.preset }}/BadZX start_check
+        run: bash tools/start_check.sh package_check/BadZX.app/Contents/MacOS/BadZX start_check
       - uses: actions/upload-artifact@v7
         if: always() && runner.os == 'macOS'
         with:

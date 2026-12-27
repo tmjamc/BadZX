@@ -37,16 +37,9 @@ bool UI_scrollbar_update(UI_Scrollbar* scrollbar)
         scrollbar->thumb_position = scrollbar->track_size - scrollbar->thumb_size;
     }
 
-    if (UI_dragging_scrollbar == scrollbar)
+    if (UI_dragging_scrollbar == scrollbar && UI_mouse_button_pressed[0])
     {
-        if (UI_mouse_button_pressed[0])
-        {
-            scrollbar->thumb_position = dragging_thumb_position + (scrollbar->orientation ? UI_mouse_y - dragging_y : UI_mouse_x - dragging_x);
-        }
-        else
-        {
-            UI_dragging_scrollbar = NULL;
-        }
+        scrollbar->thumb_position = dragging_thumb_position + (scrollbar->orientation ? UI_mouse_y - dragging_y : UI_mouse_x - dragging_x);
     }
 
     if (scrollbar->thumb_position < 0.0f)
@@ -107,7 +100,13 @@ void UI_scrollbar_scroll(UI_Scrollbar* scrollbar, int16_t delta)
     scrollbar->thumb_position -= ((UI_theme_current->LIST_ROW_HEIGHT * delta / 120.0f) * scrollbar->track_size) / scrollbar->client_size;
 }
 
-void UI_scrollbar_clear_hover(void)
+void UI_scrollbar_begin_frame(void)
 {
     UI_hover_scrollbar = NULL;
+
+    // Here, as the window of the scrollbar can be closed during the drag
+    if (!UI_mouse_button_pressed[0])
+    {
+        UI_dragging_scrollbar = NULL;
+    }
 }

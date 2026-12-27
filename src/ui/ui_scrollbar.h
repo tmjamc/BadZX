@@ -25,6 +25,6 @@ extern UI_Scrollbar* UI_hover_scrollbar;
 bool UI_scrollbar_update(UI_Scrollbar* scrollbar);
 void UI_scrollbar_render(const UI_Window* parent_window, UI_Scrollbar* scrollbar);
 void UI_scrollbar_scroll(UI_Scrollbar* scrollbar, int16_t delta);
-void UI_scrollbar_clear_hover(void);
+void UI_scrollbar_begin_frame(void);
 
 #endif

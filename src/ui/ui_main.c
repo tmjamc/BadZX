@@ -801,7 +801,7 @@ void UI_render(void)
     UI_hover_sender = NULL;
     UI_hover_action = NULL;
     UI_hover_wheel = NULL;
-    UI_scrollbar_clear_hover();
+    UI_scrollbar_begin_frame();
 
     UI_tooltip = NULL;
     tooltip_action = NULL;

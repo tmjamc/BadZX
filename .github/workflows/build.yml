@@ -1,4 +1,4 @@
-# Builds the emulated machine on the three systems, and BadZX on Windows and Linux, and runs the quick check of the test runner
+# Builds BadZX on the three systems and runs the quick check of the test runner. On macOS it also starts BadZX and closes it
 name: Build
 
 on: [push, pull_request]
@@ -41,7 +41,7 @@ jobs:
         include:
           - { name: Linux x64 (GCC), image: ubuntu-24.04, preset: linux-release, compiler: gcc, target: BadZX }
           - { name: Linux x64 (Clang), image: ubuntu-24.04, preset: linux-release, compiler: clang, target: BadZX }
-          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang, target: test_runner }
+          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang, target: BadZX }
     env:
       CC: ${{ matrix.compiler }}
     steps:
@@ -55,6 +55,16 @@ jobs:
           cmake --build build/${{ matrix.preset }} --parallel --target ${{ matrix.target }}
       - name: Quick check
         run: cmake --build build/${{ matrix.preset }} --target quick_check
+      - name: Start and close BadZX
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: bash tools/start_check.sh build/${{ matrix.preset }}/BadZX start_check
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'macOS'
+        with:
+          name: start-check-macos
+          path: start_check
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

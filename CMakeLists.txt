@@ -86,14 +86,12 @@ else()
     )
 endif()
 
-# The windows, the OpenGL contexts, the keyboard and the mouse. BadZX isn't built on macOS yet
-if(NOT APPLE)
-    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-    # On Linux only X11, which also works in a Wayland session: Wayland doesn't tell nor change the position of the windows
-    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
-    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-    add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
-endif()
+# The windows, the OpenGL contexts, the keyboard and the mouse
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+# On Linux only X11, which also works in a Wayland session: Wayland doesn't tell nor change the position of the windows
+set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 
 if(WIN32)
     set(badzx_system_sources src/entry.c src/game_controller.c src/libs/hidapi/windows/hid.c)
@@ -171,11 +169,6 @@ set(badzx_include_directories
 
 target_include_directories(BadZX PRIVATE ${badzx_include_directories})
 
-# macOS only builds the test runner for now
-if(APPLE)
-    set_target_properties(BadZX PROPERTIES EXCLUDE_FROM_ALL TRUE)
-endif()
-
 if(MSVC)
     get_target_property(badzx_sources BadZX SOURCES)
     list(FILTER badzx_sources INCLUDE REGEX "\\.c$")
@@ -218,7 +211,7 @@ endif()
 
 if(WIN32)
     target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32)
-elseif(NOT APPLE)
+else()
     find_package(Threads REQUIRED)
     target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m)
 

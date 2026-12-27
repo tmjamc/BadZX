@@ -954,9 +954,9 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
     }
 
     // Hidden option, the rest is as usual
-    if (argument_count == 2 && strcmp(arguments[1], MEASURE_OPTION) == 0)
+    if ((argument_count == 2 || argument_count == 3) && strcmp(arguments[1], MEASURE_OPTION) == 0)
     {
-        Measure_start();
+        Measure_start(argument_count == 3 ? atoi(arguments[2]) : 0);
     }
 
     int exit_code = 1;

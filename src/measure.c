@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
+#include "win_app.h"
 #include "compiler.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -55,6 +56,7 @@ static const char* const MODE_NAMES[] =
 static bool enabled = false;
 static Platform_Lock lock = PLATFORM_LOCK_INIT; // For all the variables below
 static int64_t first_tick;
+static int64_t close_tick = 0; // 0 if it doesn't close by itself
 static int64_t measure_from_tick;
 static Mode modes[MODE_COUNT];
 static int current_mode = -1;
@@ -164,10 +166,11 @@ static const char* get_variable(const char* name)
     return value != NULL ? value : "-";
 }
 
-void Measure_start(void)
+void Measure_start(int seconds)
 {
     enabled = true;
     first_tick = Platform_get_ticks();
+    close_tick = seconds > 0 ? first_tick + seconds * PLATFORM_TICKS_PER_SECOND : 0;
     Platform_attach_console();
     Measure_note("Session: %s, desktop: %s", get_variable("XDG_SESSION_TYPE"), get_variable("XDG_CURRENT_DESKTOP"));
 }
@@ -282,6 +285,12 @@ void Measure_frame(bool full_screen, bool synchronized, int64_t start_tick, int6
     {
         current_mode = new_mode;
         warm_up(shown_tick);
+    }
+
+    if (close_tick != 0 && shown_tick >= close_tick)
+    {
+        close_tick = 0;
+        WinApp_close();
     }
 
     if (start_tick >= measure_from_tick)

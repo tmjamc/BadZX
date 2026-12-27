@@ -219,7 +219,7 @@ static void render_rom(const UI_Window* window, int page, float left_x, float y)
 
     char label[16];
     snprintf(label, sizeof(label), get_page_count() > 1 ? "ROM %d" : "ROM", page);
-    UI_text_render(label, left_x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render(label, left_x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     float x = left_x + LABEL_WIDTH;
     UI_text_render_trim(original ? "Original" : Paths_get_file_name(model.rom_paths[page]), x, y,
@@ -244,7 +244,7 @@ static void render(UI_Window* window)
     float x = left_x;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    UI_text_render("Name", x, y + UI_theme_current->BUTTON_TOP_PADDING, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render("Name", x, y + UI_theme_current->BUTTON_TOP_PADDING, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     x += LABEL_WIDTH;
     edit_name.width = window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - LABEL_WIDTH;
     edit_name.height = UI_theme_current->BUTTON_HEIGHT;
@@ -252,7 +252,7 @@ static void render(UI_Window* window)
 
     x = left_x;
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render("Based on", x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render("Based on", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     x += LABEL_WIDTH;
     UI_dropdown_render(window, &(UI_Dropdown){ BASE_WIDTH, 0, MODEL_COUNT, base_choice, get_base_name, change_base }, &x, &y);
 

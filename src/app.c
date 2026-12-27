@@ -1089,6 +1089,7 @@ static bool create_windows(void)
     Window_macos_set_full_screen_action(UI_process_input_full_screen);
     Window_macos_disable_full_screen_button(App_main_window);
     Window_macos_disable_full_screen_button(App_ui_window);
+    Window_macos_share_full_screen(App_main_window);
 #endif
 
     return true;

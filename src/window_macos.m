@@ -65,6 +65,33 @@ void Window_macos_disable_full_screen_button(GLFWwindow* window)
     }
 }
 
+static void set_full_screen_level(GLFWwindow* window, NSWindowLevel level)
+{
+    if (glfwGetWindowMonitor(window) != NULL)
+    {
+        [(NSWindow*)glfwGetCocoaWindow(window) setLevel:level];
+    }
+}
+
+void Window_macos_share_full_screen(GLFWwindow* window)
+{
+    @autoreleasepool
+    {
+        // Of the program, not of the window: it stays on top while the window of the detached UI has the focus
+        NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+        [center addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification* notification)
+        {
+            (void)notification;
+            set_full_screen_level(window, NSNormalWindowLevel);
+        }];
+        [center addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification* notification)
+        {
+            (void)notification;
+            set_full_screen_level(window, NSMainMenuWindowLevel + 1); // The one that GLFW gives it
+        }];
+    }
+}
+
 void Window_macos_protect_context(GLFWwindow* window)
 {
     object_setClass(glfwGetNSGLContext(window), [BadZXContext class]);

@@ -14,6 +14,10 @@ void Window_macos_set_full_screen_action(void (*action)(void));
 // own full screen
 void Window_macos_disable_full_screen_button(GLFWwindow* window);
 
+// GLFW keeps a full screen window over the ones of every program. This lets the others be seen when they are active, as the browser with the
+// manual
+void Window_macos_share_full_screen(GLFWwindow* window);
+
 // When a window changes its size, the main thread updates its OpenGL context, and it crashes if the emulation thread is drawing with it.
 // Once protected, the update waits until the context is unlocked
 void Window_macos_protect_context(GLFWwindow* window);

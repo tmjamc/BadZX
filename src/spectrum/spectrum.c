@@ -130,7 +130,7 @@ static inline void step_record(void)
 
 void Spectrum_init(void)
 {
-    Model_set(Settings_current.hardware.model_id);
+    Model_set(Model_get_info(Settings_current.hardware.model_id));
 
     Memory_init();
     Z80_init();

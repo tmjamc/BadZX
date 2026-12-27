@@ -29,6 +29,9 @@ static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2
 
 const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
 
+// The running copy of a custom model, which has the ID of its base: changing or deleting the original doesn't affect the machine
+static Model_Info custom_model;
+
 const Model_Info MODEL_ZX_SPECTRUM_16K =
 {
     .id = MODEL_ZX_SPECTRUM_16K_ID,
@@ -326,10 +329,16 @@ const Model_Info* Model_get_info(Model_Id id)
     return &MODEL_ZX_SPECTRUM_48K;
 }
 
-void Model_set(Model_Id id)
+void Model_set(const Model_Info* model)
 {
-    Model_current = Model_get_info(id);
-    Settings_current.hardware.model_id = id;
+    if (Model_get_info(model->id) != model)
+    {
+        custom_model = *model;
+        model = &custom_model;
+    }
+
+    Model_current = model;
+    Settings_current.hardware.model_id = model->id;
     Settings_current.devices.ay_3_8912 = Model_current->ay_3_8912;
     Settings_current.devices.beta_disk = Model_current->beta_disk;
 }

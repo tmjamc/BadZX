@@ -24,7 +24,7 @@ static UI_List model_list =
 
 static void change_model(void)
 {
-    Model_set(Model_models[model_list.selected_index]->id);
+    Model_set(Model_models[model_list.selected_index]);
     Main_reset();
 }
 

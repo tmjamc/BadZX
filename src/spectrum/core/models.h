@@ -67,6 +67,7 @@ extern const Model_Info MODEL_PENTAGON_128K;
 extern const Model_Info* Model_models[MODEL_COUNT];
 
 const Model_Info* Model_get_info(Model_Id id);
-void Model_set(Model_Id id);
+// A model that isn't in Model_models is custom: the machine runs on a copy of it, so Model_current is another pointer
+void Model_set(const Model_Info* model);
 
 #endif

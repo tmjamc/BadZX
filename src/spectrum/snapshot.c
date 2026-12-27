@@ -208,7 +208,7 @@ bool Snapshot_z80_apply_beta_disk_boot(int unit)
 
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 {
-    Model_set(snapshot->model->id);
+    Model_set(snapshot->model);
 
     Audio_clear_buffers();
 

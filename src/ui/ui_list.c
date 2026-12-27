@@ -5,6 +5,7 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -24,7 +25,7 @@ static void click(void)
 
 static void key_pressed(uint8_t key)
 {
-    UI_List* list = (UI_List*)UI_key_sender;
+    UI_List* list = (UI_List*)UI_hover_sender;
 
     // All the rows are always visible
     const int row = UI_get_key_row(key, list->selected_index, list->count, list->count);
@@ -65,6 +66,7 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
         UI_text_render(list->title, *x + UI_theme_current->LIST_ROW_LEFT_PADDING + text_margin, *y + UI_theme_current->LIST_ROW_TOP_PADDING, text_color);
     }
 
+    const float top_y = *y;
     *y += title_height;
 
     list->hover_index = -1;
@@ -76,11 +78,6 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
         {
             list->hover_index = row;
         }
-    }
-
-    if (list->active && !disabled)
-    {
-        UI_set_key_action(list, key_pressed);
     }
 
     const float left_x = *x;
@@ -104,6 +101,8 @@ bool UI_list_render(const UI_Window* parent_window, UI_List* list, float* x, flo
 
         *y += UI_theme_current->LIST_ROW_HEIGHT;
     }
+
+    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !disabled, .sender = list, .key = key_pressed }, left_x, top_y, list->width, list->height);
 
     if (list->hover_index > -1)
     {

@@ -1,0 +1,29 @@
+#ifndef UI_FOCUS_H
+#define UI_FOCUS_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include "ui_window.h"
+
+// The keyboard focus of the latest modal window. Its controls are numbered in the order they are drawn, also the disabled ones, and
+// window->focus is the number of the one that receives the keys. The mark of the focus is only shown after pressing TAB.
+
+typedef struct
+{
+    bool enabled;
+    bool is_default;           // It has the focus until TAB is pressed
+    bool return_presses;       // Like SPACE. Otherwise RETURN accepts the window
+    void* sender;              // UI_hover_sender for the actions
+    void(*press)(void);        // Action of SPACE, or NULL
+    void(*key)(uint8_t key);   // Action of the other keys, or NULL
+} UI_FocusControl;
+
+void UI_focus_begin(UI_Window* window); // Before drawing the latest modal window. NULL if there is none
+void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height); // After drawing the control
+void UI_focus_reset(UI_Window* window);
+
+// They return true if the key was used
+bool UI_focus_return(const UI_Window* window);
+bool UI_focus_key(UI_Window* window, uint8_t key, bool repeat, bool shift);
+
+#endif

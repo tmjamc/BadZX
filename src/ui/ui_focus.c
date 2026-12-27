@@ -1,0 +1,152 @@
+#include "ui_focus.h"
+
+#include <stddef.h>
+#include "ui_main.h"
+#include "ui_rect.h"
+#include "ui_theme.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define CONTROLS_MAX 64
+
+// The controls of the last frame, as the keys are processed before drawing the next one
+static UI_Window* focus_window = NULL;
+static UI_FocusControl controls[CONTROLS_MAX];
+static int control_count = 0;
+
+void UI_focus_begin(UI_Window* window)
+{
+    focus_window = window;
+    control_count = 0;
+}
+
+static bool is_mark_visible(const UI_Window* window)
+{
+    return window->focus_visible && UI_active_editor == NULL;
+}
+
+void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height)
+{
+    if (focus_window == NULL || parent_window != focus_window || control_count == CONTROLS_MAX)
+    {
+        return;
+    }
+
+    controls[control_count++] = *control;
+
+    if (focus_window->focus == 0 && control->is_default)
+    {
+        focus_window->focus = control_count;
+    }
+
+    if (focus_window->focus == control_count && is_mark_visible(focus_window))
+    {
+        UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->FOCUS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->FOCUS_BORDER_COLOR, false);
+    }
+}
+
+// The default control has the focus again, without the mark
+void UI_focus_reset(UI_Window* window)
+{
+    window->focus = 0;
+    window->focus_visible = false;
+}
+
+// The control with the focus, or NULL. A window opened after the last frame has no controls yet
+static const UI_FocusControl* get_control(const UI_Window* window)
+{
+    return window == focus_window && window->focus > 0 && window->focus <= control_count ? &controls[window->focus - 1] : NULL;
+}
+
+static void run(const UI_FocusControl* control, uint8_t key)
+{
+    void* hover_sender = UI_hover_sender;
+    UI_hover_sender = control->sender;
+
+    if (key == KEYBOARD_KEY_SPACE || key == KEYBOARD_KEY_RETURN)
+    {
+        control->press();
+    }
+    else
+    {
+        control->key(key);
+    }
+
+    UI_hover_sender = hover_sender;
+}
+
+static void move_focus(UI_Window* window, bool backwards)
+{
+    // Without focus, from the first one or the last one
+    int number = backwards && window->focus == 0 ? 1 : window->focus;
+    for (int i = 0; i < control_count; i++)
+    {
+        number = backwards ? (number <= 1 ? control_count : number - 1) : (number >= control_count ? 1 : number + 1);
+        if (controls[number - 1].enabled)
+        {
+            window->focus = number;
+            window->focus_visible = true;
+            return;
+        }
+    }
+}
+
+// The control can be disabled while it has the focus (the button that deletes the last custom model): then the key does nothing
+bool UI_focus_return(const UI_Window* window)
+{
+    const UI_FocusControl* control = get_control(window);
+    if (control == NULL || !control->return_presses || !is_mark_visible(window))
+    {
+        return false;
+    }
+
+    if (control->enabled)
+    {
+        run(control, KEYBOARD_KEY_RETURN);
+    }
+
+    return true;
+}
+
+bool UI_focus_key(UI_Window* window, uint8_t key, bool repeat, bool shift)
+{
+    if (key == KEYBOARD_KEY_TAB)
+    {
+        if (window == focus_window && ~window->flags & UI_WINDOW_NO_TAB)
+        {
+            UI_active_editor = NULL;
+            move_focus(window, shift);
+        }
+        return true;
+    }
+
+    const UI_FocusControl* control = get_control(window);
+    if (control == NULL)
+    {
+        return false;
+    }
+
+    if (key == KEYBOARD_KEY_SPACE)
+    {
+        if (control->press == NULL || !is_mark_visible(window))
+        {
+            return false;
+        }
+
+        // Holding the key doesn't press it again
+        if (control->enabled && !repeat)
+        {
+            run(control, key);
+        }
+        return true;
+    }
+
+    if (control->enabled && control->key != NULL)
+    {
+        run(control, key);
+    }
+
+    return false;
+}

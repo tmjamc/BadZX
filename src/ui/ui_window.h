@@ -14,6 +14,7 @@
 #define UI_WINDOW_FIXED_CENTER_Y       0x0040
 #define UI_WINDOW_INITIAL_CENTER_X     0x0080
 #define UI_WINDOW_INITIAL_CENTER_Y     0x0100
+#define UI_WINDOW_NO_TAB               0x0200 // TAB doesn't move the focus yet
 #define UI_WINDOW_STAY_ON_TOP          0x2000
 #define UI_WINDOW_CLOSE_MODAL_ON_CLICK 0x4000
 #define UI_WINDOW_MODAL                0x8000
@@ -35,6 +36,8 @@ typedef struct UI_Window
     void(*on_accept)(void); // Action of the RETURN key in modal windows
     void(*on_key)(uint8_t key); // Other keys pressed in modal windows, except while editing text
     void(*on_char)(uint32_t c); // Unicode characters typed in modal windows, except while editing text
+    int focus; // Number of the control with the focus, or 0 (see ui_focus.h)
+    bool focus_visible;
 } UI_Window;
 
 bool UI_window_render(UI_Window* window);

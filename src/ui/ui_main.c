@@ -12,6 +12,7 @@
 #include "ui_rect.h"
 #include "ui_text.h"
 #include "ui_line.h"
+#include "ui_focus.h"
 #include "ui_theme.h"
 #include "glad/gl.h"
 #include "ui_window_top_menu.h"
@@ -66,6 +67,7 @@ typedef struct
     uint8_t code;
     uint32_t character; // Unicode
     bool pressed;
+    bool repeat;
     bool shift;
     bool ctrl;
     bool alt;
@@ -102,8 +104,6 @@ int UI_framebuffer_height = 0;
 void(*UI_hover_action)(void) = NULL;
 void(*UI_hover_wheel)(int16_t delta_x, int16_t delta_y) = NULL;
 void* UI_hover_sender = NULL;
-void(*UI_key_action)(uint8_t key) = NULL;
-void* UI_key_sender = NULL;
 const char* UI_tooltip = NULL;
 UI_Edit* UI_active_editor = NULL;
 
@@ -120,6 +120,8 @@ static bool paused_by_modal = false;
 static Platform_Lock input_lock = PLATFORM_LOCK_INIT;
 static InputEvent input_queue[INPUT_QUEUE_SIZE];
 static int input_count = 0;
+static bool space_for_modal = false; // SPACE was pressed with a modal window, and isn't for the Spectrum until it's released
+static bool space_used = false; // SPACE pressed a control, so its character isn't for the text of the window that it opens
 static char pasted_text[UI_EDIT_MAX_LENGTH + 1]; // Also of input_lock
 
 static int64_t last_tick;
@@ -218,21 +220,18 @@ static void add_input(InputEvent event)
     Platform_unlock(&input_lock);
 }
 
+// The button with the focus or, without it, the action of the window
 static void accept_modal_window(void)
 {
     const UI_Window* window = window_list[window_count - 1];
-    if (window->flags & UI_WINDOW_MODAL && window->on_accept != NULL)
+    if (window->flags & UI_WINDOW_MODAL && !UI_focus_return(window) && window->on_accept != NULL)
     {
         window->on_accept();
     }
 }
 
-static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, bool alt)
+static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift, bool ctrl, bool alt)
 {
-    (void)shift;
-    (void)ctrl;
-    (void)alt;
-
     if (pressed && key == KEYBOARD_KEY_ESCAPE)
     {
         if (UI_modal_count)
@@ -290,13 +289,19 @@ static void process_keyboard(uint8_t key, bool pressed, bool shift, bool ctrl, b
         return;
     }
 
-    if (UI_key_action != NULL)
+    UI_Window* window = window_list[window_count - 1];
+    if (~window->flags & UI_WINDOW_MODAL || (key == KEYBOARD_KEY_TAB && (ctrl || alt)))
     {
-        UI_key_action(key);
+        return;
     }
 
-    const UI_Window* window = window_list[window_count - 1];
-    if (window->flags & UI_WINDOW_MODAL && window->on_key != NULL)
+    if (UI_focus_key(window, key, repeat, shift))
+    {
+        space_used = key == KEYBOARD_KEY_SPACE;
+        return;
+    }
+
+    if (window->on_key != NULL)
     {
         window->on_key(key);
     }
@@ -329,6 +334,11 @@ static void process_mouse_button(uint8_t button, bool pressed)
     }
 
     UI_active_editor = NULL;
+
+    if (UI_modal_count)
+    {
+        UI_focus_reset(window_list[window_count - 1]);
+    }
 
     if (UI_window_under_mouse == NULL)
     {
@@ -443,6 +453,11 @@ static void process_input(void)
         switch (event->type)
         {
             case INPUT_CHAR:
+                if (space_used && event->character == ' ')
+                {
+                    break;
+                }
+
                 if (UI_active_editor != NULL)
                 {
                     UI_edit_char_event(UI_active_editor, event->character, event->pressed, event->shift, event->ctrl, event->alt);
@@ -458,13 +473,18 @@ static void process_input(void)
                 break;
 
             case INPUT_KEY:
+                if (!event->repeat)
+                {
+                    space_used = false;
+                }
+
                 if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
                 {
                     accept_modal_window();
                 }
-                else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE)
+                else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE || event->code == KEYBOARD_KEY_TAB)
                 {
-                    process_keyboard(event->code, event->pressed, event->shift, event->ctrl, event->alt);
+                    process_keyboard(event->code, event->pressed, event->repeat, event->shift, event->ctrl, event->alt);
                 }
                 else
                 {
@@ -545,6 +565,7 @@ static void update_tooltip(void)
 static bool render_windows(void)
 {
     rendering_windows = true;
+    UI_focus_begin(NULL);
 
     bool alpha_blend_enabled = false;
 
@@ -574,11 +595,10 @@ static bool render_windows(void)
                 UI_rect_darken_screen(0.3f);
             }
 
-            // The navigation keys are only for the lists and tables of the latest window, not for those of the modal windows under it
+            // The keys are only for the controls of the latest window, not for those of the modal windows under it
             if (pass == RENDER_PASS_MODAL && i == render_count - 1)
             {
-                UI_key_sender = NULL;
-                UI_key_action = NULL;
+                UI_focus_begin(window_list[i]);
             }
 
             window_list[i]->render(window_list[i]);
@@ -781,8 +801,6 @@ void UI_render(void)
     UI_hover_sender = NULL;
     UI_hover_action = NULL;
     UI_hover_wheel = NULL;
-    UI_key_sender = NULL;
-    UI_key_action = NULL;
     UI_scrollbar_clear_hover();
 
     UI_tooltip = NULL;
@@ -847,11 +865,24 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
         return;
     }
 
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .repeat = repeat, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 
     if (return_pressed && UI_modal_count)
     {
         return;
+    }
+
+    if (key == KEYBOARD_KEY_SPACE)
+    {
+        if (pressed && !repeat)
+        {
+            space_for_modal = UI_modal_count > 0;
+        }
+
+        if (space_for_modal)
+        {
+            return;
+        }
     }
 
     UI_key_pressed[key] = pressed;
@@ -959,6 +990,7 @@ void UI_window_open(UI_Window* window)
         }
 
         window_list[window_count - 1] = window;
+        UI_focus_reset(window);
 
         if (window->flags & UI_WINDOW_MODAL)
         {
@@ -1099,12 +1131,6 @@ void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delt
 void UI_set_hover_action(void(*action)(void))
 {
     UI_hover_action = action;
-}
-
-void UI_set_key_action(void* sender, void(*action)(uint8_t key))
-{
-    UI_key_sender = sender;
-    UI_key_action = action;
 }
 
 // Row to select when a key is pressed, or -1 if it's not a navigation key

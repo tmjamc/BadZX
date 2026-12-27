@@ -5,6 +5,7 @@
 #include "ui_rect.h"
 #include "ui_text.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -50,6 +51,11 @@ bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* 
         }
 
         UI_text_render(button->text, *x + text_offset_x, *y + text_offset_y, text_color);
+    }
+
+    if (~button->flags & UI_BUTTON_NO_FOCUS)
+    {
+        UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !disabled && button->click != NULL, .return_presses = true, .sender = button, .press = button->click }, *x, *y, button->width, button->height);
     }
 
     *x += button->width;

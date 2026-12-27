@@ -84,7 +84,7 @@ bool UI_window_render(UI_Window* window)
         float x = window->x + window->width - 27.0f;
         float y = window->y + 3.0f;
 
-        UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_CROSS, .flags = UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT, .click = close_icon_click }, "Close", &x, &y);
+        UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_CROSS, .flags = UI_TOOL_BUTTON | UI_BUTTON_TRANSPARENT | UI_BUTTON_NO_FOCUS, .click = close_icon_click }, "Close", &x, &y);
 
         if (~window->flags & UI_WINDOW_MODAL)
         {

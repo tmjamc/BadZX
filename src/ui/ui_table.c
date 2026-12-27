@@ -6,6 +6,7 @@
 #include "ui_rect.h"
 #include "ui_text.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 #include "glad/gl.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -56,7 +57,7 @@ static void table_click(void)
 
 static void table_key(uint8_t key)
 {
-    UI_Table* table = (UI_Table*)UI_key_sender;
+    UI_Table* table = (UI_Table*)UI_hover_sender;
 
     if (table->loading)
     {
@@ -104,10 +105,8 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
         UI_set_hover_wheel(table, table_wheel);
     }
 
-    if (table->active)
-    {
-        UI_set_key_action(table, table_key);
-    }
+    const float table_x = *x;
+    const float table_y = *y;
 
     UI_rect_render(*x, *y, table->width, table->height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->LIST_ROW_HEIGHT, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BACKGROUND_COLOR, UI_theme_current->CONTROLS_BORDER_COLOR, false);
 
@@ -229,6 +228,8 @@ bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, 
 
     UI_scrollbar_render(parent_window, &table->horizontal_scrollbar);
     UI_scrollbar_render(parent_window, &table->vertical_scrollbar);
+
+    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = true, .is_default = table->default_focus, .sender = table, .key = table_key }, table_x, table_y, table->width, table->height);
 
     if (table->hover_index > -1 && (table->vertical_scrollbar.client_size < table->vertical_scrollbar.parent_size || UI_mouse_x < table->vertical_scrollbar.x) && (table->horizontal_scrollbar.client_size < table->horizontal_scrollbar.parent_size || UI_mouse_y < table->horizontal_scrollbar.y))
     {

@@ -119,7 +119,7 @@ static UI_TableColumn files_columns[COLUMN_COUNT] =
 static UI_Table files_table =
 {
     0.0f, 0.0f, 0, COLUMN_COUNT, files_columns,
-    .active = true
+    .default_focus = true
 };
 
 static UI_TableColumn recent_folders_columns[1] =
@@ -918,7 +918,7 @@ char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
 UI_Window UI_window_open_file =
 {
     NULL, 0.0f, 0.0f, 0.0f, 0.0f,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_NO_TAB,
     render, on_close,
     700.0f, 540.0f, 0.0f, 0.0f, // It fits in the smallest main window
     button_ok_click, on_key, on_char

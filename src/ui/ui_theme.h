@@ -57,6 +57,8 @@ typedef struct
     const float* PROGRESS_BAR_COLOR;
     const float* EDIT_CARET_COLOR;
     const float* EDIT_SELECTION_BACKGROUND_COLOR;
+    const float* FOCUS_BORDER_COLOR;
+    const float  FOCUS_BORDER_WIDTH;
     const float* CHART_BACKGROUND_COLOR;
     const float* CHART_LINE_COLOR;
 } UI_Theme;

@@ -8,6 +8,7 @@
 typedef enum
 {
     KEYBOARD_KEY_BACKSPACE = 0x08,
+    KEYBOARD_KEY_TAB       = 0x09,
     KEYBOARD_KEY_RETURN    = 0x0d,
     KEYBOARD_KEY_SHIFT     = 0x10,
     KEYBOARD_KEY_CONTROL   = 0x11,

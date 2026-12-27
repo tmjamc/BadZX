@@ -40,7 +40,7 @@ typedef struct
     UI_Scrollbar vertical_scrollbar;
     int hover_index;
     bool loading;
-    bool active; // Receives the keystrokes
+    bool default_focus; // It receives the keys from the start
 } UI_Table;
 
 bool UI_table_render(const UI_Window* parent_window, UI_Table* table, float* x, float* y);

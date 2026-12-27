@@ -43,7 +43,7 @@ static UI_TableRow rows[ROWS_MAX];
 static UI_Table table =
 {
     TABLE_WIDTH, TABLE_HEIGHT, 0, COLUMN_COUNT, columns, 0, rows,
-    .active = true
+    .default_focus = true
 };
 
 static int chosen_model; // Kept while it asks about the recording in progress

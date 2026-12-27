@@ -18,6 +18,8 @@
 #include "measure.h"
 #ifdef __linux__
 #include "window_x11.h"
+#include "ui_text.h"
+#include "resources.h"
 #endif
 #ifdef __APPLE__
 #include "window_macos.h"
@@ -921,6 +923,21 @@ static GLFWwindow* create_window(int width, int height, GLFWwindow* share)
     return window;
 }
 
+#ifdef __linux__
+// On the other systems it's in the exe or in the .app
+static void set_window_icons(void)
+{
+    GLFWimage icon;
+    icon.pixels = UI_text_load_image(IDR_ICON, &icon.width, &icon.height);
+    if (icon.pixels != NULL)
+    {
+        glfwSetWindowIcon(App_main_window, 1, &icon);
+        glfwSetWindowIcon(App_ui_window, 1, &icon);
+        free(icon.pixels);
+    }
+}
+#endif
+
 // Called before showing them, with the size and the position of the settings
 static void place_windows(void)
 {
@@ -1026,6 +1043,10 @@ static bool create_windows(void)
     }
 
     place_windows();
+
+#ifdef __linux__
+    set_window_icons();
+#endif
 
 #ifdef __APPLE__
     // The picture of a window whose size changed before its first frame is garbled: created again with their final size

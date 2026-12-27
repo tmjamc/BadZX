@@ -65,7 +65,7 @@ if(WIN32)
     set(badzx_resources src/resources/resources.rc)
 
     # The resource compiler doesn't notice a change in the textures by itself, and they must match texture_atlas.h and texture_fonts_2x.h
-    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png")
+    set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.ico;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.png")
 else()
     list(APPEND badzx_core_sources src/platform_posix.c)
 

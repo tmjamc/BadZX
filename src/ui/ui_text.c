@@ -948,15 +948,20 @@ static bool select_font(uint8_t c)
     return false;
 }
 
-static GLuint load_texture(int resource_id, GLint filter, float* width, float* height)
+uint8_t* UI_text_load_image(int resource_id, int* width, int* height)
 {
     size_t size;
     const uint8_t* resource_bytes = File_get_resource(resource_id, "PNG", &size);
 
+    int channels;
+    return resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, width, height, &channels, 4) : NULL;
+}
+
+static GLuint load_texture(int resource_id, GLint filter, float* width, float* height)
+{
     int image_width = 0;
     int image_height = 0;
-    int channels;
-    stbi_uc* image = resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, &image_width, &image_height, &channels, 4) : NULL;
+    uint8_t* image = UI_text_load_image(resource_id, &image_width, &image_height);
 
     GLuint id;
     glGenTextures(1, &id);

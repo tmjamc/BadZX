@@ -6,6 +6,8 @@
     <string>BadZX</string>
     <key>CFBundleExecutable</key>
     <string>BadZX</string>
+    <key>CFBundleIconFile</key>
+    <string>badzx</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.tmjamc.badzx</string>
     <key>CFBundlePackageType</key>

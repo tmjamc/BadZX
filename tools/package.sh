@@ -36,6 +36,7 @@ if [ "$(uname)" = Darwin ]; then
     strip -x "$contents/MacOS/BadZX"
     sed "s/@VERSION@/${version%%-*}/" src/resources/Info.plist > "$contents/Info.plist"
     plutil -lint "$contents/Info.plist"
+    cp src/resources/images/icon/badzx.icns "$contents/Resources"
 
     # The Help command opens the ones inside. The others can be read before macOS allows to start BadZX
     add_documents "$contents/Resources"

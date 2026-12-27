@@ -1,7 +1,13 @@
 #include "resources.h"
 
+// Of the exe, and of the windows: GLFW looks for this name
+GLFW_ICON                            ICON   "images/icon/badzx.ico"
+
 IDR_TEXTURE                          PNG    "images/texture.png"
 IDR_TEXTURE_2X                       PNG    "images/texture_2x.png"
+
+// Of the windows on Linux
+IDR_ICON                             PNG    "images/icon/badzx.png"
 
 IDR_SHADER_TEXT_VERT                 SHADER "shaders/text.vert"
 IDR_SHADER_TEXT_FRAG                 SHADER "shaders/text.frag"

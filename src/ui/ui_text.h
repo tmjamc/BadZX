@@ -65,6 +65,7 @@
 
 void UI_text_init(void);
 void UI_text_clean_up(void);
+uint8_t* UI_text_load_image(int resource_id, int* width, int* height); // RGBA of a PNG resource, or NULL. Released with free
 void UI_text_render(const char* text, float x, float y, const float rgba[4]);
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width);
 // Draws the part of the texture atlas at (src_x, src_y) at (x, y), at its own size, multiplied by rgba

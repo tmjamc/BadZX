@@ -16,6 +16,7 @@
 #define FLAGS_128K_BASIC  0x10
 #define MODE_ADDRESS      23617
 #define MODE_EXTENDED     1
+#define LETTERS_MAX       16
 #define ROM_IY            0x5c3a // While the ROM works, for its variables
 
 const Basic_Keys Basic_keys[] =
@@ -80,14 +81,14 @@ static bool is_character(const char* text)
     return text[1] == '\0' || (uint8_t)text[0] >= 0x80;
 }
 
+// There the keys of some commands move the cursor or erase text
+bool Basic_keys_uses_letters(const Basic_Keys* keys)
+{
+    return !is_character(keys->text) && is_128k_basic();
+}
+
 const char* Basic_keys_get_problem(const Basic_Keys* keys)
 {
-    // There some keys of the commands move the cursor or erase text
-    if (is_128k_basic() && !is_character(keys->text))
-    {
-        return "The 128K BASIC doesn't have a key for it: type its letters.";
-    }
-
     if (keys->type == BASIC_KEYS_COMMAND && is_48k_basic() && Memory_read(FLAGS_ADDRESS) & FLAGS_L_CURSOR)
     {
         return "It can only be typed with the K cursor.";
@@ -96,15 +97,59 @@ const char* Basic_keys_get_problem(const Basic_Keys* keys)
     return NULL;
 }
 
-void Basic_keys_type(const Basic_Keys* keys)
+// Also a space, as the letters of a name can't touch the ones of the next
+static int get_letters(const char* text, Keyboard_Stroke* strokes)
 {
-    // The shift keys together enter the extended mode, and also leave it
-    const bool needs_extended = keys->type == BASIC_KEYS_EXTENDED || keys->type == BASIC_KEYS_EXTENDED_SYMBOL;
-    const bool is_extended = !Keyboard_is_typing() && is_48k_basic() && Memory_read(MODE_ADDRESS) == MODE_EXTENDED;
-    if (needs_extended != is_extended)
+    int count = 0;
+    char last = '\0';
+    for (; *text != '\0' && count < LETTERS_MAX - 1; text++)
     {
-        Keyboard_type(&(Keyboard_Stroke){ .caps_shift = true, .symbol_shift = true });
+        last = *text;
+        Keyboard_Stroke stroke = { .key = (uint8_t)last };
+        for (int i = 0; i < Basic_keys_count; i++)
+        {
+            if (Basic_keys[i].text[0] == last && Basic_keys[i].text[1] == '\0')
+            {
+                stroke = (Keyboard_Stroke){ .key = (uint8_t)Basic_keys[i].key, .symbol_shift = true };
+            }
+        }
+        strokes[count++] = stroke;
     }
 
-    Keyboard_type(&(Keyboard_Stroke){ .key = (uint8_t)keys->key, .symbol_shift = keys->type == BASIC_KEYS_SYMBOL || keys->type == BASIC_KEYS_EXTENDED_SYMBOL });
+    if (last >= 'A' && last <= 'Z')
+    {
+        strokes[count++] = (Keyboard_Stroke){ .key = KEYBOARD_KEY_SPACE };
+    }
+
+    return count;
+}
+
+void Basic_keys_type(const Basic_Keys* keys)
+{
+    Keyboard_Stroke strokes[1 + LETTERS_MAX];
+    int count = 0;
+    const bool uses_letters = Basic_keys_uses_letters(keys);
+
+    // The shift keys together enter the extended mode, and also leave it
+    const bool needs_extended = !uses_letters && (keys->type == BASIC_KEYS_EXTENDED || keys->type == BASIC_KEYS_EXTENDED_SYMBOL);
+    const bool is_extended = !Keyboard_is_typing() && is_rom_running() && Memory_read(MODE_ADDRESS) == MODE_EXTENDED;
+    if (is_extended && !needs_extended && is_128k_basic())
+    {
+        strokes[count++] = (Keyboard_Stroke){ .key = 'A' }; // There they don't leave it, and this key does, without typing anything
+    }
+    else if (needs_extended != is_extended)
+    {
+        strokes[count++] = (Keyboard_Stroke){ .caps_shift = true, .symbol_shift = true };
+    }
+
+    if (uses_letters)
+    {
+        count += get_letters(keys->text, strokes + count);
+    }
+    else
+    {
+        strokes[count++] = (Keyboard_Stroke){ .key = (uint8_t)keys->key, .symbol_shift = keys->type == BASIC_KEYS_SYMBOL || keys->type == BASIC_KEYS_EXTENDED_SYMBOL };
+    }
+
+    Keyboard_type(strokes, count);
 }

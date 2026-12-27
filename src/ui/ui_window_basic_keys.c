@@ -107,6 +107,12 @@ static bool contains(const char* name, const char* text)
 
 static void write_keys(const Basic_Keys* keys, char* buffer)
 {
+    if (Basic_keys_uses_letters(keys))
+    {
+        snprintf(buffer, KEYS_SIZE, "Its letters");
+        return;
+    }
+
     const char* format = "%c, with the K cursor";
     switch (keys->type)
     {
@@ -130,7 +136,6 @@ static void add_rows(bool at_start)
         }
 
         const int row = table.row_count++;
-        write_keys(&Basic_keys[i], row_keys[row]);
         row_texts[row][COLUMN_NAME] = (char*)Basic_keys[i].text;
         row_texts[row][COLUMN_KEYS] = row_keys[row];
         rows[row] = (UI_TableRow){ row, row_texts[row], false };
@@ -217,7 +222,9 @@ static void render(UI_Window* window)
     update_filter();
     for (int i = 0; i < table.row_count; i++)
     {
-        rows[i].dimmed = Basic_keys_get_problem(row_basic_keys[i]) != NULL; // The cursor of the BASIC can change at any moment
+        // The BASIC and its cursor can change at any moment
+        rows[i].dimmed = Basic_keys_get_problem(row_basic_keys[i]) != NULL;
+        write_keys(row_basic_keys[i], row_keys[i]);
     }
 
     const float left_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;

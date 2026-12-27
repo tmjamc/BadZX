@@ -25,7 +25,8 @@ Keyboard
 --------
 - Symbols and commands window: Tab opens and closes it. Typing part of a name
   finds the symbol or the BASIC command, with its Spectrum keys, and Enter or a
-  double click types it on the Spectrum. In the 128K BASIC, only the symbols.
+  double click types it on the Spectrum. In the 128K and +3 BASIC, the commands
+  are typed letter by letter.
 
 User interface
 --------------

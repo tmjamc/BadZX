@@ -2,6 +2,7 @@
 #define BASIC_KEYS_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 // How the Spectrum types a symbol or a command
 typedef enum
@@ -22,6 +23,7 @@ typedef struct
 extern const Basic_Keys Basic_keys[]; // The symbols, and then the commands by name
 extern const int Basic_keys_count;
 
+bool Basic_keys_uses_letters(const Basic_Keys* keys); // A command in the 128K BASIC, which is typed letter by letter
 const char* Basic_keys_get_problem(const Basic_Keys* keys); // Why it can't be typed now, or NULL
 void Basic_keys_type(const Basic_Keys* keys);
 

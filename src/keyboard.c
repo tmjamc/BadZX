@@ -13,9 +13,10 @@
 
 #define KEYBOARD_ROWS 8
 
-#define STROKES_MAX       32
-#define HOLD_FRAMES       4
-#define RELEASE_FRAMES    6  // The ROM needs 5 without the key to accept the same one again
+#define STROKES_MAX       64
+#define HOLD_FRAMES       3
+#define RELEASE_FRAMES    2
+#define SAME_KEY_FRAMES   6  // Released: the ROM needs 5 without the key to accept it again
 #define READ_FRAMES_MAX   25 // The most to wait until the BASIC reads the key. Other programs don't use its variable
 
 #define FLAGS_ADDRESS     23611
@@ -104,11 +105,12 @@ void Keyboard_update(void)
     ULA_set_keyboard_rows(rows);
 }
 
-void Keyboard_type(const Keyboard_Stroke* stroke)
+void Keyboard_type(const Keyboard_Stroke* new_strokes, int count)
 {
-    if (stroke_count < STROKES_MAX)
+    if (stroke_count + count <= STROKES_MAX)
     {
-        strokes[stroke_count++] = *stroke;
+        memcpy(strokes + stroke_count, new_strokes, count * sizeof(Keyboard_Stroke));
+        stroke_count += count;
     }
 }
 
@@ -126,8 +128,11 @@ void Keyboard_type_frame(void)
 
     stroke_frames++;
 
+    // After the last one too, as the next key can be the same
+    const bool different_key = stroke_count > 1 && strokes[1].key != strokes[0].key;
+    const int release_frames = different_key ? RELEASE_FRAMES : SAME_KEY_FRAMES;
     const bool unread = Memory_read(FLAGS_ADDRESS) & FLAGS_NEW_KEY && stroke_frames <= HOLD_FRAMES + READ_FRAMES_MAX;
-    if (stroke_frames > HOLD_FRAMES + RELEASE_FRAMES && !unread)
+    if (stroke_frames > HOLD_FRAMES + release_frames && !unread)
     {
         stroke_count--;
         memmove(strokes, strokes + 1, stroke_count * sizeof(Keyboard_Stroke));

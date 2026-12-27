@@ -7,6 +7,7 @@
 #include "keyboard.h"
 #include "app.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 #include "ui_rect.h"
 #include "ui_text.h"
 #include "ui_line.h"
@@ -639,6 +640,8 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
     *y -= EDIT_MARGIN_Y;
 
     glDisable(GL_SCISSOR_TEST);
+
+    UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = is_editable(edit), .is_text = true, .sender = edit }, *x, *y, edit->width, edit->height);
 
     if (hover)
     {

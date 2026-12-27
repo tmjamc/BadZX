@@ -9,11 +9,9 @@
 #include <crtdbg.h>
 #endif
 
-#define CONTROLS_MAX 64
-
 // The controls of the last frame, as the keys are processed before drawing the next one
 static UI_Window* focus_window = NULL;
-static UI_FocusControl controls[CONTROLS_MAX];
+static UI_FocusControl controls[UI_FOCUS_CONTROLS_MAX];
 static int control_count = 0;
 
 void UI_focus_begin(UI_Window* window)
@@ -22,14 +20,26 @@ void UI_focus_begin(UI_Window* window)
     control_count = 0;
 }
 
+// With the mark in a control that isn't a text
 static bool is_mark_visible(const UI_Window* window)
 {
     return window->focus_visible && UI_active_editor == NULL;
 }
 
+static void edit_text(const UI_FocusControl* control)
+{
+    UI_active_editor = (UI_Edit*)control->sender;
+    UI_edit_select_all(UI_active_editor);
+}
+
+int UI_focus_next_number(const UI_Window* parent_window)
+{
+    return focus_window != NULL && parent_window == focus_window && control_count < UI_FOCUS_CONTROLS_MAX ? control_count + 1 : 0;
+}
+
 void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height)
 {
-    if (focus_window == NULL || parent_window != focus_window || control_count == CONTROLS_MAX)
+    if (UI_focus_next_number(parent_window) == 0)
     {
         return;
     }
@@ -41,7 +51,18 @@ void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control
         focus_window->focus = control_count;
     }
 
-    if (focus_window->focus == control_count && is_mark_visible(focus_window))
+    if (focus_window->focus != control_count || !focus_window->focus_visible)
+    {
+        return;
+    }
+
+    // A window opened over this one, as an error, ended the edition
+    if (control->is_text && control->enabled && UI_active_editor == NULL)
+    {
+        edit_text(control);
+    }
+
+    if (UI_active_editor == NULL || UI_active_editor == control->sender)
     {
         UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->FOCUS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->FOCUS_BORDER_COLOR, false);
     }
@@ -79,6 +100,16 @@ static void run(const UI_FocusControl* control, uint8_t key)
 
 static void move_focus(UI_Window* window, bool backwards)
 {
+    // From the text being edited, also if the edition started with the mouse
+    for (int i = 0; UI_active_editor != NULL && i < control_count; i++)
+    {
+        if (controls[i].sender == UI_active_editor)
+        {
+            window->focus = i + 1;
+        }
+    }
+    UI_active_editor = NULL;
+
     // Without focus, from the first one or the last one
     int number = backwards && window->focus == 0 ? 1 : window->focus;
     for (int i = 0; i < control_count; i++)
@@ -88,6 +119,10 @@ static void move_focus(UI_Window* window, bool backwards)
         {
             window->focus = number;
             window->focus_visible = true;
+            if (controls[number - 1].is_text)
+            {
+                edit_text(&controls[number - 1]);
+            }
             return;
         }
     }
@@ -116,7 +151,6 @@ bool UI_focus_key(UI_Window* window, uint8_t key, bool repeat, bool shift)
     {
         if (window == focus_window && ~window->flags & UI_WINDOW_NO_TAB)
         {
-            UI_active_editor = NULL;
             move_focus(window, shift);
         }
         return true;

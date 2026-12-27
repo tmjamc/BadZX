@@ -4,6 +4,7 @@
 #include "glad/gl.h"
 #include "compiler.h"
 #include "ui_main.h"
+#include "ui_focus.h"
 #include "ui_rect.h"
 #include "ui_scrollbar.h"
 #include "ui_text.h"
@@ -17,10 +18,16 @@
 #define LIST_PADDING     4.0f // Around the rows
 #define LIST_DISTANCE    2.0f // Between the box and its list
 
-// The box under the mouse, copied because the one of the window is usually a compound literal
-static UI_Dropdown hover_dropdown;
-static float hover_x;
-static float hover_y;
+typedef struct
+{
+    UI_Dropdown dropdown;
+    float x;
+    float y;
+} Box;
+
+// The box under the mouse and the ones that can have the focus, copied because the ones of the windows are usually compound literals
+static Box hover_box;
+static Box focus_boxes[UI_FOCUS_CONTROLS_MAX];
 
 // The list, only one at a time
 static UI_Dropdown list;
@@ -184,7 +191,9 @@ static void render_list(UI_Window* window)
 
 static void open_list(void)
 {
-    list = hover_dropdown;
+    const Box* box = (const Box*)UI_hover_sender;
+
+    list = box->dropdown;
     viewport_width = UI_viewport_width;
     viewport_height = UI_viewport_height;
     last_mouse_x = UI_mouse_x;
@@ -205,11 +214,11 @@ static void open_list(void)
     list_window.height = (float)visible_rows * UI_theme_current->LIST_ROW_HEIGHT + LIST_PADDING * 2.0f;
 
     // Under the box or, without room, over it
-    list_window.x = max(min(hover_x, UI_viewport_width - list_window.width), 0.0f);
-    list_window.y = hover_y + UI_theme_current->BUTTON_HEIGHT + LIST_DISTANCE;
+    list_window.x = max(min(box->x, UI_viewport_width - list_window.width), 0.0f);
+    list_window.y = box->y + UI_theme_current->BUTTON_HEIGHT + LIST_DISTANCE;
     if (list_window.y + list_window.height > UI_viewport_height)
     {
-        list_window.y = hover_y - LIST_DISTANCE - list_window.height;
+        list_window.y = box->y - LIST_DISTANCE - list_window.height;
         if (list_window.y < 0.0f)
         {
             list_window.y = floorf(max(UI_viewport_height - list_window.height, 0.0f));
@@ -228,6 +237,19 @@ static void open_list(void)
     UI_window_open(&list_window);
 }
 
+// Changes the option without opening the list
+static void box_key_pressed(uint8_t key)
+{
+    UI_Dropdown* dropdown = &((Box*)UI_hover_sender)->dropdown;
+
+    const int row = UI_get_key_row(key, dropdown->selected_index, dropdown->count, MAX_VISIBLE_ROWS - 1);
+    if (row >= 0 && row != dropdown->selected_index)
+    {
+        dropdown->selected_index = row;
+        dropdown->select(row);
+    }
+}
+
 bool UI_dropdown_render(const UI_Window* parent_window, const UI_Dropdown* dropdown, float* x, float* y)
 {
     const float height = UI_theme_current->BUTTON_HEIGHT;
@@ -241,12 +263,18 @@ bool UI_dropdown_render(const UI_Window* parent_window, const UI_Dropdown* dropd
 
     UI_text_render(UI_TEXT_ICON_DOWN_ARROW, *x + dropdown->width - height + UI_theme_current->TOOL_BUTTON_LEFT_PADDING, *y + UI_theme_current->BUTTON_TOP_PADDING, text_color);
 
+    const int number = UI_focus_next_number(parent_window);
+    if (number > 0)
+    {
+        Box* box = &focus_boxes[number - 1];
+        *box = (Box){ *dropdown, *x, *y };
+        UI_focus_add(parent_window, &(UI_FocusControl){ .enabled = !disabled, .sender = box, .press = open_list, .key = box_key_pressed }, *x, *y, dropdown->width, height);
+    }
+
     if (hover)
     {
-        hover_dropdown = *dropdown;
-        hover_x = *x;
-        hover_y = *y;
-        UI_set_hover(&hover_dropdown, open_list);
+        hover_box = (Box){ *dropdown, *x, *y };
+        UI_set_hover(&hover_box, open_list);
     }
 
     *x += dropdown->width;

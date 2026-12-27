@@ -20,6 +20,7 @@
 #define LAYOUT_STATE  0x01 // open and pinned
 #define LAYOUT_HEIGHT 0x02
 #define KEY_SIZE      64
+#define DEFAULT_CUSTOM_MODEL_NAME "Custom model"
 
 Settings Settings_current;
 
@@ -63,6 +64,8 @@ void Settings_reset_to_defaults(void)
     Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
 
     Settings_current.hardware.model_id = MODEL_ZX_SPECTRUM_48K_ID;
+    Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
+    Settings_current.hardware.custom_model_count = 0;
 
     Settings_current.devices.ay_3_8912 = false;
     Settings_current.devices.beta_disk = false;
@@ -185,6 +188,79 @@ static void write_layout(cJSON* object, const char* name, const Settings_WindowL
     }
 }
 
+// A model without a known base is left out, so the index of the selected one can change
+static void read_custom_models(const cJSON* object, Settings_Hardware* hardware)
+{
+    int selected = SETTINGS_NO_CUSTOM_MODEL;
+    read_int(object, "customModel", &selected, INT_MIN, INT_MAX);
+
+    int index = -1;
+    const cJSON* item = NULL;
+    cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(object, "customModels"))
+    {
+        index++;
+        if (hardware->custom_model_count == SETTINGS_CUSTOM_MODELS_MAX)
+        {
+            break;
+        }
+
+        int base_id = 0;
+        read_int(item, "baseModelId", &base_id, INT_MIN, INT_MAX);
+        const Model_Info* base = Model_get_info((Model_Id)base_id);
+        if ((int)base->id != base_id)
+        {
+            continue;
+        }
+
+        Settings_CustomModel* model = &hardware->custom_models[hardware->custom_model_count];
+        *model = (Settings_CustomModel){ .name = DEFAULT_CUSTOM_MODEL_NAME, .base_id = base->id, .ay_3_8912 = base->ay_3_8912, .beta_disk = base->beta_disk };
+        read_string(cJSON_GetObjectItemCaseSensitive(item, "name"), model->name, sizeof(model->name));
+        read_bool(item, "ay-3-8912", &model->ay_3_8912);
+        read_bool(item, "betaDisk", &model->beta_disk);
+
+        int page = 0;
+        const cJSON* path = NULL;
+        cJSON_ArrayForEach(path, cJSON_GetObjectItemCaseSensitive(item, "romPaths"))
+        {
+            if (page == MODEL_ROM_PAGES_MAX)
+            {
+                break;
+            }
+            read_string(path, model->rom_paths[page++], sizeof(model->rom_paths[0]));
+        }
+
+        if (index == selected)
+        {
+            hardware->custom_model = hardware->custom_model_count;
+            hardware->model_id = base->id;
+        }
+        hardware->custom_model_count++;
+    }
+}
+
+static void write_custom_models(cJSON* object, const Settings_Hardware* hardware)
+{
+    cJSON_AddNumberToObject(object, "customModel", hardware->custom_model);
+
+    cJSON* models = cJSON_AddArrayToObject(object, "customModels");
+    for (int i = 0; i < hardware->custom_model_count; i++)
+    {
+        const Settings_CustomModel* model = &hardware->custom_models[i];
+        cJSON* item = cJSON_CreateObject();
+        cJSON_AddStringToObject(item, "name", model->name);
+        cJSON_AddNumberToObject(item, "baseModelId", model->base_id);
+        cJSON_AddBoolToObject(item, "ay-3-8912", model->ay_3_8912);
+        cJSON_AddBoolToObject(item, "betaDisk", model->beta_disk);
+
+        cJSON* paths = cJSON_AddArrayToObject(item, "romPaths");
+        for (int page = 0; page < MODEL_ROM_PAGES_MAX; page++)
+        {
+            cJSON_AddItemToArray(paths, cJSON_CreateString(model->rom_paths[page]));
+        }
+        cJSON_AddItemToArray(models, item);
+    }
+}
+
 void Settings_init(void)
 {
     Settings_reset_to_defaults();
@@ -242,6 +318,7 @@ void Settings_init(void)
         {
             read_int(hardware, "modelId", (int*)&Settings_current.hardware.model_id, INT_MIN, INT_MAX);
             Settings_current.hardware.model_id = Model_get_info(Settings_current.hardware.model_id)->id; // The 48K if it doesn't exist
+            read_custom_models(hardware, &Settings_current.hardware);
         }
 
         const cJSON* display = cJSON_GetObjectItemCaseSensitive(root, "display");
@@ -336,6 +413,7 @@ void Settings_save(void)
 
     cJSON* hardware = cJSON_AddObjectToObject(root, "hardware");
     cJSON_AddNumberToObject(hardware, "modelId", Settings_current.hardware.model_id);
+    write_custom_models(hardware, &Settings_current.hardware);
 
     cJSON* display = cJSON_AddObjectToObject(root, "display");
     cJSON_AddNumberToObject(display, "horizontalBorderSize", Settings_current.display.horizontal_border_size);

@@ -30,6 +30,8 @@
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
+#define SETTINGS_CUSTOM_MODELS_MAX                      16
+#define SETTINGS_NO_CUSTOM_MODEL                        -1
 
 // The values of the file are the ones that Windows gives to them
 typedef enum
@@ -110,9 +112,22 @@ typedef struct
     bool check_refresh_rate;
 } Settings_Display;
 
+// A known model with changes, made by the user
 typedef struct
 {
-    Model_Id model_id;
+    char name[MODEL_NAME_SIZE];
+    Model_Id base_id;
+    bool ay_3_8912;
+    bool beta_disk;
+    char rom_paths[MODEL_ROM_PAGES_MAX][PATHS_SIZE]; // Empty for the pages of the base
+} Settings_CustomModel;
+
+typedef struct
+{
+    Model_Id model_id; // The base of the custom model, if there is one
+    int custom_model;  // Index in custom_models, or SETTINGS_NO_CUSTOM_MODEL
+    int custom_model_count;
+    Settings_CustomModel custom_models[SETTINGS_CUSTOM_MODELS_MAX];
 } Settings_Hardware;
 
 typedef struct

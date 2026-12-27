@@ -8,6 +8,9 @@
 // (the recording is saved) or to cancel the action. end_reason tells why the recording can't go on, NULL if it can.
 void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void));
 
+// Tells why a custom model could not be started (Model_rom_error)
+void UI_action_show_rom_error(void);
+
 void UI_action_open_media(void);
 void UI_action_save_media(void);
 void UI_action_pause_resume(void);

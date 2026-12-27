@@ -1,5 +1,6 @@
 #include "models.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "settings.h"
@@ -34,7 +35,10 @@ const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
 
 // The running copy of a custom model, which has the ID of its base: changing or deleting the original doesn't affect the machine
 static Model_Info custom_model;
+static char custom_name[MODEL_NAME_SIZE];
 static uint8_t custom_rom_pages[MODEL_ROM_PAGES_MAX][MODEL_ROM_PAGE_SIZE];
+
+Model_RomError Model_rom_error;
 
 const Model_Info MODEL_ZX_SPECTRUM_16K =
 {
@@ -337,6 +341,9 @@ static void copy_custom_model(const Model_Info* model)
 {
     custom_model = *model;
 
+    snprintf(custom_name, sizeof(custom_name), "%s", model->name);
+    custom_model.name = custom_name;
+
     for (int i = 0; i < MODEL_ROM_PAGES_MAX; i++)
     {
         if (model->rom_pages[i] != NULL)
@@ -349,7 +356,11 @@ static void copy_custom_model(const Model_Info* model)
 
 void Model_set(const Model_Info* model)
 {
-    if (model != &custom_model && Model_get_info(model->id) != model)
+    if (Model_get_info(model->id) == model)
+    {
+        Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
+    }
+    else if (model != &custom_model)
     {
         copy_custom_model(model);
         model = &custom_model;
@@ -382,4 +393,36 @@ Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_co
     memcpy(data, length == MODEL_ROM_PAGE_SIZE ? buffer : buffer + (size_t)page * MODEL_ROM_PAGE_SIZE, MODEL_ROM_PAGE_SIZE);
     free(buffer);
     return MODEL_ROM_OK;
+}
+
+bool Model_set_custom(int index)
+{
+    static uint8_t rom_pages[MODEL_ROM_PAGES_MAX][MODEL_ROM_PAGE_SIZE];
+
+    const Settings_CustomModel* settings = &Settings_current.hardware.custom_models[index];
+
+    Model_Info model = *Model_get_info(settings->base_id);
+    model.name = settings->name;
+    model.ay_3_8912 = settings->ay_3_8912;
+    model.beta_disk = settings->beta_disk && !model.has_port_1ffd; // TR-DOS is paged from the ROM page 1, which isn't the 48K BASIC in the +2A and +3
+
+    for (int i = 0; i < model.rom_pages_count; i++)
+    {
+        if (settings->rom_paths[i][0] == '\0')
+        {
+            continue;
+        }
+
+        const Model_RomResult result = Model_read_rom_page(settings->rom_paths[i], i, model.rom_pages_count, rom_pages[i]);
+        if (result != MODEL_ROM_OK)
+        {
+            Model_rom_error = (Model_RomError){ result, index, i };
+            return false;
+        }
+        model.rom_pages[i] = rom_pages[i];
+    }
+
+    Model_set(&model);
+    Settings_current.hardware.custom_model = index;
+    return true;
 }

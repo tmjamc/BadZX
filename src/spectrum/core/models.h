@@ -6,6 +6,8 @@
 
 #define MODEL_COUNT 8
 
+#define MODEL_NAME_SIZE 64 // Bytes, with the final zero
+
 #define MODEL_NO_PAGE 0xff // Bank without memory in default_bank_pages
 
 #define MODEL_ROM_PAGES_MAX 4
@@ -64,7 +66,16 @@ typedef enum
     MODEL_ROM_ERR_SIZE
 } Model_RomResult;
 
+// Why a custom model could not be started, to tell the user
+typedef struct
+{
+    Model_RomResult result;
+    int custom_model; // Index in Settings_current.hardware.custom_models
+    int page;         // The ROM file that failed
+} Model_RomError;
+
 extern const Model_Info* Model_current;
+extern Model_RomError Model_rom_error;
 
 extern const Model_Info MODEL_ZX_SPECTRUM_16K;
 extern const Model_Info MODEL_ZX_SPECTRUM_48K;
@@ -80,6 +91,10 @@ extern const Model_Info* Model_models[MODEL_COUNT];
 const Model_Info* Model_get_info(Model_Id id);
 // A model that isn't in Model_models is custom: the machine runs on a copy of it and of its ROMs, so Model_current is another pointer
 void Model_set(const Model_Info* model);
+
+// Sets a custom model of Settings_current.hardware.custom_models. If one of its ROM files can't be used it returns false, with the
+// reason in Model_rom_error, and the current model stays.
+bool Model_set_custom(int index);
 
 // Reads a ROM page of a custom model into data (MODEL_ROM_PAGE_SIZE bytes, unchanged if it fails). The file has only that page, or
 // all the pages of the model one after another.

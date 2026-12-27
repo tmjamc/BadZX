@@ -8,6 +8,8 @@
 #include "main.h"
 #include "jobs.h"
 #include "settings.h"
+#include "models.h"
+#include "str.h"
 #include "snapshot.h"
 #include "rzx.h"
 #include "wd_1793.h"
@@ -29,6 +31,7 @@
 #include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_confirm.h"
+#include "ui_window_error.h"
 #include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -261,6 +264,27 @@ void UI_action_reset(void)
 {
     close_context();
     UI_action_ask_recording("Reset", NULL, Main_reset);
+}
+
+void UI_action_show_rom_error(void)
+{
+    const Settings_CustomModel* model = &Settings_current.hardware.custom_models[Model_rom_error.custom_model];
+    const char* path = model->rom_paths[Model_rom_error.page];
+    const char* reason = Model_rom_error.result == MODEL_ROM_ERR_SIZE
+        ? "This ROM file doesn't have 16K, nor all the ROMs of the model:"
+        : "This ROM file can't be read:";
+
+    // The name in its own line, as the folder can be wider than the window
+    char folder[PATHS_SIZE];
+    snprintf(folder, sizeof(folder), "%s", path);
+    Paths_remove_last_name(folder);
+
+    char* text = string_format("The model \"%s\" can't be started.\n%s\n\n%s\n%s", model->name, reason, Paths_get_file_name(path), folder);
+    if (text != NULL)
+    {
+        UI_window_error_show(text);
+        free(text);
+    }
 }
 
 void UI_action_select_model(void)

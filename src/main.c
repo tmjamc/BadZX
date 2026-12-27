@@ -22,6 +22,7 @@
 #include "str.h"
 #include "jobs.h"
 #include "settings.h"
+#include "models.h"
 #include "tape_player.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
@@ -457,6 +458,10 @@ static void thread_run(void* data)
     Display_in_thread_init();
     set_ui_viewport(Settings_current.windows.ui_detached); // Some windows are placed when they open
     UI_init();
+    if (Model_rom_error.result != MODEL_ROM_OK)
+    {
+        UI_action_show_rom_error(); // The custom model of the settings, in Spectrum_init
+    }
     Display_unlock();
 
     while (Platform_atomic_load(&thread_running))

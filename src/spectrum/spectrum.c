@@ -131,7 +131,12 @@ static inline void step_record(void)
 
 void Spectrum_init(void)
 {
-    Model_set(Model_get_info(Settings_current.hardware.model_id));
+    // A custom model that can't be started leaves its base, and the reason in Model_rom_error
+    const Settings_Hardware* hardware = &Settings_current.hardware;
+    if (hardware->custom_model < 0 || hardware->custom_model >= hardware->custom_model_count || !Model_set_custom(hardware->custom_model))
+    {
+        Model_set(Model_get_info(hardware->model_id));
+    }
 
     Memory_init();
     Z80_init();

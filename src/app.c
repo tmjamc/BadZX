@@ -897,19 +897,29 @@ static void save_rect(const WindowRect* rect, const WindowFrame* frame, int* lef
     *height = rect->height + frame->top + frame->bottom;
 }
 
+// Maximized also if it's minimized now and goes back to maximized: on Windows, GLFW says that it isn't maximized
+static Settings_WindowStatus get_window_status(GLFWwindow* window)
+{
+    bool maximized = glfwGetWindowAttrib(window, GLFW_MAXIMIZED);
+#ifdef _WIN32
+    maximized = maximized || Window_windows_restores_maximized(window);
+#endif
+    return maximized ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
+}
+
 static void save_windows_layout(void)
 {
     Settings_Windows* windows = &Settings_current.windows;
 
     // Before hiding it: on X11 a hidden window has no frame
     update_frame(App_main_window);
-    windows->main_status = !full_screen && glfwGetWindowAttrib(App_main_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
+    windows->main_status = full_screen ? SETTINGS_WINDOW_STATUS_NORMAL : get_window_status(App_main_window);
     glfwHideWindow(App_main_window);
     save_rect(&main_rect, &main_frame, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
 
     if (windows->ui_detached)
     {
-        windows->ui_status = glfwGetWindowAttrib(App_ui_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
+        windows->ui_status = get_window_status(App_ui_window);
         update_frame(App_ui_window);
         save_rect(&ui_rect, &ui_frame, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
     }

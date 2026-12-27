@@ -25,3 +25,9 @@ void Window_windows_silence_alt_enter(GLFWwindow* window)
 {
     glfw_window_proc = (WNDPROC)SetWindowLongPtrW(glfwGetWin32Window(window), GWLP_WNDPROC, (LONG_PTR)window_proc);
 }
+
+bool Window_windows_restores_maximized(GLFWwindow* window)
+{
+    WINDOWPLACEMENT placement = { .length = sizeof(placement) };
+    return GetWindowPlacement(glfwGetWin32Window(window), &placement) && placement.showCmd == SW_SHOWMINIMIZED && (placement.flags & WPF_RESTORETOMAXIMIZED);
+}

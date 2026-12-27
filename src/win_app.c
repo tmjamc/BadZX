@@ -16,6 +16,9 @@
 #include "ui_main.h"
 #include "pgo_train.h"
 #include "measure.h"
+#ifdef __linux__
+#include "window_x11.h"
+#endif
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -560,6 +563,9 @@ static void enter_full_screen(void)
     set_window_rect(WinApp_main_window, &rect);
 #else
     glfwSetWindowMonitor(WinApp_main_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+#ifdef __linux__
+    Window_x11_keep_compositor(WinApp_main_window);
+#endif
 #endif
 }
 

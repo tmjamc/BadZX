@@ -215,6 +215,12 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m)
 
+    if(NOT APPLE)
+        find_package(X11 REQUIRED)
+        target_sources(BadZX PRIVATE src/window_x11.c)
+        target_link_libraries(BadZX PRIVATE X11::X11)
+    endif()
+
     # The TZX blocks and the states that need nothing aren't in the switches, and the windows leave out their last fields
     get_target_property(badzx_own_sources BadZX SOURCES)
     list(FILTER badzx_own_sources INCLUDE REGEX "^src/.*\\.c$")

@@ -1066,8 +1066,8 @@ static bool create_windows(void)
     place_windows();
 
 #ifdef _WIN32
-    Window_windows_silence_alt_enter(App_main_window);
-    Window_windows_silence_alt_enter(App_ui_window);
+    Window_windows_limit_menu(App_main_window);
+    Window_windows_limit_menu(App_ui_window);
 #endif
 
 #ifdef __linux__

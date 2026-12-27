@@ -33,6 +33,7 @@ User interface
 - The arrow keys, Tab, Space and Enter also work in the context menu.
 - The Cancel button of the model window is now called Close.
 - Long lines in the error window no longer go past its edge.
+- Windows: pressing and releasing Alt or AltGr could stop the picture and beep.
 - The first click after opening or closing a window with the keyboard was lost if
   the mouse hadn't moved.
 - Closing a window with Esc while dragging a scrollbar left the lists of files,

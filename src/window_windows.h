@@ -5,7 +5,7 @@
 #include <GLFW/glfw3.h>
 
 // Only on Windows
-void Window_windows_silence_alt_enter(GLFWwindow* window);
+void Window_windows_limit_menu(GLFWwindow* window);
 
 // If a minimized window goes back to maximized when it's restored
 bool Window_windows_restores_maximized(GLFWwindow* window);

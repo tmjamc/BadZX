@@ -21,6 +21,10 @@ Models
 - Older versions don't know the custom models: using one of them deletes the
   list.
 
+Tapes
+-----
+- The direct recording blocks of .tzx tapes are played. They were skipped.
+
 Keyboard
 --------
 - Symbols and commands window: Tab opens and closes it. Typing part of a name

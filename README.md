@@ -6,7 +6,15 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
-> **Platform:** BadZX runs on **64-bit Windows 10 and 11 only**, on a CPU with AVX2. It is being ported to Linux and macOS: on **Linux (x64)** it can already be [built from source](#linux-experimental), and on macOS only its test runner can be built. See [Building from source](#building-from-source).
+> **Platforms:** BadZX runs on **Windows 10 and 11**, **Linux** and **macOS**. The Linux and macOS versions are **experimental**: the macOS one has only been tested on a virtual Mac, so reports from real ones are very welcome.
+>
+> | System | Needs |
+> | --- | --- |
+> | Windows | Windows 10 or 11, x64, a CPU with AVX2 |
+> | Linux | x64, a CPU with AVX2, glibc 2.35 or newer (Ubuntu 22.04, Debian 12...), X11 or a Wayland session with XWayland |
+> | macOS | macOS 11 or later, an Apple chip (M1 or newer) |
+>
+> There is nothing to install. On macOS, BadZX has to be allowed the first time, because it isn't signed with a paid Apple account: the [user manual](#user-manual) in the download explains how.
 
 ## User manual
 
@@ -52,11 +60,11 @@ The following features are implemented in the current version.
 - A crisp scaling shader designed to avoid uneven pixel sizes when scaling by non-integer factors.
 - **GigaScreen anti-flicker.** Optional blending of alternating frames, with two selectable blending strengths.
 - **ULAplus support**, including its 64-colour palette extension.
-- Refresh-rate-aware presentation targeting 50 Hz and 100 Hz displays, helping scrolling games and demos avoid repeated or dropped frames when the display refresh rate is suitable.
+- Refresh-rate-aware presentation targeting 50 Hz and 100 Hz displays, helping scrolling games and demos avoid repeated or dropped frames when the display refresh rate is suitable. In full screen at one of those rates, the emulation follows the monitor, without tearing.
 
 ### Audio
 
-- Low-latency audio output using **WASAPI**.
+- Low-latency audio output using **WASAPI** on Windows, **PulseAudio** (also PipeWire) or **ALSA** on Linux, and **Core Audio** on macOS.
 - **Sound manager** with separate volumes for the beeper, AY-3-8912, tape and disk drive, and a live view of the beeper and AY channel waves.
 - AY stereo modes: ACB, ABC and mono.
 - Optional **TV speaker** filter, which makes the sound closer to that of a TV.
@@ -67,6 +75,7 @@ The following features are implemented in the current version.
 - A custom, full OpenGL interface, written from scratch without an external GUI toolkit.
 - Detachable interface window. The emulation display and controls can be placed on separate monitors.
 - The interface is designed around ease of use while keeping emulation controls accessible.
+- **UI scale** for high-resolution monitors: it follows the scale of the system, or a fixed one from 100 to 200 %.
 - Keyboard control of dialogs: RETURN and ESC, list navigation with the cursor keys, and finding files by typing in the open dialog.
 - **On-screen keyboard** with the Spectrum's keys, which can be clicked with the mouse; CAPS SHIFT and SYMBOL SHIFT stay pressed until they are clicked again, and clicking one while the other is pressed enters the extended mode.
 
@@ -94,7 +103,7 @@ Tapes and disks can be loaded automatically when they're opened (auto-load). Tap
 
 ### Controllers
 
-- Game-controller support through **HIDAPI** and **XInput**.
+- Game-controller support through **HIDAPI** and **XInput** on Windows, and **GLFW** on Linux and macOS.
 - Tested/targeted controller families include Xbox controllers, Nintendo Switch Pro Controllers, Sony DualShock 4 and DualSense controllers, Zero Delay arcade encoders, and generic gamepads.
 - Up to two controllers can be used simultaneously.
 - A controller is assigned to joystick 1 as Kempston automatically when no joystick is configured.
@@ -113,7 +122,7 @@ Third-party libraries currently used:
 - [cJSON](https://github.com/davegamble/cjson)
 - [glad](https://github.com/dav1dde/glad)
 - [GLFW](https://github.com/glfw/glfw)
-- [HIDAPI](https://github.com/libusb/hidapi)
+- [HIDAPI](https://github.com/libusb/hidapi) (only on Windows)
 - [miniaudio](https://github.com/mackron/miniaudio)
 - [miniz](https://github.com/richgel999/miniz)
 - [stb](https://github.com/nothings/stb)
@@ -157,7 +166,7 @@ BadZX embraces this philosophy. Its goal is to reproduce the machine as faithful
 
 ## Building from source
 
-BadZX currently targets **64-bit Windows** and is built with **CMake and the Microsoft Visual C compiler (MSVC)**. The repository includes CMake configure presets for the supported Windows build configurations. The Linux build is experimental (see [Linux](#linux-experimental)), and BadZX can't be built on macOS yet.
+BadZX is built with **CMake** and **Ninja**, with the Microsoft Visual C compiler (MSVC) on Windows, GCC or Clang on Linux, and Clang on macOS. The repository includes CMake configure presets for the three systems. The next sections are for Windows; see also [Linux](#linux-experimental) and [macOS](#macos-experimental).
 
 ### Requirements
 
@@ -238,9 +247,27 @@ cmake --build build/linux-release --parallel
 
 It uses X11, also in a Wayland session, and PulseAudio (or PipeWire) or ALSA for the sound. Game controllers are read through GLFW, which knows the layout of the usual ones; with any other, the first stick or the D-pad moves and every button fires.
 
+### macOS (experimental)
+
+It needs a Mac with an Apple chip, the command line tools of Xcode (`xcode-select --install`), CMake 3.28 or newer and Ninja:
+
+```
+cmake --preset macos-release
+cmake --build build/macos-release --parallel
+./build/macos-release/BadZX
+```
+
+### Packages of Linux and macOS
+
+`tools/package.sh` makes the files to download: a `.tar.gz` on Linux and a zip with `BadZX.app` on macOS. GitHub also makes them on each push, as artifacts of the [Build](.github/workflows/build.yml) workflow.
+
+```
+tools/package.sh build/linux-release package
+```
+
 ### CPU requirements
 
-BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `WinMain` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing. On Linux, `src/entry_posix.c` does the same.
+On Windows and Linux, BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `WinMain` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing. On Linux, `src/entry_posix.c` does the same. On the Apple chips it uses plain C code instead of AVX2.
 
 ### Optional: profile-guided optimization (PGO)
 

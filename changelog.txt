@@ -1,3 +1,50 @@
+BadZX v0.5.0-alpha - changes since v0.4.0-alpha (25 December 2026)
+===================================================================
+
+Linux and macOS (experimental)
+------------------------------
+- Linux version (x64, a CPU with AVX2, Ubuntu 22.04, Debian 12 or newer). It
+  uses X11, also in a Wayland session, and PulseAudio, PipeWire or ALSA.
+- macOS version (macOS 11 or later, Apple chips), as an app. macOS blocks it the
+  first time, as it isn't signed with a paid Apple account: the manual explains
+  how to allow it. It has only been tested on a virtual Mac, so reports from
+  real ones are welcome.
+- On a Mac: Control + Command + F changes between full screen and window,
+  Command + Q exits, and the text boxes use Command + C, X, V, A and Z.
+- The manual has the requirements, the first start, the keys and the settings
+  file of each system.
+
+Display
+-------
+- Full screen on a monitor at 50 Hz, 100 Hz or another multiple of 50 follows
+  the monitor: smooth and without tearing, also with a second monitor at another
+  refresh rate. In a window, that second monitor can still cause stutter.
+- BadZX draws with all the pixels of monitors with a scale other than 100 %.
+  Before, Windows enlarged its picture and it was blurry.
+
+User interface
+--------------
+- UI scale, in the display settings: from 100 to 200 %, or the scale of the
+  monitor (auto, the default). The fonts, the icons and the on-screen keyboard
+  are sharp at any scale.
+- Files with any letter in their names can be opened and saved, also inside
+  zips: Czech, Polish, Cyrillic, Greek, Japanese... The letters that the fonts
+  don't have are shown as a similar one or as "?".
+- New picture of the on-screen keyboard, drawn from photos of a real one.
+- BadZX has an icon.
+
+Settings
+--------
+- The folders with accents saved by the previous versions are converted. If you
+  go back to v0.4.0-alpha, it won't find the ones saved by this version.
+
+Fixes
+-----
+- A click on the left half of a letter of a text box puts the cursor before it,
+  not after.
+- In a small window, the open dialog opened too narrow the first time, with its
+  buttons over the auto load options.
+
 BadZX v0.4.0-alpha - changes since v0.3.0-alpha (24 December 2026)
 ===================================================================
 

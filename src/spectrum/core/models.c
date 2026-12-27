@@ -337,6 +337,24 @@ const Model_Info* Model_get_info(Model_Id id)
     return &MODEL_ZX_SPECTRUM_48K;
 }
 
+bool Model_is_custom(const Model_Info* model)
+{
+    return Model_get_info(model->id) != model;
+}
+
+bool Model_has_original_roms(const Model_Info* model)
+{
+    for (int i = 0; i < MODEL_ROM_PAGES_MAX; i++)
+    {
+        if (model->rom_pages[i] != NULL)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 static void copy_custom_model(const Model_Info* model)
 {
     custom_model = *model;
@@ -356,7 +374,7 @@ static void copy_custom_model(const Model_Info* model)
 
 void Model_set(const Model_Info* model)
 {
-    if (Model_get_info(model->id) == model)
+    if (!Model_is_custom(model))
     {
         Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
     }

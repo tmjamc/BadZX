@@ -93,7 +93,7 @@ static Snapshot_Z80Result parse_sna_128k(const uint8_t* buffer, size_t length, S
     }
     else if (Model_current->paging_enabled && !Model_current->has_port_1ffd)
     {
-        s->model = Model_current;
+        s->model = Model_get_info(Model_current->id);
     }
     else
     {

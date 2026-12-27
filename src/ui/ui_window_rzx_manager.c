@@ -375,14 +375,14 @@ static void render(UI_Window* window)
     y += UI_PROGRESS_BAR_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
 
     const bool active = Rzx_playing || Rzx_recording;
-    const bool can_record = Model_current->id != MODEL_INVES_SPECTRUM_PLUS_ID;
+    const bool can_record = Rzx_can_record_model(Model_current);
 
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = (uint16_t)(UI_SMALL_BUTTON | (Rzx_recording ? UI_BUTTON_DISABLED : 0)), .click = button_open_click }, "Play a recording", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     if (!can_record && UI_is_mouse_over(window, x, y, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE))
     {
-        UI_set_tooltip("The Inves Spectrum+ can't be recorded");
+        UI_set_tooltip(Model_is_custom(Model_current) ? "The custom models can't be recorded" : "The Inves Spectrum+ can't be recorded");
     }
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_RECORD, .flags = (uint16_t)(UI_SMALL_BUTTON | (Rzx_recording || Rzx_take_over_pending || !can_record ? UI_BUTTON_DISABLED : 0)), .click = UI_action_record_rzx }, Rzx_playing ? "Record from this point" : "Record", &x, &y);
 

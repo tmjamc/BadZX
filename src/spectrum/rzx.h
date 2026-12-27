@@ -22,7 +22,7 @@ typedef enum
     RZX_ERR_SNAPSHOT,           // The embedded snapshot could not be read
     RZX_ERR_NO_INPUT,           // No input recording block
     RZX_ERR_WRITE,
-    RZX_ERR_UNSUPPORTED_MODEL   // The Inves can't be recorded: the snapshot formats keep it as a 48K
+    RZX_ERR_UNSUPPORTED_MODEL   // Rzx_can_record_model is false
 } Rzx_Result;
 
 // One frame: the opcode fetches (R increments, the interrupt acknowledge excluded) until the interrupt, and the bytes that the INs
@@ -133,6 +133,8 @@ int Rzx_playback_bookmark(void);
 // new one has what was played until now, with its bookmarks, and goes on from there (a few instructions later, Rzx_take_over_pending until
 // then; not started if the playback ends before).
 Rzx_Result Rzx_record_start(const char* file_name);
+// Not the Inves nor the custom models: the snapshots of the recording can't tell which machine it was
+bool Rzx_can_record_model(const Model_Info* model);
 // Ends the recording and writes it. Returns the result of the write (RZX_OK if it wasn't recording).
 Rzx_Result Rzx_record_stop(void);
 // Writes the unsaved recording to another file. If it fails, it's still unsaved

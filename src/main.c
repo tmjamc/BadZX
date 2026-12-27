@@ -188,7 +188,7 @@ static void notify_rzx_written(void)
     {
         case RZX_OK:                    break;
         case RZX_ERR_NO_MEMORY:         reason = "Not enough memory to go on."; break;
-        case RZX_ERR_UNSUPPORTED_MODEL: reason = "The Inves Spectrum+ can't be recorded."; break;
+        case RZX_ERR_UNSUPPORTED_MODEL: reason = UI_action_recording_end_reason(Model_current); break;
         default:                        reason = "The state of the machine could not be read."; break;
     }
 
@@ -372,6 +372,7 @@ static inline void process_requests(void)
     if (snapshot_ready != NULL)
     {
         Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+        Snapshot_z80_keep_custom_model(snapshot_ready);
         Snapshot_z80_apply(snapshot_ready);
         Snapshot_z80_free(snapshot_ready);
         snapshot_ready = NULL;
@@ -627,7 +628,7 @@ void Main_record_rzx(const char* file_name)
     if (result != RZX_OK)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_UNSUPPORTED_MODEL ?
-            MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "The Inves Spectrum+ can't be recorded." :
+            (Model_is_custom(Model_current) ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_CUSTOM : MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_INVES) :
             MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "Not enough memory.");
         return;
     }

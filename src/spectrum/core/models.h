@@ -89,6 +89,8 @@ extern const Model_Info MODEL_PENTAGON_128K;
 extern const Model_Info* Model_models[MODEL_COUNT];
 
 const Model_Info* Model_get_info(Model_Id id);
+bool Model_is_custom(const Model_Info* model);
+bool Model_has_original_roms(const Model_Info* model);
 // A model that isn't in Model_models is custom: the machine runs on a copy of it and of its ROMs, so Model_current is another pointer
 void Model_set(const Model_Info* model);
 

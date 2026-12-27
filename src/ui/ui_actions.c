@@ -55,6 +55,16 @@ static void stop_recording_and_go_on(void)
     recording_action();
 }
 
+const char* UI_action_recording_end_reason(const Model_Info* model)
+{
+    if (Rzx_can_record_model(model))
+    {
+        return NULL;
+    }
+
+    return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : UI_RECORDING_ENDS_INVES;
+}
+
 void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void))
 {
     if (!Rzx_recording)

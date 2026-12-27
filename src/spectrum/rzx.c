@@ -966,9 +966,14 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     return RZX_OK;
 }
 
+bool Rzx_can_record_model(const Model_Info* model)
+{
+    return !Model_is_custom(model) && model->id != MODEL_INVES_SPECTRUM_PLUS_ID;
+}
+
 Rzx_Result Rzx_record_start(const char* file_name)
 {
-    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    if (!Rzx_can_record_model(Model_current))
     {
         return RZX_ERR_UNSUPPORTED_MODEL;
     }
@@ -1273,7 +1278,7 @@ void Rzx_record_break(void)
         return;
     }
 
-    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    if (!Rzx_can_record_model(Model_current))
     {
         stop_recording_by_core(RZX_ERR_UNSUPPORTED_MODEL);
         return;

@@ -21,6 +21,7 @@
 #endif
 
 #define MESSAGE_BETA_NOT_LOADED  UI_TEXT_ICON_WARNING " Disk not loaded." UI_TEXT_DETAIL "The file is not a readable TR-DOS disk."
+#define MESSAGE_DISK_ONLY_INSERTED UI_TEXT_ICON_FLOPPY " Disk inserted." UI_TEXT_DETAIL "Auto load doesn't work on custom models."
 #define BETA_DRIVE_COUNT  4
 #define P3DOS_DRIVE_COUNT 2
 
@@ -218,6 +219,18 @@ void UI_window_disk_manager_open(void)
     UI_window_open(&UI_window_disk_manager);
 }
 
+// The snapshots of the auto loads are of the Pentagon and the +3. A custom model with the drive stays, and the user starts the disk
+static void auto_load(bool has_drive, void(*load)(void))
+{
+    if (Model_is_custom(Model_current) && has_drive)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_ONLY_INSERTED);
+        return;
+    }
+
+    UI_action_ask_recording("Load disk", NULL, load);
+}
+
 static void beta_auto_load(void)
 {
     if (Snapshot_z80_apply_beta_disk_boot(0))
@@ -244,7 +257,7 @@ void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        UI_action_ask_recording("Load disk", NULL, beta_auto_load);
+        auto_load(Model_current->beta_disk, beta_auto_load);
     }
 }
 
@@ -258,6 +271,6 @@ void UI_window_disk_manager_p3dos_insert(int drive, const char* file_name)
 
     if (drive == 0 && Settings_current.devices.auto_load_media)
     {
-        UI_action_ask_recording("Load disk", NULL, p3dos_auto_load);
+        auto_load(Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID, p3dos_auto_load);
     }
 }

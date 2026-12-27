@@ -1,8 +1,14 @@
 #ifndef UI_ACTIONS_H
 #define UI_ACTIONS_H
 
+#include "models.h"
+
 // Why a recording can't go on after a change (reason of UI_action_ask_recording)
-#define UI_RECORDING_ENDS_INVES "The Inves Spectrum+ can't be recorded."
+#define UI_RECORDING_ENDS_INVES  "The Inves Spectrum+ can't be recorded."
+#define UI_RECORDING_ENDS_CUSTOM "The custom models can't be recorded."
+
+// The one of a model, NULL if it can be recorded
+const char* UI_action_recording_end_reason(const Model_Info* model);
 
 // Calls action, which resets the machine or loads something in it. While recording it asks first whether to go on recording, to stop
 // (the recording is saved) or to cancel the action. end_reason tells why the recording can't go on, NULL if it can.

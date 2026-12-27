@@ -288,10 +288,18 @@ void Snapshot_z80_free(Snapshot_Z80* snapshot)
     free(snapshot);
 }
 
-// The format has no code for the Inves, so it's saved as a 48K
+void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot)
+{
+    if (Model_is_custom(Model_current) && snapshot->model->id == Model_current->id)
+    {
+        snapshot->model = Model_current;
+    }
+}
+
+// The formats have no code for the Inves, so it's saved as a 48K, and a custom model as its base
 static const Model_Info* file_model(const Model_Info* model)
 {
-    return model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? &MODEL_ZX_SPECTRUM_48K : model;
+    return Model_get_info(model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_ZX_SPECTRUM_48K_ID : model->id);
 }
 
 Snapshot_Z80* Snapshot_z80_capture(void)

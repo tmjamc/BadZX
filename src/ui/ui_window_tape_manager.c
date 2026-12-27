@@ -32,6 +32,7 @@
 #define ROM_HEADER_TYPE_BYTES 3
 
 #define MESSAGE_TAPE_NOT_LOADED UI_TEXT_ICON_WARNING " Tape not loaded."
+#define MESSAGE_TAPE_ONLY_INSERTED UI_TEXT_ICON_TAPE " Tape inserted." UI_TEXT_DETAIL "Auto load needs the original ROMs."
 
 enum
 {
@@ -395,12 +396,13 @@ static void tape_work(void* data)
     job->image = Tape_read_file(job->file_name, &job->result);
 }
 
-static int auto_load_resource_id; // Kept while it asks about the recording in progress
+static int auto_load_resource_id; // Kept while it asks about the recording in progress, with the model
+static const Model_Info* auto_load_model;
 
 static void apply_auto_load(void)
 {
     // The snapshots of the Inves are saved as 48K because the format has no code for it
-    if (!Snapshot_z80_apply_resource(auto_load_resource_id, Model_get_info(UI_window_open_file_selected_model_id)))
+    if (!Snapshot_z80_apply_resource(auto_load_resource_id, auto_load_model))
     {
         return;
     }
@@ -427,10 +429,21 @@ static void auto_load(void)
         return;
     }
 
+    // A custom model is selected as its base
+    const Model_Id model_id = UI_window_open_file_selected_model_id;
+    auto_load_model = model_id == Model_current->id ? Model_current : Model_get_info(model_id);
+
+    // The snapshots are of the original ROMs, running
+    if (!Model_has_original_roms(auto_load_model))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_ONLY_INSERTED);
+        return;
+    }
+
     const bool code = block->data[1] == ROM_HEADER_TYPE_BYTES;
     int resource_id;
 
-    switch (UI_window_open_file_selected_model_id)
+    switch (model_id)
     {
         case MODEL_ZX_SPECTRUM_16K_ID:
             resource_id = code ? IDR_SNAPSHOT_16K_LOAD_CODE : IDR_SNAPSHOT_16K_LOAD;
@@ -469,7 +482,7 @@ static void auto_load(void)
     }
 
     auto_load_resource_id = resource_id;
-    UI_action_ask_recording("Load tape", UI_window_open_file_selected_model_id == MODEL_INVES_SPECTRUM_PLUS_ID ? UI_RECORDING_ENDS_INVES : NULL, apply_auto_load);
+    UI_action_ask_recording("Load tape", UI_action_recording_end_reason(auto_load_model), apply_auto_load);
 }
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy

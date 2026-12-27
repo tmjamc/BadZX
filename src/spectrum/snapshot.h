@@ -48,6 +48,9 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
 Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
+
+// A snapshot has a known model. Before applying one opened by the user: it stays in the custom model that runs, if it's of its base
+void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot);
 // Reads an embedded .z80 snapshot and applies it, on the given model or the snapshot's one if model is NULL.
 // Returns false if the snapshot could not be read, leaving the machine unchanged.
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model);

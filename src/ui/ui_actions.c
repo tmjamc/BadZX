@@ -65,6 +65,11 @@ const char* UI_action_recording_end_reason(const Model_Info* model)
     return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : UI_RECORDING_ENDS_INVES;
 }
 
+const char* UI_action_choice_recording_end_reason(int choice)
+{
+    return Model_choice_is_custom(choice) ? UI_RECORDING_ENDS_CUSTOM : UI_action_recording_end_reason(Model_models[choice]);
+}
+
 void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void))
 {
     if (!Rzx_recording)
@@ -295,6 +300,18 @@ void UI_action_show_rom_error(void)
         UI_window_error_show(text);
         free(text);
     }
+}
+
+bool UI_action_change_model(int choice)
+{
+    if (!Model_set_choice(choice))
+    {
+        UI_action_show_rom_error();
+        return false;
+    }
+
+    Main_reset();
+    return true;
 }
 
 void UI_action_select_model(void)

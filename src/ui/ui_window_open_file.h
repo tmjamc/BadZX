@@ -22,7 +22,7 @@ typedef enum
     UI_OPEN_FILE_MODE_SAVE
 } UI_OpenFileMode;
 
-extern Model_Id UI_window_open_file_selected_model_id;
+extern int UI_window_open_file_selected_model; // For the auto load of a tape, see Model_choice_count
 extern char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1];
 extern UI_Window UI_window_open_file;
 

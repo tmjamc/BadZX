@@ -92,7 +92,7 @@ static float min_column_size_width = 0.0f;
 static float min_column_date_width = 0.0f;
 static bool show_hidden_files = false;
 static uint16_t file_filter;
-static int model_id_index = 0;
+static int model_choice = 0;
 static UI_OpenFileMode mode = UI_OPEN_FILE_MODE_OPEN;
 
 static uint32_t search_text[SEARCH_SIZE]; // Unicode, in lower case
@@ -412,7 +412,7 @@ static void select_file(const char* file_name)
 
     strcpy(Settings_current.windows.open_file_recent_paths[0], folder);
 
-    UI_window_open_file_selected_model_id = Model_models[model_id_index]->id;
+    UI_window_open_file_selected_model = model_choice;
     keep_open = false;
     on_select_file(file_name);
     if (!keep_open)
@@ -660,17 +660,17 @@ static void button_cancel_click(void)
 
 static void button_model_dec_click(void)
 {
-    if (--model_id_index < 0)
+    if (--model_choice < 0)
     {
-        model_id_index = MODEL_COUNT - 1;
+        model_choice = Model_choice_count() - 1;
     }
 }
 
 static void button_model_inc_click(void)
 {
-    if (++model_id_index >= MODEL_COUNT)
+    if (++model_choice >= Model_choice_count())
     {
-        model_id_index = 0;
+        model_choice = 0;
     }
 }
 
@@ -737,8 +737,8 @@ static void render(UI_Window* window)
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
         UI_check_render(window, &(UI_Check){ "Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click }, &x, &y);
 
-        char buffer[64];
-        snprintf(buffer, 63, UI_TEXT_FONT_SMALL " %s", Model_models[model_id_index]->name);
+        char buffer[MODEL_NAME_SIZE + 8];
+        snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL " %s", Model_choice_name(model_choice));
 
         x += 120.0f;
         UI_option_render(window, &(UI_Option){ buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click }, &x, &y);
@@ -903,7 +903,7 @@ static void user_folders_clean_up(void)
     user_folders_list.count = 0;
 }
 
-Model_Id UI_window_open_file_selected_model_id;
+int UI_window_open_file_selected_model;
 char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 UI_Window UI_window_open_file =
@@ -947,14 +947,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     files_table.row_clicked_count = 0;
     recent_folders_table.row_clicked_count = 0;
 
-    for (int i = 0; i < MODEL_COUNT; i++)
-    {
-        if (Model_models[i]->id == Model_current->id)
-        {
-            model_id_index = i;
-            break;
-        }
-    }
+    model_choice = Model_current_choice();
 
     on_select_file = callback;
     file_filter = filter;

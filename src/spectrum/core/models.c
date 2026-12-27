@@ -342,19 +342,6 @@ bool Model_is_custom(const Model_Info* model)
     return Model_get_info(model->id) != model;
 }
 
-bool Model_has_original_roms(const Model_Info* model)
-{
-    for (int i = 0; i < MODEL_ROM_PAGES_MAX; i++)
-    {
-        if (model->rom_pages[i] != NULL)
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 static void copy_custom_model(const Model_Info* model)
 {
     custom_model = *model;
@@ -442,5 +429,76 @@ bool Model_set_custom(int index)
 
     Model_set(&model);
     Settings_current.hardware.custom_model = index;
+    return true;
+}
+
+static const Settings_CustomModel* get_custom_choice(int choice)
+{
+    return &Settings_current.hardware.custom_models[choice - MODEL_COUNT];
+}
+
+int Model_choice_count(void)
+{
+    return MODEL_COUNT + Settings_current.hardware.custom_model_count;
+}
+
+int Model_current_choice(void)
+{
+    if (Settings_current.hardware.custom_model != SETTINGS_NO_CUSTOM_MODEL)
+    {
+        return MODEL_COUNT + Settings_current.hardware.custom_model;
+    }
+
+    int choice = 0;
+    while (choice < MODEL_COUNT - 1 && Model_models[choice]->id != Model_current->id)
+    {
+        choice++;
+    }
+
+    return choice;
+}
+
+const char* Model_choice_name(int choice)
+{
+    return Model_choice_is_custom(choice) ? get_custom_choice(choice)->name : Model_models[choice]->name;
+}
+
+Model_Id Model_choice_id(int choice)
+{
+    return Model_choice_is_custom(choice) ? get_custom_choice(choice)->base_id : Model_models[choice]->id;
+}
+
+bool Model_choice_is_custom(int choice)
+{
+    return choice >= MODEL_COUNT;
+}
+
+bool Model_choice_has_original_roms(int choice)
+{
+    if (!Model_choice_is_custom(choice))
+    {
+        return true;
+    }
+
+    const int rom_pages_count = Model_get_info(Model_choice_id(choice))->rom_pages_count;
+    for (int i = 0; i < rom_pages_count; i++)
+    {
+        if (get_custom_choice(choice)->rom_paths[i][0] != '\0')
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool Model_set_choice(int choice)
+{
+    if (Model_choice_is_custom(choice))
+    {
+        return Model_set_custom(choice - MODEL_COUNT);
+    }
+
+    Model_set(Model_models[choice]);
     return true;
 }

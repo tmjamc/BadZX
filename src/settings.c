@@ -261,6 +261,26 @@ static void write_custom_models(cJSON* object, const Settings_Hardware* hardware
     }
 }
 
+void Settings_delete_custom_model(int index)
+{
+    Settings_Hardware* hardware = &Settings_current.hardware;
+
+    hardware->custom_model_count--;
+    for (int i = index; i < hardware->custom_model_count; i++)
+    {
+        hardware->custom_models[i] = hardware->custom_models[i + 1];
+    }
+
+    if (hardware->custom_model == index)
+    {
+        hardware->custom_model = SETTINGS_NO_CUSTOM_MODEL;
+    }
+    else if (hardware->custom_model > index)
+    {
+        hardware->custom_model--;
+    }
+}
+
 void Settings_init(void)
 {
     Settings_reset_to_defaults();

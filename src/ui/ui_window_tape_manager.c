@@ -397,18 +397,33 @@ static void tape_work(void* data)
 }
 
 static int auto_load_resource_id; // Kept while it asks about the recording in progress, with the model
-static const Model_Info* auto_load_model;
+static int auto_load_model;
 
 static void apply_auto_load(void)
 {
-    // The snapshots of the Inves are saved as 48K because the format has no code for it
-    if (!Snapshot_z80_apply_resource(auto_load_resource_id, auto_load_model))
+    if (!Model_set_choice(auto_load_model))
+    {
+        UI_action_show_rom_error();
+        return;
+    }
+
+    // The snapshots of the Inves are saved as 48K because the format has no code for it, and the ones of a custom model are of its base
+    if (!Snapshot_z80_apply_resource(auto_load_resource_id, Model_current))
     {
         return;
     }
 
     Tape_player_play(true);
     Main_set_paused(false);
+}
+
+// The snapshots are of the original ROMs, running, so a model with other ROMs only starts, with the tape inserted
+static void start_without_auto_load(void)
+{
+    if (auto_load_model == Model_current_choice() || UI_action_change_model(auto_load_model))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_ONLY_INSERTED);
+    }
 }
 
 static void auto_load(void)
@@ -429,21 +444,19 @@ static void auto_load(void)
         return;
     }
 
-    // A custom model is selected as its base
-    const Model_Id model_id = UI_window_open_file_selected_model_id;
-    auto_load_model = model_id == Model_current->id ? Model_current : Model_get_info(model_id);
+    auto_load_model = UI_window_open_file_selected_model;
+    const char* recording_end_reason = UI_action_choice_recording_end_reason(auto_load_model);
 
-    // The snapshots are of the original ROMs, running
-    if (!Model_has_original_roms(auto_load_model))
+    if (!Model_choice_has_original_roms(auto_load_model))
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_ONLY_INSERTED);
+        UI_action_ask_recording("Load tape", recording_end_reason, start_without_auto_load);
         return;
     }
 
     const bool code = block->data[1] == ROM_HEADER_TYPE_BYTES;
     int resource_id;
 
-    switch (model_id)
+    switch (Model_choice_id(auto_load_model))
     {
         case MODEL_ZX_SPECTRUM_16K_ID:
             resource_id = code ? IDR_SNAPSHOT_16K_LOAD_CODE : IDR_SNAPSHOT_16K_LOAD;
@@ -482,7 +495,7 @@ static void auto_load(void)
     }
 
     auto_load_resource_id = resource_id;
-    UI_action_ask_recording("Load tape", UI_action_recording_end_reason(auto_load_model), apply_auto_load);
+    UI_action_ask_recording("Load tape", recording_end_reason, apply_auto_load);
 }
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy

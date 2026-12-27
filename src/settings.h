@@ -175,5 +175,6 @@ extern Settings Settings_current;
 void Settings_reset_to_defaults(void);
 void Settings_init(void);
 void Settings_save(void);
+void Settings_delete_custom_model(int index); // If it's the one that runs, it goes on running, but it isn't the selected one any more
 
 #endif

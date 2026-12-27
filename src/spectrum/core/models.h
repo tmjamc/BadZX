@@ -90,13 +90,21 @@ extern const Model_Info* Model_models[MODEL_COUNT];
 
 const Model_Info* Model_get_info(Model_Id id);
 bool Model_is_custom(const Model_Info* model);
-bool Model_has_original_roms(const Model_Info* model);
 // A model that isn't in Model_models is custom: the machine runs on a copy of it and of its ROMs, so Model_current is another pointer
 void Model_set(const Model_Info* model);
 
 // Sets a custom model of Settings_current.hardware.custom_models. If one of its ROM files can't be used it returns false, with the
 // reason in Model_rom_error, and the current model stays.
 bool Model_set_custom(int index);
+
+// What the user can choose: the known models (0 to MODEL_COUNT - 1, as in Model_models) and then the custom ones of the settings
+int Model_choice_count(void);
+int Model_current_choice(void); // The base, if the custom model that runs was deleted
+const char* Model_choice_name(int choice);
+Model_Id Model_choice_id(int choice); // The base of a custom model
+bool Model_choice_is_custom(int choice);
+bool Model_choice_has_original_roms(int choice);
+bool Model_set_choice(int choice); // As Model_set_custom
 
 // Reads a ROM page of a custom model into data (MODEL_ROM_PAGE_SIZE bytes, unchanged if it fails). The file has only that page, or
 // all the pages of the model one after another.

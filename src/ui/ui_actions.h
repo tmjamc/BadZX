@@ -9,6 +9,7 @@
 
 // The one of a model, NULL if it can be recorded
 const char* UI_action_recording_end_reason(const Model_Info* model);
+const char* UI_action_choice_recording_end_reason(int choice); // Of a model that the user can choose (Model_choice_count)
 
 // Calls action, which resets the machine or loads something in it. While recording it asks first whether to go on recording, to stop
 // (the recording is saved) or to cancel the action. end_reason tells why the recording can't go on, NULL if it can.
@@ -16,6 +17,9 @@ void UI_action_ask_recording(const char* title, const char* end_reason, void(*ac
 
 // Tells why a custom model could not be started (Model_rom_error)
 void UI_action_show_rom_error(void);
+
+// Resets the machine with another model. Returns false if it can't be started, after telling why
+bool UI_action_change_model(int choice);
 
 void UI_action_open_media(void);
 void UI_action_save_media(void);

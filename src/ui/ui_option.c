@@ -1,6 +1,7 @@
 #include "ui_option.h"
 
 #include <math.h>
+#include "compiler.h"
 #include "ui_button.h"
 #include "ui_text.h"
 #include "ui_theme.h"
@@ -18,7 +19,9 @@ bool UI_option_render(const UI_Window* parent_window, UI_Option* option, float* 
 
     bool hover = UI_button_render(parent_window, &(UI_Button){ UI_TEXT_ICON_LEFT_ARROW, size, size, button_flags, option->dec }, x, y);
 
-    UI_text_render(option->text, *x + roundf((option->text_width - UI_text_width(option->text)) / 2.0f), *y, text_color);
+    // Centered, or cut if it's too long
+    const float text_x = *x + max(roundf((option->text_width - UI_text_width(option->text)) / 2.0f), 0.0f);
+    UI_text_render_trim(option->text, text_x, *y, text_color, option->text_width);
     *x += option->text_width;
 
     hover |= UI_button_render(parent_window, &(UI_Button){ UI_TEXT_ICON_RIGHT_ARROW, size, size, button_flags, option->inc }, x, y);

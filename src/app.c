@@ -562,6 +562,9 @@ static void enter_full_screen(void)
     glfwSetWindowAttrib(App_main_window, GLFW_DECORATED, GLFW_FALSE);
     set_window_rect(App_main_window, &rect);
 #else
+#ifdef __APPLE__
+    glfwShowWindow(App_main_window); // GLFW doesn't show a window that is already in full screen
+#endif
     glfwSetWindowMonitor(App_main_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
 #ifdef __linux__
     Window_x11_keep_compositor(App_main_window);
@@ -805,9 +808,9 @@ static void save_windows_layout(void)
     }
 }
 
-static GLFWwindow* create_window(GLFWwindow* share)
+static GLFWwindow* create_window(int width, int height, GLFWwindow* share)
 {
-    GLFWwindow* window = glfwCreateWindow(MAIN_WINDOW_DEFAULT_WIDTH, MAIN_WINDOW_DEFAULT_HEIGHT, WINDOW_TITLE, NULL, share);
+    GLFWwindow* window = glfwCreateWindow(width, height, WINDOW_TITLE, NULL, share);
     if (window == NULL)
     {
         return NULL;
@@ -913,20 +916,42 @@ static bool create_windows(void)
     glfwWindowHint(GLFW_WIN32_KEYBOARD_MENU, GLFW_TRUE); // Alt + Space
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE); // The windows keep their apparent size when they change of monitor
 
-    App_main_window = create_window(NULL);
+    App_main_window = create_window(MAIN_WINDOW_DEFAULT_WIDTH, MAIN_WINDOW_DEFAULT_HEIGHT, NULL);
     if (App_main_window == NULL)
     {
         return App_show_error("Error creating the main window.\nBadZX needs OpenGL 3.3.");
     }
 
     // It shares the textures: display.c draws the UI in one of them
-    App_ui_window = create_window(App_main_window);
+    App_ui_window = create_window(MAIN_WINDOW_DEFAULT_WIDTH, MAIN_WINDOW_DEFAULT_HEIGHT, App_main_window);
     if (App_ui_window == NULL)
     {
         return App_show_error("Error creating the window of the UI");
     }
 
     place_windows();
+
+#ifdef __APPLE__
+    // The picture of a window whose size changed before its first frame is garbled: created again with their final size
+    int width;
+    int height;
+    int ui_width;
+    int ui_height;
+    glfwGetWindowSize(App_main_window, &width, &height);
+    glfwGetWindowSize(App_ui_window, &ui_width, &ui_height);
+    glfwDestroyWindow(App_ui_window);
+    glfwDestroyWindow(App_main_window);
+
+    App_main_window = create_window(width, height, NULL);
+    App_ui_window = App_main_window != NULL ? create_window(ui_width, ui_height, App_main_window) : NULL;
+    if (App_ui_window == NULL)
+    {
+        return App_show_error("Error creating the windows");
+    }
+
+    place_windows();
+#endif
+
     return true;
 }
 

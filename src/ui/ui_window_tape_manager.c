@@ -22,6 +22,8 @@
 #include "ui_window_notification.h"
 #include "models.h"
 #include "snapshot.h"
+#include "spectrum.h"
+#include "rzx.h"
 #include "resources.h"
 #include "main.h"
 
@@ -33,6 +35,7 @@
 
 #define MESSAGE_TAPE_NOT_LOADED UI_TEXT_ICON_WARNING " Tape not loaded."
 #define MESSAGE_TAPE_ONLY_INSERTED UI_TEXT_ICON_TAPE " Tape inserted." UI_TEXT_DETAIL "Auto load needs the original ROMs."
+#define MESSAGE_TAPE_CONVERTED UI_TEXT_ICON_TAPE " Tape inserted." UI_TEXT_DETAIL "The recording has been converted."
 
 enum
 {
@@ -54,6 +57,7 @@ typedef struct
     char* file_name;
     Tape_Image* image;
     Tape_LoadResult result;
+    bool is_wav;
 } TapeJob;
 
 static const char* const speed_options[SPEED_COUNT] = { "Normal" , "Fast", "Fastest" };
@@ -398,6 +402,42 @@ static void tape_work(void* data)
 
 static int auto_load_resource_id; // Kept while it asks about the recording in progress, with the model
 static int auto_load_model;
+static int converting_count = 0;    // The .wav files that are being converted
+static bool waiting_for_wav = false; // The snapshot is loaded, and the Spectrum waits for the tape
+
+// Returns 0 if the model has no snapshot
+static int get_auto_load_resource(int choice, bool code)
+{
+    switch (Model_choice_id(choice))
+    {
+        case MODEL_ZX_SPECTRUM_16K_ID:
+            return code ? IDR_SNAPSHOT_16K_LOAD_CODE : IDR_SNAPSHOT_16K_LOAD;
+
+        case MODEL_ZX_SPECTRUM_48K_ID:
+            return code ? IDR_SNAPSHOT_48K_LOAD_CODE : IDR_SNAPSHOT_48K_LOAD;
+
+        case MODEL_ZX_SPECTRUM_128K_ID:
+            return code ? IDR_SNAPSHOT_128K_LOAD_CODE : IDR_SNAPSHOT_128K_LOAD;
+
+        case MODEL_ZX_SPECTRUM_128K_PLUS2_ID:
+            return code ? IDR_SNAPSHOT_128K_P2_LOAD_CODE : IDR_SNAPSHOT_128K_P2_LOAD;
+
+        case MODEL_ZX_SPECTRUM_128K_PLUS2A_ID:
+            return code ? IDR_SNAPSHOT_128K_P2A_LOAD_CODE : IDR_SNAPSHOT_128K_P2A_LOAD;
+
+        case MODEL_ZX_SPECTRUM_128K_PLUS3_ID:
+            return code ? IDR_SNAPSHOT_128K_P3_LOAD_CODE : IDR_SNAPSHOT_128K_P3_LOAD;
+
+        case MODEL_INVES_SPECTRUM_PLUS_ID:
+            return code ? IDR_SNAPSHOT_INVES_LOAD_CODE : IDR_SNAPSHOT_INVES_LOAD;
+
+        case MODEL_PENTAGON_128K_ID:
+            return code ? IDR_SNAPSHOT_128K_PENTAGON_LOAD_CODE : IDR_SNAPSHOT_128K_PENTAGON_LOAD;
+
+        default:
+            return 0;
+    }
+}
 
 static void apply_auto_load(void)
 {
@@ -426,7 +466,30 @@ static void start_without_auto_load(void)
     }
 }
 
-static void auto_load(void)
+// The conversion of a .wav takes a moment, so the Spectrum waits for it in LOAD "", as only the tape tells if it starts with a program.
+// When there is something to ask or no snapshot, it isn't loaded before
+static void load_snapshot_before_wav(void)
+{
+    const int choice = UI_window_open_file_selected_model;
+
+    if (Rzx_recording || !Model_choice_has_original_roms(choice))
+    {
+        return;
+    }
+
+    const int resource_id = get_auto_load_resource(choice, false);
+    if (resource_id == 0 || !Model_set_choice(choice) || !Snapshot_z80_apply_resource(resource_id, Model_current))
+    {
+        return;
+    }
+
+    Tape_eject(); // Or it would load the previous tape
+    fill_table();
+    Main_set_paused(false);
+    waiting_for_wav = true;
+}
+
+static void auto_load(bool was_waiting)
 {
     const Tape_Block* block = NULL;
 
@@ -441,6 +504,10 @@ static void auto_load(void)
     // LOAD needs a header first, and a tape with only texts has nothing to load
     if (block == NULL || !Tape_block_is_rom_loader_header(block))
     {
+        if (was_waiting)
+        {
+            Tape_player_play(true);
+        }
         return;
     }
 
@@ -454,47 +521,19 @@ static void auto_load(void)
     }
 
     const bool code = block->data[1] == ROM_HEADER_TYPE_BYTES;
-    int resource_id;
-
-    switch (Model_choice_id(auto_load_model))
+    if (was_waiting && !code && auto_load_model == Model_current_choice() && Spectrum_is_loading_with_rom())
     {
-        case MODEL_ZX_SPECTRUM_16K_ID:
-            resource_id = code ? IDR_SNAPSHOT_16K_LOAD_CODE : IDR_SNAPSHOT_16K_LOAD;
-            break;
-
-        case MODEL_ZX_SPECTRUM_48K_ID:
-            resource_id = code ? IDR_SNAPSHOT_48K_LOAD_CODE : IDR_SNAPSHOT_48K_LOAD;
-            break;
-
-        case MODEL_ZX_SPECTRUM_128K_ID:
-            resource_id = code ? IDR_SNAPSHOT_128K_LOAD_CODE : IDR_SNAPSHOT_128K_LOAD;
-            break;
-
-        case MODEL_ZX_SPECTRUM_128K_PLUS2_ID:
-            resource_id = code ? IDR_SNAPSHOT_128K_P2_LOAD_CODE : IDR_SNAPSHOT_128K_P2_LOAD;
-            break;
-
-        case MODEL_ZX_SPECTRUM_128K_PLUS2A_ID:
-            resource_id = code ? IDR_SNAPSHOT_128K_P2A_LOAD_CODE : IDR_SNAPSHOT_128K_P2A_LOAD;
-            break;
-
-        case MODEL_ZX_SPECTRUM_128K_PLUS3_ID:
-            resource_id = code ? IDR_SNAPSHOT_128K_P3_LOAD_CODE : IDR_SNAPSHOT_128K_P3_LOAD;
-            break;
-
-        case MODEL_INVES_SPECTRUM_PLUS_ID:
-            resource_id = code ? IDR_SNAPSHOT_INVES_LOAD_CODE : IDR_SNAPSHOT_INVES_LOAD;
-            break;
-
-        case MODEL_PENTAGON_128K_ID:
-            resource_id = code ? IDR_SNAPSHOT_128K_PENTAGON_LOAD_CODE : IDR_SNAPSHOT_128K_PENTAGON_LOAD;
-            break;
-
-        default:
-            return;
+        Tape_player_play(true);
+        Main_set_paused(false);
+        return;
     }
 
-    auto_load_resource_id = resource_id;
+    auto_load_resource_id = get_auto_load_resource(auto_load_model, code);
+    if (auto_load_resource_id == 0)
+    {
+        return;
+    }
+
     UI_action_ask_recording("Load tape", recording_end_reason, apply_auto_load);
 }
 
@@ -519,14 +558,29 @@ static void tape_done(void* data, bool completed)
 {
     TapeJob* job = data;
 
+    if (job->is_wav)
+    {
+        converting_count--;
+    }
+
+    // With another one waiting, the last one is the one that loads
+    const bool last = converting_count == 0;
+    const bool was_waiting = waiting_for_wav;
+    waiting_for_wav = was_waiting && !last;
+
     if (completed && job->image != NULL)
     {
         Tape_insert(job->image);
         fill_table();
 
-        if (Settings_current.devices.auto_load_media)
+        if (job->is_wav && last)
         {
-            auto_load();
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_CONVERTED);
+        }
+
+        if (Settings_current.devices.auto_load_media && last)
+        {
+            auto_load(was_waiting);
         }
     }
     else
@@ -703,7 +757,27 @@ void UI_window_tape_manager_open_file(const char* file_name)
         return;
     }
 
+    job->is_wav = Paths_has_file_extension(file_name, "wav");
+    if (job->is_wav)
+    {
+        converting_count++;
+        if (Settings_current.devices.auto_load_media)
+        {
+            load_snapshot_before_wav();
+        }
+    }
+
     Jobs_run(tape_work, tape_done, job);
+}
+
+bool UI_window_tape_manager_is_converting(void)
+{
+    return converting_count > 0;
+}
+
+bool UI_window_tape_manager_is_waiting(void)
+{
+    return waiting_for_wav && Spectrum_is_loading_with_rom();
 }
 
 void UI_window_tape_manager_get_block_status(int* index, int* count, const char** description)

@@ -25,6 +25,8 @@
 #define ROM_PAGE_48K_BASIC                  1
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
+#define LD_BYTES_ADDRESS                    0x0556
+#define LD_BYTES_END_ADDRESS                0x0604
 
 bool Spectrum_throttle = false;
 
@@ -159,6 +161,12 @@ void Spectrum_clean_up(void)
     UPD_clean_up();
     ULA_clean_up();
     Memory_clean_up();
+}
+
+// The CPU is inside LD-BYTES, where it waits for the tape and loads it
+bool Spectrum_is_loading_with_rom(void)
+{
+    return Z80_registers.pc.w >= LD_BYTES_ADDRESS && Z80_registers.pc.w <= LD_BYTES_END_ADDRESS && Memory_is_ld_bytes_paged();
 }
 
 void Spectrum_reset(void)

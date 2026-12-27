@@ -17,6 +17,7 @@
 #include "ui_window_error.h"
 #include "ui_window_confirm.h"
 #include "ui_window_rzx_manager.h"
+#include "ui_window_tape_manager.h"
 #include "ui_actions.h"
 #include "ui_text.h"
 #include "glad/gl.h"
@@ -41,9 +42,11 @@
 
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
+#define MESSAGE_CONVERTING_TAPE       UI_TEXT_ICON_TAPE " Converting the tape." UI_TEXT_DETAIL "The recording is turned into blocks."
 #define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
 #define MESSAGE_RZX_NOT_STARTED       UI_TEXT_ICON_WARNING " Recording not started."
 #define FRAMES_PER_SECOND             50
+#define TAPE_WAIT_DRAWN_FRAMES        5
 
 typedef struct
 {
@@ -455,6 +458,7 @@ static void thread_run(void* data)
     (void)data;
 
     int64_t last_render_tick = 0;
+    int tape_wait_frames = 0;
 
     Display_lock();
     Display_in_thread_init();
@@ -478,7 +482,11 @@ static void thread_run(void* data)
         // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
         Game_controller_frame();
 
-        if (!Main_paused)
+        // While a tape is converted, it's paused once the Spectrum waits for it and its screen is drawn
+        tape_wait_frames = UI_window_tape_manager_is_waiting() ? tape_wait_frames + 1 : 0;
+        const bool paused = Main_paused || tape_wait_frames > TAPE_WAIT_DRAWN_FRAMES;
+
+        if (!paused)
         {
             Keyboard_type_frame();
             Spectrum_emulate_frame();
@@ -502,8 +510,13 @@ static void thread_run(void* data)
         notify_rzx_recording();
         notify_rzx_playback();
 
+        if (UI_window_tape_manager_is_converting())
+        {
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_CONVERTING_TAPE);
+        }
+
         // While throttled the frames run back to back: render about 60 times per second, not after each one
-        const bool throttled = !Main_paused && Spectrum_throttle;
+        const bool throttled = !paused && Spectrum_throttle;
 
         const bool rendered = !throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
 
@@ -532,7 +545,7 @@ static void thread_run(void* data)
             Measure_frame(Settings_current.display.full_screen, synchronized, frame_start_tick, frame_ready_tick);
         }
 
-        if (!Main_paused && Spectrum_update_throttling())
+        if (!paused && Spectrum_update_throttling())
         {
             continue;
         }

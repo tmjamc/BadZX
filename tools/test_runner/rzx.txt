@@ -1,0 +1,50 @@
+# RZX tests. Run it with the folder that holds BadZX_Deploy, Emulators and tapes (C:\Users\jam\Documents\Projects). It takes about 4 minutes.
+# - The recordings of other emulators (FZXwin, SPIN 0.5 and Spectaculator) must finish, without losing sync.
+# - The RECORD and TAKEOVER lines must print "replayed state identical", and all their bookmarks must end in the same state.
+# - The Inves can't be recorded: the last line must fail to record (error 12).
+# model | frames | file | events
+
+# Recordings of other emulators, played to their end
+48k | 100000 | Emulators\Spectramine\Added\RZX\Eric And The Floaters.rzx
+128k | 100000 | Emulators\Spectramine\Added\RZX\Exolon.rzx
+48k | 100000 | Emulators\Spectramine\Added\RZX\Fantastic Voyage.rzx
+48k | 100000 | Emulators\Spectramine\Added\RZX\ManicMiner.rzx
+48k | 100000 | Emulators\Zero 0.8\programs\Action Replay\garfield.rzx
+128k | 100000 | Emulators\Zero 0.8\programs\Action Replay\greenberet.rzx
+128k | 100000 | Emulators\Zero 0.8\programs\Action Replay\thundercats.rzx
+
+# Recording: games and demos, and a reset
+48k | 3000 | BadZX_Deploy\benchmark\rain - 10000.z80 | RECORD
+48k | 2000 | BadZX_Deploy\benchmark\rain - 10000.z80 | 500:RESET RECORD
+48k | 3000 | BadZX_Deploy\benchmark\starstrikeII - 10000.z80 | RECORD
+128k | 3000 | BadZX_Deploy\benchmark\amc - 3000.z80 | RECORD
+128k | 2000 | BadZX_Deploy\benchmark\amc - 3000.z80 | 700:RESET RECORD
+128k | 3000 | BadZX_Deploy\benchmark\chaseHQ - 5000.z80 | RECORD
+plus2 | 3000 | BadZX_Deploy\benchmark\paralactika - 11500.z80 | RECORD
+plus3 | 3000 | BadZX_Deploy\benchmark\robocop3 - 5200.z80 | RECORD
+pentagon | 3000 | BadZX_Deploy\benchmark\atarin - 12000.z80 | RECORD
+
+# Recording: tape loads
+16k | 3000 | tapes\edge-tests\48k\Cobra.tzx | RECORD
+48k | 11000 | tapes\edge-tests\48k\Cobra.tzx | RECORD
+48k | 11500 | tapes\edge-tests\48k\Green Beret.tzx | RECORD
+128k | 20000 | tapes\edge-tests\128k\La Abadia Del Crimen.tzx | RECORD
+
+# Recording: the timing test, without NOSCROLL (it writes in the memory, which the recording doesn't have)
+48k | 14000 | tapes\TESTS\Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER RECORD
+128k | 14000 | tapes\TESTS\Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER RECORD
+plus2a | 14000 | tapes\TESTS\Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER RECORD
+
+# Bookmarks, going back to them, and the automatic ones
+48k | 3000 | BadZX_Deploy\benchmark\rain - 10000.z80 | 500:BOOKMARK 1200:BOOKMARK 1700:ROLLBACK 2300:BOOKMARK RECORD
+128k | 3000 | BadZX_Deploy\benchmark\amc - 3000.z80 | 400:BOOKMARK 900:RESET 1400:BOOKMARK 1900:ROLLBACK1 RECORD
+plus3 | 3000 | BadZX_Deploy\benchmark\robocop3 - 5200.z80 | 600:BOOKMARK 1500:ROLLBACK0 RECORD
+pentagon | 6000 | BadZX_Deploy\benchmark\atarin - 12000.z80 | 3000:ROLLBACK AUTOMARKS RECORD
+48k | 11000 | tapes\edge-tests\48k\Cobra.tzx | AUTOMARKS RECORD
+
+# Taking over a recording that plays
+48k | 4000 | Emulators\Zero 0.8\programs\Action Replay\garfield.rzx | 1500:TAKEOVER 2500:BOOKMARK
+128k | 5000 | Emulators\Zero 0.8\programs\Action Replay\greenberet.rzx | 2000:TAKEOVER 3000:BOOKMARK 3500:ROLLBACK
+
+# Refused
+inves | 500 | BadZX_Deploy\benchmark\rain - 10000.z80 | RECORD

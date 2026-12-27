@@ -66,7 +66,6 @@ jobs:
       # GitHub's Mac has no graphics card and GLFW asks for one. The copy built above isn't started, only this one, which also tells the errors of GLFW
       - name: Build BadZX without needing a graphics card
         if: runner.os == 'macOS'
-        continue-on-error: true
         run: |
           cd src/libs/glfw/src
           perl -ni -e 'print unless /ADD_ATTRIB\(NSOpenGLPFAAccelerated\);/' nsgl_context.m
@@ -78,7 +77,6 @@ jobs:
           cd package_check && unzip -q *.zip
       - name: Start and close BadZX
         if: runner.os == 'macOS'
-        continue-on-error: true
         run: bash tools/start_check.sh package_check/BadZX.app/Contents/MacOS/BadZX start_check
       - uses: actions/upload-artifact@v7
         if: always() && runner.os == 'macOS'

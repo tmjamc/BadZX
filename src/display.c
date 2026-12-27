@@ -1,7 +1,7 @@
 #include "display.h"
 
 #include <stddef.h>
-#include "win_app.h"
+#include "app.h"
 #include "ui_main.h"
 #include "shaders.h"
 #include "glad/gl.h"
@@ -226,11 +226,11 @@ static GLuint apply_jailbars(bool jailbars, bool bus_noise, bool power_ripple)
 
 bool Display_init(void)
 {
-    glfwMakeContextCurrent(WinApp_main_window);
+    glfwMakeContextCurrent(App_main_window);
 
     if (!gladLoadGL(glfwGetProcAddress))
     {
-        return WinApp_show_error("GLAD loader failed");
+        return App_show_error("GLAD loader failed");
     }
 
     glfwMakeContextCurrent(NULL);
@@ -240,7 +240,7 @@ bool Display_init(void)
 
 void Display_in_thread_init(void)
 {
-    glfwMakeContextCurrent(WinApp_main_window);
+    glfwMakeContextCurrent(App_main_window);
     glfwSwapInterval(0);
     current_swap_interval = 0;
 
@@ -271,7 +271,7 @@ void Display_in_thread_init(void)
     init_jailbars();
 
     glClear(GL_COLOR_BUFFER_BIT);
-    glfwSwapBuffers(WinApp_main_window);
+    glfwSwapBuffers(App_main_window);
 
     Platform_atomic_store(&viewport_changed, true);
 
@@ -367,7 +367,7 @@ void Display_show_ui_window(void)
     GLsync finished = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     glFlush();
 
-    glfwMakeContextCurrent(WinApp_ui_window);
+    glfwMakeContextCurrent(App_ui_window);
     glWaitSync(finished, 0, GL_TIMEOUT_IGNORED);
     glDeleteSync(finished);
 
@@ -381,9 +381,9 @@ void Display_show_ui_window(void)
     glBindFramebuffer(GL_READ_FRAMEBUFFER, ui_window_framebuffer);
     glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ui_texture, 0);
     glBlitFramebuffer(0, 0, ui_texture_width, ui_texture_height, 0, 0, ui_texture_width, ui_texture_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    glfwSwapBuffers(WinApp_ui_window);
+    glfwSwapBuffers(App_ui_window);
 
-    glfwMakeContextCurrent(WinApp_main_window);
+    glfwMakeContextCurrent(App_main_window);
 }
 
 void Display_in_thread_clean_up(void)
@@ -413,7 +413,7 @@ bool Display_show_main_window(bool wait)
         current_swap_interval = interval;
     }
 
-    glfwSwapBuffers(WinApp_main_window);
+    glfwSwapBuffers(App_main_window);
 
     if (interval == 0)
     {
@@ -447,5 +447,5 @@ void Display_set_shader(int resource_id)
 void Display_set_full_screen(bool full_screen)
 {
     Settings_current.display.full_screen = full_screen;
-    WinApp_update_full_screen();
+    App_update_full_screen();
 }

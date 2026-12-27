@@ -4,7 +4,7 @@
 #include <GLFW/glfw3native.h>
 #include <X11/Xatom.h>
 
-// Apart from win_app.c because the names of Xlib clash with its own ones
+// Apart from app.c because the names of Xlib clash with its own ones
 
 #define DO_NOT_BYPASS 2 // Value of _NET_WM_BYPASS_COMPOSITOR
 

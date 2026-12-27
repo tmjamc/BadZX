@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
-#include "win_app.h"
+#include "app.h"
 #include "compiler.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -290,7 +290,7 @@ void Measure_frame(bool full_screen, bool synchronized, int64_t start_tick, int6
     if (close_tick != 0 && shown_tick >= close_tick)
     {
         close_tick = 0;
-        WinApp_close();
+        App_close();
     }
 
     if (start_tick >= measure_from_tick)

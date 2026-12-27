@@ -14,7 +14,7 @@
 #include "u_pd_765_a.h"
 #include "paths.h"
 #include "platform.h"
-#include "win_app.h"
+#include "app.h"
 #include "display.h"
 #include "ui_main.h"
 #include "ui_text.h"
@@ -327,7 +327,7 @@ void UI_action_toggle_full_screen(void)
 void UI_action_toggle_detach_ui(void)
 {
     close_context();
-    WinApp_toggle_detach_ui();
+    App_toggle_detach_ui();
 }
 
 void UI_action_change_giga_screen(void)
@@ -408,5 +408,5 @@ void UI_action_help(void)
 void UI_action_quit(void)
 {
     close_context();
-    WinApp_close();
+    App_close();
 }

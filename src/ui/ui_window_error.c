@@ -7,7 +7,7 @@
 #include "ui_text.h"
 #include "ui_button.h"
 #include "str.h"
-#include "win_app.h"
+#include "app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -67,7 +67,7 @@ void UI_window_error_show(const char* text)
 {
     if (!UI_initialized)
     {
-        WinApp_show_error(text);
+        App_show_error(text);
         return;
     }
 

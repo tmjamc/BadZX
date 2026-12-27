@@ -8,7 +8,7 @@
 #include "wd_1793.h"
 #include "display.h"
 #include "audio.h"
-#include "win_app.h"
+#include "app.h"
 #include "snapshot.h"
 #include "ui_theme.h"
 #include "ui_main.h"
@@ -384,11 +384,11 @@ static void set_ui_viewport(bool ui_detached)
 {
     if (ui_detached)
     {
-        UI_set_viewport(WinApp_ui_window_width, WinApp_ui_window_height, WinApp_ui_window_scale);
+        UI_set_viewport(App_ui_window_width, App_ui_window_height, App_ui_window_scale);
     }
     else
     {
-        UI_set_viewport((int)Display_viewport_width, (int)Display_viewport_height, WinApp_main_window_scale);
+        UI_set_viewport((int)Display_viewport_width, (int)Display_viewport_height, App_main_window_scale);
     }
 }
 
@@ -644,7 +644,7 @@ bool Main_start(void)
     thread = Platform_thread_start(thread_run, NULL);
     if (thread == NULL)
     {
-        return WinApp_show_error("Error starting render thread");
+        return App_show_error("Error starting render thread");
     }
 
     return true;

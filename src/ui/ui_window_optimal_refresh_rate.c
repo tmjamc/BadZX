@@ -8,7 +8,7 @@
 #include "ui_check.h"
 #include "ui_button.h"
 #include "settings.h"
-#include "win_app.h"
+#include "app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -16,8 +16,8 @@
 
 #define CHECK_TEXT_SIZE 48
 
-static UI_Check rate_checks[WINAPP_REFRESH_RATES_MAX];
-static char rate_check_texts[WINAPP_REFRESH_RATES_MAX][CHECK_TEXT_SIZE];
+static UI_Check rate_checks[APP_REFRESH_RATES_MAX];
+static char rate_check_texts[APP_REFRESH_RATES_MAX][CHECK_TEXT_SIZE];
 
 static bool change_back = true;
 static bool dont_show_again = false;
@@ -37,7 +37,7 @@ static void check_change_refresh_rate(void)
         return;
     }
 
-    for (int i = 0; i < WinApp_refresh_rate_count; i++)
+    for (int i = 0; i < App_refresh_rate_count; i++)
     {
         if (rate_checks + i == UI_hover_sender)
         {
@@ -65,11 +65,11 @@ static void button_cancel_click(void)
 
 static void button_ok_click(void)
 {
-    for (int i = 0; i < WinApp_refresh_rate_count; i++)
+    for (int i = 0; i < App_refresh_rate_count; i++)
     {
         if (rate_checks[i].checked)
         {
-            WinApp_set_refresh_rate(WinApp_refresh_rates[i], change_back);
+            App_set_refresh_rate(App_refresh_rates[i], change_back);
             break;
         }
     }
@@ -84,7 +84,7 @@ static void button_ok_click(void)
 
 static void render(UI_Window* window)
 {
-    window->height = 240.0f + WinApp_refresh_rate_count * (UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN);
+    window->height = 240.0f + App_refresh_rate_count * (UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN);
 
     if (!UI_window_render(window))
     {
@@ -98,7 +98,7 @@ static void render(UI_Window* window)
     UI_text_render("Your monitor supports a refresh rate compatible with PAL (50 Hz).\nUsing it is recommended for a better experience, especially in demos\nand smooth-scrolling games.", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     y += UI_text_line_height() * 3.0f + UI_theme_current->WINDOW_CLIENT_PADDING;
-    for (int i = 0; i < WinApp_refresh_rate_count; i++)
+    for (int i = 0; i < App_refresh_rate_count; i++)
     {
         x = left_x;
         UI_check_render(window, &rate_checks[i], &x, &y);
@@ -130,15 +130,15 @@ UI_Window UI_window_optimal_refresh_rate =
 
 void UI_window_optimal_refresh_rate_check(void)
 {
-    if (!Settings_current.display.check_refresh_rate || WinApp_refresh_rate_count == 0)
+    if (!Settings_current.display.check_refresh_rate || App_refresh_rate_count == 0)
     {
         return;
     }
 
-    for (int i = 0; i < WinApp_refresh_rate_count; i++)
+    for (int i = 0; i < App_refresh_rate_count; i++)
     {
-        snprintf(rate_check_texts[i], CHECK_TEXT_SIZE, "Change refresh rate to %d Hz", WinApp_refresh_rates[i]);
-        rate_checks[i] = (UI_Check){ rate_check_texts[i], 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == WinApp_refresh_rate_count - 1, check_change_refresh_rate };
+        snprintf(rate_check_texts[i], CHECK_TEXT_SIZE, "Change refresh rate to %d Hz", App_refresh_rates[i]);
+        rate_checks[i] = (UI_Check){ rate_check_texts[i], 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, i == App_refresh_rate_count - 1, check_change_refresh_rate };
     }
 
     UI_window_optimal_refresh_rate.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;

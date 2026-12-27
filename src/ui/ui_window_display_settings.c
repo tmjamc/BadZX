@@ -8,7 +8,7 @@
 #include "ui_text.h"
 #include "settings.h"
 #include "display.h"
-#include "win_app.h"
+#include "app.h"
 #include "ula.h"
 #include "ui_main.h"
 #include "ui_check.h"
@@ -111,7 +111,7 @@ static void button_ok_click(void)
     if (Settings_current.display.ui_scale != ui_scales[ui_scale_index])
     {
         Settings_current.display.ui_scale = ui_scales[ui_scale_index];
-        WinApp_update_ui_scale();
+        App_update_ui_scale();
     }
 
     if (Settings_current.display.full_screen != full_screen)

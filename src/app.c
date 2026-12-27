@@ -1,4 +1,4 @@
-#include "win_app.h"
+#include "app.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -87,15 +87,15 @@ static const KeyCode KEYPAD_CODES[] =
     { GLFW_KEY_KP_7, KEYBOARD_KEY_HOME }, { GLFW_KEY_KP_8, KEYBOARD_KEY_UP }, { GLFW_KEY_KP_9, KEYBOARD_KEY_PAGE_UP },
 };
 
-GLFWwindow* WinApp_main_window = NULL;
-GLFWwindow* WinApp_ui_window = NULL;
-bool WinApp_cursor_outside_client = false;
-float WinApp_main_window_scale = 1.0f;
-float WinApp_ui_window_scale = 1.0f;
-int WinApp_ui_window_width = 0; // Also maximized
-int WinApp_ui_window_height = 0;
-int WinApp_refresh_rates[WINAPP_REFRESH_RATES_MAX];
-int WinApp_refresh_rate_count = 0;
+GLFWwindow* App_main_window = NULL;
+GLFWwindow* App_ui_window = NULL;
+bool App_cursor_outside_client = false;
+float App_main_window_scale = 1.0f;
+float App_ui_window_scale = 1.0f;
+int App_ui_window_width = 0; // Also maximized
+int App_ui_window_height = 0;
+int App_refresh_rates[APP_REFRESH_RATES_MAX];
+int App_refresh_rate_count = 0;
 
 static Platform_Atomic requests;
 
@@ -243,7 +243,7 @@ static void on_char(GLFWwindow* window, unsigned int character)
 // The window that shows the UI hides the pointer of the system: the UI draws its own
 static bool has_ui(const GLFWwindow* window)
 {
-    return Settings_current.windows.ui_detached ? window == WinApp_ui_window : window == WinApp_main_window;
+    return Settings_current.windows.ui_detached ? window == App_ui_window : window == App_main_window;
 }
 
 static void leave_client_area(GLFWwindow* window)
@@ -253,7 +253,7 @@ static void leave_client_area(GLFWwindow* window)
     // GLFW doesn't change it outside the window, where the mouse can be while a button is held
     Platform_show_pointer();
 
-    WinApp_cursor_outside_client = true;
+    App_cursor_outside_client = true;
     UI_process_input_mouse_leave();
 }
 
@@ -274,7 +274,7 @@ static void on_mouse_position(GLFWwindow* window, double x, double y)
     if (x >= 0.0 && x <= width && y >= 0.0 && y <= height)
     {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
-        WinApp_cursor_outside_client = false;
+        App_cursor_outside_client = false;
         UI_process_input_mouse_enter();
     }
     else
@@ -375,12 +375,12 @@ static void on_focus(GLFWwindow* window, int focused)
 #pragma region Windows
 static void update_rect(GLFWwindow* window)
 {
-    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == WinApp_main_window && full_screen))
+    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == App_main_window && full_screen))
     {
         return;
     }
 
-    WindowRect* rect = window == WinApp_main_window ? &main_rect : &ui_rect;
+    WindowRect* rect = window == App_main_window ? &main_rect : &ui_rect;
     glfwGetWindowPos(window, &rect->x, &rect->y);
     glfwGetWindowSize(window, &rect->width, &rect->height);
 }
@@ -392,7 +392,7 @@ static void on_position(GLFWwindow* window, int x, int y)
     update_rect(window);
 
     // It can be in another monitor (Windows + Shift + an arrow key)
-    if (full_screen && window == WinApp_main_window)
+    if (full_screen && window == App_main_window)
     {
         add_request(REQUEST_FULL_SCREEN);
     }
@@ -413,21 +413,21 @@ static void on_framebuffer_size(GLFWwindow* window, int width, int height)
         return;
     }
 
-    if (window == WinApp_main_window)
+    if (window == App_main_window)
     {
         Display_set_viewport((float)width, (float)height);
     }
     else
     {
-        WinApp_ui_window_width = width;
-        WinApp_ui_window_height = height;
+        App_ui_window_width = width;
+        App_ui_window_height = height;
     }
 }
 
 static void on_ui_window_close(GLFWwindow* window)
 {
     glfwSetWindowShouldClose(window, GLFW_FALSE);
-    WinApp_toggle_detach_ui();
+    App_toggle_detach_ui();
 }
 
 // The monitor that shows the largest part of a rectangle, or NULL if it's outside all of them
@@ -478,24 +478,24 @@ static WindowFrame get_window_frame(GLFWwindow* window)
 // The frame goes with the rect of the window, so it's kept when it has another one: maximized, minimized or in full screen
 static void update_frame(GLFWwindow* window)
 {
-    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == WinApp_main_window && full_screen))
+    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || (window == App_main_window && full_screen))
     {
         return;
     }
 
-    *(window == WinApp_main_window ? &main_frame : &ui_frame) = get_window_frame(window);
+    *(window == App_main_window ? &main_frame : &ui_frame) = get_window_frame(window);
 }
 
 // The UI must fit in the main window
 static void update_size_limits(void)
 {
-    const WindowFrame frame = get_window_frame(WinApp_main_window);
+    const WindowFrame frame = get_window_frame(App_main_window);
 
-    const float scale = UI_get_scale(WinApp_main_window_scale);
+    const float scale = UI_get_scale(App_main_window_scale);
     int width = (int)(MAIN_WINDOW_MIN_WIDTH * scale);
     int height = (int)(MAIN_WINDOW_MIN_HEIGHT * scale);
 
-    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    GLFWmonitor* monitor = get_window_monitor(App_main_window);
     if (monitor != NULL)
     {
         int area_width;
@@ -505,7 +505,7 @@ static void update_size_limits(void)
         height = min(height, area_height);
     }
 
-    glfwSetWindowSizeLimits(WinApp_main_window, width - frame.left - frame.right, height - frame.top - frame.bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    glfwSetWindowSizeLimits(App_main_window, width - frame.left - frame.right, height - frame.top - frame.bottom, GLFW_DONT_CARE, GLFW_DONT_CARE);
 }
 
 // The window moved to a monitor with another scale, or the user changed it. GLFW already changed the size of the window
@@ -513,14 +513,14 @@ static void on_content_scale(GLFWwindow* window, float scale_x, float scale_y)
 {
     (void)scale_y;
 
-    if (window == WinApp_main_window)
+    if (window == App_main_window)
     {
-        WinApp_main_window_scale = scale_x;
+        App_main_window_scale = scale_x;
         update_size_limits();
     }
     else
     {
-        WinApp_ui_window_scale = scale_x;
+        App_ui_window_scale = scale_x;
     }
 }
 
@@ -534,19 +534,19 @@ static void set_window_rect(GLFWwindow* window, const WindowRect* rect)
 // window, so there it's the full screen of the system, with the mode that the monitor already has
 static void enter_full_screen(void)
 {
-    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    GLFWmonitor* monitor = get_window_monitor(App_main_window);
     if (monitor == NULL)
     {
         return;
     }
 
-    if (glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED))
+    if (glfwGetWindowAttrib(App_main_window, GLFW_MAXIMIZED))
     {
-        glfwRestoreWindow(WinApp_main_window);
+        glfwRestoreWindow(App_main_window);
     }
     else
     {
-        update_frame(WinApp_main_window);
+        update_frame(App_main_window);
     }
 
     full_screen = true;
@@ -559,12 +559,12 @@ static void enter_full_screen(void)
     rect.width = mode->width;
     rect.height = mode->height;
 
-    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_FALSE);
-    set_window_rect(WinApp_main_window, &rect);
+    glfwSetWindowAttrib(App_main_window, GLFW_DECORATED, GLFW_FALSE);
+    set_window_rect(App_main_window, &rect);
 #else
-    glfwSetWindowMonitor(WinApp_main_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    glfwSetWindowMonitor(App_main_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
 #ifdef __linux__
-    Window_x11_keep_compositor(WinApp_main_window);
+    Window_x11_keep_compositor(App_main_window);
 #endif
 #endif
 }
@@ -574,10 +574,10 @@ static void leave_full_screen(void)
     const WindowRect rect = main_rect;
 
 #ifdef _WIN32
-    glfwSetWindowAttrib(WinApp_main_window, GLFW_DECORATED, GLFW_TRUE);
-    set_window_rect(WinApp_main_window, &rect);
+    glfwSetWindowAttrib(App_main_window, GLFW_DECORATED, GLFW_TRUE);
+    set_window_rect(App_main_window, &rect);
 #else
-    glfwSetWindowMonitor(WinApp_main_window, NULL, rect.x, rect.y, rect.width, rect.height, GLFW_DONT_CARE);
+    glfwSetWindowMonitor(App_main_window, NULL, rect.x, rect.y, rect.width, rect.height, GLFW_DONT_CARE);
 #endif
 
     full_screen = false;
@@ -590,7 +590,7 @@ static void update_swap_interval(void)
 {
     int interval = 0;
 
-    GLFWmonitor* monitor = get_window_monitor(WinApp_main_window);
+    GLFWmonitor* monitor = get_window_monitor(App_main_window);
     const GLFWvidmode* mode = monitor != NULL ? glfwGetVideoMode(monitor) : NULL;
     if (mode != NULL)
     {
@@ -625,19 +625,19 @@ static void update_full_screen(void)
 
 static void update_ui_window(void)
 {
-    WinApp_cursor_outside_client = true;
+    App_cursor_outside_client = true;
     UI_forget_mouse_position();
 
     if (!Settings_current.windows.ui_detached)
     {
-        glfwHideWindow(WinApp_ui_window);
+        glfwHideWindow(App_ui_window);
         return;
     }
 
-    glfwShowWindow(WinApp_ui_window);
+    glfwShowWindow(App_ui_window);
 
     // The main window would cover it
-    if (full_screen && get_window_monitor(WinApp_main_window) == get_window_monitor(WinApp_ui_window))
+    if (full_screen && get_window_monitor(App_main_window) == get_window_monitor(App_ui_window))
     {
         Settings_current.display.full_screen = false;
         update_full_screen();
@@ -660,12 +660,12 @@ static void find_refresh_rates(void)
 
     int count;
     const GLFWvidmode* modes = glfwGetVideoModes(monitor, &count);
-    for (int i = 0; i < count && WinApp_refresh_rate_count < WINAPP_REFRESH_RATES_MAX; i++)
+    for (int i = 0; i < count && App_refresh_rate_count < APP_REFRESH_RATES_MAX; i++)
     {
         const GLFWvidmode* mode = &modes[i];
         if (mode->width == current->width && mode->height == current->height && mode->redBits == current->redBits && mode->refreshRate % FRAMES_PER_SECOND == 0)
         {
-            WinApp_refresh_rates[WinApp_refresh_rate_count++] = mode->refreshRate;
+            App_refresh_rates[App_refresh_rate_count++] = mode->refreshRate;
         }
     }
 }
@@ -722,7 +722,7 @@ static void process_requests(void)
 
     if (pending & REQUEST_CLOSE)
     {
-        glfwSetWindowShouldClose(WinApp_main_window, GLFW_TRUE);
+        glfwSetWindowShouldClose(App_main_window, GLFW_TRUE);
     }
 
     if (pending & REQUEST_FULL_SCREEN)
@@ -792,15 +792,15 @@ static void save_windows_layout(void)
     Settings_Windows* windows = &Settings_current.windows;
 
     // Before hiding it: on X11 a hidden window has no frame
-    update_frame(WinApp_main_window);
-    windows->main_status = !full_screen && glfwGetWindowAttrib(WinApp_main_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
-    glfwHideWindow(WinApp_main_window);
+    update_frame(App_main_window);
+    windows->main_status = !full_screen && glfwGetWindowAttrib(App_main_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
+    glfwHideWindow(App_main_window);
     save_rect(&main_rect, &main_frame, &windows->main_left, &windows->main_top, &windows->main_width, &windows->main_height);
 
     if (windows->ui_detached)
     {
-        windows->ui_status = glfwGetWindowAttrib(WinApp_ui_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
-        update_frame(WinApp_ui_window);
+        windows->ui_status = glfwGetWindowAttrib(App_ui_window, GLFW_MAXIMIZED) ? SETTINGS_WINDOW_STATUS_MAXIMIZED : SETTINGS_WINDOW_STATUS_NORMAL;
+        update_frame(App_ui_window);
         save_rect(&ui_rect, &ui_frame, &windows->ui_left, &windows->ui_top, &windows->ui_width, &windows->ui_height);
     }
 }
@@ -829,10 +829,10 @@ static void place_windows(void)
 {
     const Settings_Windows* windows = &Settings_current.windows;
 
-    main_frame = get_window_frame(WinApp_main_window);
-    ui_frame = get_window_frame(WinApp_ui_window);
+    main_frame = get_window_frame(App_main_window);
+    ui_frame = get_window_frame(App_ui_window);
 
-    if (!load_rect(WinApp_main_window, &main_rect, windows->main_left, windows->main_top, windows->main_width, windows->main_height))
+    if (!load_rect(App_main_window, &main_rect, windows->main_left, windows->main_top, windows->main_width, windows->main_height))
     {
         // In the middle of the primary monitor
         GLFWmonitor* monitor = glfwGetPrimaryMonitor();
@@ -864,17 +864,17 @@ static void place_windows(void)
     }
 
     const WindowRect rect = main_rect;
-    set_window_rect(WinApp_main_window, &rect);
+    set_window_rect(App_main_window, &rect);
 
     // Without a saved position, the system chooses it
-    if (load_rect(WinApp_ui_window, &ui_rect, windows->ui_left, windows->ui_top, windows->ui_width, windows->ui_height))
+    if (load_rect(App_ui_window, &ui_rect, windows->ui_left, windows->ui_top, windows->ui_width, windows->ui_height))
     {
-        set_window_rect(WinApp_ui_window, &ui_rect);
+        set_window_rect(App_ui_window, &ui_rect);
     }
 
-    glfwSetWindowCloseCallback(WinApp_ui_window, on_ui_window_close);
+    glfwSetWindowCloseCallback(App_ui_window, on_ui_window_close);
 
-    GLFWwindow* const both[] = { WinApp_main_window, WinApp_ui_window };
+    GLFWwindow* const both[] = { App_main_window, App_ui_window };
     for (size_t i = 0; i < sizeof(both) / sizeof(both[0]); i++)
     {
         glfwSetWindowPosCallback(both[i], on_position);
@@ -898,7 +898,7 @@ static bool create_windows(void)
 {
     if (!glfwInit())
     {
-        return WinApp_show_error("Error starting GLFW");
+        return App_show_error("Error starting GLFW");
     }
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -913,17 +913,17 @@ static bool create_windows(void)
     glfwWindowHint(GLFW_WIN32_KEYBOARD_MENU, GLFW_TRUE); // Alt + Space
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE); // The windows keep their apparent size when they change of monitor
 
-    WinApp_main_window = create_window(NULL);
-    if (WinApp_main_window == NULL)
+    App_main_window = create_window(NULL);
+    if (App_main_window == NULL)
     {
-        return WinApp_show_error("Error creating the main window.\nBadZX needs OpenGL 3.3.");
+        return App_show_error("Error creating the main window.\nBadZX needs OpenGL 3.3.");
     }
 
     // It shares the textures: display.c draws the UI in one of them
-    WinApp_ui_window = create_window(WinApp_main_window);
-    if (WinApp_ui_window == NULL)
+    App_ui_window = create_window(App_main_window);
+    if (App_ui_window == NULL)
     {
-        return WinApp_show_error("Error creating the window of the UI");
+        return App_show_error("Error creating the window of the UI");
     }
 
     place_windows();
@@ -937,28 +937,28 @@ static void show_windows(void)
         update_full_screen();
     }
 
-    glfwShowWindow(WinApp_main_window);
+    glfwShowWindow(App_main_window);
 
     // Maximized after showing them: Windows doesn't keep the normal position and size of a window maximized while it's hidden
     if (!Settings_current.display.full_screen && Settings_current.windows.main_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
     {
-        glfwMaximizeWindow(WinApp_main_window);
+        glfwMaximizeWindow(App_main_window);
     }
 
     if (Settings_current.windows.ui_detached)
     {
-        glfwShowWindow(WinApp_ui_window);
+        glfwShowWindow(App_ui_window);
 
         if (Settings_current.windows.ui_status == SETTINGS_WINDOW_STATUS_MAXIMIZED)
         {
-            glfwMaximizeWindow(WinApp_ui_window);
+            glfwMaximizeWindow(App_ui_window);
         }
     }
 }
 
 // Called from WinMain (entry.c) once the CPU is known to support AVX2. Never inlined into WinMain, so none of the
 // AVX2 code of this function can run before that check.
-NO_INLINE int WinApp_main(int argument_count, char** arguments)
+NO_INLINE int App_main(int argument_count, char** arguments)
 {
     #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
@@ -993,7 +993,7 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
 
             if (Main_start())
             {
-                while (!glfwWindowShouldClose(WinApp_main_window))
+                while (!glfwWindowShouldClose(App_main_window))
                 {
                     if (Game_controller_poll())
                     {
@@ -1035,17 +1035,17 @@ NO_INLINE int WinApp_main(int argument_count, char** arguments)
 }
 #pragma endregion
 
-void WinApp_close(void)
+void App_close(void)
 {
     add_request(REQUEST_CLOSE);
 }
 
-void WinApp_update_full_screen(void)
+void App_update_full_screen(void)
 {
     add_request(REQUEST_FULL_SCREEN);
 }
 
-void WinApp_toggle_detach_ui(void)
+void App_toggle_detach_ui(void)
 {
     Settings_current.windows.ui_detached = !Settings_current.windows.ui_detached;
 
@@ -1057,19 +1057,19 @@ void WinApp_toggle_detach_ui(void)
     add_request(REQUEST_UI_DETACH);
 }
 
-void WinApp_update_ui_scale(void)
+void App_update_ui_scale(void)
 {
     add_request(REQUEST_UI_SCALE);
 }
 
-void WinApp_set_refresh_rate(int refresh_rate, bool change_back)
+void App_set_refresh_rate(int refresh_rate, bool change_back)
 {
     Platform_atomic_store(&requested_refresh_rate, refresh_rate);
     Platform_atomic_store(&change_refresh_rate_back, change_back);
     add_request(REQUEST_RATE);
 }
 
-void WinApp_copy_text(const char* text, size_t length)
+void App_copy_text(const char* text, size_t length)
 {
     char* copy = string_copy_n(text, length);
     if (copy != NULL)
@@ -1079,12 +1079,12 @@ void WinApp_copy_text(const char* text, size_t length)
     }
 }
 
-void WinApp_paste_text(void)
+void App_paste_text(void)
 {
     add_request(REQUEST_PASTE);
 }
 
-bool WinApp_show_error(const char* message)
+bool App_show_error(const char* message)
 {
     Platform_show_error(message);
     return false;

@@ -104,7 +104,7 @@ WIN32
     ${badzx_system_sources}
     src/main.c
     src/settings.c
-    src/win_app.c
+    src/app.c
     src/pgo_train.c
     src/measure.c
     src/shaders.c

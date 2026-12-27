@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 // Codes of the keys, on every system. The letters and the digits are their ASCII character ('A', '0'), and the others have the values
-// of the virtual keys of Windows, so win_app.c passes them as they are
+// of the virtual keys of Windows, so app.c passes them as they are
 typedef enum
 {
     KEYBOARD_KEY_BACKSPACE = 0x08,

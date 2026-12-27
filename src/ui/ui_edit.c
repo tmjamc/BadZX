@@ -5,7 +5,7 @@
 #include "platform.h"
 #include "code_page.h"
 #include "keyboard.h"
-#include "win_app.h"
+#include "app.h"
 #include "ui_main.h"
 #include "ui_rect.h"
 #include "ui_text.h"
@@ -374,7 +374,7 @@ void UI_edit_copy(UI_Edit* edit)
     {
         int start, end;
         selection_bounds(edit, &start, &end);
-        WinApp_copy_text(edit->text + start, (size_t)(end - start));
+        App_copy_text(edit->text + start, (size_t)(end - start));
     }
 }
 
@@ -406,7 +406,7 @@ void UI_edit_paste(UI_Edit* edit)
     if (is_editable(edit))
     {
         pasting_edit = edit;
-        WinApp_paste_text();
+        App_paste_text();
     }
 }
 

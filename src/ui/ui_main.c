@@ -26,7 +26,7 @@
 #include "ui_window_keyboard.h"
 #include "ui_window_notification.h"
 #include "ui_window_context_menu.h"
-#include "win_app.h"
+#include "app.h"
 #include "ula.h"
 #include "ui_scrollbar.h"
 #include "settings.h"
@@ -772,7 +772,7 @@ void UI_render(void)
     UI_tooltip = NULL;
     tooltip_action = NULL;
 
-    if (WinApp_cursor_outside_client)
+    if (App_cursor_outside_client)
     {
         dragging_window = NULL;
         resizing_window = NULL;
@@ -786,13 +786,13 @@ void UI_render(void)
         render_debug_box();
     }
 
-    if (WinApp_cursor_outside_client)
+    if (App_cursor_outside_client)
     {
         UI_tooltip = NULL;
     }
     update_tooltip();
 
-    if (!WinApp_cursor_outside_client)
+    if (!App_cursor_outside_client)
     {
         render_mouse_cursor();
     }

@@ -3,7 +3,7 @@
 #include <intrin.h>
 #include <immintrin.h>
 #include <windows.h>
-#include "win_app.h"
+#include "app.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -58,5 +58,5 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev_instance, LPSTR cmd_line, 
         return 1;
     }
 
-    return WinApp_main(__argc, __argv);
+    return App_main(__argc, __argv);
 }

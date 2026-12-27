@@ -11,7 +11,7 @@
 #include "floppy_sound.h"
 #include "settings.h"
 #include "spectrum.h"
-#include "win_app.h"
+#include "app.h"
 #include "platform.h"
 #include "measure.h"
 
@@ -154,7 +154,7 @@ bool Audio_init(void)
 {
     if (ma_context_init(NULL, 0, NULL, &context) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to create audio context.");
+        return App_show_error("Failed to create audio context.");
     }
 
     init_stage = INIT_STAGE_CONTEXT;
@@ -171,7 +171,7 @@ bool Audio_init(void)
 
     if (ma_device_init(&context, &device_config, &device) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to open audio device.");
+        return App_show_error("Failed to open audio device.");
     }
 
     init_stage = INIT_STAGE_DEVICE;
@@ -181,7 +181,7 @@ bool Audio_init(void)
 
     if (ma_resampler_init(&resampler_config, NULL, &resampler) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to start resampler.");
+        return App_show_error("Failed to start resampler.");
     }
 
     init_stage = INIT_STAGE_RESAMPLER;
@@ -191,21 +191,21 @@ bool Audio_init(void)
 
     if (ma_hpf_init(&high_pass_config, NULL, &tv_speaker_high_pass) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to create speaker filters.");
+        return App_show_error("Failed to create speaker filters.");
     }
 
     init_stage = INIT_STAGE_HIGH_PASS;
 
     if (ma_lpf_init(&low_pass_config, NULL, &tv_speaker_low_pass) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to create speaker filters.");
+        return App_show_error("Failed to create speaker filters.");
     }
 
     init_stage = INIT_STAGE_LOW_PASS;
 
     if (ma_device_start(&device) != MA_SUCCESS)
     {
-        return WinApp_show_error("Failed to start playback on audio device.");
+        return App_show_error("Failed to start playback on audio device.");
     }
 
     Measure_note("Sound: %s, %u Hz, %u periods of %u samples", ma_get_backend_name(context.backend), device.playback.internalSampleRate,

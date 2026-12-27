@@ -55,6 +55,17 @@ jobs:
           cmake --build build/${{ matrix.preset }} --parallel --target ${{ matrix.target }}
       - name: Quick check
         run: cmake --build build/${{ matrix.preset }} --target quick_check
+      # GitHub's Mac has no graphics card and GLFW asks for one. The copy built above isn't started, only this one, which also tells the errors of GLFW
+      - name: Build BadZX without needing a graphics card
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          cd src/libs/glfw/src
+          perl -ni -e 'print unless /ADD_ATTRIB\(NSOpenGLPFAAccelerated\);/' nsgl_context.m
+          perl -pi -e 's/^    if \(_glfwErrorCallback\)$/    fprintf(stderr, "GLFW: %s\\n", description);\n$&/' init.c
+          git diff .
+          cd ../../../..
+          cmake --build build/${{ matrix.preset }} --parallel --target BadZX
       - name: Start and close BadZX
         if: runner.os == 'macOS'
         continue-on-error: true

@@ -21,6 +21,7 @@
 #include <mach-o/dyld.h>
 #include <sys/mount.h>
 #else
+#include <dlfcn.h>
 #include <mntent.h>
 #endif
 #include "embedded_resources.h"
@@ -41,6 +42,11 @@
 #define DOUBLE_CLICK_DISTANCE  4
 #define OPENER_WAIT_MS         3000
 #define OPENER_CHECK_MS        20
+
+// Of dbus-protocol.h and dbus-shared.h
+#define DBUS_BUS_SESSION       0
+#define DBUS_TYPE_STRING       's'
+#define DBUS_TYPE_INVALID      0
 
 #ifdef __APPLE__
 #define SETTINGS_FOLDER "Library/Application Support"
@@ -780,9 +786,84 @@ void Platform_keep_awake(bool awake)
 
 #else
 
+// The functions of libdbus that are used, loaded only if the system has it
+typedef struct
+{
+    void* (*bus_get_private)(int type, void* error);
+    void (*set_exit_on_disconnect)(void* connection, uint32_t exit);
+    void* (*new_method_call)(const char* destination, const char* path, const char* interface, const char* method);
+    void (*set_no_reply)(void* message, uint32_t no_reply);
+    uint32_t (*append_args)(void* message, int first_type, ...);
+    uint32_t (*send)(void* connection, void* message, uint32_t* serial);
+    void (*flush)(void* connection);
+    void (*message_unref)(void* message);
+    void (*close)(void* connection);
+    void (*connection_unref)(void* connection);
+} DBus;
+
+static bool load_dbus(DBus* dbus)
+{
+    void* library = dlopen("libdbus-1.so.3", RTLD_NOW | RTLD_LOCAL);
+    if (library == NULL)
+    {
+        return false;
+    }
+
+    dbus->bus_get_private = dlsym(library, "dbus_bus_get_private");
+    dbus->set_exit_on_disconnect = dlsym(library, "dbus_connection_set_exit_on_disconnect");
+    dbus->new_method_call = dlsym(library, "dbus_message_new_method_call");
+    dbus->set_no_reply = dlsym(library, "dbus_message_set_no_reply");
+    dbus->append_args = dlsym(library, "dbus_message_append_args");
+    dbus->send = dlsym(library, "dbus_connection_send");
+    dbus->flush = dlsym(library, "dbus_connection_flush");
+    dbus->message_unref = dlsym(library, "dbus_message_unref");
+    dbus->close = dlsym(library, "dbus_connection_close");
+    dbus->connection_unref = dlsym(library, "dbus_connection_unref");
+
+    return dbus->bus_get_private != NULL && dbus->set_exit_on_disconnect != NULL && dbus->new_method_call != NULL && dbus->set_no_reply != NULL &&
+        dbus->append_args != NULL && dbus->send != NULL && dbus->flush != NULL && dbus->message_unref != NULL && dbus->close != NULL && dbus->connection_unref != NULL;
+}
+
+// Asks the desktop (GNOME, KDE and others) with D-Bus. The request lasts until its connection is closed, also if the program crashes
 void Platform_keep_awake(bool awake)
 {
-    (void)awake;
+    static DBus dbus;
+    static void* connection = NULL;
+
+    if (!awake && connection != NULL)
+    {
+        dbus.close(connection);
+        dbus.connection_unref(connection);
+        connection = NULL;
+    }
+
+    if (!awake || connection != NULL || !load_dbus(&dbus))
+    {
+        return;
+    }
+
+    connection = dbus.bus_get_private(DBUS_BUS_SESSION, NULL);
+    if (connection == NULL)
+    {
+        return;
+    }
+    dbus.set_exit_on_disconnect(connection, false);
+
+    void* message = dbus.new_method_call("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", "Inhibit");
+    if (message == NULL)
+    {
+        return;
+    }
+
+    const char* name = "BadZX";
+    const char* reason = "BadZX is running";
+    dbus.set_no_reply(message, true);
+    if (dbus.append_args(message, DBUS_TYPE_STRING, &name, DBUS_TYPE_STRING, &reason, DBUS_TYPE_INVALID))
+    {
+        dbus.send(connection, message, NULL);
+        dbus.flush(connection);
+    }
+    dbus.message_unref(message);
 }
 
 #endif

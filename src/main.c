@@ -361,6 +361,11 @@ static inline void process_requests(void)
         Rzx_playback_start(rzx_ready);
         rzx_ready = NULL;
         Main_set_paused(false);
+
+        if (Rzx_playing)
+        {
+            rzx_was_playing = false; // It's announced also when another one was playing
+        }
     }
 
     if (snapshot_ready != NULL)

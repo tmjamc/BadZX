@@ -13,6 +13,7 @@ User interface
 --------------
 - Text boxes: a double click on the right half of the last letter of a word
   selects that word, not what comes after it.
+- RZX: opening a recording while another one plays shows its message too.
 
 Linux
 -----

@@ -1,0 +1,2 @@
+# The scripts of Linux and macOS do not run with the line endings of Windows
+*.sh text eol=lf

@@ -1,0 +1,20 @@
+# Keyboard tests. Run with: test_runner keyboard.txt <tests folder> <output folder>
+# The tests folder is the TOSEC "ZX Spectrum - Tests" collection.
+# model | frames | file | events
+#
+# They only show the keys pressed, without a verdict. They check how the ULA answers to the keys, not which PC key presses each one.
+
+# Tsiombikas' prints the bits of the 8 rows, from bit 4 to bit 0 (0 is a pressed key). First the same bit in the 8 rows, from bit 0 to bit 4,
+# and then the 5 keys of each row, from row 0 to row 7: together they tell each of the 40 keys. The last screen has all of them
+48k | 561 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+A+Q+1+0+P+ENTER+SPACE 300:SHOT 318:Z+S+W+2+9+O+L+SS 320:SHOT 338:X+D+E+3+8+I+K+M 340:SHOT 358:C+F+R+4+7+U+J+N 360:SHOT 378:V+G+T+5+6+Y+H+B 380:SHOT 398:CS+Z+X+C+V 400:SHOT 418:A+S+D+F+G 420:SHOT 438:Q+W+E+R+T 440:SHOT 458:1+2+3+4+5 460:SHOT 478:0+9+8+7+6 480:SHOT 498:P+O+I+U+Y 500:SHOT 518:ENTER+L+K+J+H 520:SHOT 538:SPACE+SS+M+N+B 540:SHOT 558:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
+plus3 | 401 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+A+Q+1+0+P+ENTER+SPACE 300:SHOT 318:Z+S+W+2+9+O+L+SS 320:SHOT 338:X+D+E+3+8+I+K+M 340:SHOT 358:C+F+R+4+7+U+J+N 360:SHOT 378:V+G+T+5+6+Y+H+B 380:SHOT 398:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
+inves | 401 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+A+Q+1+0+P+ENTER+SPACE 300:SHOT 318:Z+S+W+2+9+O+L+SS 320:SHOT 338:X+D+E+3+8+I+K+M 340:SHOT 358:C+F+R+4+7+U+J+N 360:SHOT 378:V+G+T+5+6+Y+H+B 380:SHOT 398:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
+
+# Bobrowski's: a picture of the keyboard. The left half, the right one, and all the keys
+48k | 341 | Keyboard (2022-12-05)(Bobrowski, Jan)[!].tap | 298:1+2+3+4+5+Q+W+E+R+T+A+S+D+F+G+CS+Z+X+C+V 300:SHOT 318:0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B 320:SHOT 338:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
+
+# Luzie's: also the Sinclair and cursor joysticks, and the keys of the Spectrum+ that press two at once
+48k | 361 | KeyJoyTest v003.025 (2019-12-27)(Luzie)[!].zip\KeyJoyTest-v.003.025.z80 | 298:1+3+5 300:SHOT 318:0+8+6 320:SHOT 338:CS+7 340:SHOT 358:CS+SS
+
+# O'Neill's, in BASIC: slow, so the keys are held for 25 frames
+48k | 850 | Keyview (2025-05-05)(O'Neill, Melissa)[!].zip\keyview\keyview-comp.tap | 700:Q+P 705:Q+P 710:Q+P 715:Q+P 720:Q+P 720:SHOT 780:CS+SPACE 785:CS+SPACE 790:CS+SPACE 795:CS+SPACE 800:CS+SPACE 800:SHOT 825:M+3+ENTER 830:M+3+ENTER 835:M+3+ENTER 840:M+3+ENTER 845:M+3+ENTER

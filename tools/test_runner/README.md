@@ -80,6 +80,7 @@ For every test the output folder gets:
 - `floating_bus.txt`: the floating bus tests.
 - `snow.txt`: the snow tests.
 - `memory_paging.txt`: the +2A and +3 memory paging tests.
+- `keyboard.txt`: the keyboard testers. They have no verdict: their screens show the keys that the list presses.
 - `sound.txt`: the AY and sound tests.
 - `tape.txt`: the tape tests.
 - `snapshot.txt`: the snapshot tests.

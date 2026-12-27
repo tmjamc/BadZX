@@ -25,6 +25,8 @@ User interface
 --------------
 - The Cancel button of the model window is now called Close.
 - Long lines in the error window no longer go past its edge.
+- The first click after opening or closing a window with the keyboard was lost if
+  the mouse hadn't moved.
 - Text boxes: a double click on the right half of the last letter of a word
   selects that word, not what comes after it.
 - RZX: opening a recording while another one plays shows its message too.

@@ -777,6 +777,12 @@ void UI_render(void)
         resizing_window = NULL;
     }
 
+    // Also if the mouse is still: a window can open, close or change its size under it, and the next click needs its hover
+    if (dragging_window == NULL && resizing_window == NULL)
+    {
+        update_window_under_mouse();
+    }
+
     const bool alpha_blend_enabled = render_windows();
     update_visibility(delta_ticks);
 

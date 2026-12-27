@@ -36,6 +36,7 @@ The following features are implemented in the current version.
 - Sinclair ZX Spectrum +3
 - Inves Spectrum+
 - Pentagon 128K
+- Custom models based on any of these, with other ROMs, and with or without the AY and the Beta Disk
 
 ### Emulation accuracy
 
@@ -96,7 +97,7 @@ Tapes and disks can be loaded automatically when they're opened (auto-load). Tap
 ### RZX recordings
 
 - **Play** `.rzx` recordings, including the ones made by other emulators if they contain their snapshot.
-- **Record** what you play, on every model except the Inves Spectrum+.
+- **Record** what you play, on every model except the Inves Spectrum+ and the custom ones.
 - **Bookmarks.** While recording, go back to a bookmark and play again from there; while a recording plays, jump to any of its bookmarks. They're inserted by hand or automatically (one every 5 seconds, and fewer the older they are).
 - **Take over.** While a recording plays, go on recording from that point in a new file.
 - All of it is in the **RZX Recording manager**, a window that also shows the progress and the details of the recording.

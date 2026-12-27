@@ -110,4 +110,7 @@ bool Model_set_choice(int choice); // As Model_set_custom
 // all the pages of the model one after another.
 Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data);
 
+// Whether the file can be used in Model_read_rom_page, and if it has all the pages (always true with only one)
+Model_RomResult Model_check_rom_file(const char* file_name, int page_count, bool* all_pages);
+
 #endif

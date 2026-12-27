@@ -9,6 +9,7 @@
 #include "ui_text.h"
 #include "ui_actions.h"
 #include "ui_window_confirm.h"
+#include "ui_window_edit_model.h"
 #include "models.h"
 #include "settings.h"
 
@@ -75,6 +76,21 @@ static void button_ok_click(void)
     UI_action_ask_recording("Select model", UI_action_choice_recording_end_reason(chosen_model), change_model);
 }
 
+static void on_model_saved(int custom_model)
+{
+    fill_table(MODEL_COUNT + custom_model);
+}
+
+static void button_new_click(void)
+{
+    UI_window_edit_model_open(SETTINGS_NO_CUSTOM_MODEL, Model_choice_id(table.selected_row_id), on_model_saved);
+}
+
+static void button_edit_click(void)
+{
+    UI_window_edit_model_open(table.selected_row_id - MODEL_COUNT, 0, on_model_saved);
+}
+
 static void delete_model(void)
 {
     const int row = table.selected_row_id;
@@ -89,7 +105,7 @@ static void button_delete_click(void)
     UI_window_confirm_show("Delete model", message, "Delete", "Cancel", delete_model);
 }
 
-static void button_cancel_click(void)
+static void button_close_click(void)
 {
     UI_window_close(&UI_window_select_model, true);
 }
@@ -112,23 +128,23 @@ static void render(UI_Window* window)
         button_ok_click();
     }
 
-    // New and Edit wait for the window that edits a model
-    const uint16_t delete_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (Model_choice_is_custom(table.selected_row_id) ? 0 : UI_BUTTON_DISABLED));
+    const uint16_t new_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (Settings_current.hardware.custom_model_count < SETTINGS_CUSTOM_MODELS_MAX ? 0 : UI_BUTTON_DISABLED));
+    const uint16_t custom_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (Model_choice_is_custom(table.selected_row_id) ? 0 : UI_BUTTON_DISABLED));
     x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ "New", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER | UI_BUTTON_DISABLED, NULL }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "New", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, new_flags, button_new_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Edit", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER | UI_BUTTON_DISABLED, NULL }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Edit", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, custom_flags, button_edit_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Delete", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, delete_flags, button_delete_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Delete", EDIT_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, custom_flags, button_delete_click }, &x, &y);
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - BUTTON_WIDTH * 2.0f;
     UI_button_render(window, &(UI_Button){ "Reset", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Close", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_close_click }, &x, &y);
 }
 
 UI_Window UI_window_select_model =

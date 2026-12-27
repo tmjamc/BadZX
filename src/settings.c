@@ -20,7 +20,6 @@
 #define LAYOUT_STATE  0x01 // open and pinned
 #define LAYOUT_HEIGHT 0x02
 #define KEY_SIZE      64
-#define DEFAULT_CUSTOM_MODEL_NAME "Custom model"
 
 Settings Settings_current;
 
@@ -213,7 +212,7 @@ static void read_custom_models(const cJSON* object, Settings_Hardware* hardware)
         }
 
         Settings_CustomModel* model = &hardware->custom_models[hardware->custom_model_count];
-        *model = (Settings_CustomModel){ .name = DEFAULT_CUSTOM_MODEL_NAME, .base_id = base->id, .ay_3_8912 = base->ay_3_8912, .beta_disk = base->beta_disk };
+        *model = (Settings_CustomModel){ .name = SETTINGS_DEFAULT_CUSTOM_MODEL_NAME, .base_id = base->id, .ay_3_8912 = base->ay_3_8912, .beta_disk = base->beta_disk };
         read_string(cJSON_GetObjectItemCaseSensitive(item, "name"), model->name, sizeof(model->name));
         read_bool(item, "ay-3-8912", &model->ay_3_8912);
         read_bool(item, "betaDisk", &model->beta_disk);

@@ -315,7 +315,8 @@ static int free_room(const UI_Edit* edit)
     int start, end;
     selection_bounds(edit, &start, &end);
 
-    return UI_EDIT_MAX_LENGTH - (text_length(edit) - (end - start));
+    const int max_length = edit->max_length != 0 ? edit->max_length : UI_EDIT_MAX_LENGTH;
+    return max_length - (text_length(edit) - (end - start));
 }
 
 static int insert_text(UI_Edit* edit, const char* s, int count)

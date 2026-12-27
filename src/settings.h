@@ -31,6 +31,7 @@
 
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
 #define SETTINGS_CUSTOM_MODELS_MAX                      16
+#define SETTINGS_DEFAULT_CUSTOM_MODEL_NAME "Custom model"
 #define SETTINGS_NO_CUSTOM_MODEL                        -1
 
 // The values of the file are the ones that Windows gives to them

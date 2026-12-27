@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "glad/gl.h"
 #include "ui_main.h"
 #include "ui_theme.h"
 #include "ui_text.h"
@@ -48,7 +49,10 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
+    // A line, as the folder of a file, can be wider than the viewport
+    UI_set_scissor(x, y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f, window->height - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING);
     UI_text_render(message, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    glDisable(GL_SCISSOR_TEST);
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - OK_BUTTON_WIDTH;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;

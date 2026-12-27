@@ -377,27 +377,53 @@ void Model_set(const Model_Info* model)
     Settings_current.devices.beta_disk = Model_current->beta_disk;
 }
 
-Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data)
+// The caller frees the buffer if it returns MODEL_ROM_OK. The length is the one of a page or of all of them
+static Model_RomResult read_rom_file(const char* file_name, int page_count, uint8_t** buffer, size_t* length)
 {
     const size_t all_pages_size = (size_t)page_count * MODEL_ROM_PAGE_SIZE;
 
-    uint8_t* buffer;
-    size_t length;
-    const File_ReadResult result = File_read(file_name, all_pages_size, &buffer, &length);
+    const File_ReadResult result = File_read(file_name, all_pages_size, buffer, length);
     if (result != FILE_READ_OK)
     {
         return result == FILE_READ_ERR_TOO_BIG || result == FILE_READ_ERR_EMPTY ? MODEL_ROM_ERR_SIZE : MODEL_ROM_ERR_READ;
     }
 
-    if (length != MODEL_ROM_PAGE_SIZE && length != all_pages_size)
+    if (*length != MODEL_ROM_PAGE_SIZE && *length != all_pages_size)
     {
-        free(buffer);
+        free(*buffer);
         return MODEL_ROM_ERR_SIZE;
+    }
+
+    return MODEL_ROM_OK;
+}
+
+Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data)
+{
+    uint8_t* buffer;
+    size_t length;
+    const Model_RomResult result = read_rom_file(file_name, page_count, &buffer, &length);
+    if (result != MODEL_ROM_OK)
+    {
+        return result;
     }
 
     memcpy(data, length == MODEL_ROM_PAGE_SIZE ? buffer : buffer + (size_t)page * MODEL_ROM_PAGE_SIZE, MODEL_ROM_PAGE_SIZE);
     free(buffer);
     return MODEL_ROM_OK;
+}
+
+Model_RomResult Model_check_rom_file(const char* file_name, int page_count, bool* all_pages)
+{
+    uint8_t* buffer;
+    size_t length;
+    const Model_RomResult result = read_rom_file(file_name, page_count, &buffer, &length);
+    if (result == MODEL_ROM_OK)
+    {
+        *all_pages = length == (size_t)page_count * MODEL_ROM_PAGE_SIZE;
+        free(buffer);
+    }
+
+    return result;
 }
 
 bool Model_set_custom(int index)

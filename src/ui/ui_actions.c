@@ -281,11 +281,9 @@ void UI_action_reset(void)
     UI_action_ask_recording("Reset", NULL, Main_reset);
 }
 
-void UI_action_show_rom_error(void)
+void UI_action_show_rom_file_error(const char* first_line, Model_RomResult result, const char* path)
 {
-    const Settings_CustomModel* model = &Settings_current.hardware.custom_models[Model_rom_error.custom_model];
-    const char* path = model->rom_paths[Model_rom_error.page];
-    const char* reason = Model_rom_error.result == MODEL_ROM_ERR_SIZE
+    const char* reason = result == MODEL_ROM_ERR_SIZE
         ? "This ROM file doesn't have 16K, nor all the ROMs of the model:"
         : "This ROM file can't be read:";
 
@@ -294,12 +292,21 @@ void UI_action_show_rom_error(void)
     snprintf(folder, sizeof(folder), "%s", path);
     Paths_remove_last_name(folder);
 
-    char* text = string_format("The model \"%s\" can't be started.\n%s\n\n%s\n%s", model->name, reason, Paths_get_file_name(path), folder);
+    char* text = string_format("%s\n%s\n\n%s\n%s", first_line, reason, Paths_get_file_name(path), folder);
     if (text != NULL)
     {
         UI_window_error_show(text);
         free(text);
     }
+}
+
+void UI_action_show_rom_error(void)
+{
+    const Settings_CustomModel* model = &Settings_current.hardware.custom_models[Model_rom_error.custom_model];
+
+    char first_line[MODEL_NAME_SIZE + 40];
+    snprintf(first_line, sizeof(first_line), "The model \"%s\" can't be started.", model->name);
+    UI_action_show_rom_file_error(first_line, Model_rom_error.result, model->rom_paths[Model_rom_error.page]);
 }
 
 bool UI_action_change_model(int choice)

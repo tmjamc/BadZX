@@ -15,6 +15,7 @@
 #define UI_FILE_FILTER_SNAPSHOT_SP  0x0040
 #define UI_FILE_FILTER_SNAPSHOT_SEM 0x0080
 #define UI_FILE_FILTER_RZX          0x0100
+#define UI_FILE_FILTER_ROM          0x0200
 
 typedef enum
 {
@@ -26,6 +27,7 @@ extern int UI_window_open_file_selected_model; // For the auto load of a tape, s
 extern char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1];
 extern UI_Window UI_window_open_file;
 
+// Not over another modal window, except to open a ROM, from the window that edits a model
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
 // Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file

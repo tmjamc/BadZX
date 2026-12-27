@@ -196,6 +196,10 @@ static char* file_icon(const char* name, uint16_t filter)
     {
         return UI_TEXT_ICON_PLAY;
     }
+    if ((filter & UI_FILE_FILTER_ROM) && (Paths_has_file_extension(name, "rom") || Paths_has_file_extension(name, "bin")))
+    {
+        return UI_TEXT_ICON_MEMORY;
+    }
     return NULL;
 }
 
@@ -731,7 +735,7 @@ static void render(UI_Window* window)
     const float button_width = min((window->width - (left_x - window->x) - AUTO_LOAD_WIDTH - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 2.0f) / 2.0f, 100.0f);
     const float buttons_x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - button_width * 2.0f;
 
-    if (mode == UI_OPEN_FILE_MODE_OPEN)
+    if (mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM)
     {
         x = left_x;
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
@@ -743,7 +747,7 @@ static void render(UI_Window* window)
         x += 120.0f;
         UI_option_render(window, &(UI_Option){ buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click }, &x, &y);
     }
-    else
+    else if (mode == UI_OPEN_FILE_MODE_SAVE)
     {
         x = left_x;
         y -= 2.0f;
@@ -797,7 +801,7 @@ static void on_key(uint8_t key)
     }
 
     // The model for the auto load, like its buttons
-    if (mode == UI_OPEN_FILE_MODE_OPEN && Settings_current.devices.auto_load_media)
+    if (mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && Settings_current.devices.auto_load_media)
     {
         if (key == KEYBOARD_KEY_LEFT)
         {
@@ -917,14 +921,14 @@ UI_Window UI_window_open_file =
 
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
 {
-    if (UI_modal_count)
+    if (UI_modal_count && filter != UI_FILE_FILTER_ROM)
     {
         return;
     }
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : "Open media");
+        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : (filter == UI_FILE_FILTER_ROM ? "Open ROM file" : "Open media"));
     }
     else
     {

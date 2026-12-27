@@ -149,6 +149,7 @@ WIN32
     src/ui/ui_window_select_model.c
     src/ui/ui_window_display_settings.c
     src/ui/ui_window_optimal_refresh_rate.c
+    src/ui/ui_window_edit_model.c
     src/ui/ui_window_error.c
     src/ui/ui_window_confirm.c
     src/ui/ui_window_keyboard.c

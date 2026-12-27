@@ -18,6 +18,9 @@ void UI_action_ask_recording(const char* title, const char* end_reason, void(*ac
 // Tells why a custom model could not be started (Model_rom_error)
 void UI_action_show_rom_error(void);
 
+// The same for a file that isn't in use yet. The first line says what can't be done
+void UI_action_show_rom_file_error(const char* first_line, Model_RomResult result, const char* path);
+
 // Resets the machine with another model. Returns false if it can't be started, after telling why
 bool UI_action_change_model(int choice);
 

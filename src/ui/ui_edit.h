@@ -25,6 +25,7 @@ typedef struct
     int last_edit_caret;
     int undo_caret_position;
     int undo_caret_start;
+    int max_length; // Bytes, up to UI_EDIT_MAX_LENGTH, which is also the one of 0
     char undo_text[UI_EDIT_MAX_LENGTH + 1];
 } UI_Edit;
 

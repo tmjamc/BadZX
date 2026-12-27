@@ -101,7 +101,10 @@ function toggleTheme()
             <li><a href="#second-tape">Games with a second tape</a></li>
             <li><a href="#zip">Zip and gz files</a></li>
         </ul></li>
-    <li><a href="#models">Choosing a model</a></li>
+    <li><a href="#models">Choosing a model</a>
+        <ul>
+            <li><a href="#custom-models">Custom models</a></li>
+        </ul></li>
     <li><a href="#running">Pause, reset and speed</a></li>
     <li><a href="#saving">Saving your game</a></li>
     <li><a href="#managers">The managers</a>
@@ -273,6 +276,27 @@ function toggleTheme()
 </ul>
 <p>If a game made for the 48K fails on a 128K model, try it on the 48K. The Inves, a Spanish clone, also has small differences that some games don't expect.</p>
 
+<h3 id="custom-models">Custom models</h3>
+<p>You can add your own models to the list: a copy of one of the models above, with other ROMs, or with a sound chip or a disk interface that it didn't have. For example, a 48K with AY music, or a 128K with the Spanish ROMs.</p>
+<ol>
+    <li>In the <b>Select model</b> window, pick the model you want to start from and choose <b>New</b>.</li>
+    <li>Type a name and change what you need.</li>
+    <li>Choose <b>Save</b>. The model is now in the list. Choose <b>Reset</b> to start it.</li>
+</ol>
+<ul>
+    <li><b>Based on:</b> the model it copies. The memory and the timing are always the ones of that model.</li>
+    <li><b>AY-3-8912 sound chip</b> and <b>Beta Disk interface:</b> with or without them. The +2A and the +3 can't have the Beta Disk.</li>
+    <li><b>ROM:</b> choose the folder button to open a <code>.rom</code> or <code>.bin</code> file, also inside a zip, and the cross to go back to the original ROM. The 128K, the +2 and the Pentagon have two ROMs, and the +2A and the +3 have four. A file can have one ROM (16K) or all the ROMs of the model together, and then it fills all of them.</li>
+</ul>
+<p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the machine doesn't change until you choose <b>Reset</b> in this window. BadZX doesn't copy the ROM files: if you move or delete one, the model can't start until you choose the file again.</p>
+<p>What is different in a custom model:</p>
+<ul>
+    <li>With other ROMs, <a href="#auto-load">auto load</a> only inserts the tape. Load it as on a real Spectrum.</li>
+    <li>With auto load, a disk is only inserted if the model has its drive. Otherwise, it loads on the Pentagon or the +3.</li>
+    <li>Its <a href="#saving">snapshots</a> are saved as the ones of the model it's based on. When you open a snapshot of that model, it stays on your custom model if it's the current one.</li>
+    <li>It can't make <a href="#rzx">RZX recordings</a>.</li>
+</ul>
+
 <h2 id="running">Pause, reset and speed</h2>
 <ul>
     <li><b>Pause / Resume</b> is a button of the top menu.</li>
@@ -323,7 +347,7 @@ function toggleTheme()
 <h3 id="disk-manager">Floppy disk manager</h3>
 <p>It opens and ejects the disks of the two interfaces. Each one works only on its own model:</p>
 <ul>
-    <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon.</li>
+    <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon and the <a href="#custom-models">custom models</a> that have it.</li>
     <li><b>+3 dos interface:</b> two drives, A and B, on the +3.</li>
 </ul>
 <p>Opening a disk in drive A with auto load checked restarts the machine. The other drives never do.</p>
@@ -338,7 +362,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="rzx">Recording your games (RZX)</h2>
-<p>An RZX recording keeps everything you do in a game, not a video, so it takes very little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b> does all of this. The Inves is the only model that can't be recorded.</p>
+<p>An RZX recording keeps everything you do in a game, not a video, so it takes very little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b> does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
 
 <h3 id="rzx-record">Record</h3>
 <ol>

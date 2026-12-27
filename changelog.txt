@@ -9,8 +9,22 @@ Display
 - CRT TV (RF) filter: all the lines have the same height at any window size.
   Some were a pixel taller than others.
 
+Models
+------
+- Custom models: a copy of a known model with its own name, other ROMs, and with
+  or without the AY and the Beta Disk, for example a 48K with AY and a Spanish
+  128K. They are created, changed and deleted in the model window (New, Edit and
+  Delete), and tapes can be loaded on them with auto load. There can be up to 16.
+- The ROM files can have 16K or all the ROMs of the model, also inside a zip.
+- They can't be recorded in RZX, and their snapshots are saved as the ones of
+  the model they are based on.
+- Older versions don't know the custom models: using one of them deletes the
+  list.
+
 User interface
 --------------
+- The Cancel button of the model window is now called Close.
+- Long lines in the error window no longer go past its edge.
 - Text boxes: a double click on the right half of the last letter of a word
   selects that word, not what comes after it.
 - RZX: opening a recording while another one plays shows its message too.

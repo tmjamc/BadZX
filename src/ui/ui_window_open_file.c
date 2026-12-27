@@ -21,7 +21,7 @@
 #include "ui_button.h"
 #include "ui_main.h"
 #include "ui_check.h"
-#include "ui_option.h"
+#include "ui_dropdown.h"
 #include "ui_window_select_model.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -662,7 +662,12 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_open_file, true);
 }
 
-static void button_model_dec_click(void)
+static void select_model(int choice)
+{
+    model_choice = choice;
+}
+
+static void select_previous_model(void)
 {
     if (--model_choice < 0)
     {
@@ -670,7 +675,7 @@ static void button_model_dec_click(void)
     }
 }
 
-static void button_model_inc_click(void)
+static void select_next_model(void)
 {
     if (++model_choice >= Model_choice_count())
     {
@@ -741,11 +746,11 @@ static void render(UI_Window* window)
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
         UI_check_render(window, &(UI_Check){ "Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click }, &x, &y);
 
-        char buffer[MODEL_NAME_SIZE + 8];
-        snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL " %s", Model_choice_name(model_choice));
-
         x += 120.0f;
-        UI_option_render(window, &(UI_Option){ buffer, 112.0f, Settings_current.devices.auto_load_media ? 0 : UI_OPTION_DISABLED, button_model_dec_click, button_model_inc_click }, &x, &y);
+        y -= 2.0f;
+        const uint16_t model_flags = (uint16_t)(Settings_current.devices.auto_load_media ? 0 : UI_DROPDOWN_DISABLED);
+        UI_dropdown_render(window, &(UI_Dropdown){ buttons_x - left_x - 160.0f, model_flags, Model_choice_count(), model_choice, Model_choice_name, select_model }, &x, &y);
+        y += 2.0f;
     }
     else if (mode == UI_OPEN_FILE_MODE_SAVE)
     {
@@ -800,16 +805,16 @@ static void on_key(uint8_t key)
         button_parent_click();
     }
 
-    // The model for the auto load, like its buttons
+    // The model for the auto load, without opening its list
     if (mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && Settings_current.devices.auto_load_media)
     {
         if (key == KEYBOARD_KEY_LEFT)
         {
-            button_model_dec_click();
+            select_previous_model();
         }
         else if (key == KEYBOARD_KEY_RIGHT)
         {
-            button_model_inc_click();
+            select_next_model();
         }
     }
 }

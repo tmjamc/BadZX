@@ -9,7 +9,7 @@
 #include "ui_button.h"
 #include "ui_check.h"
 #include "ui_edit.h"
-#include "ui_option.h"
+#include "ui_dropdown.h"
 #include "ui_text.h"
 #include "ui_theme.h"
 #include "ui_window_open_file.h"
@@ -20,7 +20,7 @@
 
 #define WINDOW_WIDTH    440.0f
 #define LABEL_WIDTH     76.0f
-#define BASE_WIDTH      160.0f
+#define BASE_WIDTH      208.0f
 #define BUTTON_WIDTH    80.0f
 
 static Settings_CustomModel model; // A copy, so Cancel loses the changes
@@ -73,14 +73,9 @@ static void change_base(int choice)
     update_height();
 }
 
-static void base_dec_click(void)
+static const char* get_base_name(int choice)
 {
-    change_base((base_choice + MODEL_COUNT - 1) % MODEL_COUNT);
-}
-
-static void base_inc_click(void)
-{
-    change_base((base_choice + 1) % MODEL_COUNT);
+    return Model_models[choice]->name;
 }
 
 static void ay_click(void)
@@ -259,10 +254,10 @@ static void render(UI_Window* window)
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
     UI_text_render("Based on", x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
     x += LABEL_WIDTH;
-    UI_option_render(window, &(UI_Option){ Model_models[base_choice]->name, BASE_WIDTH, 0, base_dec_click, base_inc_click }, &x, &y);
+    UI_dropdown_render(window, &(UI_Dropdown){ BASE_WIDTH, 0, MODEL_COUNT, base_choice, get_base_name, change_base }, &x, &y);
 
     x = left_x + LABEL_WIDTH;
-    y += get_row_height();
+    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
     UI_check_render(window, &(UI_Check){ "AY-3-8912 sound chip", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, model.ay_3_8912, ay_click }, &x, &y);
 
     x = left_x + LABEL_WIDTH;

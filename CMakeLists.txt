@@ -133,6 +133,7 @@ WIN32
     src/ui/ui_window.c
     src/ui/ui_rect.c
     src/ui/ui_text.c
+    src/ui/ui_dropdown.c
     src/ui/ui_edit.c
     src/ui/ui_theme.c
     src/ui/ui_button.c
@@ -144,7 +145,6 @@ WIN32
     src/ui/ui_line.c
     src/ui/ui_actions.c
     src/ui/ui_slider.c
-    src/ui/ui_option.c
     src/ui/ui_window_top_menu.c
     src/ui/ui_window_select_model.c
     src/ui/ui_window_display_settings.c

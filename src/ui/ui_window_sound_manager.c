@@ -11,7 +11,7 @@
 #include "ui_list.h"
 #include "ui_text.h"
 #include "ui_slider.h"
-#include "ui_option.h"
+#include "ui_dropdown.h"
 #include "ui_button.h"
 #include "ui_rect.h"
 #include "ui_line.h"
@@ -22,6 +22,9 @@
 #endif
 
 #define LABEL_WIDTH            90.0f
+#define DROPDOWN_WIDTH         102.0f
+#define AY_STEREO_MODE_COUNT   3
+#define SPEAKER_COUNT          2
 #define VOLUME_VALUE_WIDTH     48.0f
 #define WAVE_PADDING           2.0f
 #define WAVE_MAX_COLUMNS       4096
@@ -33,6 +36,9 @@
 static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:" };
 static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE };
 
+static const char* const AY_STEREO_MODES[AY_STEREO_MODE_COUNT] = { "ACB", "ABC", "mono" }; // Settings_AyStereoMode
+static const char* const SPEAKERS[SPEAKER_COUNT] = { "off", "TV" }; // Settings_Speaker
+
 static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider ay_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
 static UI_Slider tape_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
@@ -43,44 +49,35 @@ static void on_close(void)
     UI_window_save_layout(&UI_window_sound_manager, &Settings_current.windows.sound_manager);
 }
 
-static void button_ay_stereo_mode_dec_click(void)
+static const char* get_ay_stereo_mode(int index)
 {
-    if (Settings_current.sound.ay_stereo_mode == SETTINGS_AY_STEREO_MODE_ACB)
-    {
-        Settings_current.sound.ay_stereo_mode = SETTINGS_AY_STEREO_MODE_MONO;
-    }
-    else
-    {
-        Settings_current.sound.ay_stereo_mode--;
-    }
+    return AY_STEREO_MODES[index];
 }
 
-static void button_ay_stereo_mode_inc_click(void)
+static void select_ay_stereo_mode(int index)
 {
-    if (Settings_current.sound.ay_stereo_mode == SETTINGS_AY_STEREO_MODE_MONO)
-    {
-        Settings_current.sound.ay_stereo_mode = SETTINGS_AY_STEREO_MODE_ACB;
-    }
-    else
-    {
-        Settings_current.sound.ay_stereo_mode++;
-    }
+    Settings_current.sound.ay_stereo_mode = (Settings_AyStereoMode)index;
 }
 
-static void button_speaker_click(void)
+static const char* get_speaker(int index)
 {
-    Settings_current.sound.speaker = Settings_current.sound.speaker == SETTINGS_SPEAKER_OFF ? SETTINGS_SPEAKER_TV : SETTINGS_SPEAKER_OFF;
+    return SPEAKERS[index];
 }
 
-// Renders a label and an option with left/right arrow buttons to change it
-static void render_option(const UI_Window* window, const char* label, const char* text, void(*dec_click)(void), void(*inc_click)(void), float x, float* y)
+static void select_speaker(int index)
+{
+    Settings_current.sound.speaker = (Settings_Speaker)index;
+}
+
+// Renders a label and its dropdown
+static void render_dropdown(const UI_Window* window, const char* label, const UI_Dropdown* dropdown, float x, float* y)
 {
     UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += LABEL_WIDTH;
-    UI_option_render(window, &(UI_Option){ text, 54.0f, 0, dec_click, inc_click }, &x, y);
+    UI_dropdown_render(window, dropdown, &x, y);
 
-    *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    *y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
 }
 
 // Renders a label, a slider that fills the window width and its value. Returns the volume in percent.
@@ -228,12 +225,11 @@ static void render(UI_Window* window)
     #pragma endregion
 
     #pragma region ay stereo mode
-    const Settings_AyStereoMode mode = Settings_current.sound.ay_stereo_mode;
-    render_option(window, "AY stereo:", mode == SETTINGS_AY_STEREO_MODE_ACB ? "ACB" : (mode == SETTINGS_AY_STEREO_MODE_ABC ? "ABC" : "mono"), button_ay_stereo_mode_dec_click, button_ay_stereo_mode_inc_click, x, &y);
+    render_dropdown(window, "AY stereo:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, AY_STEREO_MODE_COUNT, (int)Settings_current.sound.ay_stereo_mode, get_ay_stereo_mode, select_ay_stereo_mode }, x, &y);
     #pragma endregion
 
     #pragma region speaker
-    render_option(window, "Speaker:", Settings_current.sound.speaker == SETTINGS_SPEAKER_TV ? "TV" : "off", button_speaker_click, button_speaker_click, x, &y);
+    render_dropdown(window, "Speaker:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, SPEAKER_COUNT, (int)Settings_current.sound.speaker, get_speaker, select_speaker }, x, &y);
     #pragma endregion
 
     #pragma region waves

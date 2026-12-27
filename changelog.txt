@@ -23,6 +23,9 @@ Models
 
 User interface
 --------------
+- The settings with several values (Gigascreen, UI scale, AY stereo, Speaker, and
+  the model for auto load) open a list with all of them, instead of changing
+  with two arrows. In the list, the arrow keys, Enter and Esc also work.
 - The Cancel button of the model window is now called Close.
 - Long lines in the error window no longer go past its edge.
 - The first click after opening or closing a window with the keyboard was lost if

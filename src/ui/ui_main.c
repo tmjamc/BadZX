@@ -154,6 +154,18 @@ static RenderPass get_render_pass(const UI_Window* window)
     return window->flags & UI_WINDOW_STAY_ON_TOP ? RENDER_PASS_STAY_ON_TOP : RENDER_PASS_REGULAR;
 }
 
+// The index of the latest modal window that isn't a popup, or -1
+static int find_latest_dialog(void)
+{
+    int index = window_count - 1;
+    while (index >= 0 && (~window_list[index]->flags & UI_WINDOW_MODAL || window_list[index]->flags & UI_WINDOW_POPUP))
+    {
+        index--;
+    }
+
+    return index;
+}
+
 static void update_window_under_mouse(void)
 {
     UI_window_under_mouse = NULL;
@@ -539,6 +551,7 @@ static bool render_windows(void)
     // Only the windows open when the frame starts: one opened while rendering (a double click on a row of the open dialog) is drawn from
     // the next frame, so the darkening stays under the latest window in every frame
     const int render_count = window_count;
+    const int darkened_index = find_latest_dialog();
 
     for (RenderPass pass = 0; pass < RENDER_PASS_COUNT; pass++)
     {
@@ -556,10 +569,14 @@ static bool render_windows(void)
                 alpha_blend_enabled = true;
             }
 
+            if (i == darkened_index)
+            {
+                UI_rect_darken_screen(0.3f);
+            }
+
             // The navigation keys are only for the lists and tables of the latest window, not for those of the modal windows under it
             if (pass == RENDER_PASS_MODAL && i == render_count - 1)
             {
-                UI_rect_darken_screen(0.3f);
                 UI_key_sender = NULL;
                 UI_key_action = NULL;
             }
@@ -657,7 +674,7 @@ static void render_mouse_cursor(void)
 // The emulation is paused while a modal window is open over it
 static void update_modal_pause(void)
 {
-    if (UI_modal_count && !Settings_current.windows.ui_detached)
+    if (find_latest_dialog() >= 0 && !Settings_current.windows.ui_detached)
     {
         if (!Main_paused)
         {

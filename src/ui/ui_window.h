@@ -8,6 +8,7 @@
 #define UI_WINDOW_NO_TITLE_BAR         0x0001
 #define UI_WINDOW_FIXED_SIZE           0x0002
 #define UI_WINDOW_FIXED_POSITION       0x0004
+#define UI_WINDOW_POPUP                0x0008 // Modal, but it doesn't darken the screen nor pause the emulation
 #define UI_WINDOW_PINNED               0x0010
 #define UI_WINDOW_FIXED_CENTER_X       0x0020
 #define UI_WINDOW_FIXED_CENTER_Y       0x0040

@@ -14,14 +14,16 @@
 #include "ui_check.h"
 #include "ui_list.h"
 #include "ui_slider.h"
-#include "ui_option.h"
+#include "ui_dropdown.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-#define SHADER_COUNT   6
-#define UI_SCALE_COUNT 6
+#define SHADER_COUNT     6
+#define GIGASCREEN_COUNT 3
+#define UI_SCALE_COUNT   6
+#define DROPDOWN_WIDTH   102.0f
 
 static bool scanlines;
 static int gigascreen;
@@ -31,6 +33,8 @@ static bool check_refresh_rate;
 
 static const Display_ShaderId shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
 static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
+
+static const char* const gigascreen_options[GIGASCREEN_COUNT] = { "off", "low", "high" }; // SETTINGS_GIGASCREEN_*
 
 static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
 static const char* const ui_scale_options[UI_SCALE_COUNT] = { "auto", "100 %", "125 %", "150 %", "175 %", "200 %" };
@@ -133,30 +137,24 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_display_settings, true);
 }
 
-static void button_gigascreen_dec_click(void)
+static const char* get_gigascreen_option(int index)
 {
-    if (--gigascreen < 0)
-    {
-        gigascreen = 2;
-    }
+    return gigascreen_options[index];
 }
 
-static void button_gigascreen_inc_click(void)
+static void select_gigascreen(int index)
 {
-    if (++gigascreen > 2)
-    {
-        gigascreen = 0;
-    }
+    gigascreen = index;
 }
 
-static void button_ui_scale_dec_click(void)
+static const char* get_ui_scale_option(int index)
 {
-    ui_scale_index = (ui_scale_index + UI_SCALE_COUNT - 1) % UI_SCALE_COUNT;
+    return ui_scale_options[index];
 }
 
-static void button_ui_scale_inc_click(void)
+static void select_ui_scale(int index)
 {
-    ui_scale_index = (ui_scale_index + 1) % UI_SCALE_COUNT;
+    ui_scale_index = index;
 }
 
 static void check_scanlines_click(void)
@@ -217,8 +215,7 @@ static void render(UI_Window* window)
     UI_text_render("Gigascreen:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += 162.0f;
-    const char* text = gigascreen == SETTINGS_GIGASCREEN_OFF ? "off" : (gigascreen == SETTINGS_GIGASCREEN_LOW ? "low" : "high");
-    UI_option_render(window, &(UI_Option){ text, 54.0f, 0, button_gigascreen_dec_click, button_gigascreen_inc_click }, &x, &y);
+    UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, GIGASCREEN_COUNT, gigascreen, get_gigascreen_option, select_gigascreen }, &x, &y);
     #pragma endregion
 
     // The sharp pixels show the frame as it is, without jailbars or bus noise
@@ -226,7 +223,7 @@ static void render(UI_Window* window)
 
     #pragma region Jailbars
     x = left_x;
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
     render_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
     #pragma endregion
 
@@ -246,12 +243,12 @@ static void render(UI_Window* window)
     UI_text_render("UI scale:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += 162.0f;
-    UI_option_render(window, &(UI_Option){ ui_scale_options[ui_scale_index], 54.0f, 0, button_ui_scale_dec_click, button_ui_scale_inc_click }, &x, &y);
+    UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, UI_SCALE_COUNT, ui_scale_index, get_ui_scale_option, select_ui_scale }, &x, &y);
     #pragma endregion
 
     #pragma region full screen
     x = left_x;
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN * 2.0f;
+    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN * 2.0f;
     UI_check_render(window, &(UI_Check){ "Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click }, &x, &y);
     #pragma endregion
 
@@ -291,7 +288,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_display_settings =
 {
-    "Display settings", 0.0f, 0.0f, 536.0f, 390.0f,
+    "Display settings", 0.0f, 0.0f, 536.0f, 416.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
     render,
     .on_accept = button_ok_click

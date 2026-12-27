@@ -16,6 +16,8 @@
 #include <wctype.h>
 #ifdef __APPLE__
 #include <xlocale.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/pwr_mgt/IOPMLib.h>
 #include <mach-o/dyld.h>
 #include <sys/mount.h>
 #else
@@ -255,6 +257,44 @@ static bool is_hidden(const char* name, const struct stat* status)
     return name[0] == '.';
 }
 
+#ifdef __APPLE__
+
+static CFStringRef create_cf_string(const char* text)
+{
+    return CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+}
+
+// A name can have its accents as characters of their own after the letters. They are put together to draw the name, which still opens the
+// same file: the disks of macOS take both forms as the same name. Others may not, so the name stays as it is when it isn't the same file
+static void join_accents(int folder, const char* name, const struct stat* status, char* joined, size_t size)
+{
+    snprintf(joined, size, "%s", name);
+
+    CFStringRef original = create_cf_string(name);
+    CFMutableStringRef string = original != NULL ? CFStringCreateMutableCopy(NULL, 0, original) : NULL;
+    if (string != NULL)
+    {
+        CFStringNormalize(string, kCFStringNormalizationFormC);
+
+        struct stat joined_status;
+        if (!CFStringGetCString(string, joined, (CFIndex)size, kCFStringEncodingUTF8)
+            || (strcmp(joined, name) != 0 && (fstatat(folder, joined, &joined_status, 0) != 0
+                || joined_status.st_ino != status->st_ino || joined_status.st_dev != status->st_dev)))
+        {
+            snprintf(joined, size, "%s", name);
+        }
+
+        CFRelease(string);
+    }
+
+    if (original != NULL)
+    {
+        CFRelease(original);
+    }
+}
+
+#endif
+
 void Platform_list_folder(const char* path, Platform_FolderFunction function, void* data)
 {
     DIR* folder = opendir(path);
@@ -276,23 +316,34 @@ void Platform_list_folder(const char* path, Platform_FolderFunction function, vo
             continue;
         }
 
-        more = function(data, entry->d_name, S_ISDIR(status.st_mode), is_hidden(entry->d_name, &status), (uint64_t)status.st_size, status.st_mtime);
+        const char* name = entry->d_name;
+#ifdef __APPLE__
+        char joined[PATH_MAX];
+        join_accents(dirfd(folder), entry->d_name, &status, joined, sizeof(joined));
+        name = joined;
+#endif
+
+        more = function(data, name, S_ISDIR(status.st_mode), is_hidden(name, &status), (uint64_t)status.st_size, status.st_mtime);
     }
 
     closedir(folder);
 }
 
+#ifndef __APPLE__
 static locale_t date_locale;
+#endif
 static locale_t case_locale;
 
 // Apart from the locale of the program, which stays the one of C: the numbers of the settings must have a point
 static void init_locales(void)
 {
+#ifndef __APPLE__
     date_locale = newlocale(LC_TIME_MASK | LC_CTYPE_MASK, "", (locale_t)0);
     if (date_locale == (locale_t)0)
     {
         date_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
     }
+#endif
 
     // The one of the user can be C, which only knows the ASCII letters
     static const char* const UTF8_LOCALES[] = { "C.UTF-8", "en_US.UTF-8", "" };
@@ -308,6 +359,40 @@ static void init_locales(void)
 
 static pthread_once_t locales_once = PTHREAD_ONCE_INIT;
 
+#ifdef __APPLE__
+
+static CFDateFormatterRef date_formatter;
+
+static void init_date_formatter(void)
+{
+    CFLocaleRef locale = CFLocaleCopyCurrent();
+    date_formatter = CFDateFormatterCreate(NULL, locale, kCFDateFormatterShortStyle, kCFDateFormatterShortStyle);
+    CFRelease(locale);
+}
+
+// The C library doesn't know the format of the user when the program is started from Finder, without LANG
+char* Platform_format_date(time_t time)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, init_date_formatter);
+
+    char text[DATE_SIZE] = "";
+    CFStringRef string = date_formatter != NULL
+        ? CFDateFormatterCreateStringWithAbsoluteTime(NULL, date_formatter, (CFAbsoluteTime)time - kCFAbsoluteTimeIntervalSince1970)
+        : NULL;
+    if (string != NULL)
+    {
+        if (!CFStringGetCString(string, text, sizeof(text), kCFStringEncodingUTF8))
+        {
+            text[0] = '\0';
+        }
+        CFRelease(string);
+    }
+    return string_copy(text);
+}
+
+#else
+
 char* Platform_format_date(time_t time)
 {
     pthread_once(&locales_once, init_locales);
@@ -320,6 +405,8 @@ char* Platform_format_date(time_t time)
     }
     return string_copy(text);
 }
+
+#endif
 
 uint32_t Platform_lower_case(uint32_t character)
 {
@@ -654,14 +741,49 @@ bool Platform_raise_priority(void)
     return true;
 }
 
+#ifdef __APPLE__
+
+void Platform_keep_awake(bool awake)
+{
+    static IOPMAssertionID assertion = kIOPMNullAssertionID;
+
+    if (awake && assertion == kIOPMNullAssertionID)
+    {
+        if (IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep, kIOPMAssertionLevelOn, CFSTR("BadZX is running"), &assertion) != kIOReturnSuccess)
+        {
+            assertion = kIOPMNullAssertionID;
+        }
+    }
+    else if (!awake && assertion != kIOPMNullAssertionID)
+    {
+        IOPMAssertionRelease(assertion);
+        assertion = kIOPMNullAssertionID;
+    }
+}
+
+#else
+
 void Platform_keep_awake(bool awake)
 {
     (void)awake;
 }
 
+#endif
+
 void Platform_show_error(const char* message)
 {
     fprintf(stderr, "BadZX: %s\n", message);
+
+#ifdef __APPLE__
+    // Nobody sees that output when the program is started from Finder
+    CFStringRef text = create_cf_string(message);
+    if (text != NULL)
+    {
+        CFOptionFlags response;
+        CFUserNotificationDisplayAlert(0.0, kCFUserNotificationStopAlertLevel, NULL, NULL, NULL, CFSTR("BadZX"), text, NULL, NULL, NULL, &response);
+        CFRelease(text);
+    }
+#endif
 }
 
 void Platform_attach_console(void)

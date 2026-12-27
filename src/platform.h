@@ -175,10 +175,10 @@ void Platform_show_pointer(void);
 // Before the emulation starts. Returns false if it isn't possible
 bool Platform_raise_priority(void);
 
-// While it's true the system doesn't sleep nor turn off the monitor. Only on Windows for now
+// While it's true the system doesn't sleep nor turn off the monitor. Not on Linux for now
 void Platform_keep_awake(bool awake);
 
-// An error after which the application can't go on: a message box on Windows, and the standard error output on the others
+// An error after which the application can't go on: a message box, but on Linux only the standard error output
 void Platform_show_error(const char* message);
 
 // Before the first printf. A window application of Windows has no console of its own: unless its output goes to a file or a pipe, it

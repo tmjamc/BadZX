@@ -66,6 +66,11 @@ if(WIN32)
 else()
     list(APPEND badzx_core_sources src/platform_posix.c)
 
+    if(APPLE)
+        # Dates, names of files, message box and sleep in platform_posix.c
+        set(badzx_core_libraries "-framework CoreFoundation" "-framework IOKit")
+    endif()
+
     # The files of resources.rc go in a C file, made again when one of them changes
     set(badzx_resources "${CMAKE_CURRENT_BINARY_DIR}/embedded_resources.c")
     set(badzx_rc_file "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/resources.rc")
@@ -213,7 +218,7 @@ if(WIN32)
     target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32)
 else()
     find_package(Threads REQUIRED)
-    target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m)
+    target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m ${badzx_core_libraries})
 
     if(NOT APPLE)
         find_package(X11 REQUIRED)
@@ -277,7 +282,7 @@ else()
     target_compile_definitions(test_runner PRIVATE _DEFAULT_SOURCE)
 
     find_package(Threads REQUIRED)
-    target_link_libraries(test_runner PRIVATE Threads::Threads)
+    target_link_libraries(test_runner PRIVATE Threads::Threads ${badzx_core_libraries})
 endif()
 
 # A few tests with files of the repository, whose screens must be the same on every system

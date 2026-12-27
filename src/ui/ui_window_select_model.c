@@ -76,8 +76,10 @@ static void button_ok_click(void)
     UI_action_ask_recording("Select model", UI_action_choice_recording_end_reason(chosen_model), change_model);
 }
 
+// The custom models are saved at once, not only when BadZX closes: they would be lost in a crash
 static void on_model_saved(int custom_model)
 {
+    Settings_save();
     fill_table(MODEL_COUNT + custom_model);
 }
 
@@ -95,6 +97,7 @@ static void delete_model(void)
 {
     const int row = table.selected_row_id;
     Settings_delete_custom_model(row - MODEL_COUNT);
+    Settings_save();
     fill_table(min(row, Model_choice_count() - 1));
 }
 

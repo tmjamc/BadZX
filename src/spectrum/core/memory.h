@@ -34,7 +34,7 @@ uint8_t Memory_get_paging_7ffd(void);
 uint8_t Memory_get_paging_1ffd(void);
 const uint8_t* Memory_get_ram_page(int page);
 void Memory_set_beta_disk_rom(bool enable);
-bool Memory_is_48k_basic_rom_paged(void);
+bool Memory_is_ld_bytes_paged(void); // The 48K BASIC ROM, with the original tape loading routine
 bool Memory_is_paging_locked(void);
 
 // Replaces a ROM page of the model with 16K of data (for the test runner). Returns false if the page or the size is wrong.

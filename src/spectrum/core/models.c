@@ -1,6 +1,9 @@
 #include "models.h"
 
+#include <stdlib.h>
+#include <string.h>
 #include "settings.h"
+#include "file.h"
 #include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -31,6 +34,7 @@ const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
 
 // The running copy of a custom model, which has the ID of its base: changing or deleting the original doesn't affect the machine
 static Model_Info custom_model;
+static uint8_t custom_rom_pages[MODEL_ROM_PAGES_MAX][MODEL_ROM_PAGE_SIZE];
 
 const Model_Info MODEL_ZX_SPECTRUM_16K =
 {
@@ -329,11 +333,25 @@ const Model_Info* Model_get_info(Model_Id id)
     return &MODEL_ZX_SPECTRUM_48K;
 }
 
+static void copy_custom_model(const Model_Info* model)
+{
+    custom_model = *model;
+
+    for (int i = 0; i < MODEL_ROM_PAGES_MAX; i++)
+    {
+        if (model->rom_pages[i] != NULL)
+        {
+            memcpy(custom_rom_pages[i], model->rom_pages[i], MODEL_ROM_PAGE_SIZE);
+            custom_model.rom_pages[i] = custom_rom_pages[i];
+        }
+    }
+}
+
 void Model_set(const Model_Info* model)
 {
-    if (Model_get_info(model->id) != model)
+    if (model != &custom_model && Model_get_info(model->id) != model)
     {
-        custom_model = *model;
+        copy_custom_model(model);
         model = &custom_model;
     }
 
@@ -341,4 +359,27 @@ void Model_set(const Model_Info* model)
     Settings_current.hardware.model_id = model->id;
     Settings_current.devices.ay_3_8912 = Model_current->ay_3_8912;
     Settings_current.devices.beta_disk = Model_current->beta_disk;
+}
+
+Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data)
+{
+    const size_t all_pages_size = (size_t)page_count * MODEL_ROM_PAGE_SIZE;
+
+    uint8_t* buffer;
+    size_t length;
+    const File_ReadResult result = File_read(file_name, all_pages_size, &buffer, &length);
+    if (result != FILE_READ_OK)
+    {
+        return result == FILE_READ_ERR_TOO_BIG || result == FILE_READ_ERR_EMPTY ? MODEL_ROM_ERR_SIZE : MODEL_ROM_ERR_READ;
+    }
+
+    if (length != MODEL_ROM_PAGE_SIZE && length != all_pages_size)
+    {
+        free(buffer);
+        return MODEL_ROM_ERR_SIZE;
+    }
+
+    memcpy(data, length == MODEL_ROM_PAGE_SIZE ? buffer : buffer + (size_t)page * MODEL_ROM_PAGE_SIZE, MODEL_ROM_PAGE_SIZE);
+    free(buffer);
+    return MODEL_ROM_OK;
 }

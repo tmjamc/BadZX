@@ -39,6 +39,10 @@
 
 #define INVES_UNDER_ROM_PAGE 3
 
+// The tape loading routine of the 48K BASIC ROM, with the edge detection it calls. It's the same in the ROMs of all the models
+#define LD_BYTES_ADDRESS    0x0556
+#define LD_BYTES_SIZE       (0x0605 - LD_BYTES_ADDRESS)
+
 static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
 {
     { 0, 1, 2, 3 },
@@ -64,6 +68,7 @@ static uint8_t no_memory_page[PAGE_SIZE];
 
 static uint8_t* rom;
 static int rom_count = 0;
+static bool has_original_ld_bytes;
 
 static uint8_t* ram;
 static int ram_count = 0;
@@ -177,6 +182,16 @@ static void init_ram(void)
     }
 }
 
+// The 48K BASIC ROM is always the last ROM page of the model (48.rom, 128-1.rom, plus3-3.rom...). The one of the user can be another
+static void check_ld_bytes(void)
+{
+    size_t size;
+    const uint8_t* original = File_get_resource(IDR_ROM_48K, ROM_RESOURCE_TYPE, &size);
+    const uint8_t* basic_rom = rom + (Model_current->rom_pages_count - 1) * PAGE_SIZE;
+
+    has_original_ld_bytes = original != NULL && size == PAGE_SIZE && memcmp(basic_rom + LD_BYTES_ADDRESS, original + LD_BYTES_ADDRESS, LD_BYTES_SIZE) == 0;
+}
+
 static void init_rom(void)
 {
     rom_count = Model_current->rom_pages_count * PAGE_SIZE;
@@ -191,13 +206,22 @@ static void init_rom(void)
 
     for (int i = 0; i < Model_current->rom_pages_count; i++)
     {
-        load_rom_page(i, Model_current->rom_resource_ids[i]);
+        if (Model_current->rom_pages[i] != NULL)
+        {
+            memcpy(rom + i * PAGE_SIZE, Model_current->rom_pages[i], PAGE_SIZE);
+        }
+        else
+        {
+            load_rom_page(i, Model_current->rom_resource_ids[i]);
+        }
     }
 
     if (Settings_current.devices.beta_disk)
     {
         load_rom_page(beta_disk_rom_page, IDR_ROM_TRDOS);
     }
+
+    check_ld_bytes();
 }
 
 // The banks of the models without paging
@@ -266,6 +290,7 @@ bool Memory_set_rom_page(int page, const uint8_t* data, size_t size)
     }
 
     memcpy(rom + page * PAGE_SIZE, data, PAGE_SIZE);
+    check_ld_bytes();
     return true;
 }
 
@@ -326,8 +351,7 @@ void Memory_set_beta_disk_rom(bool enable)
     Memory_beta_disk_rom_enabled = enable;
 }
 
-bool Memory_is_48k_basic_rom_paged(void)
+bool Memory_is_ld_bytes_paged(void)
 {
-    // The 48K BASIC ROM is always the last ROM page of the model (48.rom, 128-1.rom, plus3-3.rom...)
-    return !Memory_beta_disk_rom_enabled && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
+    return has_original_ld_bytes && !Memory_beta_disk_rom_enabled && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
 }

@@ -8,6 +8,9 @@
 
 #define MODEL_NO_PAGE 0xff // Bank without memory in default_bank_pages
 
+#define MODEL_ROM_PAGES_MAX 4
+#define MODEL_ROM_PAGE_SIZE 0x4000
+
 typedef enum
 {
     MODEL_ZX_SPECTRUM_48K_ID         = 0x01,
@@ -45,6 +48,7 @@ typedef struct
     const uint8_t* default_bank_pages;
     int active_screen_page;
     const int* rom_resource_ids;
+    const uint8_t* rom_pages[MODEL_ROM_PAGES_MAX]; // Custom models: the 16K that replace each page of rom_resource_ids, NULL to keep it
     bool has_bus_noise;          // Lines from the noise of the CPU's accesses outside the ROM, diagonal in the border (jailbars.frag)
     bool has_jailbars;           // Vertical bands on the screen from the noise of the ULA's memory reads (jailbars.frag)
     bool has_snow;
@@ -52,6 +56,13 @@ typedef struct
     bool ay_3_8912;
     bool beta_disk;
 } Model_Info;
+
+typedef enum
+{
+    MODEL_ROM_OK,
+    MODEL_ROM_ERR_READ,
+    MODEL_ROM_ERR_SIZE
+} Model_RomResult;
 
 extern const Model_Info* Model_current;
 
@@ -67,7 +78,11 @@ extern const Model_Info MODEL_PENTAGON_128K;
 extern const Model_Info* Model_models[MODEL_COUNT];
 
 const Model_Info* Model_get_info(Model_Id id);
-// A model that isn't in Model_models is custom: the machine runs on a copy of it, so Model_current is another pointer
+// A model that isn't in Model_models is custom: the machine runs on a copy of it and of its ROMs, so Model_current is another pointer
 void Model_set(const Model_Info* model);
+
+// Reads a ROM page of a custom model into data (MODEL_ROM_PAGE_SIZE bytes, unchanged if it fails). The file has only that page, or
+// all the pages of the model one after another.
+Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data);
 
 #endif

@@ -72,9 +72,10 @@ static inline void step(void)
         Tape_player_track_ear_bit();
     }
 
-    // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in
+    // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in, nor with a ROM of
+    // the user that has another routine there
     // The trap writes the memory without INs, so the CPU would leave the recording during RZX playback, or make one that can't play
-    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_48k_basic_rom_paged())
+    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_ld_bytes_paged())
     {
         if (!Tape_player_instant_load() && !Tape_player_is_playing)
         {

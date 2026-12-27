@@ -284,12 +284,17 @@ function toggleTheme()
     <li>Type a name and change what you need.</li>
     <li>Choose <b>Save</b>. The model is now in the list. Choose <b>Reset</b> to start it.</li>
 </ol>
+<figure>
+    <img src="images/custom-model.png" width="440" height="293" alt="The New model window: the name, the model it's based on, the sound chip, the disk interface and two ROM files">
+    <figcaption>A 128K with the Spanish ROMs, each one in its file.</figcaption>
+</figure>
 <ul>
     <li><b>Based on:</b> the model it copies. The memory and the timing are always the ones of that model.</li>
     <li><b>AY-3-8912 sound chip</b> and <b>Beta Disk interface:</b> with or without them. The +2A and the +3 can't have the Beta Disk.</li>
     <li><b>ROM:</b> choose the folder button to open a <code>.rom</code> or <code>.bin</code> file, also inside a zip, and the cross to go back to the original ROM. The 128K, the +2 and the Pentagon have two ROMs, and the +2A and the +3 have four. A file can have one ROM (16K) or all the ROMs of the model together, and then it fills all of them.</li>
 </ul>
-<p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the machine doesn't change until you choose <b>Reset</b> in this window. BadZX doesn't copy the ROM files: if you move or delete one, the model can't start until you choose the file again.</p>
+<p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the machine doesn't change until you choose <b>Reset</b> in this window. You can have up to 16 custom models.</p>
+<p>BadZX doesn't copy the ROM files. If you move or delete one, an error shows which file is missing, and the model can't start until you choose the file again with <b>Edit</b>. If it happens when you open BadZX, it starts on the model yours is based on. Your custom model stays in the list.</p>
 <p>What is different in a custom model:</p>
 <ul>
     <li>With other ROMs, <a href="#auto-load">auto load</a> only inserts the tape. Load it as on a real Spectrum.</li>
@@ -297,6 +302,7 @@ function toggleTheme()
     <li>Its <a href="#saving">snapshots</a> are saved as the ones of the model it's based on. When you open a snapshot of that model, it stays on your custom model if it's the current one.</li>
     <li>It can't make <a href="#rzx">RZX recordings</a>.</li>
 </ul>
+<p>Versions of BadZX before 0.6.0 don't know the custom models: if you use one of them, it deletes the list.</p>
 
 <h2 id="running">Pause, reset and speed</h2>
 <ul>

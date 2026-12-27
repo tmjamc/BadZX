@@ -7,6 +7,7 @@ out vec4 frag_color;
 uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
 uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
 uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform bool u_scanlines;         // draw the dark gaps between the lines
 
 #define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
@@ -102,13 +103,15 @@ void main()
     // Composite color artifacts
     final.rgb = mix(final.rgb, clamp(compositeArtifacts(tex_coord), 0.0, 1.0), artifactStrength);
 
-    // Scanlines
-    float line = tex_coord.y * u_frame_size.y;
-    float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
-    scan = pow(scan, scanlineSharpness);
-    float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;
-    float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
-    final.rgb *= mix(1.0, mask, lineFade);
+    if (u_scanlines)
+    {
+        float line = tex_coord.y * u_frame_size.y;
+        float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));
+        scan = pow(scan, scanlineSharpness);
+        float mask = mix(1.0 - scanlineStrength, 1.0, scan) * scanlineBoost;
+        float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
+        final.rgb *= mix(1.0, mask, lineFade);
+    }
 
     frag_color = final;
 }

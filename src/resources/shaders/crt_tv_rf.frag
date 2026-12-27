@@ -7,7 +7,10 @@ out vec4 frag_color;
 uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
 uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
 uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform bool u_scanlines;         // draw the dark gaps between the lines
 uniform float u_time;            // seconds, drives the RF noise animation
+
+#define sharpness         0.3    // of the edge between two lines, as in the RGB monitor: lines of even height at any size
 
 #define scanlineStrength  0.35  // 0.0 = off, 1.0 = fully black gaps between lines
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
@@ -68,13 +71,25 @@ vec3 lowPass(float x, float v, float sigma, int taps)
     return acc / weights;
 }
 
+// The position to sample (in source lines), which only blends two lines close to the edge between them
+float evenLine(float y)
+{
+    float c    = 2.0 / (1.0 - sharpness) - 1.0;
+    float edge = y + 0.5;
+    float base = floor(edge);
+    float d    = edge - base;
+    float near = d < 0.5 ? d : 1.0 - d;
+    float s    = pow(near, c) / pow(0.5, c - 1.0);
+    return base + (d < 0.5 ? s : 1.0 - s) - 0.5;
+}
+
 // The picture as the TV decodes it from the RF signal, before the noise
 vec3 rfPicture(vec2 uv)
 {
     float x    = uv.x * u_frame_size.x;
-    float line = floor(uv.y * u_frame_size.y);
-    float v    = (line + 0.5) / u_frame_size.y;
-    float vUp  = (max(line - 1.0, 0.0) + 0.5) / u_frame_size.y;
+    float line = evenLine(uv.y * u_frame_size.y);
+    float v    = line / u_frame_size.y;
+    float vUp  = (line - 1.0) / u_frame_size.y;    // the texture repeats its first line above it
 
     // chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
     vec3 wide    = RGB_TO_YUV * lowPass(x - rfChromaDelay, v,   rfChromaSigma, CHROMA_TAPS);
@@ -148,7 +163,7 @@ void main()
 
     // Scanlines (skipped entirely when the output isn't taller than the input)
     float lineFade = clamp(u_viewport_size.y / u_frame_size.y - 1.0, 0.0, 1.0);
-    if (lineFade > 0.0)
+    if (u_scanlines && lineFade > 0.0)
     {
         float line = tex_coord.y * u_frame_size.y;
         float scan = 0.5 + 0.5 * cos(6.2831853 * fract(line - 0.5));

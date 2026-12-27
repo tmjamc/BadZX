@@ -71,6 +71,7 @@ static Platform_Atomic viewport_changed;
 static Platform_Atomic swap_interval;
 static int current_swap_interval = 0;
 static int u_time = -1;
+static int u_scanlines = -1;
 
 static Vertex vertices[VERTEX_COUNT] =
 {
@@ -110,6 +111,7 @@ static void update_shader(void)
     glUniform2f(glGetUniformLocation(shader_id, "u_frame_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
     u_viewport_size = glGetUniformLocation(shader_id, "u_viewport_size");
     u_time = glGetUniformLocation(shader_id, "u_time");
+    u_scanlines = glGetUniformLocation(shader_id, "u_scanlines"); // -1, ignored, in the shaders without scanlines
 
     Platform_atomic_store(&viewport_changed, true);
 }
@@ -338,6 +340,7 @@ void Display_in_thread_render(void)
     }
 
     glUseProgram(shader_id);
+    glUniform1i(u_scanlines, Settings_current.display.scanlines);
 
     if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_RF)
     {

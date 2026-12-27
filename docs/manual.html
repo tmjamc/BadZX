@@ -88,6 +88,7 @@ function toggleTheme()
     <li><a href="#start">Getting started</a>
         <ul>
             <li><a href="#requirements">What you need</a></li>
+            <li><a href="#install">Installing and starting</a></li>
             <li><a href="#first-run">The first time</a></li>
             <li><a href="#first-game">Load your first game</a></li>
             <li><a href="#interface">Finding your way around</a></li>
@@ -118,6 +119,7 @@ function toggleTheme()
     <li><a href="#keyboard">Keyboard</a>
         <ul>
             <li><a href="#shortcuts">Emulator shortcuts</a></li>
+            <li><a href="#mac-keys">On a Mac</a></li>
             <li><a href="#spectrum-keys">Spectrum keys</a></li>
             <li><a href="#screen-keyboard">On-screen keyboard</a></li>
         </ul></li>
@@ -132,21 +134,39 @@ function toggleTheme()
 <main>
 <p class="version">For BadZX v0.4.0-alpha</p>
 
-<p>BadZX is a ZX Spectrum emulator for Windows. It runs the games, demos and programs of the original machines, and reproduces their quirks too.</p>
+<p>BadZX is a ZX Spectrum emulator for Windows, Linux and macOS. It runs the games, demos and programs of the original machines, and reproduces their quirks too.</p>
 <p><i>Emulates the bad to make it good.</i> <a href="#philosophy">Why that matters</a></p>
 
 <h2 id="start">Getting started</h2>
 
 <h3 id="requirements">What you need</h3>
-<ul>
-    <li>Windows 10 or 11, 64-bit.</li>
-    <li>A processor with AVX2: Intel Core 4th generation, AMD Ryzen, or newer. Without it, BadZX shows a message and closes.</li>
-</ul>
-<p>There is nothing to install: unzip BadZX into any folder and run <code>BadZX.exe</code>. The Spectrum ROMs are included.</p>
+<div class="scroll">
+<table>
+    <tr><th>System</th><th>Version</th><th>Processor</th></tr>
+    <tr><td>Windows</td><td>10 or 11, 64-bit</td><td>Intel Core 4th generation, AMD Ryzen, or newer (it needs AVX2)</td></tr>
+    <tr><td>Linux</td><td>Ubuntu 22.04, Debian 12, or another one as recent, 64-bit</td><td>The same as on Windows</td></tr>
+    <tr><td>macOS</td><td>11 or later</td><td>Apple chip: M1 or newer. Macs with an Intel processor aren't supported.</td></tr>
+</table>
+</div>
+<p><b>The Linux and macOS versions are experimental.</b> The macOS one hasn't been tried by a person on a real Mac yet, so <a href="https://github.com/tmjamc/BadZX/issues">your reports</a> are very welcome.</p>
+
+<h3 id="install">Installing and starting</h3>
+<p>There is nothing to install, and the Spectrum ROMs are included.</p>
+<p><b>Windows:</b> unzip BadZX into any folder and run <code>BadZX.exe</code>.</p>
+<p><b>Linux:</b> unpack the file into any folder, open a terminal in the folder that it creates, and type:</p>
+<p><code>./BadZX</code></p>
+<p><b>macOS:</b> the first time, macOS blocks BadZX, because it isn't signed with a paid Apple account. To allow it:</p>
+<ol>
+    <li>Unzip the file and move <code>BadZX.app</code> to the Applications folder.</li>
+    <li>Open it. When macOS says that it can't check it, close the message <b>without</b> moving BadZX to the Trash.</li>
+    <li>Open <b>System Settings</b> and choose <b>Privacy &amp; Security</b>. In macOS 12 or earlier, they are called <b>System Preferences</b> and <b>Security &amp; Privacy</b>.</li>
+    <li>Find the message about BadZX, near the end, choose <b>Open Anyway</b> and confirm it.</li>
+</ol>
+<p>You only need to do it once for each version of BadZX.</p>
 
 <h3 id="first-run">The first time</h3>
-<p>BadZX starts in full screen, as a 48K Spectrum. Press <kbd>F11</kbd> to change to a window.</p>
-<p>It may offer to change the refresh rate of your monitor. The Spectrum draws about 50 pictures per second, so scrolling is smoother at 50 Hz, 100 Hz or another multiple of 50. By default, the previous refresh rate comes back when you exit. Choose <b>Cancel</b> to leave the monitor as it is: BadZX works at any refresh rate.</p>
+<p>BadZX starts in full screen, as a 48K Spectrum. Press <kbd>F11</kbd> to change to a window. On a Mac, press <kbd>Control</kbd> + <kbd>Command</kbd> + <kbd>F</kbd>, and see <a href="#mac-keys">the other keys that change</a>.</p>
+<p>On Windows, it may offer to change the refresh rate of your monitor. The Spectrum draws about 50 pictures per second, so scrolling is smoother at 50 Hz, 100 Hz or another multiple of 50. By default, the previous refresh rate comes back when you exit. Choose <b>Cancel</b> to leave the monitor as it is: BadZX works at any refresh rate.</p>
 
 <h3 id="first-game">Load your first game</h3>
 <ol>
@@ -168,7 +188,7 @@ function toggleTheme()
     <li><b>A separate window.</b> <b>Detach UI</b>, in the top menu, moves the menus and windows out of the Spectrum's screen, for example to a second monitor. The same button, now <b>Attach UI</b>, brings them back.</li>
 </ul>
 <p>Press <kbd>F1</kbd>, or choose <b>Help</b> in the context menu, to open this manual in your browser. The emulator is paused meanwhile: use <b>Pause / Resume</b>, in the top menu, to continue.</p>
-<p>To exit, press <kbd>Alt</kbd> + <kbd>F4</kbd> or use <b>Exit emulator</b> in either menu.</p>
+<p>To exit, press <kbd>Alt</kbd> + <kbd>F4</kbd> (<kbd>Command</kbd> + <kbd>Q</kbd> on a Mac) or use <b>Exit emulator</b> in either menu.</p>
 
 <h2 id="files">Opening files</h2>
 <p>Press <kbd>F3</kbd>, or choose <b>Open media</b> in either menu. The same window opens every kind of file. Files can't be dragged onto BadZX.</p>
@@ -367,16 +387,25 @@ function toggleTheme()
 </div>
 <p>In the windows that wait for an answer, <kbd>Enter</kbd> accepts and <kbd>Esc</kbd> cancels. The Spectrum doesn't receive the keyboard while one of them is open.</p>
 
+<h3 id="mac-keys">On a Mac</h3>
+<p>The shortcuts are the same, with these differences:</p>
+<ul>
+    <li><b>Function keys:</b> hold <kbd>Fn</kbd> with <kbd>F1</kbd>, <kbd>F2</kbd> and the others, unless your keyboard settings make them standard function keys.</li>
+    <li><b>Full screen or window:</b> <kbd>Control</kbd> + <kbd>Command</kbd> + <kbd>F</kbd>. macOS normally uses <kbd>F11</kbd> to show the desktop.</li>
+    <li><b>Exit:</b> <kbd>Command</kbd> + <kbd>Q</kbd>, instead of <kbd>Alt</kbd> + <kbd>F4</kbd>.</li>
+    <li><b>Text boxes:</b> <kbd>Command</kbd> with <kbd>C</kbd>, <kbd>X</kbd>, <kbd>V</kbd>, <kbd>A</kbd> or <kbd>Z</kbd>, as in any other program. The Spectrum doesn't receive the keys pressed with <kbd>Command</kbd>.</li>
+</ul>
+
 <h3 id="spectrum-keys">Spectrum keys</h3>
 <p>Letters, numbers, <kbd>Enter</kbd> and <kbd>Space</kbd> are the same keys on your PC. These are the others:</p>
 <div class="scroll">
 <table>
     <tr><th>On your PC</th><th>On the Spectrum</th></tr>
     <tr><td><kbd>Shift</kbd></td><td>CAPS SHIFT</td></tr>
-    <tr><td><kbd>Ctrl</kbd></td><td>SYMBOL SHIFT</td></tr>
+    <tr><td><kbd>Ctrl</kbd> (<kbd>Control</kbd> on a Mac)</td><td>SYMBOL SHIFT</td></tr>
     <tr><td><kbd>Shift</kbd> + <kbd>Ctrl</kbd></td><td>Extended mode (E cursor)</td></tr>
     <tr><td><kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd></td><td>Cursor keys: CAPS SHIFT with 5, 6, 7 and 8</td></tr>
-    <tr><td><kbd>Backspace</kbd></td><td>DELETE: CAPS SHIFT with 0</td></tr>
+    <tr><td><kbd>Backspace</kbd> (<kbd>Delete</kbd> on a Mac)</td><td>DELETE: CAPS SHIFT with 0</td></tr>
     <tr><td><kbd>Caps Lock</kbd></td><td>CAPS LOCK: CAPS SHIFT with 2</td></tr>
     <tr><td><kbd>Shift</kbd> + <kbd>Space</kbd></td><td>BREAK</td></tr>
 </table>
@@ -394,7 +423,7 @@ function toggleTheme()
 
 <h2 id="joysticks">Joysticks</h2>
 <p>Connect a controller and play: if no joystick is configured, BadZX uses it as joystick 1, a Kempston. Then choose Kempston in the menu of the game. It works with Xbox, Switch Pro, DualShock 4 and DualSense controllers, Zero Delay arcade boards and many others.</p>
-<p>The left stick and the direction pad move, and any of the four main buttons fires.</p>
+<p>The left stick and the direction pad move, and any of the four main buttons fires. On Linux and macOS, any button of a controller that BadZX doesn't recognize fires.</p>
 <p>To change it, open <b>Joystick settings</b>. Choose a controller on the left and the joystick that it emulates on the right:</p>
 <div class="scroll">
 <table>
@@ -435,9 +464,9 @@ function toggleTheme()
 <ul>
     <li><b>Border size:</b> how much of the border is visible at the sides, and at the top and bottom. With smaller borders the picture is bigger.</li>
     <li><b>Gigascreen</b> mixes each picture with the one before. It removes the flicker of programs that alternate two pictures to show more colours. If moving objects leave a trail, turn it off. It's also a button of the top menu.</li>
-    <li><b>UI scale:</b> the size of the menus and windows. With <b>auto</b> it follows the scale that Windows uses for the monitor. On a small screen it can be lower than the one you choose, so that everything fits.</li>
+    <li><b>UI scale:</b> the size of the menus and windows. With <b>auto</b> it follows the scale that your system uses for the monitor. On a small screen it can be lower than the one you choose, so that everything fits.</li>
     <li><b>Full screen</b>, the same as <kbd>F11</kbd>.</li>
-    <li><b>Check refresh rate at startup</b> offers to change the monitor to 50 or 100 Hz when BadZX starts.</li>
+    <li><b>Check refresh rate at startup</b>, only on Windows, offers to change the monitor to 50 or 100 Hz when BadZX starts.</li>
 </ul>
 
 <h2 id="troubleshooting">If something doesn't work</h2>
@@ -455,17 +484,29 @@ function toggleTheme()
     <dt>The picture is blurry or has lines</dt>
     <dd>That's the look of an old television. Choose <b>Sharp pixels</b> in the display settings for a clean picture.</dd>
     <dt>Scrolling isn't smooth</dt>
-    <dd>Use a refresh rate of 50 Hz, 100 Hz or another multiple of 50, if your monitor has one.</dd>
+    <dd>Use a refresh rate of 50 Hz, 100 Hz or another multiple of 50, if your monitor has one. If you use two monitors with different refresh rates, play in full screen.</dd>
+    <dt>The screen turns off while you play with a joystick</dt>
+    <dd>It can happen on Linux. Change the time in the power settings of your desktop.</dd>
+    <dt>macOS doesn't let you open BadZX</dt>
+    <dd>Allow it as in <a href="#install">Installing and starting</a>.</dd>
     <dt>A snapshot isn't saved</dt>
     <dd>The message says why. If it's about the stack, save it as <code>.z80</code> instead of <code>.sna</code>.</dd>
     <dt>A recording stops because it lost sync</dt>
     <dd>What the emulator did no longer matches the recording, so it can't go on from there. It can happen with files made by other emulators.</dd>
 </dl>
-<p>If you find a bug, please <a href="https://github.com/tmjamc/BadZX/issues">report it on GitHub</a>. Say which model and file you were using, and what happened.</p>
+<p>If you find a bug, please <a href="https://github.com/tmjamc/BadZX/issues">report it on GitHub</a>. Say which system, model and file you were using, and what happened.</p>
 
 <h2 id="settings-file">Where the settings are</h2>
 <p>BadZX saves its settings when you exit, in this file:</p>
-<p><code>%APPDATA%\BadZX\settings.json</code></p>
+<div class="scroll">
+<table>
+    <tr><th>System</th><th>File</th></tr>
+    <tr><td>Windows</td><td><code>%APPDATA%\BadZX\settings.json</code></td></tr>
+    <tr><td>Linux</td><td><code>~/.config/BadZX/settings.json</code></td></tr>
+    <tr><td>macOS</td><td><code>~/Library/Application Support/BadZX/settings.json</code></td></tr>
+</table>
+</div>
+<p>On a Mac that folder is hidden: in the Finder, choose <b>Go</b> and <b>Go to Folder</b>, and paste the path without the name of the file.</p>
 <p>To go back to the original settings, close BadZX, delete that file and start it again. Your games and snapshots aren't touched.</p>
 
 <h2 id="philosophy">The philosophy behind BadZX</h2>

@@ -112,6 +112,14 @@ static void clamp_carets(UI_Edit* edit)
 {
     const int len = text_length(edit);
 
+    // -1 is all the text selected. A key can arrive before the first drawing
+    if (edit->caret_position < 0)
+    {
+        edit->caret_position = len;
+        edit->caret_start = 0;
+        edit->last_edit = EDIT_KIND_NONE;
+    }
+
     if (edit->caret_position > len)
     {
         edit->caret_position = len;
@@ -555,13 +563,6 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
     if (UI_active_editor == edit)
     {
-        if (edit->caret_position == -1)
-        {
-            edit->caret_position = text_length(edit);
-            edit->caret_start = 0;
-            edit->last_edit = EDIT_KIND_NONE;
-        }
-
         clamp_carets(edit);
 
         if (dragging && drag_edit == edit)

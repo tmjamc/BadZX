@@ -360,7 +360,6 @@ void Display_in_thread_render(void)
     glDrawElements(GL_TRIANGLES, INDEX_COUNT, GL_UNSIGNED_INT, NULL);
 }
 
-// Until Display_show_ui_window, everything is drawn in the texture of the detached UI, with the size of UI_set_viewport
 uint8_t* Display_read_screen(int* width, int* height)
 {
     // The pixels with their centre inside the quad
@@ -382,6 +381,7 @@ uint8_t* Display_read_screen(int* width, int* height)
     return pixels;
 }
 
+// Until Display_show_ui_window, everything is drawn in the texture of the detached UI, with the size of UI_set_viewport
 void Display_start_ui_window(const float* background_color)
 {
     const int width = UI_framebuffer_width;

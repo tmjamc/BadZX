@@ -198,7 +198,6 @@ static void write_layout(cJSON* object, const char* name, const Settings_WindowL
     }
 }
 
-// A model without a known base is left out, so the index of the selected one can change
 static bool has_shortcut(const int* shortcuts, int count, int shortcut)
 {
     for (int i = 0; i < count; i++)
@@ -249,6 +248,7 @@ static void write_shortcuts(cJSON* object, const int* shortcuts)
     }
 }
 
+// A model without a known base is left out, so the index of the selected one can change
 static void read_custom_models(const cJSON* object, Settings_Hardware* hardware)
 {
     int selected = SETTINGS_NO_CUSTOM_MODEL;

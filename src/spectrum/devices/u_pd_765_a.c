@@ -2121,14 +2121,6 @@ void UPD_eject_disk(int unit)
     drives[unit].flipped = false;
 }
 
-void UPD_set_write_protect(uint8_t unit, bool protect)
-{
-    if (unit < 4 && UPD_disks[unit])
-    {
-        UPD_disks[unit]->write_protect = protect;
-    }
-}
-
 bool UPD_save_disk(int unit, const char* file_name)
 {
     if (unit >= 4 || UPD_disks[unit] == NULL || file_name == NULL)

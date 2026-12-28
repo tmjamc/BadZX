@@ -62,7 +62,6 @@ bool UPD_insert_disk(int unit, const char* file_name);
 bool UPD_insert_empty_disk(int unit); // Formatted, without a file
 void UPD_eject_disk(int unit);
 bool UPD_save_disk(int unit, const char* file_name); // It's the file of the disk from then on
-void UPD_set_write_protect(uint8_t unit, bool protect);
 uint8_t UPD_io_read(uint16_t port);
 void UPD_io_write(uint16_t port, uint8_t value);
 

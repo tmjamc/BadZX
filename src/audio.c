@@ -292,6 +292,12 @@ static inline int16_t apply_volume(int16_t sample, int volume)
     return (int16_t)(sample * volume * volume / (100 * 100));
 }
 
+// Only two AY chips (TurboSound) with other sources at their maximum pass the limits
+static inline int16_t limit_sample(int sample)
+{
+    return (int16_t)max(INT16_MIN, min(sample, INT16_MAX));
+}
+
 void Audio_tact(void)
 {
     if (ULA_tacts & SAMPLE_TACT_MASK)
@@ -346,8 +352,8 @@ void Audio_tact(void)
             break;
     }
 
-    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + dac + ay_left);
-    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + dac + ay_right);
+    in_buffer[in_buffer_index++] = limit_sample(beeper + tape + dac + ay_left);
+    in_buffer[in_buffer_index++] = limit_sample(beeper + tape + dac + ay_right);
 }
 
 // The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.

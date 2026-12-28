@@ -1,14 +1,17 @@
 #include "ay_3_8912.h"
 
 #include <stdbool.h>
+#include <string.h>
 #include "audio.h"
 #include "ula.h"
+#include "settings.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
 #define STEP_TACT_MASK      0x1f
+#define CHIP_COUNT          2
 #define CHANNEL_COUNT       3
 #define LEVEL_COUNT         16
 
@@ -31,6 +34,10 @@
 // The 4 high bits of the register number are the address of the chip, which must be 0: with others it doesn't answer
 #define CHIP_ADDRESS_MASK   0xf0
 #define NO_CHIP_DATA        0xff
+
+// Written to the select port of a TurboSound
+#define SELECT_FIRST_CHIP   0xff
+#define SELECT_SECOND_CHIP  0xfe
 
 // Registers of the chip, in the order of their numbers
 enum
@@ -73,222 +80,158 @@ int16_t AY_channel_a_sample;
 int16_t AY_channel_b_sample;
 int16_t AY_channel_c_sample;
 
-static int selected_register = 0;     // The whole value written to the select port, chip address included
-static uint8_t registers[REGISTER_COUNT];
+typedef struct
+{
+    int selected_register; // The whole value written to the select port, chip address included
+    uint8_t registers[REGISTER_COUNT];
+    int16_t samples[CHANNEL_COUNT];
+
+    int tone_tick[CHANNEL_COUNT];
+    bool tone_high[CHANNEL_COUNT];
+    int tone_period[CHANNEL_COUNT];
+
+    int noise_tick;
+    int noise_period;
+    int noise_value;
+    bool noise_toggle;
+
+    int env_internal_tick;
+    int env_tick;
+    int env_period;
+    bool env_first;
+    bool env_rev;
+    int env_counter;
+} Chip;
+
+static Chip chips[CHIP_COUNT];
+static Chip* active_chip = &chips[0]; // The one that the ports use
+static bool second_chip_used = false;
 
 static int tone_levels[LEVEL_COUNT];
-static int tone_tick[CHANNEL_COUNT];
-static bool tone_high[CHANNEL_COUNT];
-static int tone_period[CHANNEL_COUNT];
-static int tone_level[CHANNEL_COUNT];
 
-static int noise_tick;
-static int noise_period;
-static int noise_value = 1;
-static bool noise_toggle = false;
-
-static int env_internal_tick;
-static int env_tick;
-static int env_period;
-static bool env_first = true;
-static bool env_rev = false;
-static int env_counter = ENV_STEPS - 1;
-static int env_shape;
-
-static int level;
-static int mixer;
-
-static void do_tone(int tone_volume, int16_t* sample, int channel)
+static void do_tone(Chip* chip, int tone_volume, int channel)
 {
-    *sample = 0;
+    chip->samples[channel] = 0;
 
-    tone_tick[channel] += 2;
+    chip->tone_tick[channel] += 2;
 
-    if (tone_tick[channel] >= tone_period[channel])
+    if (chip->tone_tick[channel] >= chip->tone_period[channel])
     {
-        tone_tick[channel] -= tone_period[channel];
-        tone_high[channel] = !tone_high[channel];
+        chip->tone_tick[channel] -= chip->tone_period[channel];
+        chip->tone_high[channel] = !chip->tone_high[channel];
     }
 
-    if (tone_volume && tone_high[channel])
+    if (tone_volume && chip->tone_high[channel])
     {
-        *sample = (int16_t)tone_volume;
+        chip->samples[channel] = (int16_t)tone_volume;
     }
 }
 
-static void step_envelope(void)
+static void step_envelope(Chip* chip)
 {
-    if (++env_tick < env_period)
+    const int env_shape = chip->registers[REG_ENVELOPE_SHAPE];
+
+    if (++chip->env_tick < chip->env_period)
     {
         return;
     }
 
-    env_tick -= env_period;
+    chip->env_tick -= chip->env_period;
 
-    if (env_first || ((env_shape & ENV_CONT) && !(env_shape & ENV_HOLD)))
+    if (chip->env_first || ((env_shape & ENV_CONT) && !(env_shape & ENV_HOLD)))
     {
-        if (env_rev)
+        if (chip->env_rev)
         {
-            env_counter -= (env_shape & ENV_ATTACK) ? 1 : -1;
+            chip->env_counter -= (env_shape & ENV_ATTACK) ? 1 : -1;
         }
         else
         {
-            env_counter += (env_shape & ENV_ATTACK) ? 1 : -1;
+            chip->env_counter += (env_shape & ENV_ATTACK) ? 1 : -1;
         }
 
-        if (env_counter < 0)
+        if (chip->env_counter < 0)
         {
-            env_counter = 0;
+            chip->env_counter = 0;
         }
-        if (env_counter > ENV_STEPS - 1)
+        if (chip->env_counter > ENV_STEPS - 1)
         {
-            env_counter = ENV_STEPS - 1;
+            chip->env_counter = ENV_STEPS - 1;
         }
     }
 
-    if (++env_internal_tick >= ENV_STEPS)
+    if (++chip->env_internal_tick >= ENV_STEPS)
     {
-        env_internal_tick -= ENV_STEPS;
+        chip->env_internal_tick -= ENV_STEPS;
 
         if (!(env_shape & ENV_CONT))
         {
-            env_counter = 0;
+            chip->env_counter = 0;
         }
         else if (env_shape & ENV_HOLD)
         {
-            if (env_first && (env_shape & ENV_ALT))
+            if (chip->env_first && (env_shape & ENV_ALT))
             {
-                env_counter = (env_counter ? 0 : ENV_STEPS - 1);
+                chip->env_counter = (chip->env_counter ? 0 : ENV_STEPS - 1);
             }
         }
         else if (env_shape & ENV_ALT)
         {
-            env_rev = !env_rev;
+            chip->env_rev = !chip->env_rev;
         }
         else
         {
-            env_counter = (env_shape & ENV_ATTACK) ? 0 : ENV_STEPS - 1;
+            chip->env_counter = (env_shape & ENV_ATTACK) ? 0 : ENV_STEPS - 1;
         }
 
-        env_first = false;
+        chip->env_first = false;
     }
 }
 
-static void mix_channel(int channel, int16_t* sample)
+static void mix_channel(Chip* chip, int channel)
 {
+    const uint8_t mixer = chip->registers[REG_MIXER];
+
     if ((mixer & (MIXER_TONE_A_OFF << channel)) == 0)
     {
-        level = *sample;
-        do_tone(level, sample, channel);
+        do_tone(chip, chip->samples[channel], channel);
     }
-    if ((mixer & (MIXER_NOISE_A_OFF << channel)) == 0 && noise_toggle)
+    if ((mixer & (MIXER_NOISE_A_OFF << channel)) == 0 && chip->noise_toggle)
     {
-        *sample = 0;
+        chip->samples[channel] = 0;
     }
 }
 
-static void step_noise(void)
+static void step_noise(Chip* chip)
 {
-    if (++noise_tick < noise_period)
+    if (++chip->noise_tick < chip->noise_period)
     {
         return;
     }
 
-    noise_tick -= noise_period;
+    chip->noise_tick -= chip->noise_period;
 
-    if ((noise_value & 1) ^ ((noise_value & 2) ? 1 : 0))
+    if ((chip->noise_value & 1) ^ ((chip->noise_value & 2) ? 1 : 0))
     {
-        noise_toggle = !noise_toggle;
+        chip->noise_toggle = !chip->noise_toggle;
     }
 
-    if (noise_value & 1)
+    if (chip->noise_value & 1)
     {
-        noise_value ^= NOISE_FEEDBACK;
+        chip->noise_value ^= NOISE_FEEDBACK;
     }
 
-    noise_value >>= 1;
+    chip->noise_value >>= 1;
 }
 
-void AY_init(void)
+static void set_register(Chip* chip, uint8_t value)
 {
-    for (int i = 0; i < LEVEL_COUNT; i++)
-    {
-        tone_levels[i] = (LEVELS[i] * AY_MAX_AMPLITUDE - 0x8000) / 0xffff;
-    }
-
-    AY_channel_a_sample = 0;
-    AY_channel_b_sample = 0;
-    AY_channel_c_sample = 0;
-    level = 0;
-    mixer = 0;
-    env_shape = 0;
-    noise_value = 1;
-    noise_toggle = false;
-
-    noise_tick = 0;
-    noise_period = 0;
-    env_internal_tick = 0;
-    env_tick = 0;
-    env_period = 0;
-
-    for (int i = 0; i < CHANNEL_COUNT; i++)
-    {
-        tone_level[i] = 0;
-        tone_tick[i] = 0;
-        tone_high[i] = false;
-        tone_period[i] = 1;
-    }
-
-    for (int i = 0; i < REGISTER_COUNT; i++)
-    {
-        AY_select_register(i);
-        AY_set_register_value(0);
-    }
-}
-
-void AY_tact(void)
-{
-    if (ULA_tacts & STEP_TACT_MASK)
-    {
-        return;
-    }
-
-    env_shape = registers[REG_ENVELOPE_SHAPE];
-    level = tone_levels[env_counter];
-
-    for (int i = 0; i < CHANNEL_COUNT; i++)
-    {
-        const uint8_t channel_level = registers[REG_LEVEL_A + i];
-        tone_level[i] = (channel_level & LEVEL_ENVELOPE) ? level : tone_levels[channel_level & LEVEL_MASK];
-    }
-
-    step_envelope();
-
-    AY_channel_a_sample = (int16_t)tone_level[0];
-    AY_channel_b_sample = (int16_t)tone_level[1];
-    AY_channel_c_sample = (int16_t)tone_level[2];
-    mixer = registers[REG_MIXER];
-
-    mix_channel(0, &AY_channel_a_sample);
-    mix_channel(1, &AY_channel_b_sample);
-    mix_channel(2, &AY_channel_c_sample);
-
-    step_noise();
-}
-
-void AY_select_register(int register_index)
-{
-    selected_register = register_index & 0xff;
-}
-
-void AY_set_register_value(uint8_t value)
-{
+    const int selected_register = chip->selected_register;
     if (selected_register & CHIP_ADDRESS_MASK)
     {
         return;
     }
 
-    registers[selected_register] = value & REGISTER_MASKS[selected_register];
+    chip->registers[selected_register] = value & REGISTER_MASKS[selected_register];
 
     switch (selected_register)
     {
@@ -300,57 +243,173 @@ void AY_set_register_value(uint8_t value)
         case REG_TONE_C_COARSE:
         {
             const int r = selected_register >> 1;
-            tone_period[r] = (registers[selected_register & ~1] | (registers[selected_register | 1] & COARSE_PERIOD_MASK) << 8);
-            if (!tone_period[r])
+            chip->tone_period[r] = (chip->registers[selected_register & ~1] | (chip->registers[selected_register | 1] & COARSE_PERIOD_MASK) << 8);
+            if (!chip->tone_period[r])
             {
-                tone_period[r]++;
+                chip->tone_period[r]++;
             }
-            const int tone_max = tone_period[r] << 1;
-            if (tone_max && tone_tick[r] >= tone_max)
+            const int tone_max = chip->tone_period[r] << 1;
+            if (tone_max && chip->tone_tick[r] >= tone_max)
             {
-                tone_tick[r] %= tone_max;
+                chip->tone_tick[r] %= tone_max;
             }
             break;
         }
 
         case REG_NOISE_PERIOD:
-            noise_tick = 0;
-            noise_period = registers[REG_NOISE_PERIOD] & NOISE_PERIOD_MASK;
-            if (noise_period == 0)
+            chip->noise_tick = 0;
+            chip->noise_period = chip->registers[REG_NOISE_PERIOD] & NOISE_PERIOD_MASK;
+            if (chip->noise_period == 0)
             {
-                noise_period = 1;
+                chip->noise_period = 1;
             }
             break;
 
         case REG_ENVELOPE_FINE:
         case REG_ENVELOPE_COARSE:
         {
-            const int period = registers[REG_ENVELOPE_FINE] | (registers[REG_ENVELOPE_COARSE] << 8);
-            env_period = period ? period : 1;
-            env_tick %= env_period;
+            const int period = chip->registers[REG_ENVELOPE_FINE] | (chip->registers[REG_ENVELOPE_COARSE] << 8);
+            chip->env_period = period ? period : 1;
+            chip->env_tick %= chip->env_period;
             break;
         }
 
         case REG_ENVELOPE_SHAPE:
-            env_internal_tick = env_tick = 0;
-            env_first = true;
-            env_rev = false;
-            env_counter = (registers[REG_ENVELOPE_SHAPE] & ENV_ATTACK) ? 0 : ENV_STEPS - 1;
+            chip->env_internal_tick = chip->env_tick = 0;
+            chip->env_first = true;
+            chip->env_rev = false;
+            chip->env_counter = (chip->registers[REG_ENVELOPE_SHAPE] & ENV_ATTACK) ? 0 : ENV_STEPS - 1;
             break;
     }
 }
 
+static void init_chip(Chip* chip)
+{
+    *chip = (Chip){ .noise_value = 1 };
+
+    for (int i = 0; i < CHANNEL_COUNT; i++)
+    {
+        chip->tone_period[i] = 1;
+    }
+
+    for (int i = 0; i < REGISTER_COUNT; i++)
+    {
+        chip->selected_register = i;
+        set_register(chip, 0);
+    }
+}
+
+static void step_chip(Chip* chip)
+{
+    const int envelope_level = tone_levels[chip->env_counter];
+
+    for (int i = 0; i < CHANNEL_COUNT; i++)
+    {
+        const uint8_t channel_level = chip->registers[REG_LEVEL_A + i];
+        chip->samples[i] = (int16_t)((channel_level & LEVEL_ENVELOPE) ? envelope_level : tone_levels[channel_level & LEVEL_MASK]);
+    }
+
+    step_envelope(chip);
+
+    for (int i = 0; i < CHANNEL_COUNT; i++)
+    {
+        mix_channel(chip, i);
+    }
+
+    step_noise(chip);
+}
+
+void AY_init(void)
+{
+    for (int i = 0; i < LEVEL_COUNT; i++)
+    {
+        tone_levels[i] = (LEVELS[i] * AY_MAX_AMPLITUDE - 0x8000) / 0xffff;
+    }
+
+    for (int i = 0; i < CHIP_COUNT; i++)
+    {
+        init_chip(&chips[i]);
+    }
+
+    active_chip = &chips[0];
+    second_chip_used = false;
+
+    AY_channel_a_sample = 0;
+    AY_channel_b_sample = 0;
+    AY_channel_c_sample = 0;
+}
+
+void AY_tact(void)
+{
+    if (ULA_tacts & STEP_TACT_MASK)
+    {
+        return;
+    }
+
+    step_chip(&chips[0]);
+
+    AY_channel_a_sample = chips[0].samples[0];
+    AY_channel_b_sample = chips[0].samples[1];
+    AY_channel_c_sample = chips[0].samples[2];
+
+    if (!second_chip_used)
+    {
+        return;
+    }
+
+    // TurboSound was turned off
+    if (!Settings_current.sound.turbosound)
+    {
+        init_chip(&chips[1]);
+        active_chip = &chips[0];
+        second_chip_used = false;
+        return;
+    }
+
+    step_chip(&chips[1]);
+
+    AY_channel_a_sample += chips[1].samples[0];
+    AY_channel_b_sample += chips[1].samples[1];
+    AY_channel_c_sample += chips[1].samples[2];
+}
+
+void AY_select_register(int register_index)
+{
+    if (Settings_current.sound.turbosound)
+    {
+        if (register_index == SELECT_FIRST_CHIP)
+        {
+            active_chip = &chips[0];
+            return;
+        }
+        if (register_index == SELECT_SECOND_CHIP)
+        {
+            active_chip = &chips[1];
+            second_chip_used = true;
+            return;
+        }
+    }
+
+    active_chip->selected_register = register_index & 0xff;
+}
+
+void AY_set_register_value(uint8_t value)
+{
+    set_register(active_chip, value);
+}
+
 uint8_t AY_get_register_value(void)
 {
-    if (selected_register & CHIP_ADDRESS_MASK)
+    if (active_chip->selected_register & CHIP_ADDRESS_MASK)
     {
         return NO_CHIP_DATA;
     }
 
-    return registers[selected_register];
+    return active_chip->registers[active_chip->selected_register];
 }
 
-int AY_get_selected_register(void)
+uint8_t AY_get_first_chip(uint8_t* values)
 {
-    return selected_register;
+    memcpy(values, chips[0].registers, REGISTER_COUNT);
+    return (uint8_t)chips[0].selected_register;
 }

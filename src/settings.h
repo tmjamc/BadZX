@@ -33,6 +33,7 @@
 #define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
 #define SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME        100
 #define SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE           SETTINGS_AY_STEREO_MODE_ACB
+#define SETTINGS_DEFAULT_SOUND_TURBOSOUND               false
 #define SETTINGS_DEFAULT_SOUND_DAC                      SETTINGS_DAC_OFF
 #define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
@@ -179,6 +180,7 @@ typedef struct
     int tape_volume;
     int disk_drive_volume;
     Settings_AyStereoMode ay_stereo_mode;
+    bool turbosound; // Two AY chips, in the models with AY
     Settings_Dac dac;
     Settings_Speaker speaker;
 } Settings_Sound;

@@ -347,14 +347,8 @@ Snapshot_Z80* Snapshot_z80_capture(void)
         }
     }
 
-    const int selected = AY_get_selected_register();
-    s->ay_selected_register = (uint8_t)selected;
-    for (int i = 0; i < SNAPSHOT_AY_REGISTER_COUNT; i++)
-    {
-        AY_select_register(i);
-        s->ay_registers_values[i] = AY_get_register_value();
-    }
-    AY_select_register(selected);
+    // The second chip of a TurboSound has no place in the formats
+    s->ay_selected_register = AY_get_first_chip(s->ay_registers_values);
 
     return s;
 }

@@ -39,6 +39,11 @@ static void select_ay_stereo_mode(int index)
     Settings_current.sound.ay_stereo_mode = (Settings_AyStereoMode)index;
 }
 
+static void turbosound_click(void)
+{
+    Settings_current.sound.turbosound = !Settings_current.sound.turbosound;
+}
+
 static void select_dac(int index)
 {
     Settings_current.sound.dac = (Settings_Dac)index;
@@ -163,7 +168,7 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    UI_sound_options_render(window, &Settings_current.sound, &sliders, select_ay_stereo_mode, select_dac, select_speaker, x, &y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f);
+    UI_sound_options_render(window, &Settings_current.sound, &sliders, select_ay_stereo_mode, turbosound_click, select_dac, select_speaker, x, &y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f);
 
     #pragma region waves
     const int wave_count = Settings_current.sound.dac == SETTINGS_DAC_OFF ? AUDIO_WAVE_DAC : AUDIO_WAVE_COUNT; // The one of the DAC is the last
@@ -176,7 +181,8 @@ static void render(UI_Window* window)
     {
         UI_text_render(WAVE_LABELS[i], x, y + roundf((wave_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f), UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         UI_rect_fill(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CHART_BACKGROUND_COLOR);
-        render_wave(Audio_waves[i], WAVE_MAX_AMPLITUDES[i], wave_x + WAVE_PADDING, y + WAVE_PADDING, (int)(wave_width - WAVE_PADDING * 2.0f), (int)(wave_height - WAVE_PADDING * 2.0f));
+        const bool two_chips = Settings_current.sound.turbosound && i >= AUDIO_WAVE_AY_A && i <= AUDIO_WAVE_AY_C;
+        render_wave(Audio_waves[i], two_chips ? AY_MAX_AMPLITUDE * 2 : WAVE_MAX_AMPLITUDES[i], wave_x + WAVE_PADDING, y + WAVE_PADDING, (int)(wave_width - WAVE_PADDING * 2.0f), (int)(wave_height - WAVE_PADDING * 2.0f));
         y += wave_height + UI_theme_current->CONTROLS_MARGIN;
     }
     #pragma endregion

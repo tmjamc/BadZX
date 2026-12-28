@@ -24,7 +24,7 @@ typedef struct
 } UI_SoundSliders;
 
 // The controls of the sound manager and of the sound page of the settings, one under another. The manager changes Settings_current, and the page
-// its own copy until OK. The sliders change the volumes of sound, and the dropdowns call the functions. Leaves y after the last control and its margin
-void UI_sound_options_render(const UI_Window* window, Settings_Sound* sound, UI_SoundSliders* sliders, void(*select_ay_stereo_mode)(int index), void(*select_dac)(int index), void(*select_speaker)(int index), float x, float* y, float width);
+// its own copy until OK. The sliders change the volumes of sound, and the other controls call the functions. Leaves y after the last control and its margin
+void UI_sound_options_render(const UI_Window* window, Settings_Sound* sound, UI_SoundSliders* sliders, void(*select_ay_stereo_mode)(int index), void(*turbosound_click)(void), void(*select_dac)(int index), void(*select_speaker)(int index), float x, float* y, float width);
 
 #endif

@@ -5,6 +5,7 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_dropdown.h"
+#include "ui_check.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -77,7 +78,7 @@ static void render_volume(const UI_Window* window, const char* label, UI_VolumeS
     *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
 }
 
-void UI_sound_options_render(const UI_Window* window, Settings_Sound* sound, UI_SoundSliders* sliders, void(*select_ay_stereo_mode)(int index), void(*select_dac)(int index), void(*select_speaker)(int index), float x, float* y, float width)
+void UI_sound_options_render(const UI_Window* window, Settings_Sound* sound, UI_SoundSliders* sliders, void(*select_ay_stereo_mode)(int index), void(*turbosound_click)(void), void(*select_dac)(int index), void(*select_speaker)(int index), float x, float* y, float width)
 {
     render_volume(window, "Beeper:", &sliders->beeper, &sound->beeper_volume, x, y, width);
     render_volume(window, "AY-3-8912:", &sliders->ay, &sound->ay_volume, x, y, width);
@@ -86,7 +87,15 @@ void UI_sound_options_render(const UI_Window* window, Settings_Sound* sound, UI_
     render_volume(window, "Tape:", &sliders->tape, &sound->tape_volume, x, y, width);
     render_volume(window, "Disk drive:", &sliders->disk_drive, &sound->disk_drive_volume, x, y, width);
 
+    const float turbosound_y = *y;
     render_dropdown(window, "AY stereo:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, AY_STEREO_MODE_COUNT, (int)sound->ay_stereo_mode, get_ay_stereo_mode, select_ay_stereo_mode }, x, y);
+
+    // On the row of the AY stereo
+    float check_x = x + UI_SOUND_OPTIONS_LABEL_WIDTH + DROPDOWN_WIDTH + UI_theme_current->CONTROLS_MARGIN;
+    float check_y = turbosound_y + (UI_theme_current->BUTTON_HEIGHT - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f;
+    const uint16_t turbosound_flags = Settings_current.devices.ay_3_8912 ? 0 : UI_CHECK_DISABLED;
+    UI_check_render(window, &(UI_Check){ "TurboSound", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, turbosound_flags, sound->turbosound, turbosound_click }, &check_x, &check_y);
+
     render_dropdown(window, "DAC type:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, DAC_COUNT, (int)sound->dac, get_dac, select_dac }, x, y);
     render_dropdown(window, "Speaker:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, SPEAKER_COUNT, (int)sound->speaker, get_speaker, select_speaker }, x, y);
 }

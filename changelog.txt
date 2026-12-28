@@ -54,6 +54,9 @@ Disks
 
 Sound
 -----
+- TurboSound: a second AY chip, for the music made for two, in the models with
+  AY. It's off by default: it's next to AY stereo, in the sound manager and in the
+  Sound page of the settings. Snapshots only keep the first chip.
 - Covox (port 0xfb) and SpecDrum (port 0xdf), the interfaces that play samples,
   on any model. They are off by default: DAC type, in the sound manager and in
   the Sound page of the settings. The DAC has its own volume and wave.

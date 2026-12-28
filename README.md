@@ -68,6 +68,7 @@ The following features are implemented in the current version.
 - Low-latency audio output using **WASAPI** on Windows, **PulseAudio** (also PipeWire) or **ALSA** on Linux, and **Core Audio** on macOS.
 - **Sound manager** with separate volumes for the beeper, AY-3-8912, DAC, tape and disk drive, and a live view of the beeper, AY channel and DAC waves.
 - **Covox** and **SpecDrum**, the interfaces that play samples, on any model.
+- **TurboSound**, a second AY chip.
 - AY stereo modes: ACB, ABC and mono.
 - Optional **TV speaker** filter, which makes the sound closer to that of a TV.
 - **Floppy drive sounds** for the Beta Disk and the +3: motor, head steps and seeks.

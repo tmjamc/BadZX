@@ -18,8 +18,7 @@
 
 #define ROWS_MAX            (MODEL_COUNT + SETTINGS_CUSTOM_MODELS_MAX)
 #define TABLE_WIDTH         488.0f
-#define TABLE_HEIGHT        310.0f // The titles and 10 models
-#define TEXT_HEIGHT         32.0f  // With its margin
+#define TABLE_HEIGHT        338.0f // The titles and 11 models
 #define BUTTON_WIDTH        68.0f
 
 typedef enum
@@ -128,9 +127,6 @@ static void button_delete_click(void)
 
 static void render(const UI_Window* window, float x, float y)
 {
-    const float left_x = x;
-    const float top_y = y;
-
     UI_table_render(window, &table, &x, &y);
 
     if (table.row_clicked_count == 2)
@@ -139,9 +135,6 @@ static void render(const UI_Window* window, float x, float y)
         is_restart_wanted = true;
         UI_window_settings_accept();
     }
-
-    UI_text_render(will_restart() ? "OK starts this model. The program that is running will be lost." : "Double click a model to start it.",
-        left_x, top_y + TABLE_HEIGHT + UI_theme_current->CONTROLS_MARGIN, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 }
 
 static void render_buttons(const UI_Window* window, float x, float y)
@@ -159,5 +152,5 @@ static void render_buttons(const UI_Window* window, float x, float y)
 
 UI_SettingsPage UI_settings_model =
 {
-    UI_TEXT_ICON_SELECT_MODEL_RESET " Model", TABLE_WIDTH, TABLE_HEIGHT + TEXT_HEIGHT, load, NULL, render, render_buttons, NULL, apply
+    UI_TEXT_ICON_SELECT_MODEL_RESET " Model", TABLE_WIDTH, TABLE_HEIGHT, load, NULL, render, render_buttons, NULL, apply
 };

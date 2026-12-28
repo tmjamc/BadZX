@@ -21,9 +21,11 @@
 
 char* Paths_roaming_app_data;
 char* Paths_settings;
+char* Paths_quick_save;
 
 static const char* APP_FOLDER_NAME = PATHS_SEPARATOR_TEXT "BadZX";
 static const char* SETTINGS_FILE_NAME = PATHS_SEPARATOR_TEXT "settings.json";
+static const char* QUICK_SAVE_FILE_NAME = PATHS_SEPARATOR_TEXT "quick_save.z80";
 
 void Paths_init(void)
 {
@@ -37,6 +39,7 @@ void Paths_init(void)
 
     Paths_roaming_app_data = string_format("%.*s%s", app_data_length, app_data, APP_FOLDER_NAME);
     Paths_settings = string_format("%s%s", Paths_roaming_app_data, SETTINGS_FILE_NAME);
+    Paths_quick_save = string_format("%s%s", Paths_roaming_app_data, QUICK_SAVE_FILE_NAME);
 
     free(app_data);
 }
@@ -45,6 +48,7 @@ void Paths_clean_up(void)
 {
     free(Paths_roaming_app_data);
     free(Paths_settings);
+    free(Paths_quick_save);
 }
 
 const char* Paths_get_file_extension(const char* file_name)

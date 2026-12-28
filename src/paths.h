@@ -17,6 +17,7 @@
 
 extern char* Paths_roaming_app_data;
 extern char* Paths_settings;
+extern char* Paths_quick_save;
 
 void Paths_init(void);
 void Paths_clean_up(void);

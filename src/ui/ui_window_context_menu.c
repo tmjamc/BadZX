@@ -14,9 +14,13 @@
 #include <crtdbg.h>
 #endif
 
-#define MIN_BUTTON_WIDTH  250.0f
-#define ITEM_WIDTH        200.0f // Of the longest item, with its space before the shortcut
-#define MENU_HEIGHT       566.0f // Without the item that stops a playback; render sets the height of the items drawn
+#define MIN_BUTTON_WIDTH         250.0f
+#define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
+#define ITEM_COUNT               18     // Without the one that stops a playback
+#define SEPARATOR_COUNT          4
+#define ITEM_GAP                 2.0f
+#define COMPACT_ITEM_HEIGHT      24.0f
+#define COMPACT_SEPARATOR_MARGIN 4.0f
 
 #ifdef __APPLE__
 #define SHORTCUT_FULL_SCREEN "Ctrl + Cmd + F" // Without another one in the settings
@@ -27,10 +31,27 @@
 #endif
 
 static float button_width = MIN_BUTTON_WIDTH;
+static bool compact = false; // The items closer together, as they don't fit in the smallest windows
 
 static inline void render_shortcut(const char* shortcut, float x, float y)
 {
     UI_text_render(shortcut, x + button_width - UI_text_width(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+}
+
+static float get_item_height(void)
+{
+    return compact ? COMPACT_ITEM_HEIGHT : UI_theme_current->BUTTON_HEIGHT + ITEM_GAP;
+}
+
+static float get_separator_margin(void)
+{
+    return compact ? COMPACT_SEPARATOR_MARGIN : UI_theme_current->CONTROLS_MARGIN;
+}
+
+static float get_menu_height(void)
+{
+    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0);
+    return get_item_height() * (float)item_count + (get_separator_margin() * 2.0f + ITEM_GAP) * SEPARATOR_COUNT + UI_theme_current->CONTROLS_MARGIN * 2.0f;
 }
 
 static void get_shortcut_text(Shortcuts_Action action, char* text)
@@ -45,16 +66,16 @@ static void get_shortcut_text(Shortcuts_Action action, char* text)
 // Draws a menu item at y, with its shortcut (NULL for none), and moves y to the next item.
 static void render_item(UI_Window* window, const char* text, void (*action)(void), const char* shortcut, float x, float* y)
 {
+    const float height = compact ? COMPACT_ITEM_HEIGHT : UI_theme_current->BUTTON_HEIGHT;
     float button_x = x;
-    UI_button_render(window, &(UI_Button){ text, button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TRANSPARENT, action }, &button_x, y);
-    *y += 2.0f;
+    UI_button_render(window, &(UI_Button){ text, button_width, height, UI_BUTTON_TRANSPARENT, action }, &button_x, y);
 
     if (shortcut != NULL)
     {
-        render_shortcut(shortcut, x, *y);
+        render_shortcut(shortcut, x, *y + UI_theme_current->BUTTON_TOP_PADDING);
     }
 
-    *y += UI_theme_current->BUTTON_HEIGHT;
+    *y += get_item_height();
 }
 
 static void render_action(UI_Window* window, const char* text, void (*action)(void), Shortcuts_Action shortcut, float x, float* y)
@@ -67,10 +88,10 @@ static void render_action(UI_Window* window, const char* text, void (*action)(vo
 // Draws the line between two groups of items, and moves y to the next item.
 static void render_separator(float x, float* y)
 {
-    *y += UI_theme_current->CONTROLS_MARGIN;
+    *y += get_separator_margin();
     UI_line_render(x, *y, x + button_width, *y, UI_theme_current->TOOL_BUTTON_HOVER_BACKGROUND_COLOR);
-    *y += 2.0f;
-    *y += UI_theme_current->CONTROLS_MARGIN;
+    *y += ITEM_GAP;
+    *y += get_separator_margin();
 }
 
 static void render(UI_Window* window)
@@ -85,6 +106,8 @@ static void render(UI_Window* window)
 
     render_action(window, "      Open media", UI_action_open_media, SHORTCUTS_ACTION_OPEN_MEDIA, left_x, &y);
     render_action(window, "      Save snapshot", UI_action_save_media, SHORTCUTS_ACTION_SAVE_SNAPSHOT, left_x, &y);
+    render_action(window, "      Quick save", UI_action_quick_save, SHORTCUTS_ACTION_QUICK_SAVE, left_x, &y);
+    render_action(window, "      Quick load", UI_action_quick_load, SHORTCUTS_ACTION_QUICK_LOAD, left_x, &y);
     render_action(window, "      Reset", UI_action_reset, SHORTCUTS_ACTION_RESET, left_x, &y);
     render_action(window, "      Select model", UI_action_select_model, SHORTCUTS_ACTION_SELECT_MODEL, left_x, &y);
     render_action(window, "      Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES, left_x, &y);
@@ -124,7 +147,7 @@ static void render(UI_Window* window)
 
 UI_Window UI_window_context_menu =
 {
-    NULL, 0.0f, 0.0f, 0, MENU_HEIGHT,
+    NULL, 0.0f, 0.0f, 0.0f, 0.0f,
     UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_CLOSE_MODAL_ON_CLICK | UI_WINDOW_ARROWS_MOVE_FOCUS,
     render
 };
@@ -147,7 +170,9 @@ void UI_window_context_menu_open(void)
     UI_window_context_menu.x = (float)UI_mouse_x;
     UI_window_context_menu.y = (float)UI_mouse_y;
     UI_window_context_menu.width = button_width + UI_theme_current->CONTROLS_MARGIN * 2.0f;
-    UI_window_context_menu.height = MENU_HEIGHT + (Rzx_playing ? UI_theme_current->BUTTON_HEIGHT + 2.0f : 0.0f);
+    compact = false;
+    compact = get_menu_height() > UI_viewport_height;
+    UI_window_context_menu.height = get_menu_height();
 
     if (UI_window_context_menu.x + UI_window_context_menu.width >= UI_viewport_width)
     {

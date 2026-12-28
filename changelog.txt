@@ -48,6 +48,12 @@ Disks
 - Beta Disk: what was written after the end of a .trd shorter than the disk was
   lost.
 
+Quick save
+----------
+- F7 saves the state of the machine without asking for a name, and F4 goes back
+  to it. There is one quick save, which is kept when BadZX closes. Both are also
+  in the context menu, whose items are closer together when the window is small.
+
 Pokes
 -----
 - .pok files, with changes for a game such as infinite lives. They open with F3,

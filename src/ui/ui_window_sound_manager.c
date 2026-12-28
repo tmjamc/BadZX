@@ -1,18 +1,14 @@
 #include "ui_window_sound_manager.h"
 
 #include <stdlib.h>
-#include <stdio.h>
 #include <string.h>
 #include <math.h>
 #include "glad/gl.h"
 #include "settings.h"
 #include "ui_main.h"
 #include "ui_theme.h"
-#include "ui_list.h"
 #include "ui_text.h"
-#include "ui_slider.h"
-#include "ui_dropdown.h"
-#include "ui_button.h"
+#include "ui_sound_options.h"
 #include "ui_rect.h"
 #include "ui_line.h"
 #include "audio.h"
@@ -21,11 +17,6 @@
 #include <crtdbg.h>
 #endif
 
-#define LABEL_WIDTH            90.0f
-#define DROPDOWN_WIDTH         102.0f
-#define AY_STEREO_MODE_COUNT   3
-#define SPEAKER_COUNT          2
-#define VOLUME_VALUE_WIDTH     48.0f
 #define WAVE_PADDING           2.0f
 #define WAVE_MAX_COLUMNS       4096
 #define WAVE_SAMPLES_PER_POINT 4
@@ -36,22 +27,11 @@
 static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:" };
 static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE };
 
-static const char* const AY_STEREO_MODES[AY_STEREO_MODE_COUNT] = { "ACB", "ABC", "mono" }; // Settings_AyStereoMode
-static const char* const SPEAKERS[SPEAKER_COUNT] = { "off", "TV" }; // Settings_Speaker
-
-static UI_Slider beeper_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
-static UI_Slider ay_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
-static UI_Slider tape_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
-static UI_Slider disk_drive_slider = { 0.0f, 0.0f, 0.0f, 100.0f, 0.0f };
+static UI_SoundSliders sliders;
 
 static void on_close(void)
 {
     UI_window_save_layout(&UI_window_sound_manager, &Settings_current.windows.sound_manager);
-}
-
-static const char* get_ay_stereo_mode(int index)
-{
-    return AY_STEREO_MODES[index];
 }
 
 static void select_ay_stereo_mode(int index)
@@ -59,48 +39,9 @@ static void select_ay_stereo_mode(int index)
     Settings_current.sound.ay_stereo_mode = (Settings_AyStereoMode)index;
 }
 
-static const char* get_speaker(int index)
-{
-    return SPEAKERS[index];
-}
-
 static void select_speaker(int index)
 {
     Settings_current.sound.speaker = (Settings_Speaker)index;
-}
-
-// Renders a label and its dropdown
-static void render_dropdown(const UI_Window* window, const char* label, const UI_Dropdown* dropdown, float x, float* y)
-{
-    UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += LABEL_WIDTH;
-    UI_dropdown_render(window, dropdown, &x, y);
-
-    *y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-}
-
-// Renders a label, a slider that fills the window width and its value. Returns the volume in percent.
-static int render_volume(const UI_Window* window, const char* label, UI_Slider* slider, float x, float* y)
-{
-    const float right_x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING;
-
-    UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += LABEL_WIDTH;
-    slider->width = right_x - VOLUME_VALUE_WIDTH - x;
-    slider->height = UI_theme_current->TOOL_BUTTON_SIZE;
-    UI_slider_render(window, slider, &x, y);
-
-    const int volume = (int)roundf(slider->value);
-
-    char buffer[5];
-    snprintf(buffer, sizeof(buffer), "%d%%", volume);
-    UI_text_render(buffer, right_x - UI_text_width(buffer), *y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-    *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-
-    return volume;
 }
 
 // Low-pass filter that rounds the square waves and turns the noise into a readable wave. The samples are averaged in groups
@@ -217,23 +158,10 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    #pragma region volumes
-    Settings_current.sound.beeper_volume = render_volume(window, "Beeper:", &beeper_slider, x, &y);
-    Settings_current.sound.ay_volume = render_volume(window, "AY-3-8912:", &ay_slider, x, &y);
-    Settings_current.sound.tape_volume = render_volume(window, "Tape:", &tape_slider, x, &y);
-    Settings_current.sound.disk_drive_volume = render_volume(window, "Disk drive:", &disk_drive_slider, x, &y);
-    #pragma endregion
-
-    #pragma region ay stereo mode
-    render_dropdown(window, "AY stereo:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, AY_STEREO_MODE_COUNT, (int)Settings_current.sound.ay_stereo_mode, get_ay_stereo_mode, select_ay_stereo_mode }, x, &y);
-    #pragma endregion
-
-    #pragma region speaker
-    render_dropdown(window, "Speaker:", &(UI_Dropdown){ DROPDOWN_WIDTH, 0, SPEAKER_COUNT, (int)Settings_current.sound.speaker, get_speaker, select_speaker }, x, &y);
-    #pragma endregion
+    UI_sound_options_render(window, &Settings_current.sound, &sliders, select_ay_stereo_mode, select_speaker, x, &y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f);
 
     #pragma region waves
-    const float wave_x = x + LABEL_WIDTH;
+    const float wave_x = x + UI_SOUND_OPTIONS_LABEL_WIDTH;
     const float wave_width = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - wave_x;
     const float waves_height = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - y;
     const float wave_height = floorf((waves_height - UI_theme_current->CONTROLS_MARGIN * (AUDIO_WAVE_COUNT - 1)) / AUDIO_WAVE_COUNT);
@@ -263,11 +191,6 @@ void UI_window_sound_manager_open(void)
         UI_window_sound_manager.x = UI_viewport_width - UI_window_sound_manager.width - 10.0f;
         UI_window_sound_manager.y = 10.0f;
     }
-
-    beeper_slider.value = (float)Settings_current.sound.beeper_volume;
-    ay_slider.value = (float)Settings_current.sound.ay_volume;
-    tape_slider.value = (float)Settings_current.sound.tape_volume;
-    disk_drive_slider.value = (float)Settings_current.sound.disk_drive_volume;
 
     UI_window_open(&UI_window_sound_manager);
 }

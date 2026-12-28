@@ -156,6 +156,7 @@ WIN32
     src/ui/ui_settings_model.c
     src/ui/ui_settings_display.c
     src/ui/ui_settings_window.c
+    src/ui/ui_settings_sound.c
     src/ui/ui_settings_tape.c
     src/ui/ui_settings_joystick.c
     src/ui/ui_settings_shortcuts.c
@@ -172,6 +173,7 @@ WIN32
     src/ui/ui_window_context_menu.c
     src/ui/ui_window_disk_manager.c
     src/ui/ui_window_sound_manager.c
+    src/ui/ui_sound_options.c
     src/ui/ui_window_rzx_manager.c
     src/ui/ui_window_pokes.c
     ${badzx_core_sources}

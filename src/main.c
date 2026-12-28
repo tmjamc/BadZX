@@ -32,6 +32,7 @@
 #include "platform.h"
 #include "measure.h"
 #include "rzx.h"
+#include "screenshot.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -421,6 +422,7 @@ static inline void render_frame(void)
     const bool ui_detached = Settings_current.windows.ui_detached; // It can change while the UI is processed
 
     Display_in_thread_render();
+    Screenshot_frame();
     set_ui_viewport(ui_detached);
 
     if (ui_detached)

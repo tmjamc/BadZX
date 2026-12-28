@@ -127,6 +127,7 @@ WIN32
     src/audio.c
     src/keyboard.c
     src/shortcuts.c
+    src/screenshot.c
     src/basic_keys.c
     src/jobs.c
     src/libs/cJSON/cJSON.c

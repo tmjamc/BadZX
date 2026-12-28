@@ -11,6 +11,7 @@
 #include "models.h"
 #include "str.h"
 #include "snapshot.h"
+#include "screenshot.h"
 #include "rzx.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
@@ -689,6 +690,12 @@ void UI_action_quick_load(void)
     UI_action_ask_recording("Quick load", NULL, Main_quick_load);
 }
 
+void UI_action_screenshot(void)
+{
+    close_context();
+    Screenshot_take();
+}
+
 void UI_action_pause_resume(void)
 {
     // A modal window has its own pause
@@ -1091,6 +1098,7 @@ void UI_action_run(Shortcuts_Action action)
         [SHORTCUTS_ACTION_SAVE_SNAPSHOT] = UI_action_save_media,
         [SHORTCUTS_ACTION_QUICK_SAVE]    = UI_action_quick_save,
         [SHORTCUTS_ACTION_QUICK_LOAD]    = UI_action_quick_load,
+        [SHORTCUTS_ACTION_SCREENSHOT]    = UI_action_screenshot,
         [SHORTCUTS_ACTION_RESET]         = UI_action_reset,
         [SHORTCUTS_ACTION_SELECT_MODEL]  = UI_action_select_model,
         [SHORTCUTS_ACTION_PAUSE]         = UI_action_pause_resume,

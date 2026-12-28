@@ -54,6 +54,12 @@ Quick save
   to it. There is one quick save, which is kept when BadZX closes. Both are also
   in the context menu, whose items are closer together when the window is small.
 
+Screenshots
+-----------
+- F10, or the context menu, saves a .png of what the window shows, with its
+  filter but without the menus and the windows, in the folder BadZX of the
+  pictures of the user.
+
 Pokes
 -----
 - .pok files, with changes for a game such as infinite lives. They open with F3,

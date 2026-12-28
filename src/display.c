@@ -1,6 +1,8 @@
 #include "display.h"
 
 #include <stddef.h>
+#include <stdlib.h>
+#include <math.h>
 #include "app.h"
 #include "ui_main.h"
 #include "shaders.h"
@@ -88,6 +90,8 @@ static const uint32_t indices[INDEX_COUNT] =
 };
 static float screen_x;
 static float screen_y;
+static float screen_width;
+static float screen_height;
 static int u_viewport_size;
 
 // The detached UI is drawn in a texture with the main context, and the context of its window copies it: the contexts share the textures,
@@ -141,6 +145,9 @@ static void update_screen_quad(void)
         screen_y = (Display_viewport_height - calc_height) / 2.0f;
         screen_x = 0.0f;
     }
+
+    screen_width = calc_width;
+    screen_height = calc_height;
 
     const float x_left = screen_x * 2.0f / Display_viewport_width - 1.0f;
     const float x_right = (screen_x + calc_width) * 2.0f / Display_viewport_width - 1.0f;
@@ -354,6 +361,27 @@ void Display_in_thread_render(void)
 }
 
 // Until Display_show_ui_window, everything is drawn in the texture of the detached UI, with the size of UI_set_viewport
+uint8_t* Display_read_screen(int* width, int* height)
+{
+    // The pixels with their centre inside the quad
+    const int left = (int)ceilf(screen_x - 0.5f);
+    const int bottom = (int)ceilf(screen_y - 0.5f);
+    *width = (int)ceilf(screen_x + screen_width - 0.5f) - left;
+    *height = (int)ceilf(screen_y + screen_height - 0.5f) - bottom;
+    if (*width <= 0 || *height <= 0)
+    {
+        return NULL;
+    }
+
+    uint8_t* pixels = malloc((size_t)*width * (size_t)*height * 3);
+    if (pixels != NULL)
+    {
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(left, bottom, *width, *height, GL_RGB, GL_UNSIGNED_BYTE, pixels);
+    }
+    return pixels;
+}
+
 void Display_start_ui_window(const float* background_color)
 {
     const int width = UI_framebuffer_width;

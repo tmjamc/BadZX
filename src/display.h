@@ -2,6 +2,7 @@
 #define DISPLAY_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 typedef enum
 {
@@ -23,6 +24,8 @@ void Display_unlock(void);
 
 void Display_in_thread_init(void);
 void Display_in_thread_render(void);
+// The picture just drawn, without the black bars: 3 bytes per pixel (RGB), from the bottom row. The caller frees it. NULL if there is none
+uint8_t* Display_read_screen(int* width, int* height);
 void Display_start_ui_window(const float* background_color);
 void Display_show_ui_window(void);
 bool Display_show_main_window(bool wait);

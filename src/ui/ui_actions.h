@@ -31,6 +31,7 @@ void UI_action_open_media(void);
 void UI_action_save_media(void);
 void UI_action_quick_save(void);
 void UI_action_quick_load(void);
+void UI_action_screenshot(void);
 void UI_action_pokes(void);
 void UI_action_open_pokes(void); // Also over the window of the pokes
 void UI_action_pause_resume(void);

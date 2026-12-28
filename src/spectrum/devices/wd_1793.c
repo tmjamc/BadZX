@@ -2032,6 +2032,39 @@ bool WD_insert_empty_disk(int unit)
     return insert_image(unit, image, length, NULL);
 }
 
+// A disk with the layout of two sides that was formatted with one: its file has only the tracks of side 0, one after the other
+static bool write_side_0(const char* path, const WD_Disk* disk)
+{
+    uint8_t* image = malloc(disk->data_length);
+    if (image == NULL)
+    {
+        return false;
+    }
+
+    int length = 0;
+    for (int offset = 0; offset < disk->data_length; offset += 2 * TRACK_SIZE)
+    {
+        const int count = min(TRACK_SIZE, disk->data_length - offset);
+        memcpy(image + length, disk->data + offset, count);
+        length += count;
+    }
+
+    const bool written = File_write(path, image, length) == FILE_WRITE_OK;
+    free(image);
+    return written;
+}
+
+static bool write_image(const char* path, const WD_Disk* disk)
+{
+    const uint8_t disk_type = disk->data[TRD_DISK_TYPE];
+    if (disk->side_count == 2 && (disk_type == 0x18 || disk_type == 0x19))
+    {
+        return write_side_0(path, disk);
+    }
+
+    return File_write(path, disk->data, disk->data_length) == FILE_WRITE_OK;
+}
+
 bool WD_save_disk(int unit, const char* file_name)
 {
     WD_Disk* disk = unit < 4 ? WD_disks[unit] : NULL;
@@ -2042,7 +2075,7 @@ bool WD_save_disk(int unit, const char* file_name)
 
     // file_name can be the path of the disk
     char* path = string_copy(file_name);
-    if (path == NULL || File_write(path, disk->data, disk->data_length) != FILE_WRITE_OK)
+    if (path == NULL || !write_image(path, disk))
     {
         free(path);
         return false;

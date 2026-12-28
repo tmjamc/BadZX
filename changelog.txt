@@ -50,7 +50,7 @@ Disks
 Pokes
 -----
 - .pok files, with changes for a game such as infinite lives. They open with F3,
-  and a new window, also in the context menu, turns each one on and off.
+  and a new window, also in both menus, turns each one on and off.
 
 Keyboard
 --------

@@ -620,14 +620,7 @@ void UI_action_pokes(void)
         return;
     }
 
-    if (Pokes_trainer_count > 0)
-    {
-        UI_window_pokes_open();
-    }
-    else
-    {
-        UI_action_open_pokes();
-    }
+    UI_window_pokes_open();
 }
 
 static void open_record_dialog(void)

@@ -26,8 +26,8 @@ bool UI_action_change_model(int choice);
 
 void UI_action_open_media(void);
 void UI_action_save_media(void);
-void UI_action_pokes(void); // The trainers of the last .pok file, or the open dialog if there is none
-void UI_action_open_pokes(void);
+void UI_action_pokes(void);
+void UI_action_open_pokes(void); // Also over the window of the pokes
 void UI_action_pause_resume(void);
 void UI_action_reset(void);
 void UI_action_select_model(void);

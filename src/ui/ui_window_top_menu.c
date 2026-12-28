@@ -70,6 +70,7 @@ static void render(UI_Window* window)
     render_tool_button(window, UI_TEXT_ICON_MEMORY, UI_action_save_media, "Save snapshot", false, &x, y);
     render_tool_button(window, Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, UI_action_pause_resume, "Pause / Resume", false, &x, y);
     render_tool_button(window, UI_TEXT_ICON_SELECT_MODEL_RESET, UI_action_select_model, "Select model and reset", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_FLASH, UI_action_pokes, "Pokes", false, &x, y);
 
     render_divider(&x, y);
 
@@ -107,7 +108,7 @@ static void on_close(void)
 
 UI_Window UI_window_top_menu =
 {
-    NULL, 0.0f, 0.0f, 508.0f, 42.0f,
+    NULL, 0.0f, 0.0f, 536.0f, 42.0f,
     UI_WINDOW_STAY_ON_TOP | UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_FIXED_POSITION | UI_WINDOW_FIXED_SIZE | UI_WINDOW_FIXED_CENTER_X,
     render, on_close
 };

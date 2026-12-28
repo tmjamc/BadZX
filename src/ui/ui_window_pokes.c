@@ -192,12 +192,6 @@ static void button_ok_click(void)
     UI_window_close(&UI_window_pokes, true);
 }
 
-static void button_open_click(void)
-{
-    UI_window_close(&UI_window_pokes, true);
-    UI_action_open_pokes();
-}
-
 static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_pokes, true);
@@ -212,7 +206,7 @@ static const char* get_message(int trainer)
 
     if (trainer < 0)
     {
-        return "";
+        return "Open a .pok file to see its trainers.";
     }
 
     if (!Pokes_is_available(trainer))
@@ -225,7 +219,7 @@ static const char* get_message(int trainer)
         return "The value must be a number from 0 to 255.";
     }
 
-    return Pokes_trainers[trainer].asks_value ? "Type a value from 0 to 255. OK writes the changes." : "Space or double click: turn it on or off. OK writes the changes.";
+    return Pokes_trainers[trainer].asks_value ? "Type a value from 0 to 255." : "Space or double click: turn it on or off.";
 }
 
 static void render(UI_Window* window)
@@ -295,7 +289,7 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){ is_on ? "Turn off" : "Turn on", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, turn_flags, turn_trainer }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Open", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_open_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "Open", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, UI_action_open_pokes }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){ "OK", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
@@ -304,7 +298,7 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 }
 
-static void on_close(void)
+static void free_rows(void)
 {
     free(table.rows);
     free(row_texts);
@@ -317,31 +311,20 @@ static void on_close(void)
     changes = NULL;
 }
 
-UI_Window UI_window_pokes =
+// The new file has already replaced the trainers of the rows
+static bool fill_table(void)
 {
-    "Pokes", 0.0f, 0.0f, WINDOW_WIDTH, WINDOW_HEIGHT,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_LIST_ARROWS,
-    render, on_close,
-    .on_accept = button_ok_click,
-    .on_key = on_key,
-    .on_char = on_char
-};
+    free_rows();
 
-void UI_window_pokes_open(void)
-{
-    if (UI_window_find_index(&UI_window_pokes) != -1)
-    {
-        return;
-    }
-
-    table.rows = calloc(Pokes_trainer_count, sizeof(UI_TableRow));
-    row_texts = calloc(Pokes_trainer_count, sizeof(*row_texts));
-    row_values = calloc(Pokes_trainer_count, sizeof(*row_values));
-    changes = calloc(Pokes_trainer_count, sizeof(Pokes_Change));
+    const size_t count = (size_t)max(Pokes_trainer_count, 1); // calloc can return NULL for nothing
+    table.rows = calloc(count, sizeof(UI_TableRow));
+    row_texts = calloc(count, sizeof(*row_texts));
+    row_values = calloc(count, sizeof(*row_values));
+    changes = calloc(count, sizeof(Pokes_Change));
     if (table.rows == NULL || row_texts == NULL || row_values == NULL || changes == NULL)
     {
-        on_close();
-        return;
+        free_rows();
+        return false;
     }
 
     table.row_count = Pokes_trainer_count;
@@ -354,11 +337,42 @@ void UI_window_pokes_open(void)
     }
 
     table.selected_row_id = -1;
-    UI_table_go_to_row(&table, 0);
+    if (table.row_count > 0)
+    {
+        UI_table_go_to_row(&table, 0);
+    }
     table.row_clicked_count = 0;
 
     shown_row = -1;
+    value_text[0] = '\0';
     show_selected_value();
+    return true;
+}
+
+UI_Window UI_window_pokes =
+{
+    "Pokes", 0.0f, 0.0f, WINDOW_WIDTH, WINDOW_HEIGHT,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_LIST_ARROWS,
+    render, free_rows,
+    .on_accept = button_ok_click,
+    .on_key = on_key,
+    .on_char = on_char
+};
+
+void UI_window_pokes_open(void)
+{
+    const bool is_open = UI_window_find_index(&UI_window_pokes) != -1;
+    if (!fill_table())
+    {
+        UI_window_close(&UI_window_pokes, true);
+        return;
+    }
+
+    if (is_open)
+    {
+        UI_focus_reset(&UI_window_pokes);
+        return;
+    }
 
     UI_window_pokes.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
     UI_window_open(&UI_window_pokes);

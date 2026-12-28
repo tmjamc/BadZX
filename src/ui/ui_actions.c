@@ -53,6 +53,8 @@
 #define MESSAGE_TAPE_SAVED             UI_TEXT_ICON_TAPE " Saved to the tape."
 
 #define MESSAGE_DISK_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Disk not saved." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_DISK_NOT_CREATED       UI_TEXT_ICON_WARNING " Disk not created." UI_TEXT_DETAIL "The file could not be written."
+#define MESSAGE_DISK_NO_MEMORY         UI_TEXT_ICON_WARNING " Disk not created." UI_TEXT_DETAIL "Not enough memory."
 #define MESSAGE_DISK_SAVED             UI_TEXT_ICON_FLOPPY " Disk saved."
 #define SAVE_END_FRAMES        100 // For blocks without a header. The ROM waits 50 between the header and the data of a SAVE
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
@@ -317,24 +319,51 @@ static void on_new_tape_file(const char* file_name)
     save_file(file_name, added_extension, MESSAGE_TAPE_PATH_TOO_LONG, create_tape);
 }
 
-// The disk being saved
+// The disk being saved or created, and what to do with the file chosen for it
 static bool saves_beta_disk;
 static int saved_drive;
+static void(*disk_file_action)(const char*);
 
-static void ask_disk_file(void);
+static void ask_file_to_save_disk(void);
 
-static void save_disk(const char* path)
+static bool write_disk(const char* path)
 {
     if (saves_beta_disk ? WD_save_disk(saved_drive, path) : UPD_save_disk(saved_drive, path))
     {
+        return true;
+    }
+
+    UI_window_confirm_show("Disk not saved", UI_TEXT_ICON_WARNING " The disk file could not be written.\nThe disk is still inserted with its changes. Do you want to save it to another file?", "Save as", "Cancel", ask_file_to_save_disk);
+    return false;
+}
+
+static void save_disk(const char* path)
+{
+    if (write_disk(path))
+    {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_SAVED);
+    }
+}
+
+static void create_disk(const char* path)
+{
+    // Tried first, so the disk in the drive stays if the file can't be written
+    if (File_write(path, "", 0) != FILE_WRITE_OK)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NOT_CREATED);
         return;
     }
 
-    UI_window_confirm_show("Disk not saved", UI_TEXT_ICON_WARNING " The disk file could not be written.\nThe disk is still inserted with its changes. Do you want to save it to another file?", "Save as", "Cancel", ask_disk_file);
+    if (!(saves_beta_disk ? WD_insert_empty_disk(saved_drive) : UPD_insert_empty_disk(saved_drive)))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NO_MEMORY);
+        return;
+    }
+
+    write_disk(path);
 }
 
-static void on_save_disk_file(const char* file_name)
+static void on_disk_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
     {
@@ -345,12 +374,18 @@ static void on_save_disk_file(const char* file_name)
     const char* extension = Paths_get_file_extension(file_name);
     const bool has_extension = extension != NULL && _stricmp(extension, disk_extension + 1) == 0;
 
-    save_file(file_name, has_extension ? "" : disk_extension, MESSAGE_DISK_PATH_TOO_LONG, save_disk);
+    save_file(file_name, has_extension ? "" : disk_extension, MESSAGE_DISK_PATH_TOO_LONG, disk_file_action);
 }
 
-static void ask_disk_file(void)
+static void ask_disk_file(void(*action)(const char*))
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, saves_beta_disk ? UI_FILE_FILTER_TRD : UI_FILE_FILTER_FLOPPY_P3DOS, on_save_disk_file);
+    disk_file_action = action;
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, saves_beta_disk ? UI_FILE_FILTER_TRD : UI_FILE_FILTER_FLOPPY_P3DOS, on_disk_file);
+}
+
+static void ask_file_to_save_disk(void)
+{
+    ask_disk_file(save_disk);
 }
 
 static void save_or_ask(const char* path)
@@ -359,11 +394,25 @@ static void save_or_ask(const char* path)
     const char* extension = path != NULL ? Paths_get_file_extension(path) : NULL;
     if (path == NULL || Archive_get_zip_entry(path) != NULL || (extension != NULL && _stricmp(extension, "gz") == 0))
     {
-        ask_disk_file();
+        ask_file_to_save_disk();
         return;
     }
 
     save_disk(path);
+}
+
+void UI_action_new_beta_disk(int drive)
+{
+    saves_beta_disk = true;
+    saved_drive = drive;
+    ask_disk_file(create_disk);
+}
+
+void UI_action_new_p3dos_disk(int drive)
+{
+    saves_beta_disk = false;
+    saved_drive = drive;
+    ask_disk_file(create_disk);
 }
 
 void UI_action_save_beta_disk(int drive)

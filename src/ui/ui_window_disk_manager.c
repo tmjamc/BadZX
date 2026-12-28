@@ -32,7 +32,6 @@
 #define NEW_DISK_NAME      "(New disk)"
 
 #define MESSAGE_P3DOS_NOT_LOADED UI_TEXT_ICON_WARNING " Disk not loaded." UI_TEXT_DETAIL "The file is not a readable +3 disk."
-#define MESSAGE_DISK_NOT_CREATED UI_TEXT_ICON_WARNING " Disk not created." UI_TEXT_DETAIL "Not enough memory."
 
 // What render_drive needs to know of a disk
 typedef struct
@@ -126,9 +125,9 @@ static void button_beta_open_click(void)
 static void button_beta_new_click(void)
 {
     const int drive = find_drive(beta_buttons, BETA_DRIVE_COUNT);
-    if (drive != -1 && !WD_insert_empty_disk(drive))
+    if (drive != -1)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NOT_CREATED);
+        UI_action_new_beta_disk(drive);
     }
 }
 
@@ -164,9 +163,9 @@ static void button_p3dos_open_click(void)
 static void button_p3dos_new_click(void)
 {
     const int drive = find_drive(p3dos_buttons, P3DOS_DRIVE_COUNT);
-    if (drive != -1 && !UPD_insert_empty_disk(drive))
+    if (drive != -1)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NOT_CREATED);
+        UI_action_new_p3dos_disk(drive);
     }
 }
 
@@ -212,7 +211,7 @@ static void render_drive(UI_Window* window, DriveButtons* buttons, int drive, Di
 
     // A disk can be saved also after changing to a model without its drive
     render_button(window, &buttons->open, "Open disk file", enabled, &x, y);
-    render_button(window, &buttons->new_disk, "Insert an empty disk", enabled, &x, y);
+    render_button(window, &buttons->new_disk, "New disk file", enabled, &x, y);
     render_button(window, &buttons->save, "Save the changes of the disk", disk.can_save, &x, y);
     render_button(window, &buttons->eject, "Eject disk", enabled, &x, y);
 

@@ -11,6 +11,7 @@
 #define PORT_COVOX    0x00fb // The one of the Pentagon
 #define PORT_SPECDRUM 0x00df
 #define MAX_VALUE     255
+#define SILENCE_VALUE 128
 
 int16_t DAC_sample = 0;
 
@@ -37,5 +38,5 @@ bool DAC_is_port(uint16_t addr)
 
 void DAC_write(uint8_t data)
 {
-    DAC_sample = (int16_t)(data * DAC_MAX_AMPLITUDE / MAX_VALUE);
+    DAC_sample = (int16_t)((data - SILENCE_VALUE) * DAC_MAX_AMPLITUDE / MAX_VALUE);
 }

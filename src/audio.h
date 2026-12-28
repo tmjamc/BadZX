@@ -6,7 +6,9 @@
 
 #define AY_MAX_AMPLITUDE     7000
 #define BEEPER_MAX_AMPLITUDE 7000
-#define DAC_MAX_AMPLITUDE    7000 // The sum of all the sources, with two channels of the AY on a side, has to fit in 16 bits
+// From its lowest to its highest value, centred at 0: unlike the beeper, samples seldom use the whole range. The sum of all the sources, with two channels
+// of the AY on a side, has to fit in 16 bits
+#define DAC_MAX_AMPLITUDE    17500
 
 #define AUDIO_WAVE_SIZE      9000
 

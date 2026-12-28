@@ -58,6 +58,7 @@ void Keyboard_update(void);
 // Keys typed by BadZX, one after the other. Meanwhile, the Spectrum doesn't receive the PC keyboard, the joysticks nor the on-screen keyboard
 void Keyboard_type(const Keyboard_Stroke* new_strokes, int count); // All of them, or none if they don't fit
 bool Keyboard_is_typing(void);
+void Keyboard_stop_typing(void); // The rest was for a machine that is replaced: a reset or a snapshot
 void Keyboard_type_frame(void); // Before each emulated frame
 
 #endif

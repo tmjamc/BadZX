@@ -6,6 +6,7 @@
 #include "memory.h"
 #include "z80.h"
 #include "ula.h"
+#include "keyboard.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
 #include "dac.h"
@@ -260,6 +261,7 @@ void Spectrum_reset(void)
 
     Tape_player_stop();
     Tape_saver_cancel_block();
+    Keyboard_stop_typing();
 
     Rzx_record_break();
 }

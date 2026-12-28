@@ -119,6 +119,16 @@ bool Keyboard_is_typing(void)
     return stroke_count > 0;
 }
 
+void Keyboard_stop_typing(void)
+{
+    if (stroke_count > 0)
+    {
+        stroke_count = 0;
+        stroke_frames = 0;
+        Keyboard_update(); // Releases the current one
+    }
+}
+
 void Keyboard_type_frame(void)
 {
     if (stroke_count == 0)

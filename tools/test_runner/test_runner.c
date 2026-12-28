@@ -183,6 +183,10 @@ void Keyboard_update(void)
     ULA_set_keyboard_rows(keyboard_rows);
 }
 
+void Keyboard_stop_typing(void)
+{
+}
+
 void Audio_start_frame(void)
 {
 }

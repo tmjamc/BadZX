@@ -12,6 +12,7 @@
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "ula.h"
+#include "keyboard.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
 #include "dac.h"
@@ -283,6 +284,7 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 
     Tape_player_stop();
     Tape_saver_cancel_block();
+    Keyboard_stop_typing();
 
     ULA_set_current_tact((snapshot->ula_tact + Model_current->interrupt_tact) % Model_current->tacts_per_frame);
 

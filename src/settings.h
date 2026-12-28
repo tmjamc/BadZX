@@ -119,6 +119,7 @@ typedef struct
     bool check_refresh_rate;
     bool screenshot_raw; // The last options of the window of the screenshots
     bool screenshot_border;
+    bool screenshot_disable_gigascreen;
 } Settings_Display;
 
 // A known model with changes, made by the user

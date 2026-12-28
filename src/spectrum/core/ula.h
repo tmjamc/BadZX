@@ -18,6 +18,7 @@
 #define ULA_BUS_NOISE_SIZE  (ULA_BUS_NOISE_WIDTH * ULA_FRAME_HEIGHT)
 
 extern uint32_t* ULA_frame;
+extern const uint32_t* ULA_unmixed_frame; // The same frame before GigaScreen mixes it: ULA_frame itself if it's off
 extern const uint8_t* ULA_bus_noise;
 extern int ULA_current_tact;
 extern int64_t ULA_tacts;

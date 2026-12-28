@@ -6,15 +6,16 @@
 // Takes the picture of the next frame that is drawn, and opens the window that asks how to save it (ui_window_screenshot.c). It's saved as a .png in the
 // folder BadZX of the pictures of the user, and a notification tells its name. Two pictures are taken:
 // - Shown: as in the window, with its size and its filter, but without the UI or the black bars around it
-// - Raw: the pixels of the ULA, with or without the border
+// - Raw: the pixels of the ULA, with or without the border, and with or without the mix of GigaScreen
 
 extern int Screenshot_shown_width; // Of the picture taken
 extern int Screenshot_shown_height;
+extern bool Screenshot_has_gigascreen; // GigaScreen mixed the picture taken
 
 void Screenshot_take(void);
 void Screenshot_frame(void); // After drawing each frame, before the UI
 void Screenshot_get_raw_size(bool border, int* width, int* height);
-void Screenshot_save(bool raw, bool border); // Of the picture taken, once. border is only for the raw one
+void Screenshot_save(bool raw, bool border, bool disable_gigascreen); // Of the picture taken, once. The last two are only for the raw one
 void Screenshot_discard(void);
 
 #endif

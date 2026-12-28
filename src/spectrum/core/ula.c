@@ -113,6 +113,7 @@ typedef struct
 } TactInfo;
 
 uint32_t* ULA_frame = NULL;
+const uint32_t* ULA_unmixed_frame = NULL;
 const uint8_t* ULA_bus_noise = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
@@ -276,6 +277,7 @@ static inline void end_frame(void)
     }
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
 
+    ULA_unmixed_frame = screen_buffer_ptr;
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
     {
         ULA_frame = screen_buffer_ptr;

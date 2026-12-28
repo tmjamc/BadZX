@@ -42,10 +42,12 @@ typedef struct
 
 int Screenshot_shown_width = 0;
 int Screenshot_shown_height = 0;
+bool Screenshot_has_gigascreen = false;
 
 static bool requested = false;
-static uint8_t* shown_pixels = NULL; // As the ones of ScreenshotJob
-static uint32_t* raw_frame = NULL;   // A copy of ULA_frame
+static uint8_t* shown_pixels = NULL;   // As the ones of ScreenshotJob
+static uint32_t* raw_frame = NULL;     // A copy of ULA_frame
+static uint32_t* unmixed_frame = NULL; // And of ULA_unmixed_frame
 static char message[512]; // The notification keeps the pointer
 
 static void free_job(ScreenshotJob* job)
@@ -145,14 +147,17 @@ void Screenshot_frame(void)
     Screenshot_discard();
 
     raw_frame = malloc(ULA_FRAME_SIZE * sizeof(uint32_t));
+    unmixed_frame = malloc(ULA_FRAME_SIZE * sizeof(uint32_t));
     shown_pixels = Display_read_screen(&Screenshot_shown_width, &Screenshot_shown_height);
-    if (raw_frame == NULL || shown_pixels == NULL)
+    if (raw_frame == NULL || unmixed_frame == NULL || shown_pixels == NULL)
     {
         Screenshot_discard();
         return;
     }
 
     memcpy(raw_frame, ULA_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+    memcpy(unmixed_frame, ULA_unmixed_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+    Screenshot_has_gigascreen = ULA_frame != ULA_unmixed_frame; // Not the setting, which can change while paused
     UI_window_screenshot_open();
 }
 
@@ -162,7 +167,7 @@ void Screenshot_get_raw_size(bool border, int* width, int* height)
     *height = border ? ULA_FRAME_HEIGHT : ULA_FRAME_HEIGHT - ULA_FRAME_BORDER * 2;
 }
 
-static uint8_t* make_raw_pixels(bool border, int* width, int* height)
+static uint8_t* make_raw_pixels(const uint32_t* frame, bool border, int* width, int* height)
 {
     Screenshot_get_raw_size(border, width, height);
 
@@ -176,7 +181,7 @@ static uint8_t* make_raw_pixels(bool border, int* width, int* height)
     uint8_t* out = pixels;
     for (int y = *height - 1; y >= 0; y--)
     {
-        const uint32_t* row = raw_frame + (margin + y) * ULA_FRAME_WIDTH + margin;
+        const uint32_t* row = frame + (margin + y) * ULA_FRAME_WIDTH + margin;
         for (int x = 0; x < *width; x++)
         {
             *out++ = (uint8_t)(row[x] >> 16);
@@ -187,9 +192,9 @@ static uint8_t* make_raw_pixels(bool border, int* width, int* height)
     return pixels;
 }
 
-void Screenshot_save(bool raw, bool border)
+void Screenshot_save(bool raw, bool border, bool disable_gigascreen)
 {
-    if (raw_frame == NULL || shown_pixels == NULL)
+    if (raw_frame == NULL || unmixed_frame == NULL || shown_pixels == NULL)
     {
         return;
     }
@@ -202,7 +207,7 @@ void Screenshot_save(bool raw, bool border)
 
     if (raw)
     {
-        job->pixels = make_raw_pixels(border, &job->width, &job->height);
+        job->pixels = make_raw_pixels(disable_gigascreen ? unmixed_frame : raw_frame, border, &job->width, &job->height);
         if (job->pixels == NULL)
         {
             free_job(job);
@@ -235,4 +240,6 @@ void Screenshot_discard(void)
     shown_pixels = NULL;
     free(raw_frame);
     raw_frame = NULL;
+    free(unmixed_frame);
+    unmixed_frame = NULL;
 }

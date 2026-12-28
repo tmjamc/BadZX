@@ -32,6 +32,7 @@ enum
 static char option_texts[OPTION_COUNT][OPTION_SIZE];
 static const char* const options[OPTION_COUNT] = { option_texts[OPTION_SHOWN], option_texts[OPTION_RAW] };
 static bool include_border;
+static bool disable_gigascreen;
 
 static UI_List option_list =
 {
@@ -52,13 +53,19 @@ static void include_border_click(void)
     update_raw_text();
 }
 
+static void disable_gigascreen_click(void)
+{
+    disable_gigascreen = !disable_gigascreen;
+}
+
 static void button_ok_click(void)
 {
     const bool raw = option_list.selected_index == OPTION_RAW;
 
     Settings_current.display.screenshot_raw = raw;
     Settings_current.display.screenshot_border = include_border;
-    Screenshot_save(raw, include_border);
+    Settings_current.display.screenshot_disable_gigascreen = disable_gigascreen;
+    Screenshot_save(raw, include_border, disable_gigascreen);
 
     UI_window_close(&UI_window_screenshot, true);
 }
@@ -80,11 +87,17 @@ static void render(UI_Window* window)
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
     UI_list_render(window, &option_list, &x, &y);
 
-    // Only for the raw picture: the other one has the border of the display settings
+    // Only for the raw picture: the other one is as the display settings say
+    const bool raw = option_list.selected_index == OPTION_RAW;
     x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN;
-    const uint16_t border_flags = option_list.selected_index == OPTION_RAW ? 0 : UI_CHECK_DISABLED;
+    const uint16_t border_flags = raw ? 0 : UI_CHECK_DISABLED;
     UI_check_render(window, &(UI_Check){ "Include border", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, border_flags, include_border, include_border_click }, &x, &y);
+
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    const uint16_t gigascreen_flags = raw && Screenshot_has_gigascreen ? 0 : UI_CHECK_DISABLED;
+    UI_check_render(window, &(UI_Check){ "Disable GigaScreen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, gigascreen_flags, disable_gigascreen, disable_gigascreen_click }, &x, &y);
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - BUTTON_WIDTH * 2.0f;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
@@ -106,13 +119,14 @@ void UI_window_screenshot_open(void)
 {
     option_list.selected_index = Settings_current.display.screenshot_raw ? OPTION_RAW : OPTION_SHOWN;
     include_border = Settings_current.display.screenshot_border;
+    disable_gigascreen = Settings_current.display.screenshot_disable_gigascreen;
     snprintf(option_texts[OPTION_SHOWN], OPTION_SIZE, "As shown: %d x %d, %s", Screenshot_shown_width, Screenshot_shown_height, UI_settings_display_get_shader_name(Settings_current.display.shader_id));
     update_raw_text();
 
     option_list.width = max(MIN_LIST_WIDTH, UI_text_width(option_texts[OPTION_SHOWN]) + UI_theme_current->LIST_SELECTED_MARK_LEFT_MARGIN + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f);
 
     UI_window_screenshot.width = option_list.width + UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
-    UI_window_screenshot.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->LIST_ROW_HEIGHT * (OPTION_COUNT + 1) + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE +
+    UI_window_screenshot.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->LIST_ROW_HEIGHT * (OPTION_COUNT + 1) + (UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE) * 2.0f +
         UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
     UI_window_screenshot.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
     UI_window_open(&UI_window_screenshot);

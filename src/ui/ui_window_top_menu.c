@@ -69,7 +69,7 @@ static void render(UI_Window* window)
     render_tool_button(window, UI_TEXT_ICON_FOLDER_OPEN, UI_action_open_media, "Open media", false, &x, y);
     render_tool_button(window, UI_TEXT_ICON_MEMORY, UI_action_save_media, "Save snapshot", false, &x, y);
     render_tool_button(window, Main_paused ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, UI_action_pause_resume, "Pause / Resume", false, &x, y);
-    render_tool_button(window, UI_TEXT_ICON_SELECT_MODEL_RESET, UI_action_select_model, "Select model", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_REFRESH, UI_action_reset, "Reset", false, &x, y);
     render_tool_button(window, UI_TEXT_ICON_FLASH, UI_action_pokes, "Pokes", false, &x, y);
 
     render_divider(&x, y);

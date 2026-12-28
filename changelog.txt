@@ -59,6 +59,8 @@ Settings
   the display settings, the joystick settings and the model window, which F9
   still opens. OK only restarts the Spectrum if the model changes; a double
   click on a model always does it.
+- The top menu has a Reset button instead of the one to select the model, which
+  is still in the context menu.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,
   unless the joysticks were changed.
 

@@ -158,7 +158,6 @@ WIN32
     src/ui/ui_settings_model.c
     src/ui/ui_settings_display.c
     src/ui/ui_settings_quirks.c
-    src/ui/ui_settings_window.c
     src/ui/ui_settings_joystick.c
     src/ui/ui_settings_shortcuts.c
     src/ui/ui_window_optimal_refresh_rate.c

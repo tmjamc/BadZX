@@ -579,7 +579,7 @@ void UI_action_update_disks(void)
     {
         modified |= is_disk_modified(i);
     }
-    App_set_ask_before_close(modified);
+    App_set_ask_before_close(modified || Tape_saver_has_blocks());
 
     if (App_take_close_question())
     {
@@ -772,6 +772,7 @@ static char question_tape[PATHS_SIZE]; // The tape it asks about
 static bool question_tape_changed = false; // The answer was about a tape that isn't inserted any more: it asks again
 static bool replace_saved_tape = false;
 static bool save_written = false; // Something was written since the last answer
+static bool closing = false;
 
 static void ask_new_tape(void)
 {
@@ -901,8 +902,8 @@ void UI_action_update_tape_saving(void)
         question_tape_changed = false;
     }
 
-    // With the UI in its own window the Spectrum goes on while another window waits for an answer
-    if (UI_modal_count)
+    // With the UI in its own window the Spectrum goes on while another window waits for an answer. After saving a disk of a question, the next one comes first
+    if (UI_modal_count || asked_disk_saved || closing)
     {
         return;
     }
@@ -1093,10 +1094,32 @@ void UI_action_help(void)
     Jobs_run(help_work, help_done, &message);
 }
 
+static void close_app(void)
+{
+    closing = true;
+    App_close();
+}
+
+static void ask_disks_and_close(void)
+{
+    ask_disk_changes("Exit emulator", ALL_DISKS, close_app);
+}
+
 void UI_action_quit(void)
 {
     close_context();
-    ask_disk_changes("Exit emulator", ALL_DISKS, App_close);
+
+    // If the question about the tape was open, this one takes its place. It comes back if the user cancels
+    save_tape_question = NULL;
+    question_tape_changed = false;
+
+    if (Tape_saver_has_blocks())
+    {
+        UI_window_confirm_show("Exit emulator", UI_TEXT_ICON_WARNING " What the Spectrum is saving to tape is not in a file yet.\nIf you exit now, it will be lost.", "Exit", "Cancel", ask_disks_and_close);
+        return;
+    }
+
+    ask_disks_and_close();
 }
 
 void UI_action_run(Shortcuts_Action action)

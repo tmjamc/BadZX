@@ -61,12 +61,12 @@ void UI_action_toggle_detach_ui(void);
 void UI_action_change_giga_screen(void);
 void UI_action_settings(void);
 void UI_action_help(void); // Opens the manual in the browser
-void UI_action_quit(void); // Asks first about the modified disks
+void UI_action_quit(void); // Asks first about what is being saved to tape and the modified disks
 
 // Once per frame: asks what to do with the inserted tape when the Spectrum starts saving, and writes what it has saved
 void UI_action_update_tape_saving(void);
 
-// Once per frame: goes on after saving a disk of the question, and asks about the modified disks when the user closes the window
+// Once per frame: goes on after saving a disk of the question, and asks before closing when the user closes the window
 void UI_action_update_disks(void);
 
 #endif

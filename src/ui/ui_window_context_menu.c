@@ -108,7 +108,7 @@ static void render(UI_Window* window)
     render_action(window, "      Save snapshot", UI_action_save_media, SHORTCUTS_ACTION_SAVE_SNAPSHOT, left_x, &y);
     render_action(window, "      Quick save", UI_action_quick_save, SHORTCUTS_ACTION_QUICK_SAVE, left_x, &y);
     render_action(window, "      Quick load", UI_action_quick_load, SHORTCUTS_ACTION_QUICK_LOAD, left_x, &y);
-    render_action(window, "      Screenshot", UI_action_screenshot, SHORTCUTS_ACTION_SCREENSHOT, left_x, &y);
+    render_action(window, "      Take screenshot", UI_action_screenshot, SHORTCUTS_ACTION_SCREENSHOT, left_x, &y);
     render_action(window, "      Reset", UI_action_reset, SHORTCUTS_ACTION_RESET, left_x, &y);
     render_action(window, "      Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES, left_x, &y);
 

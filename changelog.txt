@@ -97,7 +97,7 @@ Settings
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.
 - The top menu has a Reset button instead of the one to select the model, which
-  is still in the context menu.
+  isn't in the context menu either: F9 or the Model page of the settings.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,
   unless the joysticks were changed.
 - Choosing OK no longer undoes the full screen changed with Alt + Enter while the

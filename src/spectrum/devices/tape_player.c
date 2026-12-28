@@ -905,6 +905,17 @@ void Tape_player_track_ear_bit(void)
             break;
         }
 
+        case 0xe0: // RET PO, with the parity flag as the bit (digital formats of zx-p4-tape), only just after an IN F,(C)
+        case 0xe8: // RET PE
+        case 0xe2: // JP PO
+        case 0xea: // JP PE
+            if (Memory_read(Z80_registers.pc.w - 2) == 0xed && Memory_read(Z80_registers.pc.w - 1) == 0x70)
+            {
+                ear_bit_checked = true;
+                Tape_player_ear_bit_tracking = false;
+            }
+            break;
+
         // case 0x07: // RLCA
         //     ear_bit_mask <<= 1;
         //     if (ear_bit_mask == 0)

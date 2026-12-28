@@ -41,6 +41,10 @@ static void update_visibility(UI_Window* window)
     {
         notification_type = UI_NOTIFICATION_TYPE_RECORDING;
     }
+    else if (notification_type == UI_NOTIFICATION_TYPE_RECORDING && !Rzx_recording)
+    {
+        hide_delay_ticks = 0;
+    }
 
     if (hide_delay_ticks > 0 || Rzx_recording)
     {

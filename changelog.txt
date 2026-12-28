@@ -6,6 +6,7 @@ Tapes
 - Auto play recognises more loaders, as the ones of the P4 and digital tape
   formats of zx-p4-tape. Their tapes stopped before the first block that the ROM
   doesn't load.
+- .pzx tapes can be loaded.
 
 BadZX v0.6.0-alpha - changes since v0.5.0-alpha (27 December 2026)
 ===================================================================

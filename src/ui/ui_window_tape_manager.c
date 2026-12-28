@@ -698,7 +698,7 @@ void UI_window_tape_manager_clean_up(void)
 
 void UI_window_tape_manager_open_file(const char* file_name)
 {
-    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap") && !Paths_has_file_extension(file_name, "wav")))
+    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap") && !Paths_has_file_extension(file_name, "pzx") && !Paths_has_file_extension(file_name, "wav")))
     {
         return;
     }

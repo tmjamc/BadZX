@@ -149,7 +149,7 @@ static void on_select_file(const char* file_name)
         return;
     }
 
-    if (Paths_has_file_extension(file_name, "tzx") || Paths_has_file_extension(file_name, "tap") || Paths_has_file_extension(file_name, "wav"))
+    if (Paths_has_file_extension(file_name, "tzx") || Paths_has_file_extension(file_name, "tap") || Paths_has_file_extension(file_name, "pzx") || Paths_has_file_extension(file_name, "wav"))
     {
         UI_window_tape_manager_open_file(file_name);
     }

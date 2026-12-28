@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "str.h"
 #include "tape_player.h"
+#include "tape_pzx.h"
 #include "tape_wav.h"
 #include "paths.h"
 #include "bytes.h"
@@ -478,6 +479,27 @@ static Tape_LoadResult convert_wav(uint8_t** buffer, size_t* length)
     return TAPE_LOAD_OK;
 }
 
+// Replaces a .pzx by the .tzx made from it
+static Tape_LoadResult convert_pzx(uint8_t** buffer, size_t* length)
+{
+    uint8_t* tzx = NULL;
+    size_t tzx_length = 0;
+
+    switch (Tape_pzx_to_tzx(*buffer, *length, &tzx, &tzx_length))
+    {
+        case TAPE_PZX_OK:            break;
+        case TAPE_PZX_ERR_HEADER:    return TAPE_LOAD_ERR_BAD_HEADER;
+        case TAPE_PZX_ERR_TOO_BIG:   return TAPE_LOAD_ERR_TOO_BIG;
+        case TAPE_PZX_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
+        default:                     return TAPE_LOAD_ERR_TRUNCATED;
+    }
+
+    free(*buffer);
+    *buffer = tzx;
+    *length = tzx_length;
+    return TAPE_LOAD_OK;
+}
+
 Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
 {
     uint8_t* buffer = NULL;
@@ -492,9 +514,10 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
         return NULL;
     }
 
-    if (!is_new && Tape_wav_is_wav(buffer, length))
+    const bool is_wav = !is_new && Tape_wav_is_wav(buffer, length);
+    if (is_wav || (!is_new && Tape_pzx_is_pzx(buffer, length)))
     {
-        *result = convert_wav(&buffer, &length);
+        *result = is_wav ? convert_wav(&buffer, &length) : convert_pzx(&buffer, &length);
         if (*result != TAPE_LOAD_OK)
         {
             free(buffer);

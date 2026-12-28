@@ -21,7 +21,8 @@
 
 #define SIGNATURE_SIZE       8
 #define WAV_SIGNATURE        "RIFF"
-#define WAV_SIGNATURE_SIZE   4
+#define PZX_SIGNATURE        "PZXT"
+#define OTHER_SIGNATURE_SIZE 4
 #define TZX_HEADER           "ZXTape!\x1a\x01\x14" // Version 1.20
 #define TZX_HEADER_SIZE      10
 #define TZX_STANDARD_BLOCK   0x10
@@ -258,9 +259,10 @@ bool Tape_saver_can_write(const char* file_name)
         return false;
     }
 
-    const bool is_wav = starts_with(file, WAV_SIGNATURE, WAV_SIGNATURE_SIZE);
+    // The format of a tape is the one of its contents, not of its name
+    const bool is_other = starts_with(file, WAV_SIGNATURE, OTHER_SIGNATURE_SIZE) || starts_with(file, PZX_SIGNATURE, OTHER_SIGNATURE_SIZE);
     fclose(file);
-    return !is_wav;
+    return !is_other;
 }
 
 void Tape_saver_set_file(const char* file_name, bool replace)

@@ -182,7 +182,7 @@ static void free_rows(UI_TableRow* rows, int count)
 
 static char* file_icon(const char* name, uint16_t filter)
 {
-    if ((filter & UI_FILE_FILTER_TAPE) && (Paths_has_file_extension(name, "tzx") || Paths_has_file_extension(name, "tap") || Paths_has_file_extension(name, "wav")))
+    if ((filter & UI_FILE_FILTER_TAPE) && (Paths_has_file_extension(name, "tzx") || Paths_has_file_extension(name, "tap") || Paths_has_file_extension(name, "pzx") || Paths_has_file_extension(name, "wav")))
     {
         return UI_TEXT_ICON_TAPE;
     }

@@ -208,7 +208,7 @@ function toggleTheme()
 <div class="scroll">
 <table>
     <tr><th>Type</th><th>Files</th><th>What happens</th></tr>
-    <tr><td>Tapes</td><td><code>.tap</code> <code>.tzx</code> <code>.wav</code></td><td>The tape is inserted and, with auto load, starts loading. See <a href="#wav">recordings of tapes</a>.</td></tr>
+    <tr><td>Tapes</td><td><code>.tap</code> <code>.tzx</code> <code>.pzx</code> <code>.wav</code></td><td>The tape is inserted and, with auto load, starts loading. See <a href="#wav">recordings of tapes</a>.</td></tr>
     <tr><td>Beta Disk (TR-DOS) disks</td><td><code>.trd</code> <code>.scl</code></td><td>The disk is inserted in drive A and, with auto load, runs on the Pentagon.</td></tr>
     <tr><td>+3 disks</td><td><code>.dsk</code></td><td>The disk is inserted in drive A and, with auto load, runs on the +3.</td></tr>
     <tr><td>Snapshots</td><td><code>.z80</code> <code>.sna</code> <code>.szx</code> <code>.sp</code> <code>.sem</code></td><td>The game continues from the moment it was saved, on the model of the snapshot.</td></tr>
@@ -384,7 +384,7 @@ function toggleTheme()
     <li><b>Moving the tape:</b> click a block to move the tape there. The tape stops.</li>
     <li><b>Auto play</b> starts and stops the tape when the Spectrum needs it. It's on by default. The start and stop button <b>turns it off</b>, and changes the Fastest speed to Fast. Check it again when you want it back.</li>
     <li><b>Mute while loading fast</b> silences the loading noise at the two fast speeds. The tape also loads faster without sound.</li>
-    <li><b>Archive info</b> shows the title, publisher, authors and other details, if the <code>.tzx</code> file has them. Click its title to open it.</li>
+    <li><b>Archive info</b> shows the title, publisher, authors and other details, if the <code>.tzx</code> or <code>.pzx</code> file has them. Click its title to open it.</li>
     <li><b>Expand blocks</b> lists every block instead of grouping the ones that go together.</li>
 </ul>
 <p>Auto play and the speed can't be changed while the tape plays.</p>
@@ -407,7 +407,7 @@ function toggleTheme()
 <p>BadZX asks for each <code>SAVE</code>. What you save appears in the tape manager, ready to be loaded.</p>
 <ul>
     <li>Without a tape, BadZX asks for a file when the Spectrum starts to save. Type the name of a new tape, or choose one that exists to add to its end or replace its contents.</li>
-    <li>It can save to <code>.tap</code> and <code>.tzx</code> files. For a <code>.wav</code>, a tape inside a zip or a read-only file, it offers to create a new tape.</li>
+    <li>It can save to <code>.tap</code> and <code>.tzx</code> files. For a <code>.pzx</code>, a <code>.wav</code>, a tape inside a zip or a read-only file, it offers to create a new tape.</li>
     <li>With the Fastest speed, it's saved at once. With the other two, it takes the time of a real tape, and you can hear it.</li>
     <li>If you cancel the question, nothing is saved, but the Spectrum doesn't know it and goes on as if it was.</li>
     <li>If you close BadZX before what you save is in the file, it warns you. If you cancel, you can still save it.</li>

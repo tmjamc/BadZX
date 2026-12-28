@@ -114,6 +114,11 @@ static uint8_t device_io_read(uint16_t addr)
         return ULA_ulaplus_data_read();
     }
 
+    if (!Settings_current.quirks.floating_bus)
+    {
+        return 0xff;
+    }
+
     // The +2A and +3 only show their bus on the ports 0000xxxxxxxxxx01, and only until the paging is locked (Float+3, Hikaru's test)
     if (Model_current->has_port_1ffd)
     {
@@ -155,8 +160,11 @@ static void device_io_write(uint16_t addr, uint8_t data)
         if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
         {
             ULA_port_write(data & Memory_read_inves_ram(addr));
-            ULA_border_snow_tact = ULA_tacts;
-            ULA_border_snow_data = data;
+            if (Settings_current.quirks.inves_border_snow)
+            {
+                ULA_border_snow_tact = ULA_tacts;
+                ULA_border_snow_data = data;
+            }
         }
         else
         {

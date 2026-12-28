@@ -95,6 +95,11 @@ void Settings_reset_to_defaults(void)
     Settings_current.sound.dac = SETTINGS_DEFAULT_SOUND_DAC;
     Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
 
+    Settings_current.quirks.floating_bus = SETTINGS_DEFAULT_QUIRKS_FLOATING_BUS;
+    Settings_current.quirks.snow = SETTINGS_DEFAULT_QUIRKS_SNOW;
+    Settings_current.quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
+    Settings_current.quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
+
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
         Settings_current.shortcuts[i] = Shortcuts_get_default(i);
@@ -456,6 +461,16 @@ void Settings_init(void)
             read_int(sound, "speaker", (int*)&s->speaker, SETTINGS_SPEAKER_OFF, SETTINGS_SPEAKER_TV);
         }
 
+        const cJSON* quirks = cJSON_GetObjectItemCaseSensitive(root, "quirks");
+        if (quirks)
+        {
+            Settings_Quirks* q = &Settings_current.quirks;
+            read_bool(quirks, "floatingBus", &q->floating_bus);
+            read_bool(quirks, "snow", &q->snow);
+            read_bool(quirks, "flashBug", &q->flash_bug);
+            read_bool(quirks, "invesBorderSnow", &q->inves_border_snow);
+        }
+
         const cJSON* shortcuts = cJSON_GetObjectItemCaseSensitive(root, "shortcuts");
         if (shortcuts)
         {
@@ -549,6 +564,12 @@ void Settings_save(void)
     cJSON_AddBoolToObject(sound, "turbosound", Settings_current.sound.turbosound);
     cJSON_AddNumberToObject(sound, "dac", Settings_current.sound.dac);
     cJSON_AddNumberToObject(sound, "speaker", Settings_current.sound.speaker);
+
+    cJSON* quirks = cJSON_AddObjectToObject(root, "quirks");
+    cJSON_AddBoolToObject(quirks, "floatingBus", Settings_current.quirks.floating_bus);
+    cJSON_AddBoolToObject(quirks, "snow", Settings_current.quirks.snow);
+    cJSON_AddBoolToObject(quirks, "flashBug", Settings_current.quirks.flash_bug);
+    cJSON_AddBoolToObject(quirks, "invesBorderSnow", Settings_current.quirks.inves_border_snow);
 
     cJSON* shortcuts = cJSON_AddObjectToObject(root, "shortcuts");
     write_shortcuts(shortcuts, Settings_current.shortcuts);

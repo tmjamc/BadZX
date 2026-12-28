@@ -596,11 +596,18 @@ function toggleTheme()
 </ul>
 
 <h2 id="effects">Quirks</h2>
-<p>Open <b>Settings</b> in either menu and choose <b>Quirks</b>. It has three picture faults of the real machines, from 0 (off) to 10. They don't show with the <a href="#filters">filter</a> Sharp pixels, which disables them here.</p>
+<p>Open <b>Settings</b> in either menu and choose <b>Quirks</b>. It has peculiarities of the real machines. The first three are faults of the picture, from 0 (off) to 10. They don't show with the <a href="#filters">filter</a> Sharp pixels, which disables them here.</p>
 <ul>
     <li><b>Jailbars:</b> faint vertical lines over the picture, on the 16K, 48K, 128K and +2.</li>
     <li><b>Bus noise:</b> faint lines that change with what the program does, on the 16K and 48K.</li>
     <li><b>Power ripple:</b> diagonal lines that move slowly, as from a bad power supply, on any model. It's off by default.</li>
+</ul>
+<p>The others are on by default, as in the real machines. Each one only changes something on the models that have it.</p>
+<ul>
+    <li><b>Floating-bus:</b> a program that reads a port without any device sees what the video chip is reading at that moment, on the 16K, 48K, 128K, +2, +2A and +3. Some games and demos use it to follow the drawing of the screen, and may not work without it.</li>
+    <li><b>ULA snow effect:</b> dots over the picture when a program sets the I register of the processor to certain values, on the 16K, 48K, 128K and +2.</li>
+    <li><b>ULA Flash bug:</b> next to a flashing character, a column of pixels at the edge can change at the wrong time, on the 16K, 48K, 128K and +2.</li>
+    <li><b>Inves Spectrum+ border snow:</b> small dots in the border of the Inves when a program changes its colour or makes a sound.</li>
 </ul>
 
 <h2 id="window">Window settings</h2>

@@ -36,6 +36,10 @@
 #define SETTINGS_DEFAULT_SOUND_TURBOSOUND               false
 #define SETTINGS_DEFAULT_SOUND_DAC                      SETTINGS_DAC_OFF
 #define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
+#define SETTINGS_DEFAULT_QUIRKS_FLOATING_BUS            true
+#define SETTINGS_DEFAULT_QUIRKS_SNOW                    true
+#define SETTINGS_DEFAULT_QUIRKS_FLASH_BUG               true
+#define SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW       true
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
@@ -185,6 +189,15 @@ typedef struct
     Settings_Speaker speaker;
 } Settings_Sound;
 
+// Behaviour of the real machines that can be turned off. Each one only does something on the models that have it (Model_Info)
+typedef struct
+{
+    bool floating_bus; // The ports without a device return what the ULA (or the gate array of the +2A and +3) reads. Otherwise 0xff
+    bool snow;
+    bool flash_bug;
+    bool inves_border_snow;
+} Settings_Quirks;
+
 typedef struct
 {
     Settings_Windows windows;
@@ -192,6 +205,7 @@ typedef struct
     Settings_Hardware hardware;
     Settings_Devices devices;
     Settings_Sound sound;
+    Settings_Quirks quirks;
     int shortcuts[SHORTCUTS_ACTION_COUNT]; // See shortcuts.h
 } Settings;
 

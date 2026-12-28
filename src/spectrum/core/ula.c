@@ -150,7 +150,7 @@ static bool bus_noise_on;              // The bus noise of this frame is being s
 
 static bool plus_on;
 static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
-static bool flash_bug;
+static bool flash_bug;                  // The model has it and it isn't turned off. Set once per frame
 static uint32_t last_cell_ink;          // The last screen cell drawn, for the flash bug: its colours as drawn (with its own flash),
 static uint32_t last_cell_paper;
 static uint8_t last_cell_flash;         // whether it was inverted by flash (0x80)
@@ -276,6 +276,7 @@ static inline void end_frame(void)
         memset(bus_noise_buffer[bus_noise_buffer_index], 0, ULA_BUS_NOISE_SIZE);
     }
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
+    flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
 
     ULA_unmixed_frame = screen_buffer_ptr;
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
@@ -695,7 +696,7 @@ void ULA_init(void)
 {
     tacts_per_frame = Model_current->tacts_per_frame;
     first_byte_pixel_tact_index = Model_current->tacts_to_first_screen_byte % 4;
-    flash_bug = Model_current->has_flash_bug;
+    flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
     ulaplus_reset();
@@ -783,7 +784,7 @@ void ULA_m1_t4_tact(uint16_t addr)
     ULA_memory_access_tacts(addr, 2);
 
     // Snow when the refresh address (I) points to contended memory: 0x40-0x7f, or on the 128K also 0xc0-0xff with bank 1, 3, 5 or 7 paged
-    if (Model_current->has_snow && !disable_render_counter && Memory_contended_bank[Z80_registers.i >> 6])
+    if (Model_current->has_snow && !disable_render_counter && Memory_contended_bank[Z80_registers.i >> 6] && Settings_current.quirks.snow)
     {
         ULA_render_catch_up();
 

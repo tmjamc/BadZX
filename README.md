@@ -46,7 +46,8 @@ The following features are implemented in the current version.
 - **ULA snow effect**, on machine/ULA combinations where the original hardware exhibits it.
 - **Flash bug of the ULA** (16K, 48K, 128K, +2): the flash signal is not in sync with the pixels, so the last pixel of a cell follows the flash of the next cell where its pixel changes between the two cells (the flashing cursor isn't affected).
 - **Inves Spectrum+ quirks**: its RAM ANDed with the data written to port 0xFE, EAR xor MIC, RAM corruption during the interrupt acknowledge, and its border snow.
-- **Analogue video-interference simulation**, each effect with its own level (0 to 10) in the display settings:
+- The floating bus, the snow, the flash bug and the border snow of the Inves can be turned off in the settings.
+- **Analogue video-interference simulation**, each effect with its own level (0 to 10) in the Quirks page of the settings:
   - **Jailbars**: faint vertical lines over the screen area, from the noise of the ULA's regular memory reads.
   - **Bus noise** (16K, 48K): faint lines at the moments the CPU accesses the memory, diagonal in the border. They follow the real timing of the running code, so they change with what the program does.
   - **Power ripple**: thin diagonal lines and broad bands that roll slowly, from a noisy power supply.

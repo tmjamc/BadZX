@@ -1,7 +1,6 @@
 #include "ui_settings_display.h"
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <math.h>
 #include "ui_theme.h"
 #include "ui_text.h"
@@ -39,9 +38,6 @@ static UI_List shader_list =
 
 static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
 static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
-static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
-static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
-static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
 const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
 {
@@ -53,6 +49,11 @@ const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
         }
     }
     return "";
+}
+
+bool UI_settings_display_is_sharp(void)
+{
+    return shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
 }
 
 static void set_shader_list_index(Display_ShaderId shader_id)
@@ -71,9 +72,6 @@ static void set_defaults(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
     scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
-    jailbars_slider.value = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
-    bus_noise_slider.value = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
-    power_ripple_slider.value = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
@@ -97,9 +95,6 @@ static void apply(void)
     }
 
     Settings_current.display.scanlines = scanlines;
-    Settings_current.display.jailbars = (int)roundf(jailbars_slider.value);
-    Settings_current.display.bus_noise = (int)roundf(bus_noise_slider.value);
-    Settings_current.display.power_ripple = (int)roundf(power_ripple_slider.value);
 
     int horizontal_border_size = (int)roundf(horizontal_border_slider.value);
     int vertical_border_size = (int)roundf(vertical_border_slider.value);
@@ -130,21 +125,6 @@ static void check_scanlines_click(void)
     scanlines = !scanlines;
 }
 
-// A slider with its text and its value. Disabled it shows 0 but keeps its value
-static void render_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
-{
-    UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += 162.0f;
-    slider->flags = (uint16_t)(disabled ? UI_SLIDER_DISABLED : 0);
-    UI_slider_render(window, slider, &x, &y);
-
-    char buffer[3];
-    sprintf(buffer, "%d", disabled ? 0 : (int)roundf(slider->value));
-    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, text_color);
-}
-
 static void render(const UI_Window* window, float x, float y)
 {
     follow_gigascreen();
@@ -153,12 +133,12 @@ static void render(const UI_Window* window, float x, float y)
     const float top_y = y;
 
     #pragma region Horizontal border size
-    render_slider(window, "Horizontal border size:", &horizontal_border_slider, false, x, y);
+    UI_window_settings_render_slider(window, "Horizontal border size:", &horizontal_border_slider, false, x, y);
     #pragma endregion
 
     #pragma region Vertical border size
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_slider(window, "Vertical border size:", &vertical_border_slider, false, x, y);
+    UI_window_settings_render_slider(window, "Vertical border size:", &vertical_border_slider, false, x, y);
     #pragma endregion
 
     #pragma region Gigascreen
@@ -166,27 +146,8 @@ static void render(const UI_Window* window, float x, float y)
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
     UI_text_render("Gigascreen:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
-    x += 162.0f;
+    x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
     UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, GIGASCREEN_COUNT, gigascreen, get_gigascreen_option, select_gigascreen }, &x, &y);
-    #pragma endregion
-
-    // The sharp pixels show the frame as it is, without jailbars or bus noise
-    const bool sharp = shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
-
-    #pragma region Jailbars
-    x = left_x;
-    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
-    render_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
-    #pragma endregion
-
-    #pragma region Bus noise
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
-    #pragma endregion
-
-    #pragma region Power ripple
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    render_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
     #pragma endregion
 
     #pragma region shaders
@@ -198,7 +159,7 @@ static void render(const UI_Window* window, float x, float y)
 
     #pragma region scanlines
     // Only the CRT shaders have them. Disabled it's shown unchecked but keeps its value
-    const bool has_scanlines = !sharp && shader_ids[shader_list.selected_index] != DISPLAY_SHADER_ID_BILINEAR;
+    const bool has_scanlines = !UI_settings_display_is_sharp() && shader_ids[shader_list.selected_index] != DISPLAY_SHADER_ID_BILINEAR;
     x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN * 2.0f;
     UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
@@ -209,18 +170,12 @@ static void load(void)
 {
     set_shader_list_index(Settings_current.display.shader_id);
     scanlines = Settings_current.display.scanlines;
-    jailbars_slider.value = (float)Settings_current.display.jailbars;
-    bus_noise_slider.value = (float)Settings_current.display.bus_noise;
-    power_ripple_slider.value = (float)Settings_current.display.power_ripple;
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = last_gigascreen = Settings_current.display.gigascreen;
 
     horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-    jailbars_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-    bus_noise_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-    power_ripple_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
 }
 
 UI_SettingsPage UI_settings_display =

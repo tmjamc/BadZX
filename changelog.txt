@@ -85,6 +85,8 @@ Settings
   the display settings, the joystick settings and the model window, which F9
   still opens. OK only restarts the Spectrum if the model changes; a double
   click on a model always does it.
+- Quirks page: the jailbars, the bus noise and the power ripple, which were in
+  the display settings.
 - Shortcuts page: all the shortcuts of the emulator can be changed or removed,
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.

@@ -1,6 +1,8 @@
 #include "ui_window_settings.h"
 
 #include <stddef.h>
+#include <stdio.h>
+#include <math.h>
 #include "compiler.h"
 #include "ui_theme.h"
 #include "ui_button.h"
@@ -10,6 +12,7 @@
 #include "ui_focus.h"
 #include "ui_settings_model.h"
 #include "ui_settings_display.h"
+#include "ui_settings_quirks.h"
 #include "ui_settings_window.h"
 #include "ui_settings_joystick.h"
 #include "ui_settings_shortcuts.h"
@@ -18,12 +21,12 @@
 #include <crtdbg.h>
 #endif
 
-#define PAGE_COUNT       5
+#define PAGE_COUNT       6
 #define PAGE_LIST_WIDTH  140.0f
 #define DEFAULTS_WIDTH   128.0f
 
 // To add a page: its UI_SettingsPage here and its name in page_names
-static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_window, &UI_settings_joystick, &UI_settings_shortcuts };
+static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_quirks, &UI_settings_window, &UI_settings_joystick, &UI_settings_shortcuts };
 static const char* page_names[PAGE_COUNT];
 
 static void page_list_click(void);
@@ -71,6 +74,20 @@ void UI_window_settings_accept(void)
 static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_settings, true);
+}
+
+void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
+{
+    UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
+    slider->flags = (uint16_t)(disabled ? UI_SLIDER_DISABLED : 0);
+    UI_slider_render(window, slider, &x, &y);
+
+    char buffer[3];
+    sprintf(buffer, "%d", disabled ? 0 : (int)roundf(slider->value));
+    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, text_color);
 }
 
 static void render(UI_Window* window)

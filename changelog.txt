@@ -8,6 +8,8 @@ Display
   wide bands, also in screenshots.
 - CRT TV (RF) filter: all the lines have the same height at any window size.
   Some were a pixel taller than others.
+- CRT filters: after changing the size of the window, the strength of the lines
+  was still the one of the size before.
 
 Models
 ------

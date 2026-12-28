@@ -320,8 +320,6 @@ void Display_in_thread_render(void)
     if (Platform_atomic_exchange(&viewport_changed, false) || Settings_current.windows.ui_detached)
     {
         glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
-        glUniform2f(u_viewport_size, Display_viewport_width, Display_viewport_height);
-
         update_screen_parameters = true;
     }
 
@@ -341,12 +339,14 @@ void Display_in_thread_render(void)
         glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise, power_ripple));
     }
 
+    glUseProgram(shader_id); // The uniforms are set in the current program
+
     if (update_screen_parameters)
     {
         update_screen_quad();
+        glUniform2f(u_viewport_size, Display_viewport_width, Display_viewport_height);
     }
 
-    glUseProgram(shader_id);
     glUniform1i(u_scanlines, Settings_current.display.scanlines);
 
     if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_RF)

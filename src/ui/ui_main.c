@@ -72,6 +72,7 @@ typedef struct
     bool shift;
     bool ctrl;
     bool alt;
+    bool modal; // A modal window was open when it was pressed
     int x;
     int y;
 } InputEvent;
@@ -479,6 +480,13 @@ static void process_input(void)
     for (int i = 0; i < count; i++)
     {
         const InputEvent* event = &events[i];
+
+        // The Spectrum had this key, and it can have opened the window: the ENTER that starts a SAVE must not answer its question
+        if ((event->type == INPUT_KEY || event->type == INPUT_CHAR) && event->pressed && !event->modal && UI_modal_count)
+        {
+            continue;
+        }
+
         switch (event->type)
         {
             case INPUT_CHAR:
@@ -880,7 +888,7 @@ void UI_render(void)
 
 void UI_process_input_character(uint32_t c, bool pressed)
 {
-    add_input((InputEvent){ .type = INPUT_CHAR, .character = c, .pressed = pressed, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_CHAR, .character = c, .pressed = pressed, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 }
 
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
@@ -898,7 +906,7 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
         return;
     }
 
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .repeat = repeat, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .repeat = repeat, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 
     if (return_pressed && UI_modal_count)
     {
@@ -930,7 +938,7 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
 
 void UI_process_input_shortcut(uint8_t key)
 {
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 }
 
 void UI_process_input_full_screen(void)

@@ -14,7 +14,10 @@
 #include "rzx.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "tape.h"
+#include "tape_player.h"
 #include "tape_saver.h"
+#include "file.h"
 #include "paths.h"
 #include "platform.h"
 #include "app.h"
@@ -44,9 +47,11 @@
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
-#define MESSAGE_TAPE_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Tape not saved." UI_TEXT_DETAIL "The path of the file is too long."
-#define MESSAGE_TAPE_SAVED             UI_TEXT_ICON_TAPE " Saved to the tape file." UI_TEXT_DETAIL "The tape manager shows its name."
+#define MESSAGE_TAPE_NOT_CREATED       UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The file could not be written."
+#define MESSAGE_TAPE_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_TAPE_SAVED             UI_TEXT_ICON_TAPE " Saved to the tape."
 
+#define SAVE_END_FRAMES        100 // For blocks without a header. The ROM waits 50 between the header and the data of a SAVE
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
 #define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
@@ -233,47 +238,80 @@ static void on_save_rzx_file(const char* file_name)
     save_rzx_file(file_name, MESSAGE_RZX_SAVE_PATH_TOO_LONG, Main_save_rzx);
 }
 
-static void replace_tape(const char* file_name)
+static bool tape_not_created = false; // The new tape for what the Spectrum is saving
+
+static void create_tape(const char* file_name)
 {
-    Tape_saver_set_file(file_name, true);
+    if (File_write(file_name, "", 0) == FILE_WRITE_OK && UI_window_tape_manager_insert_saved(file_name, 0))
+    {
+        Tape_saver_set_file(file_name, false);
+        return;
+    }
+
+    // UI_action_update_tape_saving asks what to do with the blocks
+    tape_not_created = Tape_saver_has_blocks();
+    if (!tape_not_created)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_NOT_CREATED);
+    }
 }
 
-static void add_to_tape(void)
+// What the Spectrum is saving goes to the end of the tape chosen in the save dialog, which is inserted
+static void add_to_chosen_tape(void)
 {
     UI_window_close(&UI_window_open_file, true);
-    Tape_saver_set_file(replace_path, false);
+
+    if (UI_window_tape_manager_insert_saved(replace_path, 0))
+    {
+        Tape_saver_set_file(replace_path, false);
+        return;
+    }
+
+    tape_not_created = true;
 }
 
-static void on_save_tape_file(const char* file_name)
+// A tape with something in it, that can take more blocks
+static bool can_add_to_tape(const char* file_name)
+{
+    if (!Paths_file_exists(file_name) || !Tape_saver_can_write(file_name))
+    {
+        return false;
+    }
+
+    Tape_LoadResult result;
+    Tape_Image* image = Tape_read_file(file_name, &result);
+    const bool has_blocks = image != NULL && image->block_count > 0;
+    Tape_free_image(image);
+    return has_blocks;
+}
+
+static void on_new_tape_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
     {
         return;
     }
 
-    const char* name_extension = Paths_get_file_extension(file_name);
-    const char* extension = name_extension != NULL && _stricmp(name_extension, "tap") == 0 ? "" : ".tap";
+    const char* extension = Paths_get_file_extension(file_name);
+    const bool has_extension = extension != NULL && _stricmp(extension, "tap") == 0;
 
+    const char* added_extension = has_extension ? "" : ".tap";
+
+    // Without a tape inserted, it can also be one that exists
     char path[PATHS_SIZE];
-    if (!make_save_path(path, file_name, extension, MESSAGE_TAPE_PATH_TOO_LONG))
+    if (Tape_saver_has_blocks() && snprintf(path, sizeof(path), "%s%s", file_name, added_extension) < (int)sizeof(path) && can_add_to_tape(path))
     {
+        static char message[PATHS_SIZE + 128];
+        strcpy(replace_path, path);
+        replace_save = create_tape;
+        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " %s already exists.\nDo you want to add to the end of the tape, or to replace its contents?", Paths_get_file_name(path));
+
+        UI_window_open_file_keep_open();
+        UI_window_confirm_show_choice("Save to tape", message, "Add to the end", "Replace", "Cancel", add_to_chosen_tape, replace_file);
         return;
     }
 
-    // Nothing can be added to a file that isn't a right tape: it only can be replaced
-    if (!Paths_file_exists(path) || !Tape_saver_can_add(path))
-    {
-        save_file(file_name, extension, MESSAGE_TAPE_PATH_TOO_LONG, replace_tape);
-        return;
-    }
-
-    static char message[PATHS_SIZE + 128];
-    strcpy(replace_path, path);
-    replace_save = replace_tape;
-    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to add to the end of the tape, or to replace it?", Paths_get_file_name(path));
-
-    UI_window_open_file_keep_open();
-    UI_window_confirm_show_choice("Save tape", message, "Add to the end", "Replace", "Cancel", add_to_tape, replace_file);
+    save_file(file_name, added_extension, MESSAGE_TAPE_PATH_TOO_LONG, create_tape);
 }
 
 static inline void close_context(void)
@@ -387,24 +425,127 @@ void UI_action_select_model(void)
     UI_window_select_model_open();
 }
 
-void UI_action_choose_save_tape(void)
+void UI_action_new_tape(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_TAP, on_save_tape_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_TAP, on_new_tape_file);
 }
 
-// The window that asks for the file of what the Spectrum is saving. If it closes without a file, the user doesn't want to save it
+// The window that asks about what the Spectrum is saving. If it closes without a tape to write, the user doesn't want to save it
 static const UI_Window* save_tape_question = NULL;
+static char question_tape[PATHS_SIZE]; // The tape it asks about
+static bool replace_saved_tape = false;
+static bool save_written = false; // Something was written since the last answer
 
-static void ask_save_tape(void)
+static void ask_new_tape(void)
 {
-    UI_action_choose_save_tape();
+    UI_action_new_tape();
 
     // It doesn't open over another modal window: it's tried again in the next frame
     save_tape_question = UI_window_find_index(&UI_window_open_file) != -1 ? &UI_window_open_file : NULL;
 }
 
+static void write_to_inserted_tape(bool replace)
+{
+    // Another tape can have finished loading while it asked
+    if (Tape_file_name != NULL && strcmp(Tape_file_name, question_tape) == 0)
+    {
+        Tape_saver_set_file(Tape_file_name, replace);
+        replace_saved_tape = replace;
+    }
+}
+
+static void add_to_inserted_tape(void)
+{
+    write_to_inserted_tape(false);
+}
+
+static void replace_inserted_tape(void)
+{
+    write_to_inserted_tape(true);
+}
+
+static void ask_save_tape(void)
+{
+    if (Tape_file_name == NULL)
+    {
+        ask_new_tape();
+        return;
+    }
+
+    static char message[PATHS_SIZE + 160];
+    const char* name = Paths_get_file_name(Tape_file_name);
+    snprintf(question_tape, sizeof(question_tape), "%s", Tape_file_name);
+
+    if (!Tape_saver_can_write(Tape_file_name))
+    {
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The Spectrum is saving, but %s can't be changed.\nDo you want to create a new tape? It takes the place of the inserted one.", name);
+        UI_window_confirm_show("Save to tape", message, "New tape", "Cancel", ask_new_tape);
+    }
+    else if (Tape_block_count == 0)
+    {
+        add_to_inserted_tape(); // Nothing to lose
+        return;
+    }
+    else
+    {
+        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " The Spectrum is saving to %s.\nDo you want to add to the end of the tape, or to replace its contents?", name);
+        UI_window_confirm_show_choice("Save to tape", message, "Add to the end", "Replace", "Cancel", add_to_inserted_tape, replace_inserted_tape);
+    }
+
+    save_tape_question = &UI_window_confirm;
+}
+
+static void ask_save_tape_again(void)
+{
+    UI_window_confirm_show("Tape not saved", UI_TEXT_ICON_WARNING " The tape file could not be written.\nWhat the Spectrum has saved is kept for now. Do you want to save it to a new tape?", "New tape", "Discard", ask_new_tape);
+    save_tape_question = &UI_window_confirm;
+}
+
+// The inserted tape shows the new blocks. It stays where it was, or before them if it was at its end, so they can be loaded at once
+static void show_saved_blocks(void)
+{
+    if (Tape_file_name == NULL)
+    {
+        return;
+    }
+
+    const bool at_end = Tape_player_block_index >= Tape_player_block_count;
+    const int block_index = replace_saved_tape ? 0 : at_end ? Tape_block_count : Tape_player_blocks[Tape_player_block_index].block_index;
+    replace_saved_tape = false;
+
+    UI_window_tape_manager_insert_saved(Tape_file_name, block_index);
+}
+
+// The answer is only for one SAVE, a header and its data, or for the blocks without a header that follow each other
+static void forget_finished_save(void)
+{
+    static int idle_frames = 0;
+
+    if (Tape_saver_has_blocks())
+    {
+        idle_frames = 0;
+    }
+    else if (!Main_paused)
+    {
+        idle_frames++;
+    }
+
+    if (idle_frames > SAVE_END_FRAMES || (save_written && Tape_saver_is_header_first()))
+    {
+        Tape_saver_set_file("", false);
+        idle_frames = 0;
+    }
+
+    if (!Tape_saver_file_name[0])
+    {
+        save_written = false;
+    }
+}
+
 void UI_action_update_tape_saving(void)
 {
+    forget_finished_save();
+
     if (save_tape_question != NULL)
     {
         if (UI_window_find_index(save_tape_question) != -1)
@@ -413,7 +554,7 @@ void UI_action_update_tape_saving(void)
         }
 
         save_tape_question = NULL;
-        if (!Tape_saver_file_name[0])
+        if (!Tape_saver_file_name[0] && !tape_not_created)
         {
             Tape_saver_discard();
         }
@@ -425,6 +566,13 @@ void UI_action_update_tape_saving(void)
         return;
     }
 
+    if (tape_not_created)
+    {
+        tape_not_created = false;
+        ask_save_tape_again();
+        return;
+    }
+
     if (Tape_saver_has_blocks() && !Tape_saver_file_name[0])
     {
         ask_save_tape();
@@ -433,13 +581,20 @@ void UI_action_update_tape_saving(void)
 
     switch (Tape_saver_write())
     {
+        case TAPE_SAVER_HEADER_SAVED:
+            save_written = true;
+            show_saved_blocks();
+            break;
+
         case TAPE_SAVER_SAVED:
+            save_written = true;
+            show_saved_blocks();
             UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_SAVED);
             break;
 
         case TAPE_SAVER_ERR_WRITE:
-            UI_window_confirm_show("Tape not saved", UI_TEXT_ICON_WARNING " The tape file could not be written.\nWhat the Spectrum has saved is kept for now. Do you want to save it to another file?", "Save as", "Discard", ask_save_tape);
-            save_tape_question = &UI_window_confirm;
+            show_saved_blocks(); // Some can be in the file
+            ask_save_tape_again();
             break;
 
         default:

@@ -30,10 +30,10 @@ Tapes
 - The direct recording blocks of .tzx tapes are played. They were skipped.
 - Auto load works on the +2 with the tapes that start with bytes instead of a
   program.
-- SAVE writes to a .tap file. BadZX asks for it the first time, and the next
-  SAVEs go to its end. The inserted tape doesn't change. With the Fastest speed
-  it saves at once. The tape manager shows the file and can change it. Programs
-  with their own saving routine are not saved.
+- SAVE writes to the inserted tape, .tap or .tzx. If it already has something,
+  BadZX asks whether to add to its end or replace its contents. With the Fastest
+  speed it saves at once. Programs with their own saving routine are not saved.
+- Tape manager: a new button creates an empty tape and inserts it.
 
 Keyboard
 --------
@@ -61,6 +61,8 @@ User interface
   models and tape blocks without the mouse.
 - Save window: after answering no to replacing a file, the recent folders could
   open a different one.
+- Save window: pressing Enter before the first folder was listed closed BadZX with
+  an error.
 - Text boxes: a double click on the right half of the last letter of a word
   selects that word, not what comes after it.
 - RZX: opening a recording while another one plays shows its message too.

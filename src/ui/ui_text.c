@@ -675,7 +675,7 @@ static const Glyph glyphs_icons[] =
     /* 38 */ { ATLAS_ICON_DOWN_ARROW, 0, 2, 20 },
     /* 39 */ { ATLAS_ICON_RECORD, -2, 2, 20 },
     /* 3a */ { ATLAS_ICON_BOOKMARK, -2, 2, 20 },
-    /* 3b */ { 0 },
+    /* 3b */ { ATLAS_ICON_NEW, -2, 2, 20 },
     /* 3c */ { 0 },
     /* 3d */ { 0 },
     /* 3e */ { 0 },

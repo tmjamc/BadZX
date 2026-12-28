@@ -120,6 +120,7 @@ static UI_TableColumn files_columns[COLUMN_COUNT] =
 static UI_Table files_table =
 {
     0.0f, 0.0f, 0, COLUMN_COUNT, files_columns,
+    .selected_row_id = -1, // Empty until the first folder is listed
     .default_focus = true
 };
 
@@ -660,7 +661,7 @@ static void button_ok_click(void)
     UI_OpenFileMode result_mode = mode;
 
     const int row = files_table.selected_row_id;
-    if (mode == UI_OPEN_FILE_MODE_SAVE && row >= 0 && is_folder(files_table.rows[row].column_values[0]))
+    if (mode == UI_OPEN_FILE_MODE_SAVE && row >= 0 && row < files_table.row_count && is_folder(files_table.rows[row].column_values[0]))
     {
         result_mode = UI_OPEN_FILE_MODE_OPEN;
     }
@@ -985,7 +986,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     }
     else
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : (filter == UI_FILE_FILTER_TAP ? "Save tape" : "Save snapshot");
+        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : (filter == UI_FILE_FILTER_TAP ? "New tape" : "Save snapshot");
 
         char* name = filter == UI_FILE_FILTER_RZX ? recording_name : (filter == UI_FILE_FILTER_TAP ? tape_name : UI_window_open_file_name);
         if (edit_file_name.text != name)

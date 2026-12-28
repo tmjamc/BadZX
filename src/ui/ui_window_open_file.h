@@ -16,7 +16,7 @@
 #define UI_FILE_FILTER_SNAPSHOT_SEM 0x0080
 #define UI_FILE_FILTER_RZX          0x0100
 #define UI_FILE_FILTER_ROM          0x0200
-#define UI_FILE_FILTER_TAP          0x0400 // The only tapes that can be saved
+#define UI_FILE_FILTER_TAP          0x0400 // The only tapes that can be created
 
 typedef enum
 {

@@ -484,12 +484,15 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
     size_t length = 0;
 
     *result = read_file(file_name, &buffer, &length);
-    if (*result != TAPE_LOAD_OK)
+
+    // A new tape, still without blocks
+    const bool is_new = *result == TAPE_LOAD_ERR_EMPTY && Paths_has_file_extension(file_name, "tap");
+    if (*result != TAPE_LOAD_OK && !is_new)
     {
         return NULL;
     }
 
-    if (Tape_wav_is_wav(buffer, length))
+    if (!is_new && Tape_wav_is_wav(buffer, length))
     {
         *result = convert_wav(&buffer, &length);
         if (*result != TAPE_LOAD_OK)
@@ -510,7 +513,7 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
         *result = parse_tap(buffer, length, &list);
     }
 
-    if (*result == TAPE_LOAD_OK && list.count == 0)
+    if (*result == TAPE_LOAD_OK && list.count == 0 && !is_new)
     {
         *result = TAPE_LOAD_ERR_EMPTY;
     }

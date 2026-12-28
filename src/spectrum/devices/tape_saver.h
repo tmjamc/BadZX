@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include "paths.h"
 
-// What the Spectrum saves with the routine of the ROM (SA-BYTES), written to a .tap file. The blocks wait in memory until there is a file
+// What the Spectrum saves with the routine of the ROM (SA-BYTES), written to a .tap or .tzx file. The blocks wait in memory until there is a file
 
 // Inside SA-BYTES (see step in spectrum.c)
 #define TAPE_SAVER_START_ADDRESS 0x04c6 // Some programs call it here, to skip SA/LD-RET
@@ -30,9 +30,11 @@ void Tape_saver_save_instantly(void); // Goes from the start of SA-BYTES to its 
 int16_t Tape_saver_get_sample(void); // The sound of the block being saved
 
 bool Tape_saver_has_blocks(void); // Finished or being saved
+bool Tape_saver_is_header_first(void); // The first block that waits is a header: another SAVE
 void Tape_saver_discard(void); // Also the data of a header that is discarded, which comes later
-bool Tape_saver_can_add(const char* file_name); // It's a .tap file, so the blocks can go at its end
-void Tape_saver_set_file(const char* file_name, bool replace); // The file changes with the first block written
+bool Tape_saver_can_write(const char* file_name); // A .tap or .tzx file that can be changed, not inside a zip
+// The blocks go at the end of the file, or replace what it has when the first one is written. An empty name: no file
+void Tape_saver_set_file(const char* file_name, bool replace);
 Tape_SaverResult Tape_saver_write(void); // The finished blocks
 void Tape_saver_clean_up(void);
 

@@ -392,6 +392,7 @@ static void button_rewind_click(void)
 static void button_beta_eject_click(void)
 {
     Tape_eject();
+    Tape_saver_set_file("", false);
     fill_table();
 }
 
@@ -485,6 +486,7 @@ static void load_snapshot_before_wav(void)
     }
 
     Tape_eject(); // Or it would load the previous tape
+    Tape_saver_set_file("", false);
     fill_table();
     Main_set_paused(false);
     waiting_for_wav = true;
@@ -572,6 +574,7 @@ static void tape_done(void* data, bool completed)
     if (completed && job->image != NULL)
     {
         Tape_insert(job->image);
+        Tape_saver_set_file("", false); // It asks again before changing a tape
         fill_table();
 
         if (job->is_wav && last)
@@ -624,13 +627,18 @@ static void render(UI_Window* window)
     const char* name = Tape_file_name != NULL ? Paths_get_file_name(Tape_file_name) : NULL;
     UI_text_render_trim((name == NULL || name[0] == 0) ? "(No tape file)" : name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 2.0f * UI_theme_current->WINDOW_CLIENT_PADDING);
 
+    // A new tape has no blocks
+    const uint16_t can_eject = (!Tape_player_is_playing && Tape_file_name != NULL) ? 0 : UI_BUTTON_DISABLED;
     const uint16_t stopped_with_tape = (!Tape_player_is_playing && Tape_block_count) ? 0 : UI_BUTTON_DISABLED;
 
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), .click = button_beta_open_click }, "Open tape file", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_EJECT, .flags = UI_SMALL_BUTTON | stopped_with_tape, .click = button_beta_eject_click }, "Eject tape", &x, &y);
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_NEW, .flags = UI_SMALL_BUTTON | (Tape_player_is_playing ? UI_BUTTON_DISABLED : 0), .click = UI_action_new_tape }, "New tape file", &x, &y);
+
+    x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_EJECT, .flags = UI_SMALL_BUTTON | can_eject, .click = button_beta_eject_click }, "Eject tape", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_REWIND, .flags = UI_SMALL_BUTTON | stopped_with_tape, .click = button_rewind_click }, "Rewind tape", &x, &y);
@@ -660,15 +668,6 @@ static void render(UI_Window* window)
     {
         UI_set_tooltip("Without the sound the tape loads faster");
     }
-
-    x = left_x;
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = UI_SMALL_BUTTON, .click = UI_action_choose_save_tape }, "Choose the file where SAVE writes", &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render("SAVE to:", x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
-    x += (float)UI_text_width("SAVE to:") + UI_theme_current->CONTROLS_MARGIN;
-    UI_text_render_trim(Tape_saver_file_name[0] ? Paths_get_file_name(Tape_saver_file_name) : "(It will ask)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + speed_list.width - x);
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE;
@@ -710,7 +709,7 @@ UI_Window UI_window_tape_manager =
     "Tape manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    260.0f, 480.0f, 400.0f, 1060.0f
+    272.0f, 480.0f, 400.0f, 1060.0f
 };
 
 void UI_window_tape_manager_open(void)
@@ -778,6 +777,21 @@ void UI_window_tape_manager_open_file(const char* file_name)
     }
 
     Jobs_run(tape_work, tape_done, job);
+}
+
+bool UI_window_tape_manager_insert_saved(const char* file_name, int block_index)
+{
+    Tape_LoadResult result;
+    Tape_Image* image = Tape_read_file(file_name, &result);
+    if (image == NULL)
+    {
+        return false;
+    }
+
+    Tape_insert(image);
+    Tape_player_set_index(block_index);
+    fill_table();
+    return true;
 }
 
 bool UI_window_tape_manager_is_converting(void)

@@ -3,13 +3,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "compiler.h"
 #include "z80.h"
 #include "ula.h"
 #include "io.h"
 #include "memory.h"
 #include "models.h"
 #include "rzx.h"
-#include "file.h"
+#include "paths.h"
+#include "archive.h"
 #include "bytes.h"
 #include "platform.h"
 
@@ -17,7 +19,14 @@
 #include <crtdbg.h>
 #endif
 
-#define MAX_FILE_SIZE        (16 * 1024 * 1024) // The one of tape.c
+#define SIGNATURE_SIZE       8
+#define WAV_SIGNATURE        "RIFF"
+#define WAV_SIGNATURE_SIZE   4
+#define TZX_HEADER           "ZXTape!\x1a\x01\x14" // Version 1.20
+#define TZX_HEADER_SIZE      10
+#define TZX_STANDARD_BLOCK   0x10
+#define TZX_BLOCK_START_SIZE 3 // Type and pause
+#define PAUSE_MS             1000
 
 #define LENGTH_SIZE          2
 #define FLAG_SIZE            1
@@ -50,6 +59,7 @@ char Tape_saver_file_name[PATHS_SIZE] = "";
 bool Tape_saver_is_saving = false;
 
 static bool replace_file = false;
+static bool is_tzx = false;               // The format of the file
 static Block current_block = { NULL, 0 }; // The one being saved
 static Block* blocks = NULL;              // The finished ones
 static int block_count = 0;
@@ -207,6 +217,12 @@ bool Tape_saver_has_blocks(void)
     return block_count > 0 || current_block.data != NULL;
 }
 
+bool Tape_saver_is_header_first(void)
+{
+    const Block* first = block_count > 0 ? &blocks[0] : &current_block;
+    return first->data != NULL && is_header(first);
+}
+
 void Tape_saver_discard(void)
 {
     const Block* last = current_block.data != NULL ? &current_block : (block_count > 0 ? &blocks[block_count - 1] : NULL);
@@ -219,36 +235,73 @@ void Tape_saver_discard(void)
     free_first_blocks(block_count);
 }
 
-bool Tape_saver_can_add(const char* file_name)
+// The first bytes of a file, which must be long enough
+static bool starts_with(FILE* file, const char* text, size_t length)
 {
-    uint8_t* buffer = NULL;
-    size_t length = 0;
-    const File_ReadResult result = File_read(file_name, MAX_FILE_SIZE, &buffer, &length);
-    if (result != FILE_READ_OK)
+    char start[SIGNATURE_SIZE];
+    return fseek(file, 0, SEEK_SET) == 0 && fread(start, 1, length, file) == length && memcmp(start, text, length) == 0;
+}
+
+bool Tape_saver_can_write(const char* file_name)
+{
+    // The whole extension: a .tap.gz is packed
+    const char* extension = Paths_get_file_extension(file_name);
+    if (extension == NULL || (_stricmp(extension, "tap") != 0 && _stricmp(extension, "tzx") != 0) || Archive_get_zip_entry(file_name) != NULL)
     {
-        return result == FILE_READ_ERR_EMPTY;
+        return false;
     }
 
-    size_t index = 0;
-    while (length - index >= LENGTH_SIZE)
+    // Opened for writing, but nothing changes
+    FILE* file = Platform_open_file(file_name, "r+b");
+    if (file == NULL)
     {
-        const size_t block_length = bytes_read16(buffer + index);
-        index += LENGTH_SIZE;
-        if (length - index < block_length)
-        {
-            break;
-        }
-        index += block_length;
+        return false;
     }
 
-    free(buffer);
-    return index == length;
+    const bool is_wav = starts_with(file, WAV_SIGNATURE, WAV_SIGNATURE_SIZE);
+    fclose(file);
+    return !is_wav;
 }
 
 void Tape_saver_set_file(const char* file_name, bool replace)
 {
     snprintf(Tape_saver_file_name, sizeof(Tape_saver_file_name), "%s", file_name);
     replace_file = replace;
+    is_tzx = false;
+
+    if (replace)
+    {
+        is_tzx = Paths_has_file_extension(file_name, "tzx");
+        return;
+    }
+
+    FILE* file = file_name[0] ? Platform_open_file(file_name, "rb") : NULL;
+    if (file != NULL)
+    {
+        is_tzx = starts_with(file, TZX_HEADER, SIGNATURE_SIZE);
+        fclose(file);
+    }
+}
+
+// The block, after what a .tzx needs before it
+static bool write_data(FILE* file, const Block* block, bool new_file)
+{
+    if (is_tzx)
+    {
+        if (new_file && fwrite(TZX_HEADER, 1, TZX_HEADER_SIZE, file) != TZX_HEADER_SIZE)
+        {
+            return false;
+        }
+
+        uint8_t start[TZX_BLOCK_START_SIZE] = { TZX_STANDARD_BLOCK };
+        bytes_write16(start + 1, PAUSE_MS);
+        if (fwrite(start, 1, sizeof(start), file) != sizeof(start))
+        {
+            return false;
+        }
+    }
+
+    return fwrite(block->data, 1, block->size, file) == block->size;
 }
 
 static bool write_block(const Block* block)
@@ -258,10 +311,10 @@ static bool write_block(const Block* block)
     {
         return false;
     }
-    replace_file = false;
 
     const long start = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
-    const bool written = start >= 0 && fwrite(block->data, 1, block->size, file) == block->size;
+    const bool written = start >= 0 && write_data(file, block, replace_file);
+    replace_file = false;
 
     // The last bytes are written when the file is closed
     const bool closed = fclose(file) == 0;

@@ -32,7 +32,7 @@ void UI_action_select_model(void);
 void UI_action_record_rzx(void);
 void UI_action_save_rzx(void); // The recording that could not be written, with another name
 void UI_action_stop_rzx(void); // The playback or the recording
-void UI_action_choose_save_tape(void); // The .tap file where the Spectrum saves
+void UI_action_new_tape(void); // Creates an empty .tap file and inserts it
 void UI_action_tape_manager(void);
 void UI_action_disk_manager(void);
 void UI_action_sound_manager(void);
@@ -47,7 +47,7 @@ void UI_action_joystick_settings(void);
 void UI_action_help(void); // Opens the manual in the browser
 void UI_action_quit(void);
 
-// Once per frame: asks for the file when the Spectrum starts saving, and writes what it has saved
+// Once per frame: asks what to do with the inserted tape when the Spectrum starts saving, and writes what it has saved
 void UI_action_update_tape_saving(void);
 
 #endif

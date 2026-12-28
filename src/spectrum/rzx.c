@@ -65,7 +65,7 @@
 #define RZX_VERSION_MINOR           13
 #define CREATOR_NAME                "BadZX"
 #define CREATOR_MAJOR               0   // The version of BadZX that writes the file
-#define CREATOR_MINOR               5
+#define CREATOR_MINOR               6
 #define SNAPSHOT_EXTENSION          "z80"
 #define RECORD_MIN_CAPACITY         4096
 #define FRAMES_PER_SECOND           50

@@ -165,6 +165,7 @@ WIN32
     src/ui/ui_window_edit_model.c
     src/ui/ui_window_error.c
     src/ui/ui_window_confirm.c
+    src/ui/ui_window_screenshot.c
     src/ui/ui_window_keyboard.c
     src/ui/ui_window_basic_keys.c
     src/ui/ui_window_open_file.c

@@ -117,6 +117,8 @@ typedef struct
     int ui_scale; // Percent, automatic below the minimum
     bool full_screen;
     bool check_refresh_rate;
+    bool screenshot_raw; // The last options of the window of the screenshots
+    bool screenshot_border;
 } Settings_Display;
 
 // A known model with changes, made by the user

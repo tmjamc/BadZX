@@ -1,10 +1,20 @@
 #ifndef SCREENSHOT_H
 #define SCREENSHOT_H
 
-// The picture of the Spectrum as the window shows it, with its filter, but without the UI or the black bars around it. It's saved as a .png
-// in the folder BadZX of the pictures of the user, and a notification tells its name
+#include <stdbool.h>
 
-void Screenshot_take(void); // Of the next frame that is drawn
+// Takes the picture of the next frame that is drawn, and opens the window that asks how to save it (ui_window_screenshot.c). It's saved as a .png in the
+// folder BadZX of the pictures of the user, and a notification tells its name. Two pictures are taken:
+// - Shown: as in the window, with its size and its filter, but without the UI or the black bars around it
+// - Raw: the pixels of the ULA, with or without the border
+
+extern int Screenshot_shown_width; // Of the picture taken
+extern int Screenshot_shown_height;
+
+void Screenshot_take(void);
 void Screenshot_frame(void); // After drawing each frame, before the UI
+void Screenshot_get_raw_size(bool border, int* width, int* height);
+void Screenshot_save(bool raw, bool border); // Of the picture taken, once. border is only for the raw one
+void Screenshot_discard(void);
 
 #endif

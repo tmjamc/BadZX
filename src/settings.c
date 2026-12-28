@@ -61,6 +61,8 @@ void Settings_reset_to_defaults(void)
     Settings_current.display.ui_scale = SETTINGS_DEFAULT_DISPLAY_UI_SCALE;
     Settings_current.display.full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
+    Settings_current.display.screenshot_raw = false;
+    Settings_current.display.screenshot_border = true;
 
     Settings_current.hardware.model_id = MODEL_ZX_SPECTRUM_48K_ID;
     Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
@@ -410,6 +412,8 @@ void Settings_init(void)
             read_int(display, "uiScale", &d->ui_scale, 0, SETTINGS_DISPLAY_UI_SCALE_MAX);
             read_bool(display, "fullScreen", &d->full_screen);
             read_bool(display, "checkRefreshRate", &d->check_refresh_rate);
+            read_bool(display, "screenshotRaw", &d->screenshot_raw);
+            read_bool(display, "screenshotBorder", &d->screenshot_border);
         }
 
         const cJSON* devices = cJSON_GetObjectItemCaseSensitive(root, "devices");
@@ -507,6 +511,8 @@ void Settings_save(void)
     cJSON_AddNumberToObject(display, "uiScale", Settings_current.display.ui_scale);
     cJSON_AddBoolToObject(display, "fullScreen", Settings_current.display.full_screen);
     cJSON_AddBoolToObject(display, "checkRefreshRate", Settings_current.display.check_refresh_rate);
+    cJSON_AddBoolToObject(display, "screenshotRaw", Settings_current.display.screenshot_raw);
+    cJSON_AddBoolToObject(display, "screenshotBorder", Settings_current.display.screenshot_border);
 
     cJSON* devices = cJSON_AddObjectToObject(root, "devices");
     cJSON_AddBoolToObject(devices, "ay-3-8912", Settings_current.devices.ay_3_8912);

@@ -58,9 +58,9 @@ Quick save
 
 Screenshots
 -----------
-- F10, or the context menu, saves a .png of what the window shows, with its
-  filter but without the menus and the windows, in the folder BadZX of the
-  pictures of the user.
+- F10, or the context menu, saves a .png in the folder BadZX of the pictures of
+  the user: what the window shows, with its filter but without the menus and the
+  windows, or the pixels of the Spectrum, with or without the border.
 
 Pokes
 -----

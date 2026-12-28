@@ -8,12 +8,15 @@
 #include "miniz.h"
 #include "display.h"
 #include "file.h"
+#include "ula.h"
 #include "jobs.h"
 #include "paths.h"
 #include "platform.h"
 #include "str.h"
 #include "ui_text.h"
+#include "ui_main.h"
 #include "ui_window_notification.h"
+#include "ui_window_screenshot.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -37,7 +40,12 @@ typedef struct
     bool in_user_folder;
 } ScreenshotJob;
 
+int Screenshot_shown_width = 0;
+int Screenshot_shown_height = 0;
+
 static bool requested = false;
+static uint8_t* shown_pixels = NULL; // As the ones of ScreenshotJob
+static uint32_t* raw_frame = NULL;   // A copy of ULA_frame
 static char message[512]; // The notification keeps the pointer
 
 static void free_job(ScreenshotJob* job)
@@ -128,17 +136,85 @@ void Screenshot_frame(void)
 
     requested = false;
 
+    // Another window can have opened since the key was pressed
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    Screenshot_discard();
+
+    raw_frame = malloc(ULA_FRAME_SIZE * sizeof(uint32_t));
+    shown_pixels = Display_read_screen(&Screenshot_shown_width, &Screenshot_shown_height);
+    if (raw_frame == NULL || shown_pixels == NULL)
+    {
+        Screenshot_discard();
+        return;
+    }
+
+    memcpy(raw_frame, ULA_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+    UI_window_screenshot_open();
+}
+
+void Screenshot_get_raw_size(bool border, int* width, int* height)
+{
+    *width = border ? ULA_FRAME_WIDTH : ULA_FRAME_WIDTH - ULA_FRAME_BORDER * 2;
+    *height = border ? ULA_FRAME_HEIGHT : ULA_FRAME_HEIGHT - ULA_FRAME_BORDER * 2;
+}
+
+static uint8_t* make_raw_pixels(bool border, int* width, int* height)
+{
+    Screenshot_get_raw_size(border, width, height);
+
+    uint8_t* pixels = malloc((size_t)*width * (size_t)*height * CHANNELS);
+    if (pixels == NULL)
+    {
+        return NULL;
+    }
+
+    const int margin = border ? 0 : ULA_FRAME_BORDER;
+    uint8_t* out = pixels;
+    for (int y = *height - 1; y >= 0; y--)
+    {
+        const uint32_t* row = raw_frame + (margin + y) * ULA_FRAME_WIDTH + margin;
+        for (int x = 0; x < *width; x++)
+        {
+            *out++ = (uint8_t)(row[x] >> 16);
+            *out++ = (uint8_t)(row[x] >> 8);
+            *out++ = (uint8_t)row[x];
+        }
+    }
+    return pixels;
+}
+
+void Screenshot_save(bool raw, bool border)
+{
+    if (raw_frame == NULL || shown_pixels == NULL)
+    {
+        return;
+    }
+
     ScreenshotJob* job = calloc(1, sizeof(ScreenshotJob));
     if (job == NULL)
     {
         return;
     }
 
-    job->pixels = Display_read_screen(&job->width, &job->height);
-    if (job->pixels == NULL)
+    if (raw)
     {
-        free_job(job);
-        return;
+        job->pixels = make_raw_pixels(border, &job->width, &job->height);
+        if (job->pixels == NULL)
+        {
+            free_job(job);
+            return;
+        }
+    }
+    else
+    {
+        job->pixels = shown_pixels;
+        job->width = Screenshot_shown_width;
+        job->height = Screenshot_shown_height;
+        shown_pixels = NULL;
     }
 
     // Without colons, which Windows doesn't allow in a name
@@ -150,4 +226,13 @@ void Screenshot_frame(void)
     }
 
     Jobs_run(save_work, save_done, job);
+    Screenshot_discard();
+}
+
+void Screenshot_discard(void)
+{
+    free(shown_pixels);
+    shown_pixels = NULL;
+    free(raw_frame);
+    raw_frame = NULL;
 }

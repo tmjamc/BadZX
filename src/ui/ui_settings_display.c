@@ -42,6 +42,18 @@ static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_
 static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
+const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
+{
+    for (int i = 0; i < SHADER_COUNT; i++)
+    {
+        if (shader_ids[i] == shader_id)
+        {
+            return shader_options[i];
+        }
+    }
+    return "";
+}
+
 static void set_shader_list_index(Display_ShaderId shader_id)
 {
     for (int i = 0; i < SHADER_COUNT; i++)

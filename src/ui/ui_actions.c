@@ -693,7 +693,11 @@ void UI_action_quick_load(void)
 void UI_action_screenshot(void)
 {
     close_context();
-    Screenshot_take();
+
+    if (!UI_modal_count)
+    {
+        Screenshot_take();
+    }
 }
 
 void UI_action_pause_resume(void)

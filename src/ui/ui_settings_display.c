@@ -23,7 +23,6 @@
 #define UI_SCALE_COUNT   6
 #define DROPDOWN_WIDTH   102.0f
 #define FILTERS_X        288.0f // Of the second column
-#define BORDER_WIDTH     304.0f // Of the sliders: their values end where the second column does
 
 static bool scanlines;
 static int gigascreen;
@@ -46,8 +45,8 @@ static UI_List shader_list =
     "Screen filter (shader)", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SHADER_COUNT, shader_options
 };
 
-static UI_Slider horizontal_border_slider = { BORDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
-static UI_Slider vertical_border_slider = { BORDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
+static UI_Slider horizontal_border_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
+static UI_Slider vertical_border_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
 
 const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
 {

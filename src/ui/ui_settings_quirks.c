@@ -13,9 +13,9 @@
 #include <crtdbg.h>
 #endif
 
-static UI_Slider jailbars_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
-static UI_Slider bus_noise_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
-static UI_Slider power_ripple_slider = { 80.0f, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
+static UI_Slider jailbars_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
+static UI_Slider bus_noise_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
+static UI_Slider power_ripple_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)SETTINGS_DISPLAY_NOISE_LEVELS, 0.0f };
 
 static Settings_Quirks quirks;
 
@@ -97,5 +97,5 @@ static void render(const UI_Window* window, float x, float y)
 
 UI_SettingsPage UI_settings_quirks =
 {
-    UI_TEXT_ICON_PULSE " Quirks", 264.0f, 216.0f, load, NULL, render, NULL, set_defaults, apply
+    UI_TEXT_ICON_PULSE " Quirks", 488.0f, 216.0f, load, NULL, render, NULL, set_defaults, apply
 };

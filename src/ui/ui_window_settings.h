@@ -4,7 +4,8 @@
 #include "ui_window.h"
 #include "ui_slider.h"
 
-#define UI_WINDOW_SETTINGS_LABEL_WIDTH 162.0f // Of the text at the left of a slider or a dropdown
+#define UI_WINDOW_SETTINGS_LABEL_WIDTH  162.0f // Of the text at the left of a slider or a dropdown
+#define UI_WINDOW_SETTINGS_SLIDER_WIDTH 304.0f // With its text and its value, the slider takes the 488 units of the widest pages
 
 // A page of the settings window. It keeps the changes until apply, which is called for all the pages at once
 typedef struct

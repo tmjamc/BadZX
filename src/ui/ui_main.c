@@ -325,7 +325,8 @@ static bool process_list_key(const InputEvent* event)
 
     const UI_Window* window = window_list[window_count - 1];
     const bool is_tab = event->code == KEYBOARD_KEY_TAB && !event->ctrl && !event->alt;
-    if (~window->flags & UI_WINDOW_LIST_KEYS || (!is_tab && event->code != KEYBOARD_KEY_UP && event->code != KEYBOARD_KEY_DOWN && event->code != KEYBOARD_KEY_PAGE_UP && event->code != KEYBOARD_KEY_PAGE_DOWN))
+    const bool has_keys = window->flags & UI_WINDOW_LIST_KEYS || (window->flags & UI_WINDOW_LIST_ARROWS && !is_tab && UI_active_editor != NULL);
+    if (!has_keys || (!is_tab && event->code != KEYBOARD_KEY_UP && event->code != KEYBOARD_KEY_DOWN && event->code != KEYBOARD_KEY_PAGE_UP && event->code != KEYBOARD_KEY_PAGE_DOWN))
     {
         return false;
     }

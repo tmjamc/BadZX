@@ -28,7 +28,6 @@ typedef struct
     uint8_t written;
     uint8_t previous;  // The one replaced by written
     bool is_written;   // By the trainer, in the current memory
-    bool has_previous;
 } Poke;
 
 typedef struct
@@ -309,6 +308,19 @@ static void write_memory(const Poke* poke, uint8_t value)
     }
 }
 
+bool Pokes_is_available(int trainer)
+{
+    const Pokes_Trainer* t = &Pokes_trainers[trainer];
+    for (int i = t->first_poke; i < t->first_poke + t->poke_count; i++)
+    {
+        if (!is_ram(&pokes[i]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Pokes_is_on(int trainer)
 {
     const Pokes_Trainer* t = &Pokes_trainers[trainer];
@@ -323,40 +335,33 @@ bool Pokes_is_on(int trainer)
     return true;
 }
 
-bool Pokes_turn_on(int trainer, uint8_t value)
+// The value is only for the pokes that ask for it
+static void write_trainer(const Pokes_Trainer* trainer, uint8_t value)
 {
-    const Pokes_Trainer* t = &Pokes_trainers[trainer];
-    for (int i = t->first_poke; i < t->first_poke + t->poke_count; i++)
-    {
-        if (!is_ram(&pokes[i]))
-        {
-            return false;
-        }
-    }
-
-    for (int i = t->first_poke; i < t->first_poke + t->poke_count; i++)
+    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
     {
         Poke* poke = &pokes[i];
-        const uint8_t new_value = poke->value == ASK_VALUE ? value : (uint8_t)poke->value;
         const uint8_t current = read_memory(poke);
 
-        // If the game changed only some of them, the others still have the previous one
-        if (current != new_value)
-        {
-            poke->previous = current;
-            poke->has_previous = true;
-        }
-        else if (!poke->has_previous && poke->original != 0)
-        {
-            poke->previous = poke->original;
-            poke->has_previous = true;
-        }
-
-        poke->written = new_value;
+        poke->written = poke->value == ASK_VALUE ? value : (uint8_t)poke->value;
+        poke->previous = current == poke->written && poke->original != 0 ? poke->original : current;
         poke->is_written = true;
-        write_memory(poke, new_value);
+        write_memory(poke, poke->written);
     }
-    return true;
+}
+
+// Only the bytes that the game hasn't changed since then
+static void restore_trainer(const Pokes_Trainer* trainer)
+{
+    for (int i = trainer->first_poke + trainer->poke_count - 1; i >= trainer->first_poke; i--)
+    {
+        Poke* poke = &pokes[i];
+        if (poke->is_written && is_ram(poke) && read_memory(poke) == poke->written)
+        {
+            write_memory(poke, poke->previous);
+        }
+        poke->is_written = false;
+    }
 }
 
 int Pokes_get_value(int trainer)
@@ -372,26 +377,44 @@ int Pokes_get_value(int trainer)
     return -1;
 }
 
-bool Pokes_turn_off(int trainer)
+// One that is off can have some bytes left, if the game or another trainer changed the others
+static bool has_written_bytes(const Pokes_Trainer* trainer)
 {
-    const Pokes_Trainer* t = &Pokes_trainers[trainer];
-    for (int i = t->first_poke; i < t->first_poke + t->poke_count; i++)
+    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
     {
-        if (!pokes[i].has_previous)
+        if (pokes[i].is_written)
         {
-            return false;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Pokes_apply(const Pokes_Change* changes)
+{
+    bool turns_any = false;
+    for (int i = 0; i < Pokes_trainer_count; i++)
+    {
+        turns_any |= !Pokes_trainers[i].asks_value && (changes[i].on ? !Pokes_is_on(i) : has_written_bytes(&Pokes_trainers[i]));
+    }
+
+    // Several trainers can write the same byte: they are always written in order and restored backwards, so the first value comes back
+    for (int i = Pokes_trainer_count - 1; turns_any && i >= 0; i--)
+    {
+        if (!Pokes_trainers[i].asks_value)
+        {
+            restore_trainer(&Pokes_trainers[i]);
         }
     }
 
-    // Backwards, as two of them can be the same byte with other banks
-    for (int i = t->first_poke + t->poke_count - 1; i >= t->first_poke; i--)
+    for (int i = 0; i < Pokes_trainer_count; i++)
     {
-        Poke* poke = &pokes[i];
-        write_memory(poke, poke->previous);
-        poke->is_written = false;
-        poke->has_previous = false;
+        const bool asks_value = Pokes_trainers[i].asks_value;
+        if ((asks_value ? changes[i].value != -1 : turns_any && changes[i].on) && Pokes_is_available(i))
+        {
+            write_trainer(&Pokes_trainers[i], (uint8_t)changes[i].value);
+        }
     }
-    return true;
 }
 
 void Pokes_forget_changes(void)
@@ -402,7 +425,6 @@ void Pokes_forget_changes(void)
         for (int j = trainer->first_poke; j < trainer->first_poke + trainer->poke_count; j++)
         {
             pokes[j].is_written = false;
-            pokes[j].has_previous = false;
         }
     }
 }

@@ -16,6 +16,7 @@
 #define UI_WINDOW_INITIAL_CENTER_Y     0x0100
 #define UI_WINDOW_ARROWS_MOVE_FOCUS    0x0200 // Like TAB, in a menu
 #define UI_WINDOW_LIST_KEYS            0x0400 // on_key also receives, while editing text, the keys that move in a list and TAB
+#define UI_WINDOW_LIST_ARROWS          0x0800 // The same without TAB
 #define UI_WINDOW_STAY_ON_TOP          0x2000
 #define UI_WINDOW_CLOSE_MODAL_ON_CLICK 0x4000
 #define UI_WINDOW_MODAL                0x8000

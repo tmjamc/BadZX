@@ -8,6 +8,7 @@
 #include "ui_actions.h"
 #include "ui_button.h"
 #include "ui_edit.h"
+#include "ui_focus.h"
 #include "ui_main.h"
 #include "ui_table.h"
 #include "ui_text.h"
@@ -21,7 +22,8 @@
 #define TABLE_HEIGHT  254.0f // The titles and 8 trainers
 #define WINDOW_WIDTH  472.0f
 #define WINDOW_HEIGHT 383.0f
-#define BUTTON_WIDTH  80.0f
+#define BUTTON_WIDTH  76.0f
+#define VISIBLE_ROWS  8
 #define LABEL_WIDTH   48.0f
 #define EDIT_WIDTH    50.0f
 #define VALUE_SIZE    4
@@ -41,7 +43,10 @@ static UI_TableColumn columns[COLUMN_COUNT] =
 
 // The id of a row is the number of the trainer. The names are the ones of Pokes_trainers, not copies
 static char* (*row_texts)[COLUMN_COUNT] = NULL;
-static char (*row_values)[VALUE_SIZE] = NULL; // The ones in the memory, of the trainers that ask for a value
+static char (*row_values)[VALUE_SIZE] = NULL; // Of the trainers that ask for a value: the new one, or the one in the memory
+
+// What OK will do, one for each trainer
+static Pokes_Change* changes = NULL;
 
 static UI_Table table =
 {
@@ -56,8 +61,8 @@ static UI_Edit edit_value =
     value_text, EDIT_WIDTH, .caret_position = -1, .max_length = VALUE_SIZE - 1
 };
 
-static const char* problem = NULL; // Of the last change
-static int shown_row = -1; // The one of the message and the value
+static bool is_value_wrong = false; // OK was chosen with a text that isn't a value
+static int shown_row = -1;          // The one of value_text
 
 // Returns -1 if the text isn't a number from 0 to 255
 static int read_value(void)
@@ -77,39 +82,56 @@ static bool is_blocked_by_rzx(void)
     return Rzx_playing || Rzx_recording;
 }
 
+static bool can_change(int trainer)
+{
+    return trainer >= 0 && Pokes_is_available(trainer) && !is_blocked_by_rzx();
+}
+
 static bool can_turn(int trainer)
 {
-    return trainer >= 0 && !Pokes_trainers[trainer].asks_value && !is_blocked_by_rzx();
+    return can_change(trainer) && !Pokes_trainers[trainer].asks_value;
+}
+
+static bool can_write_value(int trainer)
+{
+    return can_change(trainer) && Pokes_trainers[trainer].asks_value;
 }
 
 static void turn_trainer(void)
 {
     const int trainer = table.selected_row_id;
-    if (!can_turn(trainer))
+    if (can_turn(trainer))
     {
-        return;
-    }
-
-    problem = NULL;
-
-    if (Pokes_is_on(trainer))
-    {
-        if (!Pokes_turn_off(trainer))
-        {
-            problem = "It can't be turned off: the previous values aren't known.";
-        }
-        return;
-    }
-
-    if (!Pokes_turn_on(trainer, 0))
-    {
-        problem = "It can't be turned on: this model has no RAM there.";
+        changes[trainer].on = !changes[trainer].on;
     }
 }
 
-static void clear_value(void)
+static void store_value(void)
 {
+    if (can_write_value(shown_row))
+    {
+        changes[shown_row].value = read_value();
+    }
+}
+
+// The text is the value of the selected row
+static void show_selected_value(void)
+{
+    if (shown_row == table.selected_row_id)
+    {
+        return;
+    }
+
+    store_value();
+    shown_row = table.selected_row_id;
+
     value_text[0] = '\0';
+    if (shown_row >= 0 && changes[shown_row].value != -1)
+    {
+        snprintf(value_text, sizeof(value_text), "%d", changes[shown_row].value);
+    }
+
+    is_value_wrong = false;
     edit_value.has_undo = false;
     edit_value.caret_position = -1;
     if (UI_active_editor == &edit_value)
@@ -118,38 +140,56 @@ static void clear_value(void)
     }
 }
 
-static void write_value(void)
-{
-    const int trainer = table.selected_row_id;
-    if (trainer < 0 || !Pokes_trainers[trainer].asks_value || is_blocked_by_rzx())
-    {
-        return;
-    }
-
-    const int value = read_value();
-    if (value == -1)
-    {
-        problem = "The value must be a number from 0 to 255.";
-        return;
-    }
-
-    problem = Pokes_turn_on(trainer, (uint8_t)value) ? NULL : "It can't be written: this model has no RAM there.";
-    clear_value(); // The table has the keys again, and shows the value
-}
-
 static void on_char(uint32_t c)
 {
-    const int trainer = table.selected_row_id;
+    show_selected_value();
+
     if (c == ' ')
     {
         turn_trainer();
     }
-    else if (c >= '0' && c <= '9' && trainer >= 0 && Pokes_trainers[trainer].asks_value && !is_blocked_by_rzx())
+    else if (c >= '0' && c <= '9' && can_write_value(table.selected_row_id))
     {
         UI_active_editor = &edit_value;
         UI_edit_select_all(&edit_value);
         UI_edit_char_event(&edit_value, c, true, false, false, false);
     }
+}
+
+// While writing a value the table doesn't have the keys, but they also change the row
+static void on_key(uint8_t key)
+{
+    if (UI_active_editor != &edit_value)
+    {
+        return;
+    }
+
+    const int row = UI_get_key_row(key, table.selected_row_id, table.row_count, VISIBLE_ROWS - 1);
+    if (row >= 0)
+    {
+        UI_focus_reset(&UI_window_pokes);
+        UI_table_go_to_row(&table, row);
+        table.row_clicked_count = 0;
+        show_selected_value();
+    }
+}
+
+static void button_ok_click(void)
+{
+    show_selected_value();
+    store_value();
+
+    if (can_write_value(shown_row) && value_text[0] != '\0' && read_value() == -1)
+    {
+        is_value_wrong = true;
+        return;
+    }
+
+    if (!is_blocked_by_rzx())
+    {
+        Pokes_apply(changes);
+    }
+    UI_window_close(&UI_window_pokes, true);
 }
 
 static void button_open_click(void)
@@ -158,24 +198,34 @@ static void button_open_click(void)
     UI_action_open_pokes();
 }
 
-static void button_close_click(void)
+static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_pokes, true);
 }
 
-static const char* get_message(bool asks_value)
+static const char* get_message(int trainer)
 {
     if (is_blocked_by_rzx())
     {
         return "The pokes can't be changed while playing or recording an RZX.";
     }
 
-    if (problem != NULL)
+    if (trainer < 0)
     {
-        return problem;
+        return "";
     }
 
-    return asks_value ? "Type a value from 0 to 255 and press Enter." : "Space or double click: turn it on or off.";
+    if (!Pokes_is_available(trainer))
+    {
+        return "This model has no RAM at the address of this trainer.";
+    }
+
+    if (is_value_wrong)
+    {
+        return "The value must be a number from 0 to 255.";
+    }
+
+    return Pokes_trainers[trainer].asks_value ? "Type a value from 0 to 255. OK writes the changes." : "Space or double click: turn it on or off. OK writes the changes.";
 }
 
 static void render(UI_Window* window)
@@ -185,15 +235,20 @@ static void render(UI_Window* window)
         return;
     }
 
+    show_selected_value();
+    store_value();
+
     for (int i = 0; i < table.row_count; i++)
     {
+        table.rows[i].dimmed = !Pokes_is_available(i);
+
         if (!Pokes_trainers[i].asks_value)
         {
-            row_texts[i][COLUMN_STATE] = Pokes_is_on(i) ? UI_TEXT_ICON_CHECKMARK : "";
+            row_texts[i][COLUMN_STATE] = changes[i].on ? UI_TEXT_ICON_CHECKMARK : "";
             continue;
         }
 
-        const int value = Pokes_get_value(i);
+        const int value = changes[i].value != -1 ? changes[i].value : Pokes_get_value(i);
         row_texts[i][COLUMN_STATE] = row_values[i];
         if (value == -1)
         {
@@ -211,13 +266,6 @@ static void render(UI_Window* window)
     const float table_y = y;
 
     UI_table_render(window, &table, &x, &y);
-    if (table.selected_row_id != shown_row)
-    {
-        shown_row = table.selected_row_id;
-        problem = NULL;
-        clear_value();
-    }
-
     if (table.row_clicked_count == 2)
     {
         turn_trainer();
@@ -226,9 +274,9 @@ static void render(UI_Window* window)
 
     const int trainer = table.selected_row_id;
     const bool asks_value = trainer >= 0 && Pokes_trainers[trainer].asks_value;
-    const bool is_on = trainer >= 0 && !asks_value && Pokes_is_on(trainer);
+    const bool is_on = trainer >= 0 && !asks_value && changes[trainer].on;
 
-    UI_text_render(get_message(asks_value), left_x, table_y + TABLE_HEIGHT + UI_theme_current->CONTROLS_MARGIN, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render(get_message(trainer), left_x, table_y + TABLE_HEIGHT + UI_theme_current->CONTROLS_MARGIN, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
     if (asks_value)
@@ -237,12 +285,12 @@ static void render(UI_Window* window)
         UI_text_render("Value", x, y + UI_theme_current->BUTTON_TOP_PADDING, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         x += LABEL_WIDTH;
         edit_value.height = UI_theme_current->BUTTON_HEIGHT;
-        edit_value.flags = is_blocked_by_rzx() ? UI_EDIT_DISABLED : 0;
+        edit_value.flags = can_write_value(trainer) ? 0 : UI_EDIT_DISABLED;
         UI_edit_render(window, &edit_value, &x, &y);
     }
 
     const uint16_t turn_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (can_turn(trainer) ? 0 : UI_BUTTON_DISABLED));
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 2.0f - BUTTON_WIDTH * 3.0f;
+    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 3.0f - BUTTON_WIDTH * 4.0f;
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
     UI_button_render(window, &(UI_Button){ is_on ? "Turn off" : "Turn on", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, turn_flags, turn_trainer }, &x, &y);
 
@@ -250,7 +298,10 @@ static void render(UI_Window* window)
     UI_button_render(window, &(UI_Button){ "Open", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_open_click }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Close", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_close_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "OK", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 }
 
 static void on_close(void)
@@ -258,18 +309,21 @@ static void on_close(void)
     free(table.rows);
     free(row_texts);
     free(row_values);
+    free(changes);
     table.rows = NULL;
     table.row_count = 0;
     row_texts = NULL;
     row_values = NULL;
+    changes = NULL;
 }
 
 UI_Window UI_window_pokes =
 {
     "Pokes", 0.0f, 0.0f, WINDOW_WIDTH, WINDOW_HEIGHT,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE | UI_WINDOW_LIST_ARROWS,
     render, on_close,
-    .on_accept = write_value,
+    .on_accept = button_ok_click,
+    .on_key = on_key,
     .on_char = on_char
 };
 
@@ -283,7 +337,8 @@ void UI_window_pokes_open(void)
     table.rows = calloc(Pokes_trainer_count, sizeof(UI_TableRow));
     row_texts = calloc(Pokes_trainer_count, sizeof(*row_texts));
     row_values = calloc(Pokes_trainer_count, sizeof(*row_values));
-    if (table.rows == NULL || row_texts == NULL || row_values == NULL)
+    changes = calloc(Pokes_trainer_count, sizeof(Pokes_Change));
+    if (table.rows == NULL || row_texts == NULL || row_values == NULL || changes == NULL)
     {
         on_close();
         return;
@@ -295,15 +350,15 @@ void UI_window_pokes_open(void)
         row_texts[i][COLUMN_STATE] = "";
         row_texts[i][COLUMN_NAME] = Pokes_trainers[i].name;
         table.rows[i] = (UI_TableRow){ i, row_texts[i], false };
+        changes[i] = (Pokes_Change){ Pokes_is_on(i), -1 };
     }
 
     table.selected_row_id = -1;
     UI_table_go_to_row(&table, 0);
     table.row_clicked_count = 0;
 
-    problem = NULL;
-    clear_value();
-    shown_row = table.selected_row_id;
+    shown_row = -1;
+    show_selected_value();
 
     UI_window_pokes.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
     UI_window_open(&UI_window_pokes);

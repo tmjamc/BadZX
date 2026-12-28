@@ -14,6 +14,13 @@ typedef struct
     bool asks_value; // The user chooses the value of some of its pokes. It's written when the user wants, not turned on and off
 } Pokes_Trainer;
 
+// What the user wants for a trainer
+typedef struct
+{
+    bool on;   // Without a value
+    int value; // With a value: the one to write, or -1 to leave the memory as it is
+} Pokes_Change;
+
 extern Pokes_Trainer* Pokes_trainers;
 extern int Pokes_trainer_count;
 
@@ -21,17 +28,17 @@ extern int Pokes_trainer_count;
 bool Pokes_load(const char* file_name);
 void Pokes_clean_up(void);
 
+// Whether all its addresses are RAM in this model
+bool Pokes_is_available(int trainer);
+
 // It was turned on, and the game hasn't changed its values since then
 bool Pokes_is_on(int trainer);
-
-// value is only for the pokes that ask for it. Returns false, without changing anything, if some address isn't RAM in this model
-bool Pokes_turn_on(int trainer, uint8_t value);
 
 // The value in the memory of the first poke that asks for it, or -1 if there is none or it isn't RAM in this model
 int Pokes_get_value(int trainer);
 
-// Puts back the previous values. Returns false, without changing anything, if they aren't known: the memory already had the pokes
-bool Pokes_turn_off(int trainer);
+// Writes in the memory what the user wants, with one change for each trainer. The trainers that are off get their previous values back
+void Pokes_apply(const Pokes_Change* changes);
 
 // After a reset or a snapshot, which replace the memory: all the trainers are off
 void Pokes_forget_changes(void);

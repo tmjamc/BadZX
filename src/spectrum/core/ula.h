@@ -9,6 +9,8 @@
 #define ULA_FRAME_HEIGHT (ULA_FRAME_BORDER + 192 + ULA_FRAME_BORDER)
 #define ULA_FRAME_SIZE   (ULA_FRAME_WIDTH * ULA_FRAME_HEIGHT)
 
+// With ULAplus disabled in the settings these are ordinary ports, with their contention and the floating bus: a Spectrum
+// without it has none (Butler's 48K Timing Tests, Test 35, reads 0xff3b, and fails with ULAplus)
 #define ULAPLUS_PORT_REGISTER 0xbf3b
 #define ULAPLUS_PORT_DATA     0xff3b
 
@@ -24,7 +26,6 @@ extern int ULA_current_tact;
 extern int64_t ULA_tacts;
 extern int ULA_current_frame;
 extern uint8_t ULA_port_data;
-extern bool ULA_ulaplus_enabled;
 extern int64_t ULA_border_snow_tact;
 extern uint8_t ULA_border_snow_data;
 

@@ -25,6 +25,7 @@
 #define FILTERS_X        288.0f // Of the second column
 
 static bool scanlines;
+static bool ulaplus;
 static int gigascreen;
 static int last_gigascreen; // The one of Settings_current, which its shortcut also changes while the window is open
 static int ui_scale_index;
@@ -89,6 +90,7 @@ static void set_defaults(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
     scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
+    ulaplus = SETTINGS_DEFAULT_DISPLAY_ULAPLUS;
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
@@ -122,6 +124,7 @@ static void apply(void)
     }
 
     Settings_current.display.scanlines = scanlines;
+    Settings_current.display.ulaplus = ulaplus;
 
     int horizontal_border_size = (int)roundf(horizontal_border_slider.value);
     int vertical_border_size = (int)roundf(vertical_border_slider.value);
@@ -186,6 +189,11 @@ static void check_scanlines_click(void)
     scanlines = !scanlines;
 }
 
+static void check_ulaplus_click(void)
+{
+    ulaplus = !ulaplus;
+}
+
 static void render(const UI_Window* window, float x, float y)
 {
     follow_shortcuts();
@@ -229,6 +237,12 @@ static void render(const UI_Window* window, float x, float y)
     UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
     #pragma endregion
 
+    #pragma region ULAplus
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    UI_check_render(window, &(UI_Check){ "Enable ULAplus", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, ulaplus, check_ulaplus_click }, &x, &y);
+    #pragma endregion
+
     #pragma region Full screen
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
@@ -252,6 +266,7 @@ static void load(void)
 {
     set_shader_list_index(Settings_current.display.shader_id);
     scanlines = Settings_current.display.scanlines;
+    ulaplus = Settings_current.display.ulaplus;
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = last_gigascreen = Settings_current.display.gigascreen;

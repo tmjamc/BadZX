@@ -10,6 +10,7 @@
 //           are pressed together, e.g. 100:CS+SPACE), "frame:SHOT" saves an extra screenshot. A screenshot is
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
+//           ULAPLUS enables ULAplus (without it, its ports are ordinary ones).
 //           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
 //           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer;
 //           RESAVESNA does the same with .sna.
@@ -168,6 +169,7 @@ static char (*transcript)[SCREEN_COLUMNS + 1];
 static int transcript_count;
 static bool no_scroll;
 static bool kempston;
+static bool ulaplus;
 static bool no_instant;
 static bool resave;
 static bool resave_sna;
@@ -270,6 +272,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "KEMPSTON") == 0)
         {
             kempston = true;
+            continue;
+        }
+
+        if (_stricmp(token, "ULAPLUS") == 0)
+        {
+            ulaplus = true;
             continue;
         }
 
@@ -1014,6 +1022,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
     Settings_current.hardware.model_id = model->id;
+    Settings_current.display.ulaplus = ulaplus;
     Settings_current.devices.ay_3_8912 = true;
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
@@ -1267,6 +1276,7 @@ int main(int argc, char** argv)
         Event events[MAX_EVENTS];
         no_scroll = false;
         kempston = false;
+        ulaplus = false;
         no_instant = false;
         resave = false;
         resave_sna = false;

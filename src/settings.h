@@ -12,6 +12,7 @@
 #define SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE   40
 #define SETTINGS_DEFAULT_DISPLAY_SHADER_ID              DISPLAY_SHADER_ID_CRT_TV_RF
 #define SETTINGS_DEFAULT_DISPLAY_SCANLINES              true
+#define SETTINGS_DEFAULT_DISPLAY_ULAPLUS                true
 #define SETTINGS_DEFAULT_DISPLAY_JAILBARS               2
 #define SETTINGS_DEFAULT_DISPLAY_BUS_NOISE              2
 #define SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE           0
@@ -125,6 +126,7 @@ typedef struct
     int vertical_border_size;
     Display_ShaderId shader_id;
     bool scanlines; // Only in the CRT shaders
+    bool ulaplus;
     int jailbars;
     int bus_noise;
     int power_ripple;

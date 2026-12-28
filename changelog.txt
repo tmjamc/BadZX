@@ -10,6 +10,9 @@ Display
   Some were a pixel taller than others.
 - CRT filters: after changing the size of the window, the strength of the lines
   was still the one of the size before.
+- ULAplus can be turned off, in the display settings. It's on by default and no
+  longer waits for a program to use it. Turn it off for a Spectrum without its
+  ports, which a few timing tests need.
 
 Models
 ------

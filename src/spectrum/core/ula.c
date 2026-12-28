@@ -122,10 +122,6 @@ uint8_t ULA_port_data = 0xff;
 int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
 uint8_t ULA_border_snow_data = 0x00;
 
-// ULAplus is enabled by the first write to its register port, as a 48K or 128K without it has no ULAplus ports: until then
-// they are ordinary ports, with their contention and the floating bus (Butler's Timing Tests, Test 35, reads 0xff3b)
-bool ULA_ulaplus_enabled = false;
-
 static int tacts_per_frame;
 static int first_byte_pixel_tact_index;
 static uint32_t screen_buffer[3][ULA_FRAME_SIZE];
@@ -148,7 +144,8 @@ static uint8_t bus_noise_buffer[2][ULA_BUS_NOISE_SIZE];
 static int bus_noise_buffer_index = 0;
 static bool bus_noise_on;              // The bus noise of this frame is being stored: on, and the frame is drawn
 
-static bool plus_on;
+static bool plus_mode;                  // The program has turned the palette of ULAplus on
+static bool plus_on;                    // It's shown: plus_mode, if ULAplus is enabled in the settings
 static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
 static bool flash_bug;                  // The model has it and it isn't turned off. Set once per frame
 static uint32_t last_cell_ink;          // The last screen cell drawn, for the flash bug: its colours as drawn (with its own flash),
@@ -261,6 +258,19 @@ static void blend_last_frames(void)
     }
 }
 
+static void rebuild_border_colors(void);
+
+static void update_plus_on(void)
+{
+    const bool on = plus_mode && Settings_current.display.ulaplus;
+
+    if (on != plus_on)
+    {
+        plus_on = on;
+        rebuild_border_colors();
+    }
+}
+
 static inline void end_frame(void)
 {
     render_up_to(tacts_per_frame - 1);
@@ -277,6 +287,7 @@ static inline void end_frame(void)
     }
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
     flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
+    update_plus_on(); // The setting may have changed
 
     ULA_unmixed_frame = screen_buffer_ptr;
     if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
@@ -626,7 +637,7 @@ static void rebuild_border_colors(void)
 
 static void ulaplus_reset(void)
 {
-    ULA_ulaplus_enabled = false;
+    plus_mode = false;
     plus_on = false;
     plus_register = 0;
 
@@ -815,7 +826,7 @@ void ULA_m1_t4_tact(uint16_t addr)
 
 void ULA_io_pre_tacts(uint16_t addr)
 {
-    if (ULA_ulaplus_enabled && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
+    if (Settings_current.display.ulaplus && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
     {
         addr = 0x00fe;
     }
@@ -841,7 +852,7 @@ void ULA_io_post_tacts(uint16_t addr)
         return;
     }
 
-    if (ULA_ulaplus_enabled && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
+    if (Settings_current.display.ulaplus && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
     {
         addr = 0x00fe;
     }
@@ -910,7 +921,6 @@ void ULA_port_write(uint8_t data)
 
 void ULA_ulaplus_register_write(uint8_t value)
 {
-    ULA_ulaplus_enabled = true;
     plus_register = value;
 }
 
@@ -936,14 +946,8 @@ void ULA_ulaplus_data_write(uint8_t value)
 
     if (group == ULAPLUS_GROUP_MODE)
     {
-        const bool on = (value & ULAPLUS_MODE_PALETTE_ON);
-
-        if (on != plus_on)
-        {
-            plus_on = on;
-            rebuild_border_colors();
-        }
-
+        plus_mode = (value & ULAPLUS_MODE_PALETTE_ON);
+        update_plus_on();
         return;
     }
 }

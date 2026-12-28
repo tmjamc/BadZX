@@ -109,7 +109,7 @@ static uint8_t device_io_read(uint16_t addr)
         return UPD_io_read(addr);
     }
 
-    if (ULA_ulaplus_enabled && addr == ULAPLUS_PORT_DATA)
+    if (Settings_current.display.ulaplus && addr == ULAPLUS_PORT_DATA)
     {
         return ULA_ulaplus_data_read();
     }
@@ -199,13 +199,13 @@ static void device_io_write(uint16_t addr, uint8_t data)
         return;
     }
 
-    if (addr == ULAPLUS_PORT_REGISTER)
+    if (Settings_current.display.ulaplus && addr == ULAPLUS_PORT_REGISTER)
     {
         ULA_ulaplus_register_write(data);
         return;
     }
 
-    if (ULA_ulaplus_enabled && addr == ULAPLUS_PORT_DATA)
+    if (Settings_current.display.ulaplus && addr == ULAPLUS_PORT_DATA)
     {
         ULA_ulaplus_data_write(data);
         return;

@@ -12,7 +12,7 @@ pentagon | 4000 | BadZX_Deploy\demos\pentagon\X_TAZ.TRD
 pentagon | 4000 | BadZX_Deploy\demos\pentagon\STELLAR.SCL
 pentagon | 4000 | BadZX_Deploy\demos\pentagon\weed.scl
 pentagon | 4000 | BadZX_Deploy\music\ay\atarin.trd
-pentagon | 4000 | BadZX_Deploy\ulaplus\plasmula.SCL
+pentagon | 4000 | BadZX_Deploy\ulaplus\plasmula.SCL | ULAPLUS
 plus3 | 4000 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk
 plus3 | 4000 | BadZX_Deploy\games\dsk\Basil_The_Great_Mouse_Detective.dsk
 plus3 | 4000 | BadZX_Deploy\games\dsk\Drazen Petrovic Basket.dsk

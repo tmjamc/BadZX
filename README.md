@@ -61,7 +61,7 @@ The following features are implemented in the current version.
   - RGB
 - A crisp scaling shader designed to avoid uneven pixel sizes when scaling by non-integer factors.
 - **GigaScreen anti-flicker.** Optional blending of alternating frames, with two selectable blending strengths.
-- **ULAplus support**, including its 64-colour palette extension.
+- **ULAplus support**, including its 64-colour palette extension. It can be turned off in the display settings.
 - Refresh-rate-aware presentation targeting 50 Hz and 100 Hz displays, helping scrolling games and demos avoid repeated or dropped frames when the display refresh rate is suitable. In full screen at one of those rates, the emulation follows the monitor, without tearing.
 
 ### Audio

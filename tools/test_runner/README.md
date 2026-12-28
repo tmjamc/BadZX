@@ -51,6 +51,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
   - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
     the floating bus, as on a Spectrum without one.
+  - `ULAPLUS` enables ULAplus. Without it its ports are ordinary ones, as on a Spectrum without it.
   - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
   - `RESAVE` saves the state as `.z80` right after loading the test (into the output folder) and loads it again, to
     test the snapshot writer. `RESAVESNA` does the same with `.sna`.

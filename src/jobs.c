@@ -14,6 +14,7 @@ typedef struct Job
     Job_Work work;
     Job_Done done;
     void* data;
+    bool is_save;
     struct Job* next;
 } Job;
 
@@ -28,6 +29,7 @@ static Platform_Condition job_waiting = PLATFORM_CONDITION_INIT;
 static JobList waiting;
 static JobList finished;
 static bool stopping = false;
+static bool is_saving = false; // The worker is doing a save
 
 static Platform_Thread* worker = NULL;
 
@@ -73,9 +75,11 @@ static void worker_run(void* data)
             continue;
         }
 
+        is_saving = job->is_save;
         Platform_unlock(&lock);
         job->work(job->data);
         Platform_lock(&lock);
+        is_saving = false;
 
         push(&finished, job);
     }
@@ -119,7 +123,17 @@ void Jobs_clean_up(void)
     JobList left_finished = finished;
     waiting = (JobList){ NULL, NULL };
     finished = (JobList){ NULL, NULL };
+    const bool save_stuck = is_saving;
     Platform_unlock(&lock);
+
+    // Also if the worker doesn't answer, but not if it's still saving: it can be the same file
+    for (Job* job = left_waiting.first; job != NULL && !save_stuck; job = job->next)
+    {
+        if (job->is_save)
+        {
+            job->work(job->data);
+        }
+    }
 
     if (stopped)
     {
@@ -128,7 +142,7 @@ void Jobs_clean_up(void)
     }
 }
 
-void Jobs_run(Job_Work work, Job_Done done, void* data)
+static void add_job(Job_Work work, Job_Done done, void* data, bool is_save)
 {
     Job* job = malloc(sizeof(Job));
 
@@ -143,11 +157,22 @@ void Jobs_run(Job_Work work, Job_Done done, void* data)
     job->work = work;
     job->done = done;
     job->data = data;
+    job->is_save = is_save;
 
     Platform_lock(&lock);
     push(&waiting, job);
     Platform_unlock(&lock);
     Platform_condition_signal(&job_waiting);
+}
+
+void Jobs_run(Job_Work work, Job_Done done, void* data)
+{
+    add_job(work, done, data, false);
+}
+
+void Jobs_run_save(Job_Work work, Job_Done done, void* data)
+{
+    add_job(work, done, data, true);
 }
 
 void Jobs_process_finished(void)

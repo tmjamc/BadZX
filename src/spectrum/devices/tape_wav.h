@@ -19,4 +19,7 @@ bool Tape_wav_is_wav(const uint8_t* file, size_t length);
 // ones, and the rest are direct recordings
 Tape_WavResult Tape_wav_to_tzx(const uint8_t* file, size_t length, uint8_t** tzx, size_t* tzx_length);
 
+// The emulator is closing: a conversion in another thread ends soon, with an error
+void Tape_wav_cancel(void);
+
 #endif

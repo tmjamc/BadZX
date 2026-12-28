@@ -230,7 +230,7 @@ void Screenshot_save(bool raw, bool border, bool disable_gigascreen)
         snprintf(job->name, sizeof(job->name), "BadZX");
     }
 
-    Jobs_run(save_work, save_done, job);
+    Jobs_run_save(save_work, save_done, job);
     Screenshot_discard();
 }
 

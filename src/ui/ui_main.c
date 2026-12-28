@@ -32,6 +32,7 @@
 #include "ui_scrollbar.h"
 #include "settings.h"
 #include "jobs.h"
+#include "tape_wav.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -804,6 +805,7 @@ void UI_clean_up(void)
 {
     UI_initialized = false;
 
+    Tape_wav_cancel();
     Jobs_clean_up();
 
     UI_rect_clean_up();

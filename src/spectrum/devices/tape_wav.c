@@ -5,6 +5,7 @@
 #include <string.h>
 #include "bytes.h"
 #include "compiler.h"
+#include "platform.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -16,6 +17,8 @@
 
 #define FORMAT_PCM              1
 #define FORMAT_EXTENSIBLE       0xfffe
+
+#define CANCEL_CHECK_SAMPLES    65536
 
 #define PILOT_MIN_PULSES        256
 #define PILOT_MIN_TACTS         500
@@ -175,6 +178,8 @@ static bool add_edge(Signal* signal, uint32_t sample)
     return true;
 }
 
+static Platform_Atomic cancelled;
+
 static bool read_signal(const Samples* samples, Reader reader, Signal* signal)
 {
     const float peak = (float)samples->peak;
@@ -186,6 +191,11 @@ static bool read_signal(const Samples* samples, Reader reader, Signal* signal)
 
     for (uint32_t i = 0; i < samples->count; i++)
     {
+        if (i % CANCEL_CHECK_SAMPLES == 0 && Platform_atomic_load(&cancelled))
+        {
+            return false;
+        }
+
         const float value = (float)get_sample(samples, i);
         bool next = level;
 
@@ -594,7 +604,7 @@ static bool write_best_recording(Output* output, const Samples* samples, const S
 static bool write_part(Output* output, const Samples* samples, const Signal* signals, uint32_t start, uint32_t end)
 {
     const uint32_t max_length = (end - start) / 2 / 8 + 1;
-    if (!reserve(output, TZX_STANDARD_HEADER + (size_t)max_length))
+    if (Platform_atomic_load(&cancelled) || !reserve(output, TZX_STANDARD_HEADER + (size_t)max_length))
     {
         return false;
     }
@@ -721,4 +731,9 @@ Tape_WavResult Tape_wav_to_tzx(const uint8_t* file, size_t length, uint8_t** tzx
     *tzx = output.data;
     *tzx_length = output.length;
     return TAPE_WAV_OK;
+}
+
+void Tape_wav_cancel(void)
+{
+    Platform_atomic_store(&cancelled, true);
 }

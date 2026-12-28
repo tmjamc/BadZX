@@ -640,7 +640,7 @@ static void save_snapshot(const char* file_name, const char* done_message)
         return;
     }
 
-    Jobs_run(snapshot_save_work, snapshot_save_done, job);
+    Jobs_run_save(snapshot_save_work, snapshot_save_done, job);
 }
 
 void Main_load_snapshot(const char* file_name)

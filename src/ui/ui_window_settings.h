@@ -1,7 +1,6 @@
 #ifndef UI_WINDOW_SETTINGS_H
 #define UI_WINDOW_SETTINGS_H
 
-#include <stdbool.h>
 #include "ui_window.h"
 #include "ui_slider.h"
 
@@ -27,7 +26,7 @@ void UI_window_settings_open(const UI_SettingsPage* page); // NULL for the last 
 void UI_window_settings_accept(void); // As OK
 void UI_window_settings_update_size(void); // After a page changes its size
 
-// For the pages: a slider with its text and its value. Disabled it shows 0 but keeps its value
-void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y);
+// For the pages: a slider with its text and its value
+void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, float x, float y);
 
 #endif

@@ -60,11 +60,6 @@ const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
     return "";
 }
 
-bool UI_settings_display_is_sharp(void)
-{
-    return shader_ids[shader_list.selected_index] == DISPLAY_SHADER_ID_SHARP;
-}
-
 static void set_shader_list_index(Display_ShaderId shader_id)
 {
     for (int i = 0; i < SHADER_COUNT; i++)
@@ -199,12 +194,12 @@ static void render(const UI_Window* window, float x, float y)
     const float top_y = y;
 
     #pragma region Horizontal border size
-    UI_window_settings_render_slider(window, "Horizontal border size:", &horizontal_border_slider, false, x, y);
+    UI_window_settings_render_slider(window, "Horizontal border size:", &horizontal_border_slider, x, y);
     #pragma endregion
 
     #pragma region Vertical border size
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_window_settings_render_slider(window, "Vertical border size:", &vertical_border_slider, false, x, y);
+    UI_window_settings_render_slider(window, "Vertical border size:", &vertical_border_slider, x, y);
     #pragma endregion
 
     #pragma region Gigascreen
@@ -246,7 +241,8 @@ static void render(const UI_Window* window, float x, float y)
 
     #pragma region scanlines
     // Only the CRT shaders have them. Disabled it's shown unchecked but keeps its value
-    const bool has_scanlines = !UI_settings_display_is_sharp() && shader_ids[shader_list.selected_index] != DISPLAY_SHADER_ID_BILINEAR;
+    const Display_ShaderId shader = shader_ids[shader_list.selected_index];
+    const bool has_scanlines = shader != DISPLAY_SHADER_ID_SHARP && shader != DISPLAY_SHADER_ID_BILINEAR;
     x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN * 2.0f;
     UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);

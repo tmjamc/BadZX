@@ -329,11 +329,9 @@ void Display_in_thread_render(void)
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, ULA_frame);
 
-    // Not with the sharp pixels, which show the frame as it is
-    const bool shaded = Settings_current.display.shader_id != DISPLAY_SHADER_ID_SHARP;
-    const bool jailbars = shaded && Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
-    const bool bus_noise = shaded && ULA_bus_noise != NULL;
-    const bool power_ripple = shaded && Settings_current.display.power_ripple > 0;
+    const bool jailbars = Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
+    const bool bus_noise = ULA_bus_noise != NULL;
+    const bool power_ripple = Settings_current.display.power_ripple > 0;
     if (jailbars || bus_noise || power_ripple)
     {
         glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise, power_ripple));

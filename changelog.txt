@@ -88,6 +88,8 @@ Settings
 - Quirks page: the jailbars, the bus noise and the power ripple, which were in
   the display settings, and four new checks to turn off the floating bus, the
   snow and the flash bug of the ULA, and the border snow of the Inves.
+- The jailbars, the bus noise and the power ripple also work with the Sharp
+  pixels filter. For a clean picture, set them to 0.
 - Shortcuts page: all the shortcuts of the emulator can be changed or removed,
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.

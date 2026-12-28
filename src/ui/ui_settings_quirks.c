@@ -7,7 +7,6 @@
 #include "ui_text.h"
 #include "ui_slider.h"
 #include "ui_check.h"
-#include "ui_settings_display.h"
 #include "settings.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -82,16 +81,13 @@ static void render_check(const UI_Window* window, const char* text, bool checked
 
 static void render(const UI_Window* window, float x, float y)
 {
-    // The sharp pixels show the frame as it is, without these effects
-    const bool sharp = UI_settings_display_is_sharp();
-
-    UI_window_settings_render_slider(window, "Jailbars:", &jailbars_slider, sharp, x, y);
+    UI_window_settings_render_slider(window, "Jailbars:", &jailbars_slider, x, y);
 
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_window_settings_render_slider(window, "Bus noise:", &bus_noise_slider, sharp, x, y);
+    UI_window_settings_render_slider(window, "Bus noise:", &bus_noise_slider, x, y);
 
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
-    UI_window_settings_render_slider(window, "Power ripple:", &power_ripple_slider, sharp, x, y);
+    UI_window_settings_render_slider(window, "Power ripple:", &power_ripple_slider, x, y);
 
     render_check(window, "Floating-bus", quirks.floating_bus, floating_bus_click, x, &y);
     render_check(window, "ULA snow effect", quirks.snow, snow_click, x, &y);

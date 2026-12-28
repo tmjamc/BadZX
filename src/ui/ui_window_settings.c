@@ -75,18 +75,16 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_settings, true);
 }
 
-void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, bool disabled, float x, float y)
+void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, float x, float y)
 {
     UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
-    slider->flags = (uint16_t)(disabled ? UI_SLIDER_DISABLED : 0);
     UI_slider_render(window, slider, &x, &y);
 
     char buffer[3];
-    sprintf(buffer, "%d", disabled ? 0 : (int)roundf(slider->value));
-    const float* text_color = disabled ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, text_color);
+    sprintf(buffer, "%d", (int)roundf(slider->value));
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
 
 static void render(UI_Window* window)

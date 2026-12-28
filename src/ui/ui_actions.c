@@ -769,6 +769,7 @@ void UI_action_new_tape(void)
 // The window that asks about what the Spectrum is saving. If it closes without a tape to write, the user doesn't want to save it
 static const UI_Window* save_tape_question = NULL;
 static char question_tape[PATHS_SIZE]; // The tape it asks about
+static bool question_tape_changed = false; // The answer was about a tape that isn't inserted any more: it asks again
 static bool replace_saved_tape = false;
 static bool save_written = false; // Something was written since the last answer
 
@@ -783,11 +784,14 @@ static void ask_new_tape(void)
 static void write_to_inserted_tape(bool replace)
 {
     // Another tape can have finished loading while it asked
-    if (Tape_file_name != NULL && strcmp(Tape_file_name, question_tape) == 0)
+    if (Tape_file_name == NULL || strcmp(Tape_file_name, question_tape) != 0)
     {
-        Tape_saver_set_file(Tape_file_name, replace);
-        replace_saved_tape = replace;
+        question_tape_changed = true;
+        return;
     }
+
+    Tape_saver_set_file(Tape_file_name, replace);
+    replace_saved_tape = replace;
 }
 
 static void add_to_inserted_tape(void)
@@ -890,10 +894,11 @@ void UI_action_update_tape_saving(void)
         }
 
         save_tape_question = NULL;
-        if (!Tape_saver_file_name[0] && !tape_not_created)
+        if (!Tape_saver_file_name[0] && !tape_not_created && !question_tape_changed)
         {
             Tape_saver_discard();
         }
+        question_tape_changed = false;
     }
 
     // With the UI in its own window the Spectrum goes on while another window waits for an answer

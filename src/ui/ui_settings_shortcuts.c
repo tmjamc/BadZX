@@ -153,7 +153,7 @@ static void button_remove_click(void)
     set_shortcut(table.selected_row_id, 0);
 }
 
-static void button_defaults_click(void)
+static void set_defaults(void)
 {
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
@@ -179,12 +179,9 @@ static void render_buttons(const UI_Window* window, float x, float y)
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){ "Remove", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, remove_flags, button_remove_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Defaults", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
 }
 
 UI_SettingsPage UI_settings_shortcuts =
 {
-    UI_TEXT_ICON_KEYBOARD " Shortcuts", TABLE_WIDTH, TABLE_HEIGHT, load, NULL, render, render_buttons, NULL, apply
+    UI_TEXT_ICON_KEYBOARD " Shortcuts", TABLE_WIDTH, TABLE_HEIGHT, load, NULL, render, render_buttons, set_defaults, apply
 };

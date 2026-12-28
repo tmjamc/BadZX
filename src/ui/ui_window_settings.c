@@ -22,6 +22,7 @@
 
 #define PAGE_COUNT       7
 #define PAGE_LIST_WIDTH  140.0f
+#define DEFAULTS_WIDTH   128.0f
 
 // To add a page: its UI_SettingsPage here and its name in page_names
 static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_window, &UI_settings_sound, &UI_settings_tape, &UI_settings_joystick, &UI_settings_shortcuts };
@@ -94,15 +95,17 @@ static void render(UI_Window* window)
     const UI_SettingsPage* page = pages[page_list.selected_index];
     page->render(window, page_x, top_y);
 
+    x = page_x;
+    y = buttons_y;
+    if (page->set_defaults != NULL)
+    {
+        UI_button_render(window, &(UI_Button){ "Reset to defaults", DEFAULTS_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
+        x += UI_theme_current->CONTROLS_MARGIN;
+    }
+
     if (page->render_buttons != NULL)
     {
-        page->render_buttons(window, page_x, buttons_y);
-    }
-    else if (page->set_defaults != NULL)
-    {
-        x = page_x;
-        y = buttons_y;
-        UI_button_render(window, &(UI_Button){ "Reset to defaults", 160.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
+        page->render_buttons(window, x, y);
     }
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;

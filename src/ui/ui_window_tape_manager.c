@@ -14,7 +14,7 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_button.h"
-#include "ui_check.h"
+#include "ui_tape_options.h"
 #include "ui_collapsible.h"
 #include "ui_list.h"
 #include "ui_table.h"
@@ -40,14 +40,6 @@
 
 enum
 {
-    SPEED_NORMAL  = 0,
-    SPEED_FAST    = 1,
-    SPEED_FASTEST = 2,
-    SPEED_COUNT
-};
-
-enum
-{
     COLUMN_DESCRIPTION = 0,
     COLUMN_SIZE        = 1,
     COLUMN_COUNT
@@ -61,14 +53,6 @@ typedef struct
     bool is_wav;
 } TapeJob;
 
-static const char* const speed_options[SPEED_COUNT] = { "Normal" , "Fast", "Fastest" };
-static const char* const speed_tooltips[SPEED_COUNT] =
-{
-    "The tape loads at its real speed.",
-    "The emulation runs as fast as it can while the tape loads.",
-    "Same as fast, plus the blocks read by the ROM load instantly.\nUseful for some demos."
-};
-
 static UI_TableColumn columns[COLUMN_COUNT] =
 {
     {"Description", 0.0f, UI_TABLE_COLUMN_AUTO_WIDTH },
@@ -80,10 +64,7 @@ static UI_Table table =
     0.0f, 0.0f, 0, COLUMN_COUNT, columns
 };
 
-static UI_List speed_list =
-{
-    "Loading speed", 248.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SPEED_COUNT, speed_options, speed_tooltips
-};
+static UI_List speed_list;
 
 static int shown_block_index = -1;
 
@@ -119,13 +100,9 @@ static void archive_info_expanded_changed(void)
 
 static void speed_list_click(void)
 {
-    Settings_current.devices.tape_instant_loading = speed_list.selected_index == SPEED_FASTEST;
-    Settings_current.devices.tape_fast_loading = speed_list.selected_index >= SPEED_FAST;
-
-    if (speed_list.selected_index == SPEED_FASTEST)
-    {
-        Settings_current.devices.tape_auto_start_stop = true;
-    }
+    UI_TapeOptions options = UI_tape_options_get_current();
+    UI_tape_options_set_speed(&options, speed_list.selected_index);
+    UI_tape_options_apply(&options);
 }
 
 // Each text in its own rows, after the widest label
@@ -323,6 +300,11 @@ static int find_block_row(int block_index)
     return row;
 }
 
+void UI_window_tape_manager_update_blocks(void)
+{
+    fill_table();
+}
+
 static void select_playing_row(void)
 {
     const int block_index = get_playing_block_index();
@@ -346,12 +328,9 @@ static void button_beta_open_click(void)
 
 static void auto_start_stop_click(void)
 {
-    if (Settings_current.devices.tape_auto_start_stop && Settings_current.devices.tape_instant_loading)
-    {
-        speed_list.selected_index = SPEED_FAST;
-        speed_list_click();
-    }
-    Settings_current.devices.tape_auto_start_stop = !Settings_current.devices.tape_auto_start_stop;
+    UI_TapeOptions options = UI_tape_options_get_current();
+    UI_tape_options_toggle_auto_play(&options);
+    UI_tape_options_apply(&options);
 }
 
 static void fast_loading_mute_click(void)
@@ -623,6 +602,7 @@ static void render(UI_Window* window)
 
     const float left_x = x;
     float top_y = y;
+    const UI_TapeOptions options = UI_tape_options_get_current();
 
     const char* name = Tape_file_name != NULL ? Paths_get_file_name(Tape_file_name) : NULL;
     UI_text_render_trim((name == NULL || name[0] == 0) ? "(No tape file)" : name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, window->width - 2.0f * UI_theme_current->WINDOW_CLIENT_PADDING);
@@ -647,27 +627,16 @@ static void render(UI_Window* window)
     UI_tool_button_render(window, &(UI_Button){ .text = Tape_player_is_playing ? UI_TEXT_ICON_STOP : UI_TEXT_ICON_PLAY, .flags = UI_SMALL_BUTTON | (Tape_block_count ? 0 : UI_BUTTON_DISABLED), .click = button_play_stop_click }, Tape_player_is_playing ? "Stop tape" : "Start tape", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
-    UI_check_render(window, &(UI_Check){ "Auto play", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (Tape_player_is_playing || Settings_current.devices.tape_instant_loading) ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_auto_start_stop, auto_start_stop_click }, &x, &y);
+    UI_tape_options_render_auto_play(window, &options, auto_start_stop_click, &x, &y);
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
     speed_list.width = window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
-    if (Tape_player_is_playing)
-    {
-        speed_list.flags |= UI_LIST_DISABLED;
-    }
-    else
-    {
-        speed_list.flags &= (~UI_LIST_DISABLED);
-    }
-    UI_list_render(window, &speed_list, &x, &y);
+    UI_tape_options_render_speed(window, &options, &speed_list, speed_list_click, &x, &y);
 
     x = left_x;
     y += UI_theme_current->CONTROLS_MARGIN;
-    if (UI_check_render(window, &(UI_Check){ "Mute while loading fast", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, speed_list.selected_index == SPEED_NORMAL ? UI_CHECK_DISABLED : 0, Settings_current.devices.tape_fast_loading_mute, fast_loading_mute_click }, &x, &y))
-    {
-        UI_set_tooltip("Without the sound the tape loads faster");
-    }
+    UI_tape_options_render_fast_loading_mute(window, &options, fast_loading_mute_click, &x, &y);
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE;
@@ -696,7 +665,7 @@ static void render(UI_Window* window)
 
     x = left_x;
     y = top_y + table.height + UI_theme_current->CONTROLS_MARGIN;
-    UI_check_render(window, &(UI_Check){ "Expand blocks", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.tape_expand_blocks, expand_blocks_click }, &x, &y);
+    UI_tape_options_render_expand_blocks(window, &options, expand_blocks_click, &x, &y);
 }
 
 static void on_close(void)
@@ -722,20 +691,6 @@ void UI_window_tape_manager_open(void)
         UI_window_tape_manager.height = max(UI_viewport_height * 0.8f, UI_window_tape_manager.min_height);
     }
 
-    if (Settings_current.devices.tape_instant_loading)
-    {
-        speed_list.selected_index = SPEED_FASTEST;
-    }
-    else if (Settings_current.devices.tape_fast_loading)
-    {
-        speed_list.selected_index = SPEED_FAST;
-    }
-    else
-    {
-        speed_list.selected_index = SPEED_NORMAL;
-    }
-
-    speed_list.click = speed_list_click;
     archive_info.expanded = Settings_current.devices.tape_archive_info_expanded;
 
     UI_window_open(&UI_window_tape_manager);

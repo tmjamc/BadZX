@@ -156,6 +156,7 @@ WIN32
     src/ui/ui_settings_model.c
     src/ui/ui_settings_display.c
     src/ui/ui_settings_window.c
+    src/ui/ui_settings_tape.c
     src/ui/ui_settings_joystick.c
     src/ui/ui_settings_shortcuts.c
     src/ui/ui_window_optimal_refresh_rate.c
@@ -166,6 +167,7 @@ WIN32
     src/ui/ui_window_basic_keys.c
     src/ui/ui_window_open_file.c
     src/ui/ui_window_tape_manager.c
+    src/ui/ui_tape_options.c
     src/ui/ui_window_notification.c
     src/ui/ui_window_context_menu.c
     src/ui/ui_window_disk_manager.c

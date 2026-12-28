@@ -68,12 +68,12 @@ void Settings_reset_to_defaults(void)
 
     Settings_current.devices.ay_3_8912 = false;
     Settings_current.devices.beta_disk = false;
-    Settings_current.devices.tape_auto_start_stop = true;
-    Settings_current.devices.tape_fast_loading = true;
-    Settings_current.devices.tape_instant_loading = true;
-    Settings_current.devices.tape_fast_loading_mute = true;
+    Settings_current.devices.tape_auto_start_stop = SETTINGS_DEFAULT_TAPE_AUTO_START_STOP;
+    Settings_current.devices.tape_fast_loading = SETTINGS_DEFAULT_TAPE_FAST_LOADING;
+    Settings_current.devices.tape_instant_loading = SETTINGS_DEFAULT_TAPE_INSTANT_LOADING;
+    Settings_current.devices.tape_fast_loading_mute = SETTINGS_DEFAULT_TAPE_FAST_LOADING_MUTE;
     Settings_current.devices.rzx_automatic_bookmarks = true;
-    Settings_current.devices.tape_expand_blocks = false;
+    Settings_current.devices.tape_expand_blocks = SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS;
     Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
     for (int i = 0; i < JOYSTICK_COUNT; i++)

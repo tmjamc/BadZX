@@ -7,6 +7,7 @@
 #include "platform.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "rzx.h"
 #include "ui_rect.h"
 #include "ui_main.h"
 #include "ui_text.h"
@@ -21,6 +22,7 @@
 
 #define HIDE_DELAY_TICKS    (5 * PLATFORM_TICKS_PER_SECOND)
 #define FADE_TICKS          2500000.0f
+#define FRAMES_PER_SECOND   50
 
 static int64_t last_tick;
 static int64_t hide_delay_ticks = 0;
@@ -35,7 +37,12 @@ static void update_visibility(UI_Window* window)
     const int64_t delta_ticks = current_tick - last_tick;
     last_tick = current_tick;
 
-    if (hide_delay_ticks > 0)
+    if (hide_delay_ticks <= 0 && Rzx_recording)
+    {
+        notification_type = UI_NOTIFICATION_TYPE_RECORDING;
+    }
+
+    if (hide_delay_ticks > 0 || Rzx_recording)
     {
         if (visibility_factor < 1.0f)
         {
@@ -174,6 +181,17 @@ static void render_floppy(const UI_Window* window)
     }
 }
 
+static void render_recording(const UI_Window* window)
+{
+    const float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float y = window->y + UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    char buffer[100];
+    const uint32_t seconds = Rzx_frames_recorded / FRAMES_PER_SECOND;
+    snprintf(buffer, sizeof(buffer), UI_TEXT_ICON_RECORD " Recording." UI_TEXT_DETAIL "Length %u:%02u.", seconds / 60, seconds % 60);
+    UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+}
+
 static void render_message(const UI_Window* window)
 {
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
@@ -203,6 +221,10 @@ static void render(UI_Window* window)
 
             case UI_NOTIFICATION_TYPE_TAPE:
                 render_tape(window);
+                break;
+
+            case UI_NOTIFICATION_TYPE_RECORDING:
+                render_recording(window);
                 break;
 
             case UI_NOTIFICATION_TYPE_MESSAGE:

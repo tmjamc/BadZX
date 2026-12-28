@@ -230,7 +230,7 @@ static void notify_rzx_recording(void)
     if (Rzx_recording)
     {
         set_rzx_name(rzx_record_path);
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_RECORD " Recording started.");
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_RECORDING, NULL);
     }
     else
     {

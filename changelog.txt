@@ -96,8 +96,8 @@ Settings
 - Shortcuts page: all the shortcuts of the emulator can be changed or removed,
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.
-- The top menu has a Reset button instead of the one to select the model, which
-  isn't in the context menu either: F9 or the Model page of the settings.
+- The context menu no longer has the item to select the model: use F9, its
+  button in the top menu, or the Model page of the settings.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,
   unless the joysticks were changed.
 - Choosing OK no longer undoes the full screen changed with Alt + Enter while the

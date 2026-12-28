@@ -382,13 +382,21 @@ function toggleTheme()
 </ul>
 
 <h3 id="disk-manager">Floppy disk manager</h3>
-<p>It opens and ejects the disks of the two interfaces. Each one works only on its own model:</p>
+<p>It has the disks of the two interfaces. Each one works only on its own model:</p>
 <ul>
     <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon and the <a href="#custom-models">custom models</a> that have it.</li>
     <li><b>+3 dos interface:</b> two drives, A and B, on the +3.</li>
 </ul>
 <p>Opening a disk in drive A with auto load checked restarts the machine. The other drives never do.</p>
-<p><b>What the Spectrum writes to a disk is not saved in the file.</b> It's kept only until you eject the disk or close BadZX. To keep your progress, save a <a href="#saving">snapshot</a>.</p>
+<p>Each drive has four buttons:</p>
+<ul>
+    <li><b>Open</b> a disk file.</li>
+    <li><b>New:</b> inserts an empty disk, already formatted: 640 KB for the Beta disk, 180 KB for the +3. It takes the place of the disk in the drive.</li>
+    <li><b>Save</b> writes the disk to its file. For a new disk, or one opened from a zip or a <code>.gz</code>, BadZX asks for the name of a new file.</li>
+    <li><b>Eject</b> the disk.</li>
+</ul>
+<p>A <b>blue dot</b> after the name means that the Spectrum has written to the disk and the changes are not in the file yet. <b>BadZX doesn't save them by itself, or ask:</b> they are lost if you eject the disk, put another one in its place or close BadZX.</p>
+<p>The <code>.scl</code> disks are read-only: the Spectrum can't write to them.</p>
 
 <h3 id="sound-manager">Sound manager</h3>
 <ul>

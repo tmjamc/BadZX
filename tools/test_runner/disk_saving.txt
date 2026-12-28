@@ -1,0 +1,7 @@
+# Empty disks and saving them. Run it with the folder that holds BadZX_Deploy, as disk.txt. Each test starts from any disk of its model, puts
+# an empty one in its place, saves an empty BASIC program (the +3 one, 10 REM) and lists the disk before and after saving it to a file and inserting that file.
+# Both lists must be the same, and the second "Saved disk:" line "not changed" with the same checksum as the first.
+# model | frames | file | events
+
+pentagon | 3200 | BadZX_Deploy\demos\pentagon\esprit.trd | 5:RESET 100:NEWDISK 150:CS+6 165:CS+6 180:CS+6 195:CS+6 210:ENTER 710:S 725:SS+P 740:A 755:SS+P 770:ENTER 1500:SHOT 1600:CS+SS 1615:SS+9 1630:ENTER 1900:SHOT 1950:SAVEDISK 2000:CS+SS 2015:SS+9 2030:ENTER 2400:SHOT 2500:SAVEDISK
+plus3 | 4000 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk | 5:RESET 100:NEWDISK 150:CS+6 165:ENTER 400:1 415:0 430:SPACE 445:R 460:E 475:M 490:ENTER 550:S 565:A 580:V 595:E 610:SPACE 625:SS+P 640:T 655:E 670:S 685:T 700:SS+P 715:ENTER 1500:SHOT 1510:ENTER 1580:C 1595:A 1610:T 1625:ENTER 2300:SHOT 2350:SAVEDISK 2410:ENTER 2480:C 2495:A 2510:T 2525:ENTER 3200:SHOT 3300:SAVEDISK

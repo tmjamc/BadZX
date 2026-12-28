@@ -30,6 +30,13 @@
 #define UPD_MAX_JUMP_TACTS         (10 * 3547000LL)
 #define UPD_MAX_FILE_SIZE          (64 * 1024 * 1024)
 
+// The format of the +3: 180 KB
+#define EMPTY_DISK_TRACKS          40
+#define EMPTY_DISK_SECTORS         9
+#define EMPTY_DISK_SIZE_N          2       // 512 bytes
+#define EMPTY_DISK_GAP3            0x52
+#define EMPTY_DISK_FILLER          0xe5
+
 // Parameters of the SPECIFY command sent by the +3 ROM: step rate of 12 ms, head unload 480 ms, head load 4 ms, no DMA
 #define UPD_PLUS3_SPECIFY_1        0xaf
 #define UPD_PLUS3_SPECIFY_2        0x03
@@ -818,6 +825,10 @@ static void sector_done(void)
     {
         s->st1 = 0;
         s->st2 = (op.code == CMD_WRITE_DELETED) ? ST2_CM : 0;
+        if (s->copies > 1 || s->data_length < s->size)
+        {
+            s->data_length = s->size;
+        }
         s->copies = 1;
         s->copy_index = 0;
         UPD_disks[op.unit]->modified = true;
@@ -1719,7 +1730,7 @@ static void free_disk(UPD_Disk* disk)
         }
     }
 
-    free(disk->file_name);
+    free(disk->path);
     free(disk);
 }
 
@@ -1773,7 +1784,7 @@ static bool parse_track(UPD_Track* tr, const uint8_t* b, size_t avail, bool exte
         }
 
         pos += actual;
-        s->data_length = alloc;
+        s->data_length = actual;
         s->copies = (uint8_t)((actual >= 2u * s->size) ? (actual / s->size > 255 ? 255 : actual / s->size) : 1);
     }
 
@@ -1994,6 +2005,13 @@ void UPD_clean_up(void)
     }
 }
 
+static void put_disk(int unit, UPD_Disk* disk)
+{
+    UPD_disks[unit] = disk;
+    drives[unit].flipped = false;
+    jitter_position(unit, UPD_LOAD_FACT);
+}
+
 bool UPD_insert_disk(int unit, const char* file_name)
 {
     if (unit >= 4 || file_name == NULL)
@@ -2026,12 +2044,59 @@ bool UPD_insert_disk(int unit, const char* file_name)
         return false;
     }
 
-    disk->file_name = string_copy(Paths_get_file_name(file_name));
+    disk->path = string_copy(file_name);
+    put_disk(unit, disk);
 
-    UPD_disks[unit] = disk;
-    drives[unit].flipped = false;
-    jitter_position(unit, UPD_LOAD_FACT);
+    return true;
+}
 
+bool UPD_insert_empty_disk(int unit)
+{
+    if (unit >= 4)
+    {
+        return false;
+    }
+
+    UPD_eject_disk(unit);
+
+    UPD_Disk* disk = calloc(1, sizeof(UPD_Disk));
+    if (disk == NULL)
+    {
+        return false;
+    }
+
+    disk->track_count = EMPTY_DISK_TRACKS;
+    disk->side_count = 1;
+
+    for (int t = 0; t < EMPTY_DISK_TRACKS; t++)
+    {
+        UPD_Track* track = &disk->tracks[t][0];
+        track->sector_size_n = EMPTY_DISK_SIZE_N;
+        track->gap3 = EMPTY_DISK_GAP3;
+        track->filler = EMPTY_DISK_FILLER;
+
+        for (int i = 0; i < EMPTY_DISK_SECTORS; i++)
+        {
+            UPD_Sector* sector = &track->sectors[i];
+            sector->c = (uint8_t)t;
+            sector->r = (uint8_t)(i + 1);
+            sector->n = EMPTY_DISK_SIZE_N;
+            sector->size = sector_bytes(EMPTY_DISK_SIZE_N);
+            sector->data_length = sector->size;
+            sector->copies = 1;
+            sector->data = malloc(sector->size);
+            if (sector->data == NULL)
+            {
+                free_disk(disk);
+                return false;
+            }
+
+            memset(sector->data, EMPTY_DISK_FILLER, sector->size);
+            track->sector_count++;
+        }
+    }
+
+    put_disk(unit, disk);
     return true;
 }
 
@@ -2064,19 +2129,14 @@ void UPD_set_write_protect(uint8_t unit, bool protect)
     }
 }
 
-bool UPD_save_disk(uint8_t unit, const char* file_name)
+bool UPD_save_disk(int unit, const char* file_name)
 {
-    if (unit >= 4 || UPD_disks[unit] == NULL)
+    if (unit >= 4 || UPD_disks[unit] == NULL || file_name == NULL)
     {
         return false;
     }
 
     UPD_Disk* disk = UPD_disks[unit];
-
-    if (file_name == NULL)
-    {
-        file_name = disk->file_name;
-    }
 
     uint32_t track_size[UPD_MAX_TRACKS][UPD_MAX_SIDES];
     uint32_t standard_size = 0;
@@ -2142,7 +2202,7 @@ bool UPD_save_disk(uint8_t unit, const char* file_name)
         }
     }
 
-    memcpy(header + 0x22, "UPD765A-Emu   ", 14);
+    memcpy(header + 0x22, "BadZX         ", 14);
     header[0x30] = disk->track_count;
     header[0x31] = disk->side_count;
 
@@ -2216,12 +2276,17 @@ bool UPD_save_disk(uint8_t unit, const char* file_name)
         ok = false;
     }
 
-    if (ok)
+    // file_name can be the path of the disk
+    char* path = ok ? string_copy(file_name) : NULL;
+    if (path == NULL)
     {
-        disk->modified = false;
+        return false;
     }
 
-    return ok;
+    free(disk->path);
+    disk->path = path;
+    disk->modified = false;
+    return true;
 }
 
 uint8_t UPD_io_read(uint16_t port)

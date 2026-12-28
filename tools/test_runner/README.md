@@ -62,6 +62,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
     recorded.
   - `SAVETAPE` keeps what the test saves on tape as `.saved.tap` (into the output folder) and lists its blocks at the end.
     `frame:INSERT` inserts that file, to load it again.
+  - `frame:NEWDISK` inserts an empty disk in drive A. `frame:SAVEDISK` saves the disk that is there as `.saved.trd` or
+    `.saved.dsk` (into the output folder), shows its checksum and inserts that file.
   - `frame:BOOKMARK` inserts a bookmark in the recording, and `frame:ROLLBACK` goes back to the last one (`ROLLBACK3`: to the
     number 3, from 0). `AUTOMARKS` turns the automatic bookmarks on. The file is also played from each bookmark.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
@@ -85,6 +87,7 @@ For every test the output folder gets:
 - `keyboard.txt`: the keyboard testers. They have no verdict: their screens show the keys that the list presses.
 - `sound.txt`: the AY and sound tests.
 - `tape.txt`: the tape tests.
+- `disk_saving.txt`: an empty disk of each interface, written by the Spectrum, saved to a file and read again. Run it as `disk.txt`.
 - `tape_saving.txt`: `SAVE` of a program, bytes and the screen on every model, instantly and at the real speed, loaded again, and
   BREAK. Its paths are relative to `src/resources`, as the ones of `quick.txt`.
 - `snapshot.txt`: the snapshot tests.

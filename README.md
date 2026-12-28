@@ -87,7 +87,7 @@ The following features are implemented in the current version.
 | --- | --- |
 | Tape images | `.tap` and `.tzx` (load and save), `.wav` |
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
-| Disk images | `.trd`, `.scl`, `.dsk` |
+| Disk images | `.trd` and `.dsk` (load and save), `.scl` |
 | Input recordings | `.rzx` (play and record) |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 

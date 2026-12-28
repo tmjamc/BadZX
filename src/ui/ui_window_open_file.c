@@ -135,8 +135,26 @@ static UI_Table recent_folders_table =
     .keys_only_mark = true
 };
 
-static char recording_name[UI_EDIT_MAX_LENGTH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
+// Like UI_window_open_file_name, which is the one of the snapshots
+static char recording_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char tape_name[UI_EDIT_MAX_LENGTH + 1] = "";
+static char beta_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
+static char p3dos_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
+
+// What is saved with each filter. The last one is for all the others
+static const struct
+{
+    uint16_t filter;
+    const char* title;
+    char* name;
+} SAVE_DIALOGS[] =
+{
+    { UI_FILE_FILTER_RZX, "Save recording", recording_name },
+    { UI_FILE_FILTER_TAP, "New tape", tape_name },
+    { UI_FILE_FILTER_TRD, "Save disk", beta_disk_name },
+    { UI_FILE_FILTER_FLOPPY_P3DOS, "Save disk", p3dos_disk_name },
+    { 0, "Save snapshot", UI_window_open_file_name }
+};
 
 static UI_Edit edit_file_name =
 {
@@ -171,6 +189,10 @@ static char* file_icon(const char* name, uint16_t filter)
     if ((filter & UI_FILE_FILTER_TAP) && Paths_has_file_extension(name, "tap"))
     {
         return UI_TEXT_ICON_TAPE;
+    }
+    if ((filter & UI_FILE_FILTER_TRD) && Paths_has_file_extension(name, "trd"))
+    {
+        return UI_TEXT_ICON_FLOPPY;
     }
     if ((filter & UI_FILE_FILTER_FLOPPY_BETA) && (Paths_has_file_extension(name, "trd") || Paths_has_file_extension(name, "scl")))
     {
@@ -986,9 +1008,15 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     }
     else
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : (filter == UI_FILE_FILTER_TAP ? "New tape" : "Save snapshot");
+        int dialog = 0;
+        while (SAVE_DIALOGS[dialog].filter != 0 && SAVE_DIALOGS[dialog].filter != filter)
+        {
+            dialog++;
+        }
 
-        char* name = filter == UI_FILE_FILTER_RZX ? recording_name : (filter == UI_FILE_FILTER_TAP ? tape_name : UI_window_open_file_name);
+        UI_window_open_file.title = SAVE_DIALOGS[dialog].title;
+
+        char* name = SAVE_DIALOGS[dialog].name;
         if (edit_file_name.text != name)
         {
             // The caret and the undo are of the other name

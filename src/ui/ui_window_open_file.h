@@ -17,6 +17,7 @@
 #define UI_FILE_FILTER_RZX          0x0100
 #define UI_FILE_FILTER_ROM          0x0200
 #define UI_FILE_FILTER_TAP          0x0400 // The only tapes that can be created
+#define UI_FILE_FILTER_TRD          0x0800 // The only Beta disks that can be saved
 
 typedef enum
 {

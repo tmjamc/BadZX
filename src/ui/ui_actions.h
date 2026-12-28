@@ -33,6 +33,8 @@ void UI_action_record_rzx(void);
 void UI_action_save_rzx(void); // The recording that could not be written, with another name
 void UI_action_stop_rzx(void); // The playback or the recording
 void UI_action_new_tape(void); // Creates an empty .tap file and inserts it
+void UI_action_save_beta_disk(int drive); // To its file, or asking for one if it has none that can be written
+void UI_action_save_p3dos_disk(int drive);
 void UI_action_tape_manager(void);
 void UI_action_disk_manager(void);
 void UI_action_sound_manager(void);

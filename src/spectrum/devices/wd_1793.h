@@ -8,7 +8,8 @@
 
 typedef struct
 {
-    char* file_name;
+    char* path; // Of its file, which can be inside a zip. NULL if it has none yet
+    bool modified; // Something was written since it was inserted or saved
     uint16_t track_count;
     uint8_t side_count;
     uint8_t byte_at_head;
@@ -21,6 +22,7 @@ typedef struct
     uint16_t sector_buffer_index;
     uint8_t* data;
     int data_length;
+    int data_size; // Of the buffer: a .trd can end after the last used sector, and grows when the rest is written
     int data_index;
     bool scl;
     int scl_data_offset;
@@ -42,6 +44,8 @@ bool WD_is_motor_on(void);
 void WD_reset(void);
 void WD_clean_up(void);
 bool WD_insert_disk(int unit, const char* file_name);
+bool WD_insert_empty_disk(int unit); // Formatted, without a file
+bool WD_save_disk(int unit, const char* file_name); // As .trd. It's the file of the disk from then on
 void WD_eject_disk(int unit);
 bool WD_get_boot_file(int unit, uint8_t name[WD_FILE_NAME_LENGTH]);
 

@@ -16,6 +16,23 @@
 
 #define WD_MAX_FILE_SIZE           (16 * 1024 * 1024)
 
+#define SECTOR_SIZE                256
+#define TRACK_SIZE                 (16 * SECTOR_SIZE)
+
+// The disk information, in sector 9 of track 0
+#define TRD_INFO_OFFSET            0x800
+#define TRD_FIRST_FREE_TRACK       (TRD_INFO_OFFSET + 226)
+#define TRD_DISK_TYPE              (TRD_INFO_OFFSET + 227)
+#define TRD_FREE_SECTORS           (TRD_INFO_OFFSET + 229)
+#define TRD_SIGNATURE              (TRD_INFO_OFFSET + 231)
+#define TRD_PASSWORD               (TRD_INFO_OFFSET + 234)
+#define TRD_PASSWORD_LENGTH        9
+#define TRD_LABEL                  (TRD_INFO_OFFSET + 245)
+#define TRD_LABEL_LENGTH           8
+
+#define EMPTY_DISK_TYPE            0x16    // 80 tracks, 2 sides
+#define EMPTY_DISK_TRACKS          160
+
 #define CATALOG_MAX_FILES          128
 #define TRD_ENTRY_LENGTH           16
 #define SCL_FILE_COUNT_OFFSET      8
@@ -308,9 +325,15 @@ static void write_disk_data(WD_Disk* disk, const uint8_t* buffer, int count)
 {
     while (count--)
     {
-        if (disk->data_index < disk->data_length)
+        if (disk->data_index < disk->data_size)
         {
             disk->data[disk->data_index] = *buffer;
+            disk->modified = true;
+
+            if (disk->data_index >= disk->data_length)
+            {
+                disk->data_length = (disk->data_index / SECTOR_SIZE + 1) * SECTOR_SIZE;
+            }
         }
 
         disk->data_index++;
@@ -1847,7 +1870,7 @@ void WD_clean_up(void)
     {
         if (WD_disks[i] != NULL)
         {
-            free(WD_disks[i]->file_name);
+            free(WD_disks[i]->path);
             free(WD_disks[i]->data);
             free(WD_disks[i]);
             WD_disks[i] = NULL;
@@ -1855,22 +1878,9 @@ void WD_clean_up(void)
     }
 }
 
-bool WD_insert_disk(int unit, const char* file_name)
+// The disk keeps the buffer, or it's freed if it isn't a right image. The path can be NULL
+static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* path)
 {
-    if (unit >= 4)
-    {
-        return false;
-    }
-
-    WD_eject_disk(unit);
-
-    uint8_t* buffer;
-    size_t length;
-    if (File_read(file_name, WD_MAX_FILE_SIZE, &buffer, &length) != FILE_READ_OK)
-    {
-        return false;
-    }
-
     WD_Disk* disk = calloc(1, sizeof(WD_Disk));
     if (disk == NULL)
     {
@@ -1880,7 +1890,8 @@ bool WD_insert_disk(int unit, const char* file_name)
 
     disk->data = buffer;
     disk->data_length = (int)length;
-    disk->file_name = string_copy(Paths_get_file_name(file_name));
+    disk->data_size = (int)length;
+    disk->path = path != NULL ? string_copy(path) : NULL;
 
     uint8_t disk_type;
 
@@ -1941,6 +1952,20 @@ bool WD_insert_disk(int unit, const char* file_name)
         {
             disk->track_count = (uint16_t)(tracks_needed - 1);
         }
+
+        const int full_size = (int)((disk->track_count + 1) * bytes_per_track);
+        if (full_size > disk->data_size)
+        {
+            uint8_t* full_data = realloc(disk->data, full_size);
+            if (full_data == NULL)
+            {
+                goto fail;
+            }
+
+            memset(full_data + disk->data_size, 0, full_size - disk->data_size);
+            disk->data = full_data;
+            disk->data_size = full_size;
+        }
     }
 
     disk->data_index = 0;
@@ -1955,17 +1980,85 @@ bool WD_insert_disk(int unit, const char* file_name)
     return true;
 
 fail:
-    free(disk->file_name);
+    free(disk->path);
     free(disk->data);
     free(disk);
     return false;
+}
+
+bool WD_insert_disk(int unit, const char* file_name)
+{
+    if (unit >= 4)
+    {
+        return false;
+    }
+
+    WD_eject_disk(unit);
+
+    uint8_t* buffer;
+    size_t length;
+    if (File_read(file_name, WD_MAX_FILE_SIZE, &buffer, &length) != FILE_READ_OK)
+    {
+        return false;
+    }
+
+    return insert_image(unit, buffer, length, file_name);
+}
+
+bool WD_insert_empty_disk(int unit)
+{
+    if (unit >= 4)
+    {
+        return false;
+    }
+
+    WD_eject_disk(unit);
+
+    const size_t length = EMPTY_DISK_TRACKS * TRACK_SIZE;
+    uint8_t* image = calloc(length, 1);
+    if (image == NULL)
+    {
+        return false;
+    }
+
+    // As FORMAT leaves it: only the track of the catalog is used
+    image[TRD_FIRST_FREE_TRACK] = 1;
+    image[TRD_DISK_TYPE] = EMPTY_DISK_TYPE;
+    bytes_write16(image + TRD_FREE_SECTORS, (EMPTY_DISK_TRACKS - 1) * TRACK_SIZE / SECTOR_SIZE);
+    image[TRD_SIGNATURE] = 0x10;
+    memset(image + TRD_PASSWORD, ' ', TRD_PASSWORD_LENGTH);
+    memset(image + TRD_LABEL, ' ', TRD_LABEL_LENGTH);
+
+    return insert_image(unit, image, length, NULL);
+}
+
+bool WD_save_disk(int unit, const char* file_name)
+{
+    WD_Disk* disk = unit < 4 ? WD_disks[unit] : NULL;
+    if (disk == NULL || disk->scl)
+    {
+        return false;
+    }
+
+    // file_name can be the path of the disk
+    char* path = string_copy(file_name);
+    if (path == NULL || File_write(path, disk->data, disk->data_length) != FILE_WRITE_OK)
+    {
+        free(path);
+        return false;
+    }
+
+    free(disk->path);
+    disk->path = path;
+    disk->modified = false;
+    return true;
 }
 
 void WD_eject_disk(int unit)
 {
     if (WD_disks[unit] != NULL)
     {
-        free(WD_disks[unit]->file_name);
+        free(WD_disks[unit]->path);
         free(WD_disks[unit]->data);
         free(WD_disks[unit]);
         WD_disks[unit] = NULL;

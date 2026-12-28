@@ -13,7 +13,7 @@ typedef struct
     uint8_t c, h, r, n;
     uint8_t st1, st2;
     uint16_t size;
-    uint32_t data_length;
+    uint32_t data_length; // In the file, where it can be shorter than the sector, or have several copies of it
     uint8_t copies;
     uint8_t copy_index;
     uint8_t* data;
@@ -34,11 +34,11 @@ typedef struct
 
 typedef struct
 {
-    char* file_name;
+    char* path; // Of its file, which can be inside a zip. NULL if it has none yet
     uint8_t track_count;
     uint8_t side_count;
     bool write_protect;
-    bool modified;
+    bool modified; // Something was written since it was inserted or saved
     bool extended;
     bool have_weak;
     UPD_Track tracks[UPD_MAX_TRACKS][UPD_MAX_SIDES];
@@ -59,8 +59,9 @@ void UPD_tact(void);
 void UPD_reset(void);
 void UPD_clean_up(void);
 bool UPD_insert_disk(int unit, const char* file_name);
+bool UPD_insert_empty_disk(int unit); // Formatted, without a file
 void UPD_eject_disk(int unit);
-bool UPD_save_disk(uint8_t unit, const char* file_name);
+bool UPD_save_disk(int unit, const char* file_name); // It's the file of the disk from then on
 void UPD_set_write_protect(uint8_t unit, bool protect);
 uint8_t UPD_io_read(uint16_t port);
 void UPD_io_write(uint16_t port, uint8_t value);

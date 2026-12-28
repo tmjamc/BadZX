@@ -35,6 +35,15 @@ Tapes
   speed it saves at once. Programs with their own saving routine are not saved.
 - Tape manager: a new button creates an empty tape and inserts it.
 
+Disks
+-----
+- What the Spectrum writes to a disk can be saved to its file, .trd or .dsk, with
+  a new button of the disk manager. A blue dot marks the disks with changes that
+  are not saved. A new disk, or one from a zip, asks for the name of the file.
+- Disk manager: a new button inserts an empty disk, already formatted.
+- Beta Disk: what was written after the end of a .trd shorter than the disk was
+  lost.
+
 Keyboard
 --------
 - Symbols and commands window: Tab opens and closes it. Typing part of a name

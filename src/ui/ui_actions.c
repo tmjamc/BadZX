@@ -18,6 +18,7 @@
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "file.h"
+#include "archive.h"
 #include "paths.h"
 #include "platform.h"
 #include "app.h"
@@ -51,6 +52,8 @@
 #define MESSAGE_TAPE_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_TAPE_SAVED             UI_TEXT_ICON_TAPE " Saved to the tape."
 
+#define MESSAGE_DISK_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Disk not saved." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_DISK_SAVED             UI_TEXT_ICON_FLOPPY " Disk saved."
 #define SAVE_END_FRAMES        100 // For blocks without a header. The ROM waits 50 between the header and the data of a SAVE
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
@@ -312,6 +315,75 @@ static void on_new_tape_file(const char* file_name)
     }
 
     save_file(file_name, added_extension, MESSAGE_TAPE_PATH_TOO_LONG, create_tape);
+}
+
+// The disk being saved
+static bool saves_beta_disk;
+static int saved_drive;
+
+static void ask_disk_file(void);
+
+static void save_disk(const char* path)
+{
+    if (saves_beta_disk ? WD_save_disk(saved_drive, path) : UPD_save_disk(saved_drive, path))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_SAVED);
+        return;
+    }
+
+    UI_window_confirm_show("Disk not saved", UI_TEXT_ICON_WARNING " The disk file could not be written.\nThe disk is still inserted with its changes. Do you want to save it to another file?", "Save as", "Cancel", ask_disk_file);
+}
+
+static void on_save_disk_file(const char* file_name)
+{
+    if (file_name == NULL || !file_name[0])
+    {
+        return;
+    }
+
+    const char* disk_extension = saves_beta_disk ? ".trd" : ".dsk";
+    const char* extension = Paths_get_file_extension(file_name);
+    const bool has_extension = extension != NULL && _stricmp(extension, disk_extension + 1) == 0;
+
+    save_file(file_name, has_extension ? "" : disk_extension, MESSAGE_DISK_PATH_TOO_LONG, save_disk);
+}
+
+static void ask_disk_file(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, saves_beta_disk ? UI_FILE_FILTER_TRD : UI_FILE_FILTER_FLOPPY_P3DOS, on_save_disk_file);
+}
+
+static void save_or_ask(const char* path)
+{
+    // Packed files can't be written: neither inside a zip nor .gz
+    const char* extension = path != NULL ? Paths_get_file_extension(path) : NULL;
+    if (path == NULL || Archive_get_zip_entry(path) != NULL || (extension != NULL && _stricmp(extension, "gz") == 0))
+    {
+        ask_disk_file();
+        return;
+    }
+
+    save_disk(path);
+}
+
+void UI_action_save_beta_disk(int drive)
+{
+    if (WD_disks[drive] != NULL)
+    {
+        saves_beta_disk = true;
+        saved_drive = drive;
+        save_or_ask(WD_disks[drive]->path);
+    }
+}
+
+void UI_action_save_p3dos_disk(int drive)
+{
+    if (UPD_disks[drive] != NULL)
+    {
+        saves_beta_disk = false;
+        saved_drive = drive;
+        save_or_ask(UPD_disks[drive]->path);
+    }
 }
 
 static inline void close_context(void)

@@ -22,6 +22,8 @@
 //           AUTOMARKS turns the automatic bookmarks on.
 //           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
 //           "frame:INSERT" inserts that file, to load it again.
+//           "frame:NEWDISK" inserts an empty disk in drive A, and "frame:SAVEDISK" saves the one that is there as .saved.trd or
+//           .saved.dsk (in the output folder), shows its checksum and inserts that file.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
 //           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
@@ -73,6 +75,7 @@
 #define SAMPLE_TACT_MASK 0x0f
 #define STORED_BLOCK_MAX 65535
 #define SAVED_TAPE_MAX   0x1000000
+#define SAVED_DISK_MAX   (4 * 1024 * 1024)
 #define ROM_FONT_ADDRESS 0x3d00
 #define FONT_FIRST_CHAR  32
 #define FONT_CHAR_COUNT  96
@@ -105,6 +108,8 @@ typedef struct
     int rollback_index; // -1: the last bookmark
     bool take_over;
     bool insert_saved;
+    bool new_disk;
+    bool save_disk;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
 
@@ -346,6 +351,18 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(colon + 1, "INSERT") == 0)
         {
             event->insert_saved = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "NEWDISK") == 0)
+        {
+            event->new_disk = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "SAVEDISK") == 0)
+        {
+            event->save_disk = true;
             continue;
         }
 
@@ -926,6 +943,29 @@ static void save_screenshot(const char* output_folder, int index, const char* pa
     save_text(text_name);
 }
 
+// Saves the disk of drive A in the output folder, and goes on with the saved file
+static void save_and_insert_disk(const char* output_folder, int index, const char* path, int frame)
+{
+    const bool beta = disk_type == DISK_BETA;
+    char name[PATH_SIZE];
+    snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s.saved.%s", output_folder, index, Paths_get_file_name(path), beta ? "trd" : "dsk");
+
+    const bool modified = beta ? WD_disks[0] != NULL && WD_disks[0]->modified : UPD_disks[0] != NULL && UPD_disks[0]->modified;
+    uint8_t* data = NULL;
+    size_t length = 0;
+    if (!(beta ? WD_save_disk(0, name) : UPD_save_disk(0, name)) || File_read(name, SAVED_DISK_MAX, &data, &length) != FILE_READ_OK ||
+        !(beta ? WD_insert_disk(0, name) : UPD_insert_disk(0, name)))
+    {
+        printf("    The disk could not be saved at frame %d\n", frame);
+    }
+    else
+    {
+        printf("    Saved disk: %s, %u bytes, CRC %08x\n", modified ? "changed" : "not changed", (unsigned)length, (unsigned)mz_crc32(MZ_CRC32_INIT, data, length));
+    }
+
+    free(data);
+}
+
 static bool insert_saved_tape(void)
 {
     Tape_LoadResult result;
@@ -1046,6 +1086,16 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
                 printf("    The saved tape could not be inserted at frame %d\n", frame);
             }
 
+            if (events[i].new_disk && events[i].frame == frame && !(disk_type == DISK_BETA ? WD_insert_empty_disk(0) : UPD_insert_empty_disk(0)))
+            {
+                printf("    The empty disk could not be inserted at frame %d\n", frame);
+            }
+
+            if (events[i].save_disk && events[i].frame == frame)
+            {
+                save_and_insert_disk(output_folder, index, path, frame);
+            }
+
             if (events[i].take_over && events[i].frame == frame && Rzx_playing && Rzx_record_start(rzx_name) == RZX_OK)
             {
                 printf("    RZX taken over at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
@@ -1055,7 +1105,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
         for (int i = 0; i < event_count; i++)
         {
-            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && !events[i].take_over && !events[i].insert_saved && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
             {
                 for (int row = 0; row < KEYBOARD_ROWS; row++)
                 {

@@ -121,7 +121,7 @@ static void delete_model(void)
 static void button_delete_click(void)
 {
     char message[MODEL_NAME_SIZE + 128];
-    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " Do you want to delete the model \"%s\"?\nIts ROM files aren't deleted.", Model_choice_name(table.selected_row_id));
+    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " Do you want to delete the model \"%s\"?\n      Its ROM files won't be deleted.", Model_choice_name(table.selected_row_id));
     UI_window_confirm_show("Delete model", message, "Delete", "Cancel", delete_model);
 }
 

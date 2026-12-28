@@ -104,12 +104,12 @@ void UI_action_ask_recording(const char* title, const char* end_reason, void(*ac
     if (end_reason != NULL)
     {
         char message[256];
-        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s\nThe recording in progress will be stopped and saved.", end_reason);
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s\n      The recording in progress will be stopped and saved.", end_reason);
         UI_window_confirm_show(title, message, "Stop recording", "Cancel", stop_recording_and_go_on);
         return;
     }
 
-    UI_window_confirm_show_choice(title, UI_TEXT_ICON_WARNING " There is a recording in progress.\nDo you want to continue recording after this, or to stop and save it now?",
+    UI_window_confirm_show_choice(title, UI_TEXT_ICON_WARNING " There is a recording in progress.\n      Do you want to continue recording after this, or to stop and save it now?",
         "Continue recording", "Stop recording", "Cancel", action, stop_recording_and_go_on);
 }
 
@@ -222,7 +222,7 @@ static void save_file(const char* file_name, const char* extension, const char* 
         static char message[PATHS_SIZE + 64];
         strcpy(replace_path, path);
         replace_save = save;
-        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to replace it?", Paths_get_file_name(path));
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\n      Do you want to replace it?", Paths_get_file_name(path));
 
         UI_window_open_file_keep_open();
         UI_window_confirm_show("Replace file", message, "Replace", "Cancel", replace_file);
@@ -335,7 +335,7 @@ static void on_new_tape_file(const char* file_name)
         static char message[PATHS_SIZE + 128];
         strcpy(replace_path, path);
         replace_save = create_tape;
-        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " %s already exists.\nDo you want to add to the end of the tape, or to replace its contents?", Paths_get_file_name(path));
+        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " %s already exists.\n      Do you want to add to the end of the tape, or to replace its contents?", Paths_get_file_name(path));
 
         UI_window_open_file_keep_open();
         UI_window_confirm_show_choice("Save to tape", message, "Add to the end", "Replace", "Cancel", add_to_chosen_tape, replace_file);
@@ -370,7 +370,7 @@ static bool write_disk(const char* path)
         return true;
     }
 
-    UI_window_confirm_show("Disk not saved", UI_TEXT_ICON_WARNING " The disk file could not be written.\nThe disk is still inserted with its changes. Do you want to save it to another file?", "Save as", "Cancel", ask_file_to_save_disk);
+    UI_window_confirm_show("Disk not saved", UI_TEXT_ICON_WARNING " The disk file could not be written.\n      The disk is still inserted with its changes. Do you want to save it to another file?", "Save as", "Cancel", ask_file_to_save_disk);
     return false;
 }
 
@@ -542,7 +542,7 @@ static void ask_next_disk(void)
     const char* path = beta ? WD_disks[drive]->path : UPD_disks[drive]->path;
 
     static char message[PATHS_SIZE + 192];
-    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The disk in drive %c of the %s has changes that are not saved:\n%s\nDo you want to save them?",
+    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The disk in drive %c of the %s has changes that are not saved:\n      %s\n      Do you want to save them?",
         'A' + drive, beta ? "Beta disk interface" : "+3", path != NULL ? Paths_get_file_name(path) : "(New disk)");
     UI_window_confirm_show_choice(lose_disks_title, message, "Save", "Don't save", "Cancel", save_asked_disk, discard_asked_disk);
 }
@@ -636,7 +636,7 @@ void UI_action_record_rzx(void)
 
     if (Rzx_record_unsaved)
     {
-        UI_window_confirm_show("Record", UI_TEXT_ICON_WARNING " The last recording is not saved.\nDo you want to discard it and start another one?", "Discard", "Cancel", open_record_dialog);
+        UI_window_confirm_show("Record", UI_TEXT_ICON_WARNING " The last recording is not saved.\n      Do you want to discard it and start another one?", "Discard", "Cancel", open_record_dialog);
         return;
     }
 
@@ -819,7 +819,7 @@ static void ask_save_tape(void)
 
     if (!Tape_saver_can_write(Tape_file_name))
     {
-        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The Spectrum is saving, but %s can't be changed.\nDo you want to create a new tape? It takes the place of the inserted one.", name);
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The Spectrum is saving, but %s can't be changed.\n      Do you want to create a new tape? It takes the place of the inserted one.", name);
         UI_window_confirm_show("Save to tape", message, "New tape", "Cancel", ask_new_tape);
     }
     else if (Tape_block_count == 0)
@@ -829,7 +829,7 @@ static void ask_save_tape(void)
     }
     else
     {
-        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " The Spectrum is saving to %s.\nDo you want to add to the end of the tape, or to replace its contents?", name);
+        snprintf(message, sizeof(message), UI_TEXT_ICON_TAPE " The Spectrum is saving to %s.\n      Do you want to add to the end of the tape, or to replace its contents?", name);
         UI_window_confirm_show_choice("Save to tape", message, "Add to the end", "Replace", "Cancel", add_to_inserted_tape, replace_inserted_tape);
     }
 
@@ -838,7 +838,7 @@ static void ask_save_tape(void)
 
 static void ask_save_tape_again(void)
 {
-    UI_window_confirm_show("Tape not saved", UI_TEXT_ICON_WARNING " The tape file could not be written.\nWhat the Spectrum has saved is kept for now. Do you want to save it to a new tape?", "New tape", "Discard", ask_new_tape);
+    UI_window_confirm_show("Tape not saved", UI_TEXT_ICON_WARNING " The tape file could not be written.\n      What the Spectrum has saved is kept for now. Do you want to save it to a new tape?", "New tape", "Discard", ask_new_tape);
     save_tape_question = &UI_window_confirm;
 }
 
@@ -1115,7 +1115,7 @@ void UI_action_quit(void)
 
     if (Tape_saver_has_blocks())
     {
-        UI_window_confirm_show("Exit emulator", UI_TEXT_ICON_WARNING " What the Spectrum is saving to tape is not in a file yet.\nIf you exit now, it will be lost.", "Exit", "Cancel", ask_disks_and_close);
+        UI_window_confirm_show("Exit emulator", UI_TEXT_ICON_WARNING " What the Spectrum is saving to tape is not in a file yet.\n      If you exit now, it will be lost.", "Exit", "Cancel", ask_disks_and_close);
         return;
     }
 

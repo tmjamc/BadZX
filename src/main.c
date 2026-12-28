@@ -185,8 +185,8 @@ static void notify_rzx_written(void)
     {
         UI_window_confirm_show("Recording not saved",
             Rzx_record_write_result == RZX_ERR_NO_MEMORY ?
-                UI_TEXT_ICON_WARNING " There is not enough memory to write the file.\nThe recording is kept for now. Do you want to try again?" :
-                UI_TEXT_ICON_WARNING " The file could not be written.\nThe recording is kept for now. Do you want to save it with another name?",
+                UI_TEXT_ICON_WARNING " There is not enough memory to write the file.\n      The recording is kept for now. Do you want to try again?" :
+                UI_TEXT_ICON_WARNING " The file could not be written.\n      The recording is kept for now. Do you want to save it with another name?",
             "Save as", "Not now", UI_action_save_rzx);
         return;
     }

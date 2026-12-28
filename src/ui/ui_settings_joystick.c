@@ -92,19 +92,24 @@ static void apply(void)
 static void render(const UI_Window* window, float x, float y)
 {
     const float left_x = x;
+    const float right_x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING;
 
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         const float top_y = y;
+        const float interface_x = right_x - interface_lists[i].width;
+        const float arrow_x = interface_x - ARROW_WIDTH;
+
+        // It takes the rest of the page, so the other list ends where the buttons do. The width set by load is the least it needs
+        controller_lists[i].width = arrow_x - UI_theme_current->CONTROLS_MARGIN - left_x;
 
         x = left_x;
         UI_list_render(window, &controller_lists[i], &x, &y);
 
-        x += controller_lists[i].width + UI_theme_current->CONTROLS_MARGIN;
-        y = top_y;
-        UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, x, y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
+        UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, arrow_x, top_y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
 
-        x += ARROW_WIDTH;
+        x = interface_x;
+        y = top_y;
         UI_list_render(window, &interface_lists[i], &x, &y);
 
         y += UI_theme_current->WINDOW_CLIENT_PADDING;

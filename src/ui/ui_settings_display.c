@@ -25,6 +25,7 @@
 
 static bool scanlines;
 static int gigascreen;
+static int last_gigascreen; // The one of Settings_current, which its shortcut also changes while the window is open
 
 static const Display_ShaderId shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
 static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
@@ -78,6 +79,15 @@ static void set_defaults(void)
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
 }
 
+static void follow_gigascreen(void)
+{
+    if ((int)Settings_current.display.gigascreen != last_gigascreen)
+    {
+        last_gigascreen = Settings_current.display.gigascreen;
+        gigascreen = last_gigascreen;
+    }
+}
+
 static void apply(void)
 {
     if (Settings_current.display.shader_id != shader_ids[shader_list.selected_index])
@@ -101,6 +111,7 @@ static void apply(void)
         Display_set_viewport(Display_viewport_width, Display_viewport_height);
     }
 
+    follow_gigascreen();
     Settings_current.display.gigascreen = gigascreen;
 }
 
@@ -136,6 +147,8 @@ static void render_slider(const UI_Window* window, const char* text, UI_Slider* 
 
 static void render(const UI_Window* window, float x, float y)
 {
+    follow_gigascreen();
+
     float left_x = x;
     const float top_y = y;
 
@@ -201,7 +214,7 @@ static void load(void)
     power_ripple_slider.value = (float)Settings_current.display.power_ripple;
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
-    gigascreen = Settings_current.display.gigascreen;
+    gigascreen = last_gigascreen = Settings_current.display.gigascreen;
 
     horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;

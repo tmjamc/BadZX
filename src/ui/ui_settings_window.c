@@ -19,6 +19,7 @@
 
 static int ui_scale_index;
 static bool full_screen;
+static bool last_full_screen; // The one of Settings_current, which its shortcut also changes while the window is open
 static bool check_refresh_rate;
 
 static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
@@ -37,10 +38,19 @@ static void set_ui_scale_index(int ui_scale)
     }
 }
 
+static void follow_full_screen(void)
+{
+    if (Settings_current.display.full_screen != last_full_screen)
+    {
+        last_full_screen = Settings_current.display.full_screen;
+        full_screen = last_full_screen;
+    }
+}
+
 static void load(void)
 {
     set_ui_scale_index(Settings_current.display.ui_scale);
-    full_screen = Settings_current.display.full_screen;
+    full_screen = last_full_screen = Settings_current.display.full_screen;
     check_refresh_rate = Settings_current.display.check_refresh_rate;
 }
 
@@ -59,6 +69,7 @@ static void apply(void)
         App_update_ui_scale();
     }
 
+    follow_full_screen();
     if (Settings_current.display.full_screen != full_screen)
     {
         Settings_current.display.full_screen = full_screen;
@@ -90,6 +101,8 @@ static void check_refresh_rate_click(void)
 
 static void render(const UI_Window* window, float x, float y)
 {
+    follow_full_screen();
+
     const float left_x = x;
 
     UI_text_render("UI scale:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);

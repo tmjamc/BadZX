@@ -96,6 +96,8 @@ Settings
 - Shortcuts page: all the shortcuts of the emulator can be changed or removed,
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.
+- The top menu no longer has the button of the RZX Recording manager, which is
+  in the context menu.
 - The context menu no longer has the item to select the model: use F9, its
   button in the top menu, or the Model page of the settings.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,

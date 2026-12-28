@@ -19,11 +19,11 @@
 #endif
 
 #define TABLE_WIDTH   440.0f
-#define TABLE_HEIGHT  254.0f // The titles and 8 trainers
+#define TABLE_HEIGHT  282.0f // The titles and 9 trainers
 #define WINDOW_WIDTH  472.0f
 #define WINDOW_HEIGHT 383.0f
 #define BUTTON_WIDTH  76.0f
-#define VISIBLE_ROWS  8
+#define VISIBLE_ROWS  9
 #define LABEL_WIDTH   48.0f
 #define EDIT_WIDTH    50.0f
 #define VALUE_SIZE    4
@@ -61,8 +61,7 @@ static UI_Edit edit_value =
     value_text, EDIT_WIDTH, .caret_position = -1, .max_length = VALUE_SIZE - 1
 };
 
-static bool is_value_wrong = false; // OK was chosen with a text that isn't a value
-static int shown_row = -1;          // The one of value_text
+static int shown_row = -1; // The one of value_text
 
 // Returns -1 if the text isn't a number from 0 to 255
 static int read_value(void)
@@ -131,7 +130,6 @@ static void show_selected_value(void)
         snprintf(value_text, sizeof(value_text), "%d", changes[shown_row].value);
     }
 
-    is_value_wrong = false;
     edit_value.has_undo = false;
     edit_value.caret_position = -1;
     if (UI_active_editor == &edit_value)
@@ -181,7 +179,9 @@ static void button_ok_click(void)
 
     if (can_write_value(shown_row) && value_text[0] != '\0' && read_value() == -1)
     {
-        is_value_wrong = true;
+        // The window stays, with the wrong text selected
+        UI_active_editor = &edit_value;
+        UI_edit_select_all(&edit_value);
         return;
     }
 
@@ -195,31 +195,6 @@ static void button_ok_click(void)
 static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_pokes, true);
-}
-
-static const char* get_message(int trainer)
-{
-    if (is_blocked_by_rzx())
-    {
-        return "The pokes can't be changed while playing or recording an RZX.";
-    }
-
-    if (trainer < 0)
-    {
-        return "Open a .pok file to see its trainers.";
-    }
-
-    if (!Pokes_is_available(trainer))
-    {
-        return "This model has no RAM at the address of this trainer.";
-    }
-
-    if (is_value_wrong)
-    {
-        return "The value must be a number from 0 to 255.";
-    }
-
-    return Pokes_trainers[trainer].asks_value ? "Type a value from 0 to 255." : "Space or double click: turn it on or off.";
 }
 
 static void render(UI_Window* window)
@@ -257,7 +232,6 @@ static void render(UI_Window* window)
     const float left_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float x = left_x;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
-    const float table_y = y;
 
     UI_table_render(window, &table, &x, &y);
     if (table.row_clicked_count == 2)
@@ -269,8 +243,6 @@ static void render(UI_Window* window)
     const int trainer = table.selected_row_id;
     const bool asks_value = trainer >= 0 && Pokes_trainers[trainer].asks_value;
     const bool is_on = trainer >= 0 && !asks_value && changes[trainer].on;
-
-    UI_text_render(get_message(trainer), left_x, table_y + TABLE_HEIGHT + UI_theme_current->CONTROLS_MARGIN, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
     if (asks_value)

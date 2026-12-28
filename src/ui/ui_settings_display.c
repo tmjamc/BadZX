@@ -23,6 +23,7 @@
 #define UI_SCALE_COUNT   6
 #define DROPDOWN_WIDTH   102.0f
 #define FILTERS_X        288.0f // Of the second column
+#define BORDER_WIDTH     304.0f // Of the sliders: their values end where the second column does
 
 static bool scanlines;
 static int gigascreen;
@@ -45,8 +46,8 @@ static UI_List shader_list =
     "Screen filter (shader)", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SHADER_COUNT, shader_options
 };
 
-static UI_Slider horizontal_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
-static UI_Slider vertical_border_slider = { 80.0f, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
+static UI_Slider horizontal_border_slider = { BORDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
+static UI_Slider vertical_border_slider = { BORDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
 
 const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
 {
@@ -190,8 +191,7 @@ static void render(const UI_Window* window, float x, float y)
 {
     follow_shortcuts();
 
-    float left_x = x;
-    const float top_y = y;
+    const float left_x = x;
 
     #pragma region Horizontal border size
     UI_window_settings_render_slider(window, "Horizontal border size:", &horizontal_border_slider, x, y);
@@ -205,6 +205,7 @@ static void render(const UI_Window* window, float x, float y)
     #pragma region Gigascreen
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    const float columns_y = y; // Under the sliders, which take both columns
     UI_text_render("Gigascreen:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
@@ -220,9 +221,18 @@ static void render(const UI_Window* window, float x, float y)
     UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, UI_SCALE_COUNT, ui_scale_index, get_ui_scale_option, select_ui_scale }, &x, &y);
     #pragma endregion
 
-    #pragma region Full screen
+    #pragma region scanlines
+    // Only the CRT shaders have them. Disabled it's shown unchecked but keeps its value
+    const Display_ShaderId shader = shader_ids[shader_list.selected_index];
+    const bool has_scanlines = shader != DISPLAY_SHADER_ID_SHARP && shader != DISPLAY_SHADER_ID_BILINEAR;
     x = left_x;
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
+    UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
+    #pragma endregion
+
+    #pragma region Full screen
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
     UI_check_render(window, &(UI_Check){ "Full screen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, full_screen, check_full_screen_click }, &x, &y);
     #pragma endregion
 
@@ -233,19 +243,9 @@ static void render(const UI_Window* window, float x, float y)
     #pragma endregion
 
     #pragma region shaders
-    left_x += FILTERS_X;
-    x = left_x;
-    y = top_y;
+    x = left_x + FILTERS_X;
+    y = columns_y;
     UI_list_render(window, &shader_list, &x, &y);
-    #pragma endregion
-
-    #pragma region scanlines
-    // Only the CRT shaders have them. Disabled it's shown unchecked but keeps its value
-    const Display_ShaderId shader = shader_ids[shader_list.selected_index];
-    const bool has_scanlines = shader != DISPLAY_SHADER_ID_SHARP && shader != DISPLAY_SHADER_ID_BILINEAR;
-    x = left_x;
-    y += UI_theme_current->CONTROLS_MARGIN * 2.0f;
-    UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
     #pragma endregion
 }
 
@@ -266,5 +266,5 @@ static void load(void)
 
 UI_SettingsPage UI_settings_display =
 {
-    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 236.0f, load, NULL, render, NULL, set_defaults, apply
+    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 260.0f, load, NULL, render, NULL, set_defaults, apply
 };

@@ -24,8 +24,8 @@
 #define WAVE_SMOOTH_PASSES     1
 #define WAVE_SMOOTH_RADIUS     3
 
-static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:" };
-static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE };
+static const char* const WAVE_LABELS[AUDIO_WAVE_COUNT] = { "Beeper:", "AY A:", "AY B:", "AY C:", "DAC:" };
+static const int WAVE_MAX_AMPLITUDES[AUDIO_WAVE_COUNT] = { BEEPER_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, AY_MAX_AMPLITUDE, DAC_MAX_AMPLITUDE };
 
 static UI_SoundSliders sliders;
 
@@ -37,6 +37,11 @@ static void on_close(void)
 static void select_ay_stereo_mode(int index)
 {
     Settings_current.sound.ay_stereo_mode = (Settings_AyStereoMode)index;
+}
+
+static void select_dac(int index)
+{
+    Settings_current.sound.dac = (Settings_Dac)index;
 }
 
 static void select_speaker(int index)
@@ -158,15 +163,16 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    UI_sound_options_render(window, &Settings_current.sound, &sliders, select_ay_stereo_mode, select_speaker, x, &y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f);
+    UI_sound_options_render(window, &Settings_current.sound, &sliders, select_ay_stereo_mode, select_dac, select_speaker, x, &y, window->width - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f);
 
     #pragma region waves
+    const int wave_count = Settings_current.sound.dac == SETTINGS_DAC_OFF ? AUDIO_WAVE_DAC : AUDIO_WAVE_COUNT; // The one of the DAC is the last
     const float wave_x = x + UI_SOUND_OPTIONS_LABEL_WIDTH;
     const float wave_width = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - wave_x;
     const float waves_height = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - y;
-    const float wave_height = floorf((waves_height - UI_theme_current->CONTROLS_MARGIN * (AUDIO_WAVE_COUNT - 1)) / AUDIO_WAVE_COUNT);
+    const float wave_height = floorf((waves_height - UI_theme_current->CONTROLS_MARGIN * (float)(wave_count - 1)) / (float)wave_count);
 
-    for (int i = 0; i < AUDIO_WAVE_COUNT; i++)
+    for (int i = 0; i < wave_count; i++)
     {
         UI_text_render(WAVE_LABELS[i], x, y + roundf((wave_height - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f), UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         UI_rect_fill(wave_x, y, wave_width, wave_height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CHART_BACKGROUND_COLOR);
@@ -181,7 +187,7 @@ UI_Window UI_window_sound_manager =
     "Sound manager", 0.0f, 0.0f, 0.0f, 0.0f,
     0,
     render, on_close,
-    360.0f, 500.0f, 800.0f, 800.0f
+    360.0f, 560.0f, 800.0f, 800.0f
 };
 
 void UI_window_sound_manager_open(void)

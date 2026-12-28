@@ -6,6 +6,7 @@
 #include "miniaudio.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
+#include "dac.h"
 #include "ula.h"
 #include "tape_player.h"
 #include "tape_saver.h"
@@ -311,6 +312,7 @@ void Audio_tact(void)
     const Settings_Sound* sound = &Settings_current.sound;
     const int16_t beeper = apply_volume(Beeper_sample, sound->beeper_volume);
     const int16_t tape = apply_volume(Tape_saver_is_saving ? Tape_saver_get_sample() : Tape_player_sample, sound->tape_volume);
+    const int16_t dac = sound->dac == SETTINGS_DAC_OFF ? 0 : apply_volume(DAC_sample, sound->dac_volume);
     const int16_t ay_a = apply_volume(AY_channel_a_sample, sound->ay_volume);
     const int16_t ay_b = apply_volume(AY_channel_b_sample, sound->ay_volume);
     const int16_t ay_c = apply_volume(AY_channel_c_sample, sound->ay_volume);
@@ -320,6 +322,7 @@ void Audio_tact(void)
     Audio_waves[AUDIO_WAVE_AY_A][wave_index] = ay_a;
     Audio_waves[AUDIO_WAVE_AY_B][wave_index] = ay_b;
     Audio_waves[AUDIO_WAVE_AY_C][wave_index] = ay_c;
+    Audio_waves[AUDIO_WAVE_DAC][wave_index] = dac;
 
     int ay_left;
     int ay_right;
@@ -343,8 +346,8 @@ void Audio_tact(void)
             break;
     }
 
-    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + ay_left);
-    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + ay_right);
+    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + dac + ay_left);
+    in_buffer[in_buffer_index++] = (int16_t)(beeper + tape + dac + ay_right);
 }
 
 // The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.

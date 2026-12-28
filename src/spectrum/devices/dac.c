@@ -1,0 +1,41 @@
+#include "dac.h"
+
+#include "audio.h"
+#include "settings.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define PORT_MASK     0x00ff
+#define PORT_COVOX    0x00fb // The one of the Pentagon
+#define PORT_SPECDRUM 0x00df
+#define MAX_VALUE     255
+
+int16_t DAC_sample = 0;
+
+void DAC_init(void)
+{
+    DAC_sample = 0;
+}
+
+bool DAC_is_port(uint16_t addr)
+{
+    switch (Settings_current.sound.dac)
+    {
+        case SETTINGS_DAC_COVOX:
+            return (addr & PORT_MASK) == PORT_COVOX;
+
+        case SETTINGS_DAC_SPECDRUM:
+            return (addr & PORT_MASK) == PORT_SPECDRUM;
+
+        case SETTINGS_DAC_OFF:
+        default:
+            return false;
+    }
+}
+
+void DAC_write(uint8_t data)
+{
+    DAC_sample = (int16_t)(data * DAC_MAX_AMPLITUDE / MAX_VALUE);
+}

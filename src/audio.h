@@ -6,6 +6,7 @@
 
 #define AY_MAX_AMPLITUDE     7000
 #define BEEPER_MAX_AMPLITUDE 7000
+#define DAC_MAX_AMPLITUDE    7000 // The sum of all the sources, with two channels of the AY on a side, has to fit in 16 bits
 
 #define AUDIO_WAVE_SIZE      9000
 
@@ -15,6 +16,7 @@ typedef enum
     AUDIO_WAVE_AY_A,
     AUDIO_WAVE_AY_B,
     AUDIO_WAVE_AY_C,
+    AUDIO_WAVE_DAC,
     AUDIO_WAVE_COUNT
 } Audio_Wave;
 

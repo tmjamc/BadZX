@@ -50,6 +50,12 @@ Disks
 - Beta Disk: what was written after the end of a .trd shorter than the disk was
   lost.
 
+Sound
+-----
+- Covox (port 0xfb) and SpecDrum (port 0xdf), the interfaces that play samples,
+  on any model. They are off by default: DAC type, in the sound manager and in
+  the Sound page of the settings. The DAC has its own volume and wave.
+
 Quick save
 ----------
 - F7 saves the state of the machine without asking for a name, and F4 goes back

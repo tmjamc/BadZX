@@ -10,7 +10,7 @@
 #endif
 
 #define PAGE_WIDTH  360.0f
-#define PAGE_HEIGHT 192.0f
+#define PAGE_HEIGHT 260.0f
 
 static Settings_Sound sound;
 static UI_SoundSliders sliders;
@@ -24,9 +24,11 @@ static void set_defaults(void)
 {
     sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
     sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
+    sound.dac_volume = SETTINGS_DEFAULT_SOUND_DAC_VOLUME;
     sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
     sound.disk_drive_volume = SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME;
     sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
+    sound.dac = SETTINGS_DEFAULT_SOUND_DAC;
     sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
 }
 
@@ -40,6 +42,11 @@ static void select_ay_stereo_mode(int index)
     sound.ay_stereo_mode = (Settings_AyStereoMode)index;
 }
 
+static void select_dac(int index)
+{
+    sound.dac = (Settings_Dac)index;
+}
+
 static void select_speaker(int index)
 {
     sound.speaker = (Settings_Speaker)index;
@@ -47,7 +54,7 @@ static void select_speaker(int index)
 
 static void render(const UI_Window* window, float x, float y)
 {
-    UI_sound_options_render(window, &sound, &sliders, select_ay_stereo_mode, select_speaker, x, &y, PAGE_WIDTH);
+    UI_sound_options_render(window, &sound, &sliders, select_ay_stereo_mode, select_dac, select_speaker, x, &y, PAGE_WIDTH);
 }
 
 UI_SettingsPage UI_settings_sound =

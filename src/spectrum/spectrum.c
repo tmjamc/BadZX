@@ -8,6 +8,7 @@
 #include "ula.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
+#include "dac.h"
 #include "wd_1793.h"
 #include "tape.h"
 #include "tape_player.h"
@@ -207,6 +208,7 @@ void Spectrum_init(void)
     ULA_init();
     Beeper_init();
     AY_init();
+    DAC_init();
     WD_reset();
     UPD_reset();
     Floppy_sound_init();
@@ -251,6 +253,7 @@ void Spectrum_reset(void)
     Beeper_init();
 
     AY_init();
+    DAC_init();
 
     WD_reset();
     UPD_reset();

@@ -53,6 +53,7 @@ set(badzx_core_sources
     src/spectrum/core/z80.c
     src/spectrum/core/beeper.c
     src/spectrum/devices/ay_3_8912.c
+    src/spectrum/devices/dac.c
     src/spectrum/devices/wd_1793.c
     src/spectrum/devices/u_pd_765_a.c
     src/spectrum/devices/floppy_sound.c

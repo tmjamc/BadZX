@@ -29,9 +29,11 @@
 #define SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS             false
 #define SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME            100
 #define SETTINGS_DEFAULT_SOUND_AY_VOLUME                100
+#define SETTINGS_DEFAULT_SOUND_DAC_VOLUME               100
 #define SETTINGS_DEFAULT_SOUND_TAPE_VOLUME              100
 #define SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME        100
 #define SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE           SETTINGS_AY_STEREO_MODE_ACB
+#define SETTINGS_DEFAULT_SOUND_DAC                      SETTINGS_DAC_OFF
 #define SETTINGS_DEFAULT_SOUND_SPEAKER                  SETTINGS_SPEAKER_OFF
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
@@ -61,6 +63,14 @@ typedef enum
     SETTINGS_AY_STEREO_MODE_ABC  = 1,
     SETTINGS_AY_STEREO_MODE_MONO = 2
 } Settings_AyStereoMode;
+
+// The interface that plays samples (dac.h)
+typedef enum
+{
+    SETTINGS_DAC_OFF      = 0,
+    SETTINGS_DAC_COVOX    = 1,
+    SETTINGS_DAC_SPECDRUM = 2
+} Settings_Dac;
 
 typedef enum
 {
@@ -165,9 +175,11 @@ typedef struct
 {
     int beeper_volume; // Volumes in percent, 0 to 100
     int ay_volume;
+    int dac_volume;
     int tape_volume;
     int disk_drive_volume;
     Settings_AyStereoMode ay_stereo_mode;
+    Settings_Dac dac;
     Settings_Speaker speaker;
 } Settings_Sound;
 

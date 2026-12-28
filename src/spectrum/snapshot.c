@@ -14,6 +14,7 @@
 #include "ula.h"
 #include "beeper.h"
 #include "ay_3_8912.h"
+#include "dac.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "file.h"
@@ -260,6 +261,7 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
     ULA_port_write(snapshot->border);
 
     AY_init();
+    DAC_init();
 
     if (snapshot->model->ay_3_8912)
     {

@@ -3,6 +3,7 @@
 #include "ula.h"
 #include "models.h"
 #include "ay_3_8912.h"
+#include "dac.h"
 #include "memory.h"
 #include "beeper.h"
 #include "settings.h"
@@ -181,6 +182,12 @@ static void device_io_write(uint16_t addr, uint8_t data)
     if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))
     {
         WD_io_write(addr, data);
+        return;
+    }
+
+    if (DAC_is_port(addr))
+    {
+        DAC_write(data);
         return;
     }
 

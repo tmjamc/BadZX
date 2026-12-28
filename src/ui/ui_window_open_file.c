@@ -135,6 +135,7 @@ static UI_Table recent_folders_table =
 };
 
 static char recording_name[UI_EDIT_MAX_LENGTH + 1] = ""; // Like UI_window_open_file_name, which is the one of the snapshots
+static char tape_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 static UI_Edit edit_file_name =
 {
@@ -163,6 +164,10 @@ static void free_rows(UI_TableRow* rows, int count)
 static char* file_icon(const char* name, uint16_t filter)
 {
     if ((filter & UI_FILE_FILTER_TAPE) && (Paths_has_file_extension(name, "tzx") || Paths_has_file_extension(name, "tap") || Paths_has_file_extension(name, "wav")))
+    {
+        return UI_TEXT_ICON_TAPE;
+    }
+    if ((filter & UI_FILE_FILTER_TAP) && Paths_has_file_extension(name, "tap"))
     {
         return UI_TEXT_ICON_TAPE;
     }
@@ -980,9 +985,9 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     }
     else
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : "Save snapshot";
+        UI_window_open_file.title = filter == UI_FILE_FILTER_RZX ? "Save recording" : (filter == UI_FILE_FILTER_TAP ? "Save tape" : "Save snapshot");
 
-        char* name = filter == UI_FILE_FILTER_RZX ? recording_name : UI_window_open_file_name;
+        char* name = filter == UI_FILE_FILTER_RZX ? recording_name : (filter == UI_FILE_FILTER_TAP ? tape_name : UI_window_open_file_name);
         if (edit_file_name.text != name)
         {
             // The caret and the undo are of the other name

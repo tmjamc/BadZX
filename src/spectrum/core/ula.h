@@ -48,6 +48,7 @@ void ULA_ulaplus_register_write(uint8_t value);
 void ULA_ulaplus_data_write(uint8_t value);
 uint8_t ULA_ulaplus_data_read(void);
 void ULA_set_keyboard_rows(const uint8_t* rows);
+bool ULA_is_space_pressed(void);
 void ULA_update_render_skipping(bool throttle);
 void ULA_start_bus_noise(void);
 void ULA_render_catch_up(void);

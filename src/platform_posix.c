@@ -213,6 +213,11 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return fopen(path, mode);
 }
 
+bool Platform_truncate_file(const char* path, long length)
+{
+    return truncate(path, length) == 0;
+}
+
 bool Platform_is_path_length_valid(const char* path)
 {
     return strlen(path) < PATH_MAX;

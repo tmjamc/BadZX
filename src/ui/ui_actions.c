@@ -14,6 +14,7 @@
 #include "rzx.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "tape_saver.h"
 #include "paths.h"
 #include "platform.h"
 #include "app.h"
@@ -42,6 +43,9 @@
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
+
+#define MESSAGE_TAPE_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Tape not saved." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_TAPE_SAVED             UI_TEXT_ICON_TAPE " Saved to the tape file." UI_TEXT_DETAIL "The tape manager shows its name."
 
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
@@ -154,14 +158,25 @@ static void replace_file(void)
     replace_save(replace_path);
 }
 
-// Calls save with the path chosen in the save dialog plus an extension (it can be empty), after asking if the file exists
+// The path chosen in the save dialog plus an extension (it can be empty). Returns false if it's too long, after telling it
+static bool make_save_path(char* path, const char* file_name, const char* extension, const char* too_long_message)
+{
+    const int length = snprintf(path, PATHS_SIZE, "%s%s", file_name, extension);
+    if (length < 0 || length >= PATHS_SIZE || !Platform_is_path_length_valid(path))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, too_long_message);
+        return false;
+    }
+
+    return true;
+}
+
+// Calls save with the path chosen in the save dialog plus an extension, after asking if the file exists
 static void save_file(const char* file_name, const char* extension, const char* too_long_message, void(*save)(const char*))
 {
     char path[PATHS_SIZE];
-    const int length = snprintf(path, sizeof(path), "%s%s", file_name, extension);
-    if (length < 0 || length >= (int)sizeof(path) || !Platform_is_path_length_valid(path))
+    if (!make_save_path(path, file_name, extension, too_long_message))
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, too_long_message);
         return;
     }
 
@@ -216,6 +231,49 @@ static void on_record_rzx_file(const char* file_name)
 static void on_save_rzx_file(const char* file_name)
 {
     save_rzx_file(file_name, MESSAGE_RZX_SAVE_PATH_TOO_LONG, Main_save_rzx);
+}
+
+static void replace_tape(const char* file_name)
+{
+    Tape_saver_set_file(file_name, true);
+}
+
+static void add_to_tape(void)
+{
+    UI_window_close(&UI_window_open_file, true);
+    Tape_saver_set_file(replace_path, false);
+}
+
+static void on_save_tape_file(const char* file_name)
+{
+    if (file_name == NULL || !file_name[0])
+    {
+        return;
+    }
+
+    const char* name_extension = Paths_get_file_extension(file_name);
+    const char* extension = name_extension != NULL && _stricmp(name_extension, "tap") == 0 ? "" : ".tap";
+
+    char path[PATHS_SIZE];
+    if (!make_save_path(path, file_name, extension, MESSAGE_TAPE_PATH_TOO_LONG))
+    {
+        return;
+    }
+
+    // Nothing can be added to a file that isn't a right tape: it only can be replaced
+    if (!Paths_file_exists(path) || !Tape_saver_can_add(path))
+    {
+        save_file(file_name, extension, MESSAGE_TAPE_PATH_TOO_LONG, replace_tape);
+        return;
+    }
+
+    static char message[PATHS_SIZE + 128];
+    strcpy(replace_path, path);
+    replace_save = replace_tape;
+    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\nDo you want to add to the end of the tape, or to replace it?", Paths_get_file_name(path));
+
+    UI_window_open_file_keep_open();
+    UI_window_confirm_show_choice("Save tape", message, "Add to the end", "Replace", "Cancel", add_to_tape, replace_file);
 }
 
 static inline void close_context(void)
@@ -327,6 +385,66 @@ void UI_action_select_model(void)
 {
     close_context();
     UI_window_select_model_open();
+}
+
+void UI_action_choose_save_tape(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_TAP, on_save_tape_file);
+}
+
+// The window that asks for the file of what the Spectrum is saving. If it closes without a file, the user doesn't want to save it
+static const UI_Window* save_tape_question = NULL;
+
+static void ask_save_tape(void)
+{
+    UI_action_choose_save_tape();
+
+    // It doesn't open over another modal window: it's tried again in the next frame
+    save_tape_question = UI_window_find_index(&UI_window_open_file) != -1 ? &UI_window_open_file : NULL;
+}
+
+void UI_action_update_tape_saving(void)
+{
+    if (save_tape_question != NULL)
+    {
+        if (UI_window_find_index(save_tape_question) != -1)
+        {
+            return;
+        }
+
+        save_tape_question = NULL;
+        if (!Tape_saver_file_name[0])
+        {
+            Tape_saver_discard();
+        }
+    }
+
+    // With the UI in its own window the Spectrum goes on while another window waits for an answer
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (Tape_saver_has_blocks() && !Tape_saver_file_name[0])
+    {
+        ask_save_tape();
+        return;
+    }
+
+    switch (Tape_saver_write())
+    {
+        case TAPE_SAVER_SAVED:
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_TAPE_SAVED);
+            break;
+
+        case TAPE_SAVER_ERR_WRITE:
+            UI_window_confirm_show("Tape not saved", UI_TEXT_ICON_WARNING " The tape file could not be written.\nWhat the Spectrum has saved is kept for now. Do you want to save it to another file?", "Save as", "Discard", ask_save_tape);
+            save_tape_question = &UI_window_confirm;
+            break;
+
+        default:
+            break;
+    }
 }
 
 // Opens the manager, shows it if the UI is hidden and it isn't pinned, or closes it

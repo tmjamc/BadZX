@@ -85,7 +85,7 @@ The following features are implemented in the current version.
 
 | Type | Supported formats |
 | --- | --- |
-| Tape images | `.tap`, `.tzx`, `.wav` |
+| Tape images | `.tap` (load and save), `.tzx`, `.wav` |
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
 | Disk images | `.trd`, `.scl`, `.dsk` |
 | Input recordings | `.rzx` (play and record) |
@@ -94,6 +94,8 @@ The following features are implemented in the current version.
 Snapshots are saved as `.sna` when the file name ends with `.sna`, otherwise as `.z80`, which keeps more of the state (both interrupt flip-flops, the +2A/+3 paging and the position in the frame).
 
 Tapes and disks can be loaded automatically when they're opened (auto-load). Tapes can load at normal speed, Fast (the emulator runs at full speed, muted if you like) or Fastest (also with the blocks read by the ROM loaded at once). The tape manager shows the archive info of TZX files (title, publisher, authors...).
+
+What a program saves with the routine of the ROM (`SAVE`) goes to a new or existing `.tap` file, never to the inserted tape. With the Fastest speed it's saved at once.
 
 ### RZX recordings
 

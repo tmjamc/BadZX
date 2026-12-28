@@ -20,6 +20,8 @@
 //           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one
 //           (ROLLBACK3: to the number 3, from 0). "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
 //           AUTOMARKS turns the automatic bookmarks on.
+//           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
+//           "frame:INSERT" inserts that file, to load it again.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
 //           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
@@ -49,6 +51,8 @@
 #include "beeper.h"
 #include "tape.h"
 #include "tape_player.h"
+#include "tape_saver.h"
+#include "bytes.h"
 #include "paths.h"
 #include "platform.h"
 #include "file.h"
@@ -68,6 +72,7 @@
 #define KEYBOARD_ROWS    8
 #define SAMPLE_TACT_MASK 0x0f
 #define STORED_BLOCK_MAX 65535
+#define SAVED_TAPE_MAX   0x1000000
 #define ROM_FONT_ADDRESS 0x3d00
 #define FONT_FIRST_CHAR  32
 #define FONT_CHAR_COUNT  96
@@ -99,6 +104,7 @@ typedef struct
     bool rollback;
     int rollback_index; // -1: the last bookmark
     bool take_over;
+    bool insert_saved;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
 
@@ -163,6 +169,7 @@ static bool resave_sna;
 static bool custom_rom;
 static bool record;
 static bool automatic_bookmarks;
+static bool save_tape;
 static DiskType disk_type;
 static DiskActivity disk_activity;
 
@@ -288,6 +295,12 @@ static int parse_events(char* text, Event* events)
             continue;
         }
 
+        if (_stricmp(token, "SAVETAPE") == 0)
+        {
+            save_tape = true;
+            continue;
+        }
+
         if (_stricmp(token, "RECORD") == 0)
         {
             record = true;
@@ -327,6 +340,12 @@ static int parse_events(char* text, Event* events)
         {
             event->rollback = true;
             event->rollback_index = colon[9] != '\0' ? atoi(colon + 9) : -1;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "INSERT") == 0)
+        {
+            event->insert_saved = true;
             continue;
         }
 
@@ -907,6 +926,46 @@ static void save_screenshot(const char* output_folder, int index, const char* pa
     save_text(text_name);
 }
 
+static bool insert_saved_tape(void)
+{
+    Tape_LoadResult result;
+    Tape_Image* image = Tape_read_file(Tape_saver_file_name, &result);
+    if (image == NULL)
+    {
+        return false;
+    }
+
+    Tape_insert(image);
+    return true;
+}
+
+static void print_saved_tape(void)
+{
+    uint8_t* data = NULL;
+    size_t length = 0;
+    if (File_read(Tape_saver_file_name, SAVED_TAPE_MAX, &data, &length) != FILE_READ_OK)
+    {
+        printf("    Saved tape: nothing\n");
+        return;
+    }
+
+    for (size_t index = 0; length - index > 2;)
+    {
+        const size_t block_length = bytes_read16(data + index);
+        index += 2;
+        if (length - index < block_length)
+        {
+            printf("    Saved tape: truncated\n");
+            break;
+        }
+
+        printf("    Saved tape: flag %02x, %5u bytes, CRC %08x\n", data[index], (unsigned)block_length, (unsigned)mz_crc32(MZ_CRC32_INIT, data + index, block_length));
+        index += block_length;
+    }
+
+    free(data);
+}
+
 static void run_test(int index, const ModelName* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
@@ -938,6 +997,14 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         printf("%02d FAILED TO RESAVE  %s\n", index, path);
         Spectrum_clean_up();
         return;
+    }
+
+    if (save_tape)
+    {
+        char name[PATH_SIZE];
+        snprintf(name, sizeof(name), "%s" PATHS_SEPARATOR_TEXT "%02d %s.saved.tap", output_folder, index, Paths_get_file_name(path));
+        remove(name);
+        Tape_saver_set_file(name, true);
     }
 
     char rzx_name[PATH_SIZE];
@@ -974,6 +1041,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
                 printf("    RZX rollback failed at frame %d\n", frame);
             }
 
+            if (events[i].insert_saved && events[i].frame == frame && !insert_saved_tape())
+            {
+                printf("    The saved tape could not be inserted at frame %d\n", frame);
+            }
+
             if (events[i].take_over && events[i].frame == frame && Rzx_playing && Rzx_record_start(rzx_name) == RZX_OK)
             {
                 printf("    RZX taken over at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
@@ -983,7 +1055,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
         for (int i = 0; i < event_count; i++)
         {
-            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && !events[i].take_over && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].rollback && !events[i].take_over && !events[i].insert_saved && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
             {
                 for (int row = 0; row < KEYBOARD_ROWS; row++)
                 {
@@ -1003,6 +1075,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         Spectrum_set_throttle(Tape_player_is_fast_loading());
         Spectrum_emulate_frame();
         Spectrum_update_throttling();
+
+        if (save_tape && Tape_saver_write() == TAPE_SAVER_ERR_WRITE)
+        {
+            printf("    The saved tape could not be written\n");
+        }
 
         if (disk_type != DISK_NONE)
         {
@@ -1037,6 +1114,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     if (rzx_test && !record)
     {
         print_rzx_end();
+    }
+
+    if (save_tape)
+    {
+        print_saved_tape();
     }
 
     if (disk_type != DISK_NONE)
@@ -1136,6 +1218,7 @@ int main(int argc, char** argv)
         custom_rom = false;
         record = false;
         automatic_bookmarks = false;
+        save_tape = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
         const int event_count = parse_events(fields[3], events);

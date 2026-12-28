@@ -8,6 +8,7 @@
 #include "ay_3_8912.h"
 #include "ula.h"
 #include "tape_player.h"
+#include "tape_saver.h"
 #include "floppy_sound.h"
 #include "settings.h"
 #include "spectrum.h"
@@ -309,7 +310,7 @@ void Audio_tact(void)
 
     const Settings_Sound* sound = &Settings_current.sound;
     const int16_t beeper = apply_volume(Beeper_sample, sound->beeper_volume);
-    const int16_t tape = apply_volume(Tape_player_sample, sound->tape_volume);
+    const int16_t tape = apply_volume(Tape_saver_is_saving ? Tape_saver_get_sample() : Tape_player_sample, sound->tape_volume);
     const int16_t ay_a = apply_volume(AY_channel_a_sample, sound->ay_volume);
     const int16_t ay_b = apply_volume(AY_channel_b_sample, sound->ay_volume);
     const int16_t ay_c = apply_volume(AY_channel_c_sample, sound->ay_volume);

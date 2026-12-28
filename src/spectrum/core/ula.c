@@ -32,6 +32,8 @@
 #define PORT_FE_EAR                     0x40
 #define PORT_FE_SPEAKER                 0x10
 #define KEYBOARD_ROWS                   8
+#define SPACE_KEY_ROW                   7
+#define SPACE_KEY_BIT                   0x01
 
 #define NO_FLOATING_BUS_ADDRESS         -1
 
@@ -970,6 +972,11 @@ void ULA_set_keyboard_rows(const uint8_t* rows)
     {
         keyboard_rows[row] = rows[row];
     }
+}
+
+bool ULA_is_space_pressed(void)
+{
+    return (keyboard_rows[SPACE_KEY_ROW] & SPACE_KEY_BIT) != 0;
 }
 
 void ULA_update_render_skipping(bool throttle)

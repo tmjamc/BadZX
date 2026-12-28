@@ -11,6 +11,7 @@
 #include "wd_1793.h"
 #include "tape.h"
 #include "tape_player.h"
+#include "tape_saver.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
@@ -23,6 +24,8 @@
 #define BETA_DISK_ROM_EXIT_ADDRESS          0x4000
 #define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
 #define ROM_PAGE_48K_BASIC                  1
+
+#define FLAG_CARRY                          0x01
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
 #define LD_BYTES_ADDRESS                    0x0556
@@ -62,6 +65,69 @@ int Spectrum_interrupt_signal_tacts_left(void)
     return interrupt_signal_tacts_left();
 }
 
+// The traps write or read the memory without INs, so the CPU would leave the recording during RZX playback, or make one that can't play
+static inline bool is_instant_tape_enabled(void)
+{
+    return Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording;
+}
+
+// LD-BYTES and SA-BYTES only live at these addresses in the 48K BASIC ROM, so nothing must happen with any other ROM paged in, nor with a
+// ROM of the user that has other routines there. Returns false if the CPU must wait
+static bool step_tape_routines(void)
+{
+    switch (Z80_registers.pc.w)
+    {
+        case TAPE_LD_BYTES_TRAP_ADDRESS:
+            if (is_instant_tape_enabled() && !Tape_player_is_loading && Memory_is_ld_bytes_paged())
+            {
+                if (!Tape_player_instant_load() && !Tape_player_is_playing)
+                {
+                    Tape_player_play(false);
+                }
+            }
+            break;
+
+        case TAPE_SAVER_START_ADDRESS:
+            if (!Memory_is_sa_bytes_paged())
+            {
+                break;
+            }
+
+            if (!is_instant_tape_enabled())
+            {
+                Tape_saver_start_block();
+                break;
+            }
+
+            // SPACE can be the "any key" of the ROM, still pressed. It would be a BREAK right after an instant block, but not after the
+            // seconds of a real one
+            if (ULA_is_space_pressed())
+            {
+                ULA_tact();
+                return false;
+            }
+
+            Tape_saver_save_instantly();
+            break;
+
+        case TAPE_SAVER_BREAK_ADDRESS:
+            if (Tape_saver_is_saving && !(Z80_registers.af.b.l & FLAG_CARRY))
+            {
+                Tape_saver_cancel_block();
+            }
+            break;
+
+        case TAPE_SAVER_END_ADDRESS:
+            if (Tape_saver_is_saving)
+            {
+                Tape_saver_end_block();
+            }
+            break;
+    }
+
+    return true;
+}
+
 static inline void step(void)
 {
     if (Settings_current.devices.beta_disk)
@@ -74,15 +140,10 @@ static inline void step(void)
         Tape_player_track_ear_bit();
     }
 
-    // LD-BYTES only lives at this address in the 48K BASIC ROM, so the trap must not fire with any other ROM paged in, nor with a ROM of
-    // the user that has another routine there
-    // The trap writes the memory without INs, so the CPU would leave the recording during RZX playback, or make one that can't play
-    if (Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording && Z80_registers.pc.w == TAPE_LD_BYTES_TRAP_ADDRESS && !Tape_player_is_loading && Memory_is_ld_bytes_paged())
+    // Most of the instructions only need this comparison
+    if ((uint16_t)(Z80_registers.pc.w - TAPE_SAVER_START_ADDRESS) <= TAPE_LD_BYTES_TRAP_ADDRESS - TAPE_SAVER_START_ADDRESS && !step_tape_routines())
     {
-        if (!Tape_player_instant_load() && !Tape_player_is_playing)
-        {
-            Tape_player_play(false);
-        }
+        return;
     }
 
     Z80_execute_instruction();
@@ -157,6 +218,7 @@ void Spectrum_clean_up(void)
     Rzx_record_stop();
     Rzx_record_discard();
     Tape_clean_up();
+    Tape_saver_clean_up();
     WD_clean_up();
     UPD_clean_up();
     ULA_clean_up();
@@ -191,6 +253,7 @@ void Spectrum_reset(void)
     UPD_reset();
 
     Tape_player_stop();
+    Tape_saver_cancel_block();
 
     Rzx_record_break();
 }

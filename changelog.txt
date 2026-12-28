@@ -30,6 +30,10 @@ Tapes
 - The direct recording blocks of .tzx tapes are played. They were skipped.
 - Auto load works on the +2 with the tapes that start with bytes instead of a
   program.
+- SAVE writes to a .tap file. BadZX asks for it the first time, and the next
+  SAVEs go to its end. The inserted tape doesn't change. With the Fastest speed
+  it saves at once. The tape manager shows the file and can change it. Programs
+  with their own saving routine are not saved.
 
 Keyboard
 --------

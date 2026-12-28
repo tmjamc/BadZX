@@ -5,6 +5,7 @@
 #include <string.h>
 #include "tape.h"
 #include "tape_player.h"
+#include "tape_saver.h"
 #include "settings.h"
 #include "paths.h"
 #include "str.h"
@@ -659,6 +660,15 @@ static void render(UI_Window* window)
     {
         UI_set_tooltip("Without the sound the tape loads faster");
     }
+
+    x = left_x;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = UI_SMALL_BUTTON, .click = UI_action_choose_save_tape }, "Choose the file where SAVE writes", &x, &y);
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render("SAVE to:", x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+    x += (float)UI_text_width("SAVE to:") + UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render_trim(Tape_saver_file_name[0] ? Paths_get_file_name(Tape_saver_file_name) : "(It will ask)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, left_x + speed_list.width - x);
 
     x = left_x;
     y += UI_theme_current->TOOL_BUTTON_SIZE;

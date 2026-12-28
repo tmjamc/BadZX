@@ -133,6 +133,9 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits);
 // As fopen
 FILE* Platform_open_file(const char* path, const char* mode);
 
+// Cuts the end of a file. Returns false if it can't
+bool Platform_truncate_file(const char* path, long length);
+
 // If it isn't too long for the system
 bool Platform_is_path_length_valid(const char* path);
 

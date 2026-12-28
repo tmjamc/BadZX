@@ -172,6 +172,22 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return file;
 }
 
+bool Platform_truncate_file(const char* path, long length)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    const HANDLE file = wide_path != NULL ? CreateFileW(wide_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL) : INVALID_HANDLE_VALUE;
+    free(wide_path);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    const LARGE_INTEGER end = { .QuadPart = length };
+    const bool truncated = SetFilePointerEx(file, end, NULL, FILE_BEGIN) && SetEndOfFile(file);
+    CloseHandle(file);
+    return truncated;
+}
+
 bool Platform_is_path_length_valid(const char* path)
 {
     wchar_t* wide_path = Code_page_utf8_to_wide(path);

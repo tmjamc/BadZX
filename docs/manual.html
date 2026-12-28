@@ -111,6 +111,7 @@ function toggleTheme()
     <li><a href="#managers">The managers</a>
         <ul>
             <li><a href="#tape-manager">Tape manager</a></li>
+            <li><a href="#tape-saving">Saving to a tape</a></li>
             <li><a href="#disk-manager">Floppy disk manager</a></li>
             <li><a href="#sound-manager">Sound manager</a></li>
         </ul></li>
@@ -351,6 +352,7 @@ function toggleTheme()
     <li><b>Auto play</b> starts and stops the tape when the Spectrum needs it. It's on by default. The start and stop button <b>turns it off</b>, and changes the Fastest speed to Fast. Check it again when you want it back.</li>
     <li><b>Mute while loading fast</b> silences the loading noise at the two fast speeds. The tape also loads faster without sound.</li>
     <li><b>Archive info</b> shows the title, publisher, authors and other details, if the <code>.tzx</code> file has them. Click its title to open it.</li>
+    <li><b>SAVE to</b> shows the file where the Spectrum saves, and its button changes it. See <a href="#tape-saving">saving to a tape</a>.</li>
     <li><b>Expand blocks</b> lists every block instead of grouping the ones that go together.</li>
 </ul>
 <div class="scroll">
@@ -361,7 +363,22 @@ function toggleTheme()
     <tr><td>Normal</td><td>The real speed, with its sounds and coloured stripes. A game can take several minutes.</td></tr>
 </table>
 </div>
-<p>BadZX doesn't write tapes, so a program saved with <code>SAVE</code> is lost. Save a <a href="#saving">snapshot</a> instead.</p>
+
+<h3 id="tape-saving">Saving to a tape</h3>
+<p>The programs that you save with <code>SAVE</code>, and the games that save your position on tape, write to a <code>.tap</code> file:</p>
+<ol>
+    <li>Save as on a real Spectrum. In BASIC, type <code>SAVE "name"</code>, press <kbd>Enter</kbd>, and press any key when it asks to start the tape.</li>
+    <li>The first time, BadZX asks for the file. Type a name and press <kbd>Enter</kbd>. If the file exists, you can add to its end or replace it.</li>
+</ol>
+<p>The next saves go to the end of the same file, until you close BadZX or choose another one in the <a href="#tape-manager">tape manager</a>. To load what you saved, open the file as any other tape.</p>
+<ul>
+    <li>The tape that is inserted never changes.</li>
+    <li>With the Fastest speed, it's saved at once. With the other two, it takes the time of a real tape, and you can hear it.</li>
+    <li>If you cancel the question, nothing is saved, but the Spectrum doesn't know it and goes on as if it was.</li>
+    <li>On the +2A and +3, type <code>SAVE "t:"</code> first, or <code>SAVE</code> goes to a disk drive. To load, <code>LOAD "t:"</code> first.</li>
+    <li>Programs with their own saving routine, usually faster than the normal one, can't save to a file. Save a <a href="#saving">snapshot</a> instead.</li>
+    <li>While you make an <a href="#rzx">RZX recording</a>, it's saved at the normal speed. Playing a recording doesn't save anything.</li>
+</ul>
 
 <h3 id="disk-manager">Floppy disk manager</h3>
 <p>It opens and ejects the disks of the two interfaces. Each one works only on its own model:</p>

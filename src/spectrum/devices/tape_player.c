@@ -897,6 +897,14 @@ void Tape_player_track_ear_bit(void)
             }
             break;
 
+        case 0x87: // ADD A,A, with the sign flag as the bit (P4 tape format), only if a JP P or a JP M follows
+        {
+            const uint8_t next_opcode = Memory_read(Z80_registers.pc.w + 1);
+            ear_bit_checked = ear_bit_mask == 0x40 && (next_opcode == 0xf2 || next_opcode == 0xfa);
+            Tape_player_ear_bit_tracking = false;
+            break;
+        }
+
         // case 0x07: // RLCA
         //     ear_bit_mask <<= 1;
         //     if (ear_bit_mask == 0)

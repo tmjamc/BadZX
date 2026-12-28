@@ -359,6 +359,19 @@ bool Pokes_turn_on(int trainer, uint8_t value)
     return true;
 }
 
+int Pokes_get_value(int trainer)
+{
+    const Pokes_Trainer* t = &Pokes_trainers[trainer];
+    for (int i = t->first_poke; i < t->first_poke + t->poke_count; i++)
+    {
+        if (pokes[i].value == ASK_VALUE)
+        {
+            return is_ram(&pokes[i]) ? read_memory(&pokes[i]) : -1;
+        }
+    }
+    return -1;
+}
+
 bool Pokes_turn_off(int trainer)
 {
     const Pokes_Trainer* t = &Pokes_trainers[trainer];

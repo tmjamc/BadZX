@@ -11,7 +11,7 @@ typedef struct
     char* name;
     int first_poke;
     int poke_count;
-    bool asks_value; // The user chooses the value of some of its pokes
+    bool asks_value; // The user chooses the value of some of its pokes. It's written when the user wants, not turned on and off
 } Pokes_Trainer;
 
 extern Pokes_Trainer* Pokes_trainers;
@@ -26,6 +26,9 @@ bool Pokes_is_on(int trainer);
 
 // value is only for the pokes that ask for it. Returns false, without changing anything, if some address isn't RAM in this model
 bool Pokes_turn_on(int trainer, uint8_t value);
+
+// The value in the memory of the first poke that asks for it, or -1 if there is none or it isn't RAM in this model
+int Pokes_get_value(int trainer);
 
 // Puts back the previous values. Returns false, without changing anything, if they aren't known: the memory already had the pokes
 bool Pokes_turn_off(int trainer);

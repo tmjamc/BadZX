@@ -300,11 +300,6 @@ static int find_block_row(int block_index)
     return row;
 }
 
-void UI_window_tape_manager_update_blocks(void)
-{
-    fill_table();
-}
-
 static void select_playing_row(void)
 {
     const int block_index = get_playing_block_index();

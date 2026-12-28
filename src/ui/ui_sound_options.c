@@ -55,7 +55,7 @@ static void render_volume(const UI_Window* window, const char* label, UI_VolumeS
 
     UI_text_render(label, x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
-    // The volume can change in the other window. Otherwise the slider keeps its value, which the keys change between frames
+    // The volume can change without the slider, as when the settings are read. Otherwise the slider keeps its value, which the keys change between frames
     if (volume_slider->volume != *volume)
     {
         slider->value = (float)*volume;

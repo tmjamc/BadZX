@@ -13,7 +13,7 @@ enum
     UI_TAPE_SPEED_COUNT
 };
 
-// The options of the tape manager and of the tape page of the settings. The manager changes them at once, and the page with OK
+// A copy of the options of the tape manager in Settings_current
 typedef struct
 {
     int speed;

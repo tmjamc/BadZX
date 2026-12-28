@@ -55,11 +55,11 @@ Disks
 Sound
 -----
 - TurboSound: a second AY chip, for the music made for two, in the models with
-  AY. It's off by default: it's next to AY stereo, in the sound manager and in the
-  Sound page of the settings. Snapshots only keep the first chip.
+  AY. It's off by default: it's next to AY stereo, in the sound manager.
+  Snapshots only keep the first chip.
 - Covox (port 0xfb) and SpecDrum (port 0xdf), the interfaces that play samples,
-  on any model. They are off by default: DAC type, in the sound manager and in
-  the Sound page of the settings. The DAC has its own volume and wave.
+  on any model. They are off by default: DAC type, in the sound manager. The DAC
+  has its own volume and wave.
 
 Quick save
 ----------
@@ -85,10 +85,6 @@ Settings
   the display settings, the joystick settings and the model window, which F9
   still opens. OK only restarts the Spectrum if the model changes; a double
   click on a model always does it.
-- Sound page: the volumes, the AY stereo and the speaker, which are still in the
-  sound manager too.
-- Tape page: auto play, the loading speed, the mute and the expanded blocks, which
-  are still in the tape manager too.
 - Shortcuts page: all the shortcuts of the emulator can be changed or removed,
   and there are more actions that can have one, such as pause, the other
   managers, GigaScreen or the settings. The context menu shows them.

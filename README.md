@@ -6,7 +6,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
-> **Platforms:** BadZX runs on **Windows 10 and 11**, **Linux** and **macOS**. The Linux and macOS versions are **experimental**: the macOS one has only been tested on a virtual Mac, so reports from real ones are very welcome.
+> **Platforms:** BadZX runs on **Windows 10 and 11**, **Linux** and **macOS**. The Linux and macOS versions are **experimental**: the macOS one works well on a MacBook Air M1, the only real Mac it has been tried on so far, so [more reports](https://github.com/tmjamc/BadZX/issues/3) are very welcome.
 >
 > | System | Needs |
 > | --- | --- |

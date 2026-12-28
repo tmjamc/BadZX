@@ -152,7 +152,9 @@ WIN32
     src/ui/ui_slider.c
     src/ui/ui_window_top_menu.c
     src/ui/ui_window_select_model.c
-    src/ui/ui_window_display_settings.c
+    src/ui/ui_window_settings.c
+    src/ui/ui_settings_display.c
+    src/ui/ui_settings_joystick.c
     src/ui/ui_window_optimal_refresh_rate.c
     src/ui/ui_window_edit_model.c
     src/ui/ui_window_error.c
@@ -162,7 +164,6 @@ WIN32
     src/ui/ui_window_open_file.c
     src/ui/ui_window_tape_manager.c
     src/ui/ui_window_notification.c
-    src/ui/ui_window_joystick_settings.c
     src/ui/ui_window_context_menu.c
     src/ui/ui_window_disk_manager.c
     src/ui/ui_window_sound_manager.c

@@ -92,8 +92,7 @@ static void render(UI_Window* window)
 
     render_divider(&x, y);
 
-    render_tool_button(window, UI_TEXT_ICON_DISPLAY, UI_action_display_settings, "Display settings", false, &x, y);
-    render_tool_button(window, UI_TEXT_ICON_JOYSTICK, UI_action_joystick_settings, "Joystick settings", false, &x, y);
+    render_tool_button(window, UI_TEXT_ICON_SETTINGS, UI_action_settings, "Settings", false, &x, y);
 
     // The pin and exit buttons on the right
     x = window->x + window->width - (UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN) * 2.0f - UI_theme_current->TOOL_BUTTON_MARGIN;
@@ -108,7 +107,7 @@ static void on_close(void)
 
 UI_Window UI_window_top_menu =
 {
-    NULL, 0.0f, 0.0f, 536.0f, 42.0f,
+    NULL, 0.0f, 0.0f, 508.0f, 42.0f,
     UI_WINDOW_STAY_ON_TOP | UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_FIXED_POSITION | UI_WINDOW_FIXED_SIZE | UI_WINDOW_FIXED_CENTER_X,
     render, on_close
 };

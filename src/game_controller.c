@@ -9,7 +9,7 @@
 #include "code_page.h"
 #include "settings.h"
 #include "ui_main.h"
-#include "ui_window_joystick_settings.h"
+#include "ui_settings_joystick.h"
 #include "ui_window_notification.h"
 #include "ui_text.h"
 #include "spectrum.h"
@@ -32,7 +32,6 @@ static HCMNOTIFICATION device_notification = NULL;
 // What Game_controller_update_devices asks for
 #define UPDATE_REQUESTED          0x01
 #define UPDATE_NOTIFY             0x02
-#define UPDATE_OPEN_SETTINGS      0x04
 
 static char notification_message[NOTIFICATION_MESSAGE_SIZE + 1];
 
@@ -56,7 +55,6 @@ typedef struct
     bool bind_new;                    // If no joystick is configured, bind a new controller to joystick 1
     bool bound;                       // One was bound
     bool notify;
-    bool open_settings;
 } Update;
 
 Game_controller_Device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
@@ -555,15 +553,7 @@ static void update_done(void* data, bool completed)
 
         replace_devices(update);
 
-        if (update->open_settings)
-        {
-            UI_window_open(&UI_window_joystick_settings);
-        }
-
-        if (UI_window_find_index(&UI_window_joystick_settings) != -1)
-        {
-            UI_window_joystick_settings_refresh();
-        }
+        UI_settings_joystick_refresh();
     }
     else
     {
@@ -592,7 +582,6 @@ static void start_update(void)
 
     update->settings = Settings_current.devices;
     update->notify = (request & UPDATE_NOTIFY) != 0;
-    update->open_settings = (request & UPDATE_OPEN_SETTINGS) != 0;
     update->bind_new = update->notify; // Only one that has just been plugged in
 
     updating = true;
@@ -609,7 +598,7 @@ static DWORD CALLBACK on_device_change(HCMNOTIFICATION notification, void* conte
 
     if (action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL || action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL)
     {
-        Game_controller_update_devices(true, false);
+        Game_controller_update_devices(true);
     }
 
     return ERROR_SUCCESS;
@@ -712,7 +701,7 @@ void Game_controller_frame(void)
                 // The device is disconnected. A HID controller only sends a report when something changes, so release its buttons
                 Game_controller_joystick_data[i] = (Game_controller_JoystickData){ 0 };
                 game_controller_device->lost = true;
-                Game_controller_update_devices(true, false);
+                Game_controller_update_devices(true);
             }
         }
         else
@@ -729,7 +718,7 @@ void Game_controller_frame(void)
             {
                 // Device is disconnected
                 game_controller_device->lost = true;
-                Game_controller_update_devices(true, false);
+                Game_controller_update_devices(true);
                 continue;
             }
 
@@ -746,7 +735,7 @@ bool Game_controller_poll(void)
     return false;
 }
 
-void Game_controller_update_devices(bool notify, bool open_settings)
+void Game_controller_update_devices(bool notify)
 {
-    Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0) | (open_settings ? UPDATE_OPEN_SETTINGS : 0));
+    Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0));
 }

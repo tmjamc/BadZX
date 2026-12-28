@@ -1,4 +1,4 @@
-#include "ui_window_joystick_settings.h"
+#include "ui_settings_joystick.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -6,7 +6,6 @@
 #include "ui_text.h"
 #include "ui_main.h"
 #include "ui_list.h"
-#include "ui_button.h"
 #include "game_controller.h"
 #include "settings.h"
 
@@ -14,7 +13,12 @@
 #include <crtdbg.h>
 #endif
 
+#define ARROW_WIDTH 30.0f
+
 static const char* controller_options[GAME_CONTROLLER_MAX_DEVICES + 1];
+static bool is_changed = false; // By the user. Otherwise OK would forget a joystick whose controller isn't connected
+static bool is_list_requested = false;
+
 static void controller_list_click(void);
 static void interface_list_click(void);
 
@@ -42,11 +46,14 @@ static void clear_other_list(UI_List* lists)
 
 static void controller_list_click(void)
 {
+    is_changed = true;
     clear_other_list(controller_lists);
 }
 
 static void interface_list_click(void)
 {
+    is_changed = true;
+
     // There are two Sinclair interfaces, one for each joystick
     if (interface_lists[0].selected_index != JOYSTICK_TYPE_SINCLAIR)
     {
@@ -54,8 +61,13 @@ static void interface_list_click(void)
     }
 }
 
-static void button_ok_click(void)
+static void apply(void)
 {
+    if (!is_changed)
+    {
+        return;
+    }
+
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         Settings_Joystick* joystick = &Settings_current.devices.joysticks[i];
@@ -74,25 +86,11 @@ static void button_ok_click(void)
         }
     }
 
-    UI_window_close(&UI_window_joystick_settings, true);
-    Game_controller_update_devices(false, false);
+    Game_controller_update_devices(false);
 }
 
-static void button_cancel_click(void)
+static void render(const UI_Window* window, float x, float y)
 {
-    UI_window_close(&UI_window_joystick_settings, true);
-}
-
-static void render(UI_Window* window)
-{
-    if (!UI_window_render(window))
-    {
-        return;
-    }
-
-    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
-
     const float left_x = x;
 
     for (int i = 0; i < JOYSTICK_COUNT; i++)
@@ -106,30 +104,18 @@ static void render(UI_Window* window)
         y = top_y;
         UI_text_render(UI_TEXT_ICON_LARGE_RIGHT_ARROW, x, y + 2.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
 
-        x += 30.0f;
+        x += ARROW_WIDTH;
         UI_list_render(window, &interface_lists[i], &x, &y);
 
         y += UI_theme_current->WINDOW_CLIENT_PADDING;
     }
-
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
 }
 
-UI_Window UI_window_joystick_settings =
+static void load(void)
 {
-    "Joystick settings", 0.0f, 0.0f, 0.0f, 0.0f,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
-    render,
-    .on_accept = button_ok_click
-};
+    is_changed = false;
+    is_list_requested = false;
 
-void UI_window_joystick_settings_refresh(void)
-{
     float width = 200.0f;
     controller_options[0] = "(None)";
     for (int i = 0; i < Game_controller_devices_count; i++)
@@ -168,17 +154,34 @@ void UI_window_joystick_settings_refresh(void)
         }
     }
 
-    UI_window_joystick_settings.width = width + 236.0f;
-    UI_window_joystick_settings.height = height * 2.0f + 136.0f;
+    UI_settings_joystick.width = controller_lists[0].width + UI_theme_current->CONTROLS_MARGIN + ARROW_WIDTH + interface_lists[0].width;
+    UI_settings_joystick.height = height * 2.0f + UI_theme_current->WINDOW_CLIENT_PADDING;
 }
 
-void UI_window_joystick_settings_open(void)
+// The controllers can have changed since the last list. The page shows that one until the new one is ready
+static void show(void)
 {
-    if (UI_modal_count)
+    if (!is_list_requested)
+    {
+        is_list_requested = true;
+        Game_controller_update_devices(false);
+    }
+}
+
+UI_SettingsPage UI_settings_joystick =
+{
+    UI_TEXT_ICON_JOYSTICK " Joysticks", 0.0f, 0.0f, load, show, render, NULL, apply
+};
+
+void UI_settings_joystick_refresh(void)
+{
+    if (UI_window_find_index(&UI_window_settings) == -1)
     {
         return;
     }
 
-    UI_window_joystick_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
-    Game_controller_update_devices(false, true);
+    const bool was_requested = is_list_requested;
+    load();
+    is_list_requested = was_requested;
+    UI_window_settings_update_size();
 }

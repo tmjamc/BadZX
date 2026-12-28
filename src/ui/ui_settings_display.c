@@ -1,10 +1,9 @@
-#include "ui_window_display_settings.h"
+#include "ui_settings_display.h"
 
 #include <stdbool.h>
 #include <stdio.h>
 #include <math.h>
 #include "ui_theme.h"
-#include "ui_button.h"
 #include "ui_text.h"
 #include "settings.h"
 #include "display.h"
@@ -24,6 +23,7 @@
 #define GIGASCREEN_COUNT 3
 #define UI_SCALE_COUNT   6
 #define DROPDOWN_WIDTH   102.0f
+#define FILTERS_X        288.0f // Of the second column
 
 static bool scanlines;
 static int gigascreen;
@@ -75,7 +75,7 @@ static void set_ui_scale_index(int ui_scale)
     }
 }
 
-static void button_defaults_click(void)
+static void set_defaults(void)
 {
     set_shader_list_index(SETTINGS_DEFAULT_DISPLAY_SHADER_ID);
     scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
@@ -90,7 +90,7 @@ static void button_defaults_click(void)
     check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
 }
 
-static void button_ok_click(void)
+static void apply(void)
 {
     if (Settings_current.display.shader_id != shader_ids[shader_list.selected_index])
     {
@@ -128,13 +128,6 @@ static void button_ok_click(void)
     }
 
     Settings_current.display.check_refresh_rate = check_refresh_rate;
-
-    UI_window_close(&UI_window_display_settings, true);
-}
-
-static void button_cancel_click(void)
-{
-    UI_window_close(&UI_window_display_settings, true);
 }
 
 static const char* get_gigascreen_option(int index)
@@ -187,18 +180,10 @@ static void render_slider(const UI_Window* window, const char* text, UI_Slider* 
     UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, text_color);
 }
 
-static void render(UI_Window* window)
+static void render(const UI_Window* window, float x, float y)
 {
-    if (!UI_window_render(window))
-    {
-        return;
-    }
-
-    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
-
     float left_x = x;
-    float top_y = y;
+    const float top_y = y;
 
     #pragma region Horizontal border size
     render_slider(window, "Horizontal border size:", &horizontal_border_slider, false, x, y);
@@ -259,7 +244,7 @@ static void render(UI_Window* window)
     #pragma endregion
 
     #pragma region shaders
-    left_x = window->x + 320.0f;
+    left_x += FILTERS_X;
     x = left_x;
     y = top_y;
     UI_list_render(window, &shader_list, &x, &y);
@@ -272,35 +257,10 @@ static void render(UI_Window* window)
     y += UI_theme_current->CONTROLS_MARGIN * 2.0f;
     UI_check_render(window, &(UI_Check){ "Scanlines", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, (uint16_t)(has_scanlines ? 0 : UI_CHECK_DISABLED), has_scanlines && scanlines, check_scanlines_click }, &x, &y);
     #pragma endregion
-
-    #pragma region buttons
-    x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ "Reset to defaults", 160.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
-
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
-    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
-    #pragma endregion
 }
 
-UI_Window UI_window_display_settings =
+static void load(void)
 {
-    "Display settings", 0.0f, 0.0f, 536.0f, 416.0f,
-    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
-    render,
-    .on_accept = button_ok_click
-};
-
-void UI_window_display_settings_open(void)
-{
-    if (UI_modal_count)
-    {
-        return;
-    }
-
     set_shader_list_index(Settings_current.display.shader_id);
     scanlines = Settings_current.display.scanlines;
     jailbars_slider.value = (float)Settings_current.display.jailbars;
@@ -318,8 +278,9 @@ void UI_window_display_settings_open(void)
     jailbars_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     bus_noise_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     power_ripple_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
-
-    UI_window_display_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
-
-    UI_window_open(&UI_window_display_settings);
 }
+
+UI_SettingsPage UI_settings_display =
+{
+    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 311.0f, load, NULL, render, set_defaults, apply
+};

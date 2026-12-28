@@ -1,0 +1,139 @@
+#include "ui_window_settings.h"
+
+#include <stddef.h>
+#include "compiler.h"
+#include "ui_theme.h"
+#include "ui_button.h"
+#include "ui_list.h"
+#include "ui_text.h"
+#include "ui_main.h"
+#include "ui_settings_display.h"
+#include "ui_settings_joystick.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define PAGE_COUNT       2
+#define PAGE_LIST_WIDTH  140.0f
+
+// To add a page: its UI_SettingsPage here and its name in page_names
+static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_display, &UI_settings_joystick };
+static const char* page_names[PAGE_COUNT];
+
+static void page_list_click(void);
+
+static UI_List page_list =
+{
+    NULL, PAGE_LIST_WIDTH, 0.0f, UI_LIST_SHOW_SELECTION, PAGE_COUNT, page_names, NULL, 0, page_list_click
+};
+
+static void show_page(void)
+{
+    const UI_SettingsPage* page = pages[page_list.selected_index];
+    if (page->show != NULL)
+    {
+        page->show();
+    }
+}
+
+static void page_list_click(void)
+{
+    show_page();
+}
+
+static void button_defaults_click(void)
+{
+    pages[page_list.selected_index]->set_defaults();
+}
+
+static void button_ok_click(void)
+{
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        pages[i]->apply();
+    }
+
+    UI_window_close(&UI_window_settings, true);
+}
+
+static void button_cancel_click(void)
+{
+    UI_window_close(&UI_window_settings, true);
+}
+
+static void render(UI_Window* window)
+{
+    if (!UI_window_render(window))
+    {
+        return;
+    }
+
+    const float left_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float top_y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float page_x = left_x + PAGE_LIST_WIDTH + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float buttons_y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
+
+    float x = left_x;
+    float y = top_y;
+    page_list.height = buttons_y + UI_theme_current->BUTTON_HEIGHT - top_y;
+    UI_list_render(window, &page_list, &x, &y);
+
+    const UI_SettingsPage* page = pages[page_list.selected_index];
+    page->render(window, page_x, top_y);
+
+    if (page->set_defaults != NULL)
+    {
+        x = page_x;
+        y = buttons_y;
+        UI_button_render(window, &(UI_Button){ "Reset to defaults", 160.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_defaults_click }, &x, &y);
+    }
+
+    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
+    y = buttons_y;
+    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
+
+    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+}
+
+UI_Window UI_window_settings =
+{
+    "Settings", 0.0f, 0.0f, 0.0f, 0.0f,
+    UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
+    render,
+    .on_accept = button_ok_click
+};
+
+void UI_window_settings_update_size(void)
+{
+    float width = 0.0f;
+    float height = 0.0f;
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        width = max(width, pages[i]->width);
+        height = max(height, pages[i]->height);
+    }
+
+    UI_window_settings.width = PAGE_LIST_WIDTH + width + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
+    UI_window_settings.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + height + UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
+}
+
+void UI_window_settings_open(void)
+{
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        page_names[i] = pages[i]->name;
+        pages[i]->load();
+    }
+
+    UI_window_settings_update_size();
+    UI_window_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
+    UI_window_open(&UI_window_settings);
+    show_page();
+}

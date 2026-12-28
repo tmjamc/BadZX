@@ -9,7 +9,7 @@
 #include "settings.h"
 #include "ui_main.h"
 #include "ui_text.h"
-#include "ui_window_joystick_settings.h"
+#include "ui_settings_joystick.h"
 #include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -37,7 +37,6 @@
 // What Game_controller_update_devices asks for
 #define UPDATE_REQUESTED          0x01
 #define UPDATE_NOTIFY             0x02
-#define UPDATE_OPEN_SETTINGS      0x04
 
 typedef struct
 {
@@ -229,7 +228,7 @@ static void on_joystick(int id, int event)
         remove_controller(id);
     }
 
-    Game_controller_update_devices(true, false);
+    Game_controller_update_devices(true);
 }
 
 bool Game_controller_poll(void)
@@ -334,15 +333,7 @@ static void process_update_request(void)
     const bool notify = (request & UPDATE_NOTIFY) != 0;
     update_list(notify, notify);
 
-    if (request & UPDATE_OPEN_SETTINGS)
-    {
-        UI_window_open(&UI_window_joystick_settings);
-    }
-
-    if (UI_window_find_index(&UI_window_joystick_settings) != -1)
-    {
-        UI_window_joystick_settings_refresh();
-    }
+    UI_settings_joystick_refresh();
 }
 
 void Game_controller_frame(void)
@@ -388,7 +379,7 @@ void Game_controller_clean_up(void)
     glfwSetJoystickCallback(NULL);
 }
 
-void Game_controller_update_devices(bool notify, bool open_settings)
+void Game_controller_update_devices(bool notify)
 {
-    Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0) | (open_settings ? UPDATE_OPEN_SETTINGS : 0));
+    Platform_atomic_or(&update_request, UPDATE_REQUESTED | (notify ? UPDATE_NOTIFY : 0));
 }

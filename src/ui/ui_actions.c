@@ -32,8 +32,7 @@
 #include "ui_window_pokes.h"
 #include "pokes.h"
 #include "ui_window_select_model.h"
-#include "ui_window_display_settings.h"
-#include "ui_window_joystick_settings.h"
+#include "ui_window_settings.h"
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
@@ -978,16 +977,10 @@ void UI_action_change_giga_screen(void)
     }
 }
 
-void UI_action_display_settings(void)
+void UI_action_settings(void)
 {
     close_context();
-    UI_window_display_settings_open();
-}
-
-void UI_action_joystick_settings(void)
-{
-    close_context();
-    UI_window_joystick_settings_open();
+    UI_window_settings_open();
 }
 
 // Returns the message of the error, or NULL

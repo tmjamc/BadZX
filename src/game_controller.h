@@ -51,7 +51,7 @@ void Game_controller_frame(void);
 // Reads the controllers on the main thread, where GLFW needs it. Returns true if it must be called again soon
 bool Game_controller_poll(void);
 // Asks for a new list of the connected controllers, from any thread. A job builds it. With notify the changes are shown in a notification,
-// and if no joystick is configured, a controller that has just been plugged in is bound. open_settings opens the joystick settings with it.
-void Game_controller_update_devices(bool notify, bool open_settings);
+// and if no joystick is configured, a controller that has just been plugged in is bound.
+void Game_controller_update_devices(bool notify);
 
 #endif

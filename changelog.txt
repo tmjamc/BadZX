@@ -52,6 +52,14 @@ Pokes
 - .pok files, with changes for a game such as infinite lives. They open with F3,
   and a new window, also in both menus, turns each one on and off.
 
+Settings
+--------
+- One window for all the settings, with a list of pages at its left. It replaces
+  the display settings and the joystick settings, and has one button in the top
+  menu and one option in the context menu.
+- Choosing OK no longer forgets a joystick whose controller isn't connected,
+  unless the joysticks were changed.
+
 Keyboard
 --------
 - Symbols and commands window: Tab opens and closes it. Typing part of a name

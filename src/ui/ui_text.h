@@ -62,6 +62,7 @@
 #define UI_TEXT_ICON_BOOKMARK             UI_TEXT_FONT_ICONS "\x3a" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_NEW                  UI_TEXT_FONT_ICONS "\x3b" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_SAVE                 UI_TEXT_FONT_ICONS "\x3c" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_SETTINGS             UI_TEXT_FONT_ICONS "\x3d" UI_TEXT_FONT_NORMAL
 
 // The texts are UTF-8. The fonts only have the characters of cp1252: the others are drawn as a similar one, or ?
 

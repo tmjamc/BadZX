@@ -324,6 +324,17 @@ static bool saves_beta_disk;
 static int saved_drive;
 static void(*disk_file_action)(const char*);
 
+// Before losing modified disks: the ones to ask about, a bit each (the Beta drives first), and what waits for the answers
+#define BETA_DRIVE_COUNT  4
+#define P3DOS_DRIVE_COUNT 2
+#define ALL_DISKS         ((1 << (BETA_DRIVE_COUNT + P3DOS_DRIVE_COUNT)) - 1)
+
+static int asked_disks;
+static const char* lose_disks_title;
+static void(*lose_disks_action)(void);
+static bool saving_asked_disk = false; // The save in progress comes from the question
+static bool asked_disk_saved = false;
+
 static void ask_file_to_save_disk(void);
 
 static bool write_disk(const char* path)
@@ -342,6 +353,7 @@ static void save_disk(const char* path)
     if (write_disk(path))
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_SAVED);
+        asked_disk_saved = saving_asked_disk; // UI_action_update_disks goes on when the save dialog is closed
     }
 }
 
@@ -405,6 +417,7 @@ void UI_action_new_beta_disk(int drive)
 {
     saves_beta_disk = true;
     saved_drive = drive;
+    saving_asked_disk = false;
     ask_disk_file(create_disk);
 }
 
@@ -412,6 +425,7 @@ void UI_action_new_p3dos_disk(int drive)
 {
     saves_beta_disk = false;
     saved_drive = drive;
+    saving_asked_disk = false;
     ask_disk_file(create_disk);
 }
 
@@ -421,6 +435,7 @@ void UI_action_save_beta_disk(int drive)
     {
         saves_beta_disk = true;
         saved_drive = drive;
+        saving_asked_disk = false;
         save_or_ask(WD_disks[drive]->path);
     }
 }
@@ -431,7 +446,123 @@ void UI_action_save_p3dos_disk(int drive)
     {
         saves_beta_disk = false;
         saved_drive = drive;
+        saving_asked_disk = false;
         save_or_ask(UPD_disks[drive]->path);
+    }
+}
+
+static bool is_disk_modified(int disk)
+{
+    if (disk < BETA_DRIVE_COUNT)
+    {
+        return WD_disks[disk] != NULL && WD_disks[disk]->modified;
+    }
+
+    const UPD_Disk* p3dos_disk = UPD_disks[disk - BETA_DRIVE_COUNT];
+    return p3dos_disk != NULL && p3dos_disk->modified;
+}
+
+static int find_asked_disk(void)
+{
+    for (int i = 0; i < BETA_DRIVE_COUNT + P3DOS_DRIVE_COUNT; i++)
+    {
+        if ((asked_disks & (1 << i)) && is_disk_modified(i))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void ask_next_disk(void);
+
+static void save_asked_disk(void)
+{
+    const int disk = find_asked_disk();
+    if (disk == -1)
+    {
+        ask_next_disk();
+        return;
+    }
+
+    saves_beta_disk = disk < BETA_DRIVE_COUNT;
+    saved_drive = saves_beta_disk ? disk : disk - BETA_DRIVE_COUNT;
+    saving_asked_disk = true;
+    save_or_ask(saves_beta_disk ? WD_disks[saved_drive]->path : UPD_disks[saved_drive]->path);
+}
+
+static void discard_asked_disk(void)
+{
+    const int disk = find_asked_disk();
+    if (disk != -1)
+    {
+        asked_disks &= ~(1 << disk);
+    }
+    ask_next_disk();
+}
+
+// One question for each modified disk, then the action. Cancel leaves everything as it is, but the disks already saved
+static void ask_next_disk(void)
+{
+    const int disk = find_asked_disk();
+    if (disk == -1)
+    {
+        lose_disks_action();
+        return;
+    }
+
+    const bool beta = disk < BETA_DRIVE_COUNT;
+    const int drive = beta ? disk : disk - BETA_DRIVE_COUNT;
+    const char* path = beta ? WD_disks[drive]->path : UPD_disks[drive]->path;
+
+    static char message[PATHS_SIZE + 192];
+    snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " The disk in drive %c of the %s has changes that are not saved:\n%s\nDo you want to save them?",
+        'A' + drive, beta ? "Beta disk interface" : "+3", path != NULL ? Paths_get_file_name(path) : "(New disk)");
+    UI_window_confirm_show_choice(lose_disks_title, message, "Save", "Don't save", "Cancel", save_asked_disk, discard_asked_disk);
+}
+
+static void ask_disk_changes(const char* title, int disks, void(*action)(void))
+{
+    asked_disks = disks;
+    lose_disks_title = title;
+    lose_disks_action = action;
+    asked_disk_saved = false;
+    ask_next_disk();
+}
+
+void UI_action_ask_beta_disk_changes(const char* title, int drive, void(*action)(void))
+{
+    ask_disk_changes(title, 1 << drive, action);
+}
+
+void UI_action_ask_p3dos_disk_changes(const char* title, int drive, void(*action)(void))
+{
+    ask_disk_changes(title, 1 << (BETA_DRIVE_COUNT + drive), action);
+}
+
+void UI_action_update_disks(void)
+{
+    if (asked_disk_saved && !UI_modal_count)
+    {
+        asked_disk_saved = false;
+        ask_next_disk();
+    }
+
+    bool modified = false;
+    for (int i = 0; i < BETA_DRIVE_COUNT + P3DOS_DRIVE_COUNT; i++)
+    {
+        modified |= is_disk_modified(i);
+    }
+    App_set_ask_before_close(modified);
+
+    if (App_take_close_question())
+    {
+        // As with ESC: the question can need the save dialog, which doesn't open over another window
+        while (UI_modal_count)
+        {
+            UI_window_close(NULL, true);
+        }
+        UI_action_quit();
     }
 }
 
@@ -873,5 +1004,5 @@ void UI_action_help(void)
 void UI_action_quit(void)
 {
     close_context();
-    App_close();
+    ask_disk_changes("Exit emulator", ALL_DISKS, App_close);
 }

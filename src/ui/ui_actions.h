@@ -37,6 +37,11 @@ void UI_action_new_beta_disk(int drive); // Creates the file of an empty disk an
 void UI_action_new_p3dos_disk(int drive);
 void UI_action_save_beta_disk(int drive); // To its file, or asking for one if it has none that can be written
 void UI_action_save_p3dos_disk(int drive);
+
+// Calls action, which takes a disk out of its drive. If the disk has changes it asks first whether to save them, to lose them or to cancel the action
+void UI_action_ask_beta_disk_changes(const char* title, int drive, void(*action)(void));
+void UI_action_ask_p3dos_disk_changes(const char* title, int drive, void(*action)(void));
+
 void UI_action_tape_manager(void);
 void UI_action_disk_manager(void);
 void UI_action_sound_manager(void);
@@ -49,9 +54,12 @@ void UI_action_change_giga_screen(void);
 void UI_action_display_settings(void);
 void UI_action_joystick_settings(void);
 void UI_action_help(void); // Opens the manual in the browser
-void UI_action_quit(void);
+void UI_action_quit(void); // Asks first about the modified disks
 
 // Once per frame: asks what to do with the inserted tape when the Spectrum starts saving, and writes what it has saved
 void UI_action_update_tape_saving(void);
+
+// Once per frame: goes on after saving a disk of the question, and asks about the modified disks when the user closes the window
+void UI_action_update_disks(void);
 
 #endif

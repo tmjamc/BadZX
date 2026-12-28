@@ -34,7 +34,9 @@ extern int App_refresh_rate_count;
 int App_main(int argument_count, char** arguments);
 
 // These can be called from any thread: the main thread does them later
-void App_close(void);
+void App_close(void); // Without asking
+void App_set_ask_before_close(bool ask); // Whether closing the main window has to be asked by the emulation thread
+bool App_take_close_question(void); // True once, when the user has closed the window and it has to be asked
 void App_update_full_screen(void); // As in Settings_current
 void App_toggle_detach_ui(void);
 void App_update_ui_scale(void); // As in Settings_current

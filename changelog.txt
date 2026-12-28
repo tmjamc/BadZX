@@ -40,6 +40,8 @@ Disks
 - What the Spectrum writes to a disk can be saved to its file, .trd or .dsk, with
   a new button of the disk manager. A blue dot marks the disks with changes that
   are not saved. A disk from a zip asks for the name of the file.
+- BadZX asks whether to save a disk with changes before it's ejected or replaced,
+  and when closing.
 - Disk manager: a new button creates the file of an empty disk, already
   formatted, and inserts it.
 - Beta Disk: what was written after the end of a .trd shorter than the disk was

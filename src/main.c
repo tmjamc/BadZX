@@ -510,6 +510,7 @@ static void thread_run(void* data)
         notify_rzx_recording();
         notify_rzx_playback();
         UI_action_update_tape_saving();
+        UI_action_update_disks();
 
         if (UI_window_tape_manager_is_converting())
         {

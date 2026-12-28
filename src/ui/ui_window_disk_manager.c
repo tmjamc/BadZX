@@ -77,6 +77,10 @@ static void button_p3dos_eject_click(void);
 static DriveButtons beta_buttons[BETA_DRIVE_COUNT] = { BETA_BUTTONS, BETA_BUTTONS, BETA_BUTTONS, BETA_BUTTONS };
 static DriveButtons p3dos_buttons[P3DOS_DRIVE_COUNT] = { P3DOS_BUTTONS, P3DOS_BUTTONS };
 
+// The drive and the file of the action that waits for the question about the changes of a disk
+static int asked_drive;
+static char asked_file[PATHS_SIZE];
+
 static void on_select_beta_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
@@ -122,12 +126,18 @@ static void button_beta_open_click(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_BETA, on_select_beta_file);
 }
 
+static void new_beta_disk(void)
+{
+    UI_action_new_beta_disk(asked_drive);
+}
+
 static void button_beta_new_click(void)
 {
     const int drive = find_drive(beta_buttons, BETA_DRIVE_COUNT);
     if (drive != -1)
     {
-        UI_action_new_beta_disk(drive);
+        asked_drive = drive;
+        UI_action_ask_beta_disk_changes("New disk", drive, new_beta_disk);
     }
 }
 
@@ -140,12 +150,18 @@ static void button_beta_save_click(void)
     }
 }
 
+static void eject_beta_disk(void)
+{
+    WD_eject_disk(asked_drive);
+}
+
 static void button_beta_eject_click(void)
 {
     const int drive = find_drive(beta_buttons, BETA_DRIVE_COUNT);
     if (drive != -1)
     {
-        WD_eject_disk(drive);
+        asked_drive = drive;
+        UI_action_ask_beta_disk_changes("Eject disk", drive, eject_beta_disk);
     }
 }
 
@@ -160,12 +176,18 @@ static void button_p3dos_open_click(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_P3DOS, on_select_p3dos_file);
 }
 
+static void new_p3dos_disk(void)
+{
+    UI_action_new_p3dos_disk(asked_drive);
+}
+
 static void button_p3dos_new_click(void)
 {
     const int drive = find_drive(p3dos_buttons, P3DOS_DRIVE_COUNT);
     if (drive != -1)
     {
-        UI_action_new_p3dos_disk(drive);
+        asked_drive = drive;
+        UI_action_ask_p3dos_disk_changes("New disk", drive, new_p3dos_disk);
     }
 }
 
@@ -178,12 +200,18 @@ static void button_p3dos_save_click(void)
     }
 }
 
+static void eject_p3dos_disk(void)
+{
+    UPD_eject_disk(asked_drive);
+}
+
 static void button_p3dos_eject_click(void)
 {
     const int drive = find_drive(p3dos_buttons, P3DOS_DRIVE_COUNT);
     if (drive != -1)
     {
-        UPD_eject_disk(drive);
+        asked_drive = drive;
+        UI_action_ask_p3dos_disk_changes("Eject disk", drive, eject_p3dos_disk);
     }
 }
 
@@ -213,7 +241,7 @@ static void render_drive(UI_Window* window, DriveButtons* buttons, int drive, Di
     render_button(window, &buttons->open, "Open disk file", enabled, &x, y);
     render_button(window, &buttons->new_disk, "New disk file", enabled, &x, y);
     render_button(window, &buttons->save, "Save the changes of the disk", disk.can_save, &x, y);
-    render_button(window, &buttons->eject, "Eject disk", enabled, &x, y);
+    render_button(window, &buttons->eject, "Eject disk", enabled && disk.name != NULL, &x, y);
 
     char buffer[16];
     snprintf(buffer, sizeof(buffer), UI_TEXT_FONT_SMALL "Drive %c", drive + 'A');
@@ -323,30 +351,44 @@ static void p3dos_auto_load(void)
     }
 }
 
-void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
+static void insert_beta_disk(void)
 {
-    if (!WD_insert_disk(drive, file_name))
+    if (!WD_insert_disk(asked_drive, asked_file))
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_BETA_NOT_LOADED);
         return;
     }
 
-    if (drive == 0 && Settings_current.devices.auto_load_media)
+    if (asked_drive == 0 && Settings_current.devices.auto_load_media)
     {
         auto_load(Model_current->beta_disk, beta_auto_load);
     }
 }
 
-void UI_window_disk_manager_p3dos_insert(int drive, const char* file_name)
+void UI_window_disk_manager_beta_insert(int drive, const char* file_name)
 {
-    if (!UPD_insert_disk(drive, file_name))
+    asked_drive = drive;
+    snprintf(asked_file, sizeof(asked_file), "%s", file_name);
+    UI_action_ask_beta_disk_changes("Open disk", drive, insert_beta_disk);
+}
+
+static void insert_p3dos_disk(void)
+{
+    if (!UPD_insert_disk(asked_drive, asked_file))
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_P3DOS_NOT_LOADED);
         return;
     }
 
-    if (drive == 0 && Settings_current.devices.auto_load_media)
+    if (asked_drive == 0 && Settings_current.devices.auto_load_media)
     {
         auto_load(Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID, p3dos_auto_load);
     }
+}
+
+void UI_window_disk_manager_p3dos_insert(int drive, const char* file_name)
+{
+    asked_drive = drive;
+    snprintf(asked_file, sizeof(asked_file), "%s", file_name);
+    UI_action_ask_p3dos_disk_changes("Open disk", drive, insert_p3dos_disk);
 }

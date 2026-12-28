@@ -48,6 +48,9 @@
 #define REQUEST_RATE        0x20
 #define REQUEST_UI_SCALE    0x40
 #define REQUEST_UI_CLOSE    0x80
+#define REQUEST_ASK_CLOSE   0x100
+
+#define CLOSE_QUESTION_SECONDS 2 // Closing again after this time without an answer of the emulation thread closes without asking
 
 // Position and size of the client area
 typedef struct
@@ -112,6 +115,10 @@ static Platform_Atomic requests;
 
 static Platform_Lock copied_text_lock = PLATFORM_LOCK_INIT;
 static char* copied_text = NULL; // Waiting for the main thread
+
+static Platform_Atomic ask_before_close;
+static Platform_Atomic close_question;
+static int64_t close_question_tick;
 
 static Platform_Atomic requested_refresh_rate;
 static Platform_Atomic change_refresh_rate_back;
@@ -512,6 +519,29 @@ static void on_framebuffer_size(GLFWwindow* window, int width, int height)
     }
 }
 
+static void on_main_window_close(GLFWwindow* window)
+{
+    if (!Platform_atomic_load(&ask_before_close))
+    {
+        return;
+    }
+
+    // The emulation thread takes the question in its next frame, unless it's stopped (the sound device doesn't answer)
+    const int64_t tick = Platform_get_ticks();
+    if (!Platform_atomic_load(&close_question))
+    {
+        close_question_tick = tick;
+    }
+    else if (tick - close_question_tick > PLATFORM_TICKS_PER_MILLISECOND * 1000 * CLOSE_QUESTION_SECONDS)
+    {
+        return;
+    }
+
+    glfwSetWindowShouldClose(window, GLFW_FALSE);
+    Platform_atomic_store(&close_question, true);
+    add_request(REQUEST_ASK_CLOSE);
+}
+
 static void on_ui_window_close(GLFWwindow* window)
 {
     glfwSetWindowShouldClose(window, GLFW_FALSE);
@@ -829,8 +859,19 @@ static void process_requests(void)
         glfwSetWindowShouldClose(App_main_window, GLFW_TRUE);
     }
 
+    // The question can be in the other window, or the window can be minimized
+    if (pending & REQUEST_ASK_CLOSE)
+    {
+        GLFWwindow* window = Settings_current.windows.ui_detached ? App_ui_window : App_main_window;
+        if (glfwGetWindowAttrib(window, GLFW_ICONIFIED))
+        {
+            glfwRestoreWindow(window);
+        }
+        glfwFocusWindow(window);
+    }
+
     // Closing the detached UI attaches it again. Not when both windows are closed at once (Command + Q), or the setting would be saved changed
-    if ((pending & REQUEST_UI_CLOSE) && !glfwWindowShouldClose(App_main_window))
+    if ((pending & REQUEST_UI_CLOSE) && !(pending & REQUEST_ASK_CLOSE) && !glfwWindowShouldClose(App_main_window))
     {
         App_toggle_detach_ui();
     }
@@ -1009,6 +1050,7 @@ static void place_windows(void)
         set_window_rect(App_ui_window, &ui_rect);
     }
 
+    glfwSetWindowCloseCallback(App_main_window, on_main_window_close);
     glfwSetWindowCloseCallback(App_ui_window, on_ui_window_close);
 
     GLFWwindow* const both[] = { App_main_window, App_ui_window };
@@ -1213,6 +1255,16 @@ NO_INLINE int App_main(int argument_count, char** arguments)
 void App_close(void)
 {
     add_request(REQUEST_CLOSE);
+}
+
+void App_set_ask_before_close(bool ask)
+{
+    Platform_atomic_store(&ask_before_close, ask);
+}
+
+bool App_take_close_question(void)
+{
+    return Platform_atomic_exchange(&close_question, false) != 0;
 }
 
 void App_update_full_screen(void)

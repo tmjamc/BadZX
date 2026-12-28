@@ -47,6 +47,8 @@ Disks
   and when closing.
 - Disk manager: a new button creates the file of an empty disk, already
   formatted, and inserts it.
+- Beta Disk: some disks that load in several memory banks from BASIC, as the demo
+  multiLove, ended in a reset when they were started with auto load.
 - Beta Disk: what was written after the end of a .trd shorter than the disk was
   lost.
 

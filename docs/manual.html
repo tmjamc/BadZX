@@ -271,7 +271,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="models">Choosing a model</h2>
-<p>Press <kbd>F9</kbd>, or choose <b>Select model</b>, pick a model and choose <b>Reset</b>. The machine restarts, so save your game first if you want to keep it. BadZX remembers the model for the next time.</p>
+<p>Press <kbd>F9</kbd>, or choose <b>Select model</b>, to open the <b>Model</b> page of the settings. Pick a model and choose <b>OK</b>, or double click it. The machine restarts with the new model, so save your game first if you want to keep it. BadZX remembers the model for the next time.</p>
 <div class="scroll">
 <table>
     <tr><th>Model</th><th>Memory</th><th>Sound</th><th>Disk drives</th></tr>
@@ -296,9 +296,9 @@ function toggleTheme()
 <h3 id="custom-models">Custom models</h3>
 <p>You can add your own models to the list: a copy of one of the models above, with other ROMs, or with a sound chip or a disk interface that it didn't have. For example, a 48K with AY music, or a 128K with the Spanish ROMs.</p>
 <ol>
-    <li>In the <b>Select model</b> window, pick the model you want to start from and choose <b>New</b>.</li>
+    <li>In the <b>Model</b> page of the settings, pick the model you want to start from and choose <b>New</b>.</li>
     <li>Type a name and change what you need.</li>
-    <li>Choose <b>Save</b>. The model is now in the list. Choose <b>Reset</b> to start it.</li>
+    <li>Choose <b>Save</b>. The model is now in the list. Choose <b>OK</b> to start it.</li>
 </ol>
 <figure>
     <img src="images/custom-model.png" width="440" height="293" alt="The New model window: the name, the model it's based on, the sound chip, the disk interface and two ROM files">
@@ -309,7 +309,7 @@ function toggleTheme()
     <li><b>AY-3-8912 sound chip</b> and <b>Beta Disk interface:</b> with or without them. The +2A and the +3 can't have the Beta Disk.</li>
     <li><b>ROM:</b> choose the folder button to open a <code>.rom</code> or <code>.bin</code> file, also inside a zip, and the cross to go back to the original ROM. The 128K, the +2 and the Pentagon have two ROMs, and the +2A and the +3 have four. A file can have one ROM (16K) or all the ROMs of the model together, and then it fills all of them.</li>
 </ul>
-<p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the machine doesn't change until you choose <b>Reset</b> in this window. You can have up to 16 custom models.</p>
+<p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the changes start with <b>OK</b>, or later with a double click on the model. <b>New</b>, <b>Edit</b> and <b>Delete</b> are saved at once: <b>Cancel</b> doesn't undo them. You can have up to 16 custom models.</p>
 <p>BadZX doesn't copy the ROM files. If you move or delete one, an error shows which file is missing, and the model can't start until you choose the file again with <b>Edit</b>. If it happens when you open BadZX, it starts on the model yours is based on. Your custom model stays in the list.</p>
 <p>What is different in a custom model:</p>
 <ul>

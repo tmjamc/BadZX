@@ -16,7 +16,6 @@
 #include "ui_theme.h"
 #include "glad/gl.h"
 #include "ui_window_top_menu.h"
-#include "ui_window_select_model.h"
 #include "ui_window_optimal_refresh_rate.h"
 #include "ui_window_error.h"
 #include "ui_window_open_file.h"

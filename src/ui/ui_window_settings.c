@@ -7,6 +7,8 @@
 #include "ui_list.h"
 #include "ui_text.h"
 #include "ui_main.h"
+#include "ui_focus.h"
+#include "ui_settings_model.h"
 #include "ui_settings_display.h"
 #include "ui_settings_window.h"
 #include "ui_settings_joystick.h"
@@ -15,11 +17,11 @@
 #include <crtdbg.h>
 #endif
 
-#define PAGE_COUNT       3
+#define PAGE_COUNT       4
 #define PAGE_LIST_WIDTH  140.0f
 
 // To add a page: its UI_SettingsPage here and its name in page_names
-static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_display, &UI_settings_window, &UI_settings_joystick };
+static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_window, &UI_settings_joystick };
 static const char* page_names[PAGE_COUNT];
 
 static void page_list_click(void);
@@ -40,6 +42,12 @@ static void show_page(void)
 
 static void page_list_click(void)
 {
+    // Without the mark, the keys go to the default control of the new page, if it has one
+    if (!UI_window_settings.focus_visible)
+    {
+        UI_focus_reset(&UI_window_settings);
+    }
+
     show_page();
 }
 
@@ -48,14 +56,14 @@ static void button_defaults_click(void)
     pages[page_list.selected_index]->set_defaults();
 }
 
-static void button_ok_click(void)
+void UI_window_settings_accept(void)
 {
+    UI_window_close(&UI_window_settings, true);
+
     for (int i = 0; i < PAGE_COUNT; i++)
     {
         pages[i]->apply();
     }
-
-    UI_window_close(&UI_window_settings, true);
 }
 
 static void button_cancel_click(void)
@@ -83,7 +91,11 @@ static void render(UI_Window* window)
     const UI_SettingsPage* page = pages[page_list.selected_index];
     page->render(window, page_x, top_y);
 
-    if (page->set_defaults != NULL)
+    if (page->render_buttons != NULL)
+    {
+        page->render_buttons(window, page_x, buttons_y);
+    }
+    else if (page->set_defaults != NULL)
     {
         x = page_x;
         y = buttons_y;
@@ -92,7 +104,7 @@ static void render(UI_Window* window)
 
     x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 160.0f;
     y = buttons_y;
-    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
+    UI_button_render(window, &(UI_Button){ "OK", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, UI_window_settings_accept }, &x, &y);
 
     x += UI_theme_current->CONTROLS_MARGIN;
     UI_button_render(window, &(UI_Button){ "Cancel", 80.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
@@ -103,7 +115,7 @@ UI_Window UI_window_settings =
     "Settings", 0.0f, 0.0f, 0.0f, 0.0f,
     UI_WINDOW_MODAL | UI_WINDOW_PINNED | UI_WINDOW_FIXED_SIZE,
     render,
-    .on_accept = button_ok_click
+    .on_accept = UI_window_settings_accept
 };
 
 void UI_window_settings_update_size(void)
@@ -120,7 +132,7 @@ void UI_window_settings_update_size(void)
     UI_window_settings.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + height + UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
 }
 
-void UI_window_settings_open(void)
+void UI_window_settings_open(const UI_SettingsPage* page)
 {
     if (UI_modal_count)
     {
@@ -131,6 +143,10 @@ void UI_window_settings_open(void)
     {
         page_names[i] = pages[i]->name;
         pages[i]->load();
+        if (pages[i] == page)
+        {
+            page_list.selected_index = i;
+        }
     }
 
     UI_window_settings_update_size();

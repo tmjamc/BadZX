@@ -23,7 +23,6 @@
 #include "ui_focus.h"
 #include "ui_check.h"
 #include "ui_dropdown.h"
-#include "ui_window_select_model.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>

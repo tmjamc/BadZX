@@ -31,8 +31,8 @@
 #include "ui_window_disk_manager.h"
 #include "ui_window_pokes.h"
 #include "pokes.h"
-#include "ui_window_select_model.h"
 #include "ui_window_settings.h"
+#include "ui_settings_model.h"
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_keyboard.h"
@@ -715,7 +715,7 @@ bool UI_action_change_model(int choice)
 void UI_action_select_model(void)
 {
     close_context();
-    UI_window_select_model_open();
+    UI_window_settings_open(&UI_settings_model);
 }
 
 void UI_action_new_tape(void)
@@ -980,7 +980,7 @@ void UI_action_change_giga_screen(void)
 void UI_action_settings(void)
 {
     close_context();
-    UI_window_settings_open();
+    UI_window_settings_open(NULL);
 }
 
 // Returns the message of the error, or NULL

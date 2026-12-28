@@ -200,5 +200,5 @@ static void load(void)
 
 UI_SettingsPage UI_settings_display =
 {
-    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 236.0f, load, NULL, render, set_defaults, apply
+    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 236.0f, load, NULL, render, NULL, set_defaults, apply
 };

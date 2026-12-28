@@ -151,8 +151,8 @@ WIN32
     src/ui/ui_actions.c
     src/ui/ui_slider.c
     src/ui/ui_window_top_menu.c
-    src/ui/ui_window_select_model.c
     src/ui/ui_window_settings.c
+    src/ui/ui_settings_model.c
     src/ui/ui_settings_display.c
     src/ui/ui_settings_window.c
     src/ui/ui_settings_joystick.c

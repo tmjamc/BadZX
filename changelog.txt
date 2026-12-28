@@ -13,8 +13,9 @@ Models
 ------
 - Custom models: a copy of a known model with its own name, other ROMs, and with
   or without the AY and the Beta Disk, for example a 48K with AY and a Spanish
-  128K. They are created, changed and deleted in the model window (New, Edit and
-  Delete), and tapes can be loaded on them with auto load. There can be up to 16.
+  128K. They are created, changed and deleted in the Model page of the settings
+  (New, Edit and Delete), and tapes can be loaded on them with auto load. There
+  can be up to 16.
 - The ROM files can have 16K or all the ROMs of the model, also inside a zip.
 - They can't be recorded in RZX, and their snapshots are saved as the ones of
   the model they are based on.
@@ -55,8 +56,9 @@ Pokes
 Settings
 --------
 - One window for all the settings, with a list of pages at its left. It replaces
-  the display settings and the joystick settings, and has one button in the top
-  menu and one option in the context menu.
+  the display settings, the joystick settings and the model window, which F9
+  still opens. OK only restarts the Spectrum if the model changes; a double
+  click on a model always does it.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,
   unless the joysticks were changed.
 
@@ -77,7 +79,6 @@ User interface
   a list of options, and the arrow keys change a slider or an option. In the
   drives and folders of the open window, Space or Enter open the marked one.
 - The arrow keys, Tab, Space and Enter also work in the context menu.
-- The Cancel button of the model window is now called Close.
 - Long lines in the error window no longer go past its edge.
 - Windows: pressing and releasing Alt or AltGr could stop the picture and beep.
 - The first click after opening or closing a window with the keyboard was lost if

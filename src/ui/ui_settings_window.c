@@ -107,5 +107,5 @@ static void render(const UI_Window* window, float x, float y)
 
 UI_SettingsPage UI_settings_window =
 {
-    UI_TEXT_ICON_WINDOWED " Window", 264.0f, 92.0f, load, NULL, render, set_defaults, apply
+    UI_TEXT_ICON_WINDOWED " Window", 264.0f, 92.0f, load, NULL, render, NULL, set_defaults, apply
 };

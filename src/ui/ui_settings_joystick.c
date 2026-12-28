@@ -170,7 +170,7 @@ static void show(void)
 
 UI_SettingsPage UI_settings_joystick =
 {
-    UI_TEXT_ICON_JOYSTICK " Joysticks", 0.0f, 0.0f, load, show, render, NULL, apply
+    UI_TEXT_ICON_JOYSTICK " Joysticks", 0.0f, 0.0f, load, show, render, NULL, NULL, apply
 };
 
 void UI_settings_joystick_refresh(void)

@@ -12,6 +12,7 @@
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_saver.h"
+#include "pokes.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
@@ -219,6 +220,7 @@ void Spectrum_clean_up(void)
     Rzx_record_discard();
     Tape_clean_up();
     Tape_saver_clean_up();
+    Pokes_clean_up();
     WD_clean_up();
     UPD_clean_up();
     ULA_clean_up();
@@ -239,6 +241,7 @@ void Spectrum_reset(void)
 
     Memory_clean_up();
     Memory_init();
+    Pokes_forget_changes();
 
     Z80_init();
 

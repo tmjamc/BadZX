@@ -33,6 +33,8 @@ void Memory_set_paging_1ffd(uint8_t data);
 uint8_t Memory_get_paging_7ffd(void);
 uint8_t Memory_get_paging_1ffd(void);
 const uint8_t* Memory_get_ram_page(int page);
+void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
+bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back
 void Memory_set_beta_disk_rom(bool enable);
 bool Memory_is_ld_bytes_paged(void); // The 48K BASIC ROM, with the original tape loading routine
 bool Memory_is_sa_bytes_paged(void); // The same with the saving routine

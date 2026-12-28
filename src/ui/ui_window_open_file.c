@@ -67,8 +67,9 @@ typedef struct
     int count;
     int folder_count;
     const char* zip_folder; // Folder inside the zip being listed, with a final separator, or empty
-    char* zip_file;         // First supported file of the zip, in any folder
-    int zip_file_count;
+    char* zip_file;         // First supported file of the zip, in any folder. A .pok only without others
+    int zip_file_count;     // Without the .pok files, which come with a game
+    int zip_pokes_count;
 } Listing;
 
 typedef struct
@@ -226,6 +227,10 @@ static char* file_icon(const char* name, uint16_t filter)
     {
         return UI_TEXT_ICON_PLAY;
     }
+    if ((filter & UI_FILE_FILTER_POKES) && Paths_has_file_extension(name, "pok"))
+    {
+        return UI_TEXT_ICON_FLASH;
+    }
     if ((filter & UI_FILE_FILTER_ROM) && (Paths_has_file_extension(name, "rom") || Paths_has_file_extension(name, "bin")))
     {
         return UI_TEXT_ICON_MEMORY;
@@ -344,8 +349,10 @@ static void add_zip_entry(void* data, const char* name, uint64_t size, time_t ti
         return;
     }
 
-    if (listing->zip_file_count++ == 0)
+    const bool is_pokes = Paths_has_file_extension(name, "pok");
+    if (is_pokes ? listing->zip_pokes_count++ == 0 && listing->zip_file_count == 0 : listing->zip_file_count++ == 0)
     {
+        free(listing->zip_file);
         listing->zip_file = string_copy(name);
     }
 
@@ -498,7 +505,7 @@ static void listing_done(void* data, bool completed)
 {
     Listing* listing = data;
 
-    if (completed && listing->id == listing_id && open_single_file && listing->zip_file_count == 1 && listing->zip_file != NULL)
+    if (completed && listing->id == listing_id && open_single_file && (listing->zip_file_count == 1 || (listing->zip_file_count == 0 && listing->zip_pokes_count == 1)) && listing->zip_file != NULL)
     {
         // Stay in the folder of the zip, whose files are still in the table
         open_single_file = false;
@@ -1004,7 +1011,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : (filter == UI_FILE_FILTER_ROM ? "Open ROM file" : "Open media"));
+        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : (filter == UI_FILE_FILTER_ROM ? "Open ROM file" : (filter == UI_FILE_FILTER_POKES ? "Open pokes" : "Open media")));
     }
     else
     {

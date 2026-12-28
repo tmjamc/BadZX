@@ -8,6 +8,7 @@
 #include "z80.h"
 #include "models.h"
 #include "memory.h"
+#include "pokes.h"
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "ula.h"
@@ -215,6 +216,7 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 
     Memory_clean_up();
     Memory_init();
+    Pokes_forget_changes();
 
     if (snapshot->model->paging_enabled)
     {

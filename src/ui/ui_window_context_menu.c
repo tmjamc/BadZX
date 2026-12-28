@@ -14,7 +14,7 @@
 #endif
 
 #define BUTTON_WIDTH      250.0f
-#define MENU_HEIGHT       566.0f // Without the item that stops a playback; render sets the height of the items drawn
+#define MENU_HEIGHT       596.0f // Without the item that stops a playback; render sets the height of the items drawn
 
 #ifdef __APPLE__
 #define SHORTCUT_FULL_SCREEN "Ctrl + Cmd + F"
@@ -67,6 +67,7 @@ static void render(UI_Window* window)
     render_item(window, "      Save snapshot", UI_action_save_media, "F2", left_x, &y);
     render_item(window, "      Reset", UI_action_reset, "F5", left_x, &y);
     render_item(window, "      Select model", UI_action_select_model, "F9", left_x, &y);
+    render_item(window, "      Pokes", UI_action_pokes, NULL, left_x, &y);
 
     // Only while a recording plays (the menu is taller then)
     if (Rzx_playing)

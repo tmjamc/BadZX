@@ -89,6 +89,7 @@ The following features are implemented in the current version.
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
 | Disk images | `.trd` and `.dsk` (load and save), `.scl` |
 | Input recordings | `.rzx` (play and record) |
+| Pokes | `.pok` |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
 Snapshots are saved as `.sna` when the file name ends with `.sna`, otherwise as `.z80`, which keeps more of the state (both interrupt flip-flops, the +2A/+3 paging and the position in the frame).

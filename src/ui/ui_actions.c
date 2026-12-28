@@ -29,6 +29,8 @@
 #include "ui_window_open_file.h"
 #include "ui_window_tape_manager.h"
 #include "ui_window_disk_manager.h"
+#include "ui_window_pokes.h"
+#include "pokes.h"
 #include "ui_window_select_model.h"
 #include "ui_window_display_settings.h"
 #include "ui_window_joystick_settings.h"
@@ -47,6 +49,8 @@
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
+
+#define MESSAGE_POKES_NOT_LOADED       UI_TEXT_ICON_WARNING " Pokes not loaded." UI_TEXT_DETAIL "The file is not a readable .pok, or it has no pokes."
 
 #define MESSAGE_TAPE_NOT_CREATED       UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The file could not be written."
 #define MESSAGE_TAPE_PATH_TOO_LONG     UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The path of the file is too long."
@@ -121,6 +125,22 @@ static void play_selected_rzx(void)
     Main_play_rzx(selected_file);
 }
 
+static void on_select_pokes(const char* file_name)
+{
+    if (file_name == NULL || !file_name[0])
+    {
+        return;
+    }
+
+    if (!Pokes_load(file_name))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_POKES_NOT_LOADED);
+        return;
+    }
+
+    UI_window_pokes_open();
+}
+
 static void on_select_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
@@ -155,6 +175,11 @@ static void on_select_file(const char* file_name)
     {
         snprintf(selected_file, sizeof(selected_file), "%s", file_name);
         UI_action_ask_recording("Play recording", "A recording can't be played while recording.", play_selected_rzx);
+    }
+
+    if (Paths_has_file_extension(file_name, "pok"))
+    {
+        on_select_pokes(file_name);
     }
 }
 
@@ -578,7 +603,31 @@ void UI_action_open_media(void)
 {
     close_context();
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX |
-        UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX, on_select_file);
+        UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX | UI_FILE_FILTER_POKES, on_select_file);
+}
+
+void UI_action_open_pokes(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_POKES, on_select_pokes);
+}
+
+void UI_action_pokes(void)
+{
+    close_context();
+
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (Pokes_trainer_count > 0)
+    {
+        UI_window_pokes_open();
+    }
+    else
+    {
+        UI_action_open_pokes();
+    }
 }
 
 static void open_record_dialog(void)

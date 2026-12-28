@@ -108,6 +108,7 @@ function toggleTheme()
         </ul></li>
     <li><a href="#running">Pause, reset and speed</a></li>
     <li><a href="#saving">Saving your game</a></li>
+    <li><a href="#pokes">Pokes: infinite lives and more</a></li>
     <li><a href="#managers">The managers</a>
         <ul>
             <li><a href="#tape-manager">Tape manager</a></li>
@@ -209,6 +210,7 @@ function toggleTheme()
     <tr><td>+3 disks</td><td><code>.dsk</code></td><td>The disk is inserted in drive A and, with auto load, runs on the +3.</td></tr>
     <tr><td>Snapshots</td><td><code>.z80</code> <code>.sna</code> <code>.szx</code> <code>.sp</code> <code>.sem</code></td><td>The game continues from the moment it was saved, on the model of the snapshot.</td></tr>
     <tr><td>Recordings</td><td><code>.rzx</code></td><td>The <a href="#rzx-play">recorded game</a> is played back.</td></tr>
+    <tr><td>Pokes</td><td><code>.pok</code></td><td>A window shows the <a href="#pokes">changes for a game</a>, such as infinite lives.</td></tr>
 </table>
 </div>
 
@@ -262,7 +264,7 @@ function toggleTheme()
 
 <h3 id="zip">Zip and gz files</h3>
 <ul>
-    <li>A <code>.zip</code> opens like a folder. If it has only one file that BadZX can use, that file opens directly.</li>
+    <li>A <code>.zip</code> opens like a folder. If it has only one file that BadZX can use, that file opens directly. A <code>.pok</code> file next to a game doesn't count: the game opens.</li>
     <li>Files compressed with gzip, such as <code>game.tap.gz</code>, open like any other.</li>
     <li>Zips with a password, and zips inside other zips, can't be opened.</li>
 </ul>
@@ -335,6 +337,21 @@ function toggleTheme()
     <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
     <li>Snapshots of the Inves are saved as 48K ones, because the formats have no code for it. If the Inves is the current model when you open one, it stays on the Inves.</li>
     <li>A snapshot doesn't include the tape or the disks. If the game still needs them, insert them again with auto load unchecked.</li>
+</ul>
+
+<h2 id="pokes">Pokes: infinite lives and more</h2>
+<p>A <code>.pok</code> file has changes for the memory of one game, called trainers: infinite lives, immunity, a number of lives that you choose...</p>
+<ol>
+    <li>Load the game first, and wait until it has finished loading.</li>
+    <li>Open its <code>.pok</code> file with <kbd>F3</kbd>. The <b>Pokes</b> window lists its trainers.</li>
+    <li>Double click one, or press <kbd>Enter</kbd>, to turn it on or off. If it asks for a value, write it at the bottom first.</li>
+</ol>
+<p>To change them later, choose <b>Pokes</b> in the context menu: BadZX remembers the last file until you close it.</p>
+<ul>
+    <li>A reset or a snapshot turns them all off, because it replaces the memory. A trainer also loses its mark if the game changes that part of the memory, for example when it loads a level: turn it on again.</li>
+    <li>A snapshot saved with a trainer on keeps its effect.</li>
+    <li>A trainer is made for one version of a game. With another version it can do nothing, or make the game fail.</li>
+    <li>They can't be changed while you play or make an <a href="#rzx">RZX recording</a>.</li>
 </ul>
 
 <h2 id="managers">The managers</h2>

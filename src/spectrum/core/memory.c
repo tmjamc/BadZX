@@ -352,6 +352,22 @@ const uint8_t* Memory_get_ram_page(int page)
     return ram + page * PAGE_SIZE;
 }
 
+void Memory_write_ram_page(int page, uint16_t offset, uint8_t data)
+{
+    if (page < 0 || page >= Model_current->ram_pages_count || offset >= PAGE_SIZE)
+    {
+        return;
+    }
+
+    ULA_render_catch_up();
+    ram[page * PAGE_SIZE + offset] = data;
+}
+
+bool Memory_is_ram(uint16_t addr)
+{
+    return Memory_map.read[addr >> PAGE_SHIFT] == Memory_map.write[addr >> PAGE_SHIFT];
+}
+
 void Memory_set_beta_disk_rom(bool enable)
 {
     map_read(0, rom + (enable ? beta_disk_rom_page : Memory_active_rom_page) * PAGE_SIZE);

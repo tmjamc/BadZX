@@ -39,6 +39,7 @@ set(badzx_core_sources
     src/libs/miniz/miniz.c
     src/spectrum/spectrum.c
     src/spectrum/rzx.c
+    src/spectrum/pokes.c
     src/spectrum/snapshot.c
     src/spectrum/snapshot_sna.c
     src/spectrum/snapshot_sem.c
@@ -166,6 +167,7 @@ WIN32
     src/ui/ui_window_disk_manager.c
     src/ui/ui_window_sound_manager.c
     src/ui/ui_window_rzx_manager.c
+    src/ui/ui_window_pokes.c
     ${badzx_core_sources}
 )
 

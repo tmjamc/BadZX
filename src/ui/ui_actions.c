@@ -662,8 +662,11 @@ void UI_action_save_media(void)
 
 void UI_action_pause_resume(void)
 {
-    close_context();
-    Main_set_paused(!Main_paused);
+    // A modal window has its own pause
+    if (!UI_modal_count)
+    {
+        Main_set_paused(!Main_paused);
+    }
 }
 
 void UI_action_reset(void)
@@ -946,6 +949,12 @@ void UI_action_keyboard(void)
 
 void UI_action_basic_keys(void)
 {
+    if (UI_window_find_index(&UI_window_basic_keys) != -1)
+    {
+        UI_window_close(&UI_window_basic_keys, true);
+        return;
+    }
+
     if (Rzx_playing)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_KEYS_RZX_PLAYING);
@@ -964,7 +973,10 @@ void UI_action_toggle_full_screen(void)
 void UI_action_toggle_detach_ui(void)
 {
     close_context();
-    App_toggle_detach_ui();
+    if (!UI_modal_count)
+    {
+        App_toggle_detach_ui();
+    }
 }
 
 void UI_action_change_giga_screen(void)
@@ -1040,4 +1052,34 @@ void UI_action_quit(void)
 {
     close_context();
     ask_disk_changes("Exit emulator", ALL_DISKS, App_close);
+}
+
+void UI_action_run(Shortcuts_Action action)
+{
+    static void(* const actions[SHORTCUTS_ACTION_COUNT])(void) =
+    {
+        [SHORTCUTS_ACTION_OPEN_MEDIA]    = UI_action_open_media,
+        [SHORTCUTS_ACTION_SAVE_SNAPSHOT] = UI_action_save_media,
+        [SHORTCUTS_ACTION_RESET]         = UI_action_reset,
+        [SHORTCUTS_ACTION_SELECT_MODEL]  = UI_action_select_model,
+        [SHORTCUTS_ACTION_PAUSE]         = UI_action_pause_resume,
+        [SHORTCUTS_ACTION_FAST_FORWARD]  = NULL, // main.c looks at whether it's held
+        [SHORTCUTS_ACTION_BASIC_KEYS]    = UI_action_basic_keys,
+        [SHORTCUTS_ACTION_FULL_SCREEN]   = UI_action_toggle_full_screen,
+        [SHORTCUTS_ACTION_TAPE_MANAGER]  = UI_action_tape_manager,
+        [SHORTCUTS_ACTION_DISK_MANAGER]  = UI_action_disk_manager,
+        [SHORTCUTS_ACTION_SOUND_MANAGER] = UI_action_sound_manager,
+        [SHORTCUTS_ACTION_RZX_MANAGER]   = UI_action_rzx_manager,
+        [SHORTCUTS_ACTION_KEYBOARD]      = UI_action_keyboard,
+        [SHORTCUTS_ACTION_POKES]         = UI_action_pokes,
+        [SHORTCUTS_ACTION_DETACH_UI]     = UI_action_toggle_detach_ui,
+        [SHORTCUTS_ACTION_GIGASCREEN]    = UI_action_change_giga_screen,
+        [SHORTCUTS_ACTION_SETTINGS]      = UI_action_settings,
+        [SHORTCUTS_ACTION_HELP]          = UI_action_help
+    };
+
+    if (actions[action] != NULL)
+    {
+        actions[action]();
+    }
 }

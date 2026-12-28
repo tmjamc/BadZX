@@ -2,6 +2,7 @@
 #define UI_ACTIONS_H
 
 #include "models.h"
+#include "shortcuts.h"
 
 // Why a recording can't go on after a change (reason of UI_action_ask_recording)
 #define UI_RECORDING_ENDS_INVES  "The Inves Spectrum+ can't be recorded."
@@ -23,6 +24,8 @@ void UI_action_show_rom_file_error(const char* first_line, Model_RomResult resul
 
 // Resets the machine with another model. Returns false if it can't be started, after telling why
 bool UI_action_change_model(int choice);
+
+void UI_action_run(Shortcuts_Action action);
 
 void UI_action_open_media(void);
 void UI_action_save_media(void);
@@ -49,7 +52,7 @@ void UI_action_disk_manager(void);
 void UI_action_sound_manager(void);
 void UI_action_rzx_manager(void);
 void UI_action_keyboard(void);
-void UI_action_basic_keys(void);
+void UI_action_basic_keys(void); // Opens or closes its window
 void UI_action_toggle_full_screen(void);
 void UI_action_toggle_detach_ui(void);
 void UI_action_change_giga_screen(void);

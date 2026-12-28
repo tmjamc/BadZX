@@ -87,9 +87,9 @@ static const KeyCode KEY_CODES[] =
     { GLFW_KEY_END, KEYBOARD_KEY_END }, { GLFW_KEY_HOME, KEYBOARD_KEY_HOME },
     { GLFW_KEY_LEFT, KEYBOARD_KEY_LEFT }, { GLFW_KEY_UP, KEYBOARD_KEY_UP }, { GLFW_KEY_RIGHT, KEYBOARD_KEY_RIGHT }, { GLFW_KEY_DOWN, KEYBOARD_KEY_DOWN },
     { GLFW_KEY_INSERT, KEYBOARD_KEY_INSERT }, { GLFW_KEY_DELETE, KEYBOARD_KEY_DELETE },
-    { GLFW_KEY_F1, KEYBOARD_KEY_F1 }, { GLFW_KEY_F2, KEYBOARD_KEY_F2 }, { GLFW_KEY_F3, KEYBOARD_KEY_F3 }, { GLFW_KEY_F5, KEYBOARD_KEY_F5 },
-    { GLFW_KEY_F6, KEYBOARD_KEY_F6 }, { GLFW_KEY_F8, KEYBOARD_KEY_F8 }, { GLFW_KEY_F9, KEYBOARD_KEY_F9 }, { GLFW_KEY_F11, KEYBOARD_KEY_F11 },
-    { GLFW_KEY_F12, KEYBOARD_KEY_F12 },
+    { GLFW_KEY_F1, KEYBOARD_KEY_F1 }, { GLFW_KEY_F2, KEYBOARD_KEY_F2 }, { GLFW_KEY_F3, KEYBOARD_KEY_F3 }, { GLFW_KEY_F4, KEYBOARD_KEY_F4 },
+    { GLFW_KEY_F5, KEYBOARD_KEY_F5 }, { GLFW_KEY_F6, KEYBOARD_KEY_F6 }, { GLFW_KEY_F7, KEYBOARD_KEY_F7 }, { GLFW_KEY_F8, KEYBOARD_KEY_F8 },
+    { GLFW_KEY_F9, KEYBOARD_KEY_F9 }, { GLFW_KEY_F10, KEYBOARD_KEY_F10 }, { GLFW_KEY_F11, KEYBOARD_KEY_F11 }, { GLFW_KEY_F12, KEYBOARD_KEY_F12 },
 };
 
 // The numeric keypad without the number lock
@@ -261,22 +261,6 @@ static void on_key(GLFWwindow* window, int key, int scancode, int action, int mo
     }
 #else
     (void)window;
-
-    // Alt + ENTER changes between full screen and window, without the Spectrum receiving it. AltGr is also CONTROL on Windows
-    if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) && held_codes[key] == 0)
-    {
-        if (action == GLFW_PRESS && (mods & (GLFW_MOD_ALT | GLFW_MOD_CONTROL)) == GLFW_MOD_ALT)
-        {
-            UI_process_input_full_screen();
-            return;
-        }
-
-        // Still held after releasing Alt
-        if (action == GLFW_REPEAT)
-        {
-            return;
-        }
-    }
 #endif
 
     // The code sent when it was pressed, even if the layout or the number lock changed meanwhile

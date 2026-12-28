@@ -30,10 +30,13 @@ typedef enum
     KEYBOARD_KEY_F1        = 0x70,
     KEYBOARD_KEY_F2        = 0x71,
     KEYBOARD_KEY_F3        = 0x72,
+    KEYBOARD_KEY_F4        = 0x73,
     KEYBOARD_KEY_F5        = 0x74,
     KEYBOARD_KEY_F6        = 0x75,
+    KEYBOARD_KEY_F7        = 0x76,
     KEYBOARD_KEY_F8        = 0x77,
     KEYBOARD_KEY_F9        = 0x78,
+    KEYBOARD_KEY_F10       = 0x79,
     KEYBOARD_KEY_F11       = 0x7a,
     KEYBOARD_KEY_F12       = 0x7b,
 

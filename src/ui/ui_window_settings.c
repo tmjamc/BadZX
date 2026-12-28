@@ -12,16 +12,17 @@
 #include "ui_settings_display.h"
 #include "ui_settings_window.h"
 #include "ui_settings_joystick.h"
+#include "ui_settings_shortcuts.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-#define PAGE_COUNT       4
+#define PAGE_COUNT       5
 #define PAGE_LIST_WIDTH  140.0f
 
 // To add a page: its UI_SettingsPage here and its name in page_names
-static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_window, &UI_settings_joystick };
+static UI_SettingsPage* const pages[PAGE_COUNT] = { &UI_settings_model, &UI_settings_display, &UI_settings_window, &UI_settings_joystick, &UI_settings_shortcuts };
 static const char* page_names[PAGE_COUNT];
 
 static void page_list_click(void);

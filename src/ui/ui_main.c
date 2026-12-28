@@ -72,6 +72,7 @@ typedef struct
     bool ctrl;
     bool alt;
     bool modal; // A modal window was open when it was pressed
+    Shortcuts_Action shortcut;
     int x;
     int y;
 } InputEvent;
@@ -86,6 +87,7 @@ typedef enum
 } RenderPass;
 
 bool UI_key_pressed[KEYBOARD_KEY_COUNT];
+int UI_key_modifiers = 0;
 bool UI_mouse_button_pressed[3];
 int UI_mouse_x;
 int UI_mouse_y;
@@ -121,6 +123,7 @@ static bool paused_by_modal = false;
 static Platform_Lock input_lock = PLATFORM_LOCK_INIT;
 static InputEvent input_queue[INPUT_QUEUE_SIZE];
 static int input_count = 0;
+static int key_shortcuts[KEYBOARD_KEY_COUNT]; // The action of each held key plus one, or 0. The Spectrum doesn't receive them
 static bool space_for_modal = false; // SPACE was pressed with a modal window, and isn't for the Spectrum until it's released
 static bool space_used = false; // SPACE pressed a control, so its character isn't for the text of the window that it opens
 static char pasted_text[UI_EDIT_MAX_LENGTH + 1]; // Also of input_lock
@@ -248,48 +251,6 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         return;
     }
 
-    if (pressed && key == KEYBOARD_KEY_F1)
-    {
-        UI_action_help();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F2)
-    {
-        UI_action_save_media();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F3)
-    {
-        UI_action_open_media();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F5)
-    {
-        UI_action_reset();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F8)
-    {
-        UI_action_tape_manager();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_F9)
-    {
-        UI_action_select_model();
-        return;
-    }
-
-    if (pressed && key == KEYBOARD_KEY_TAB && !repeat && !ctrl && !alt && !UI_modal_count)
-    {
-        UI_action_basic_keys();
-        return;
-    }
-
     // Without a modal window the keys are for the Spectrum
     if (!pressed || !UI_modal_count)
     {
@@ -312,6 +273,35 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
     {
         window->on_key(key);
     }
+}
+
+// The windows use some keys, but not the function keys nor the ones with Alt
+static bool is_shortcut_allowed(const InputEvent* event)
+{
+    if (!UI_modal_count || event->shortcut == SHORTCUTS_ACTION_FULL_SCREEN)
+    {
+        return true;
+    }
+
+    const bool is_free_key = (event->code >= KEYBOARD_KEY_F1 && event->code <= KEYBOARD_KEY_F12) || event->code == KEYBOARD_KEY_INSERT || event->alt;
+    const bool closes_window = event->shortcut == SHORTCUTS_ACTION_BASIC_KEYS && window_list[window_count - 1] == &UI_window_basic_keys;
+    return is_free_key && (UI_active_editor == NULL || closes_window);
+}
+
+// Returns true if the key was used
+static bool process_shortcut(const InputEvent* event)
+{
+    if (event->shortcut == SHORTCUTS_ACTION_NONE || !event->pressed || !is_shortcut_allowed(event))
+    {
+        return false;
+    }
+
+    // Holding the keys must not open the manual many times
+    if (!event->repeat)
+    {
+        UI_action_run(event->shortcut);
+    }
+    return true;
 }
 
 // The keys of a list with a text box that filters it. Returns true if the key was used
@@ -465,6 +455,11 @@ static void process_mouse_position(int x, int y)
     update_window_under_mouse();
 }
 
+static int get_modifiers(bool shift, bool ctrl, bool alt)
+{
+    return (shift ? SHORTCUTS_SHIFT : 0) | (ctrl ? SHORTCUTS_CONTROL : 0) | (alt ? SHORTCUTS_ALT : 0);
+}
+
 static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
@@ -515,7 +510,19 @@ static void process_input(void)
                     space_used = false;
                 }
 
-                if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
+                if (UI_modal_count && window_list[window_count - 1]->flags & UI_WINDOW_ALL_KEYS && event->code != KEYBOARD_KEY_ESCAPE)
+                {
+                    if (event->pressed && !event->repeat)
+                    {
+                        UI_key_modifiers = get_modifiers(event->shift, event->ctrl, event->alt);
+                        window_list[window_count - 1]->on_key(event->code);
+                    }
+                }
+                else if (process_shortcut(event))
+                {
+                    break;
+                }
+                else if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
                 {
                     accept_modal_window();
                 }
@@ -900,15 +907,20 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
         return;
     }
 
-    // Holding F1 must not open the manual many times
-    if (key == KEYBOARD_KEY_F1 && pressed && repeat)
+    // Until it's released, also if its modifiers are released before
+    if (!pressed)
     {
-        return;
+        key_shortcuts[key] = 0;
     }
+    else if (!repeat)
+    {
+        key_shortcuts[key] = Shortcuts_find(key | get_modifiers(UI_key_pressed[KEYBOARD_KEY_SHIFT], UI_key_pressed[KEYBOARD_KEY_CONTROL], UI_key_pressed[KEYBOARD_KEY_ALT])) + 1;
+    }
+    const Shortcuts_Action shortcut = (Shortcuts_Action)(key_shortcuts[key] - 1);
 
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .repeat = repeat, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = pressed, .repeat = repeat, .shortcut = shortcut, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 
-    if (return_pressed && UI_modal_count)
+    if (shortcut != SHORTCUTS_ACTION_NONE || (return_pressed && UI_modal_count))
     {
         return;
     }
@@ -936,9 +948,22 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
     Keyboard_update();
 }
 
+bool UI_is_shortcut_held(Shortcuts_Action action)
+{
+    for (int i = 0; i < KEYBOARD_KEY_COUNT; i++)
+    {
+        if (key_shortcuts[i] == action + 1)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void UI_process_input_shortcut(uint8_t key)
 {
-    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
+    add_input((InputEvent){ .type = INPUT_KEY, .code = key, .pressed = true, .shortcut = SHORTCUTS_ACTION_NONE, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = true, .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
 }
 
 void UI_process_input_full_screen(void)

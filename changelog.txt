@@ -59,6 +59,9 @@ Settings
   the display settings, the joystick settings and the model window, which F9
   still opens. OK only restarts the Spectrum if the model changes; a double
   click on a model always does it.
+- Shortcuts page: all the shortcuts of the emulator can be changed or removed,
+  and there are more actions that can have one, such as pause, the other
+  managers, GigaScreen or the settings. The context menu shows them.
 - The top menu has a Reset button instead of the one to select the model, which
   is still in the context menu.
 - Choosing OK no longer forgets a joystick whose controller isn't connected,

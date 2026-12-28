@@ -9,8 +9,10 @@
 #include "ui_window.h"
 #include "ui_edit.h"
 #include "keyboard.h"
+#include "shortcuts.h"
 
 extern bool UI_key_pressed[KEYBOARD_KEY_COUNT];
+extern int UI_key_modifiers; // SHORTCUTS_SHIFT..., of the key of on_key
 extern bool UI_mouse_button_pressed[3];
 extern int UI_mouse_x;
 extern int UI_mouse_y;
@@ -38,7 +40,8 @@ void UI_render(void);
 void UI_process_input_character(uint32_t c, bool pressed);
 void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat);
 void UI_process_input_shortcut(uint8_t key); // As CONTROL + the key, without the Spectrum receiving it
-void UI_process_input_full_screen(void);
+void UI_process_input_full_screen(void); // From the menu of macOS
+bool UI_is_shortcut_held(Shortcuts_Action action);
 void UI_process_input_mouse_button(uint8_t button, bool pressed);
 void UI_process_input_mouse_dbl_click(void);
 void UI_process_input_mouse_position(int x, int y);

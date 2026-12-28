@@ -88,6 +88,11 @@ void Settings_reset_to_defaults(void)
     Settings_current.sound.disk_drive_volume = SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME;
     Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
     Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
+
+    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
+    {
+        Settings_current.shortcuts[i] = Shortcuts_get_default(i);
+    }
 }
 
 // Each read_* leaves the value unchanged if the key is missing or has another type.
@@ -188,6 +193,56 @@ static void write_layout(cJSON* object, const char* name, const Settings_WindowL
 }
 
 // A model without a known base is left out, so the index of the selected one can change
+static bool has_shortcut(const int* shortcuts, int count, int shortcut)
+{
+    for (int i = 0; i < count; i++)
+    {
+        if (shortcuts[i] == shortcut)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// An action that isn't in the file, as the ones of a later version, takes its default shortcut unless the user gave it to another one
+static void read_shortcuts(const cJSON* object, int* shortcuts)
+{
+    bool is_read[SHORTCUTS_ACTION_COUNT] = { false };
+    int read[SHORTCUTS_ACTION_COUNT] = { 0 };
+
+    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
+    {
+        const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, Shortcuts_get_setting(i));
+        const int shortcut = cJSON_IsString(item) ? Shortcuts_parse(item->valuestring) : -1;
+        if (shortcut != -1)
+        {
+            is_read[i] = true;
+            read[i] = has_shortcut(read, i, shortcut) ? 0 : shortcut;
+        }
+    }
+
+    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
+    {
+        if (!is_read[i] && !has_shortcut(read, SHORTCUTS_ACTION_COUNT, Shortcuts_get_default(i)))
+        {
+            read[i] = Shortcuts_get_default(i);
+        }
+        shortcuts[i] = read[i];
+    }
+}
+
+static void write_shortcuts(cJSON* object, const int* shortcuts)
+{
+    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
+    {
+        char text[SHORTCUTS_TEXT_SIZE];
+        Shortcuts_get_text(shortcuts[i], text, sizeof(text));
+        cJSON_AddStringToObject(object, Shortcuts_get_setting(i), text);
+    }
+}
+
 static void read_custom_models(const cJSON* object, Settings_Hardware* hardware)
 {
     int selected = SETTINGS_NO_CUSTOM_MODEL;
@@ -388,6 +443,12 @@ void Settings_init(void)
             read_int(sound, "ayStereoMode", (int*)&s->ay_stereo_mode, SETTINGS_AY_STEREO_MODE_ACB, SETTINGS_AY_STEREO_MODE_MONO);
             read_int(sound, "speaker", (int*)&s->speaker, SETTINGS_SPEAKER_OFF, SETTINGS_SPEAKER_TV);
         }
+
+        const cJSON* shortcuts = cJSON_GetObjectItemCaseSensitive(root, "shortcuts");
+        if (shortcuts)
+        {
+            read_shortcuts(shortcuts, Settings_current.shortcuts);
+        }
     }
 
     cJSON_Delete(root);
@@ -470,6 +531,9 @@ void Settings_save(void)
     cJSON_AddNumberToObject(sound, "diskDriveVolume", Settings_current.sound.disk_drive_volume);
     cJSON_AddNumberToObject(sound, "ayStereoMode", Settings_current.sound.ay_stereo_mode);
     cJSON_AddNumberToObject(sound, "speaker", Settings_current.sound.speaker);
+
+    cJSON* shortcuts = cJSON_AddObjectToObject(root, "shortcuts");
+    write_shortcuts(shortcuts, Settings_current.shortcuts);
 
     char* json_string = cJSON_Print(root);
 

@@ -6,6 +6,7 @@
 #include "display.h"
 #include "joystick.h"
 #include "paths.h"
+#include "shortcuts.h"
 
 #define SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE 48
 #define SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE   40
@@ -169,6 +170,7 @@ typedef struct
     Settings_Hardware hardware;
     Settings_Devices devices;
     Settings_Sound sound;
+    int shortcuts[SHORTCUTS_ACTION_COUNT]; // See shortcuts.h
 } Settings;
 
 extern Settings Settings_current;

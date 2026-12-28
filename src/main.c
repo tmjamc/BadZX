@@ -475,7 +475,7 @@ static void thread_run(void* data)
         const int64_t frame_start_tick = Platform_get_ticks();
         const int64_t frame_start_spin_tick = frame_start_tick + PLATFORM_TICKS_PER_MILLISECOND * FRAME_START_SPIN_MILLISECONDS;
 
-        Spectrum_set_throttle(UI_key_pressed[KEYBOARD_KEY_F6] || Tape_player_is_fast_loading());
+        Spectrum_set_throttle(UI_is_shortcut_held(SHORTCUTS_ACTION_FAST_FORWARD) || Tape_player_is_fast_loading());
 
         process_requests();
 

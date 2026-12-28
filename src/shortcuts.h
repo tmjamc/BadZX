@@ -1,0 +1,54 @@
+#ifndef SHORTCUTS_H
+#define SHORTCUTS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+// The keys of the emulator, not the ones of the Spectrum. A shortcut is the code of a key (keyboard.h) with its modifiers, or 0 for none
+
+#define SHORTCUTS_KEY_MASK  0x00ff
+#define SHORTCUTS_SHIFT     0x0100
+#define SHORTCUTS_CONTROL   0x0200
+#define SHORTCUTS_ALT       0x0400
+
+#define SHORTCUTS_TEXT_SIZE 48
+
+// The order of the list in the settings window. A new one also needs its line in shortcuts.c and in UI_action_run
+typedef enum
+{
+    SHORTCUTS_ACTION_NONE = -1,
+    SHORTCUTS_ACTION_OPEN_MEDIA,
+    SHORTCUTS_ACTION_SAVE_SNAPSHOT,
+    SHORTCUTS_ACTION_RESET,
+    SHORTCUTS_ACTION_SELECT_MODEL,
+    SHORTCUTS_ACTION_PAUSE,
+    SHORTCUTS_ACTION_FAST_FORWARD, // While it's held
+    SHORTCUTS_ACTION_BASIC_KEYS,
+    SHORTCUTS_ACTION_FULL_SCREEN,
+    SHORTCUTS_ACTION_TAPE_MANAGER,
+    SHORTCUTS_ACTION_DISK_MANAGER,
+    SHORTCUTS_ACTION_SOUND_MANAGER,
+    SHORTCUTS_ACTION_RZX_MANAGER,
+    SHORTCUTS_ACTION_KEYBOARD,
+    SHORTCUTS_ACTION_POKES,
+    SHORTCUTS_ACTION_DETACH_UI,
+    SHORTCUTS_ACTION_GIGASCREEN,
+    SHORTCUTS_ACTION_SETTINGS,
+    SHORTCUTS_ACTION_HELP,
+    SHORTCUTS_ACTION_COUNT
+} Shortcuts_Action;
+
+const char* Shortcuts_get_name(Shortcuts_Action action);
+const char* Shortcuts_get_setting(Shortcuts_Action action); // Its key in the settings file
+int Shortcuts_get_default(Shortcuts_Action action);
+
+// The action of some pressed keys, with the shortcuts of the settings
+Shortcuts_Action Shortcuts_find(int pressed);
+
+// The Spectrum and the windows need some keys. The system, others
+bool Shortcuts_is_valid(int shortcut);
+
+void Shortcuts_get_text(int shortcut, char* text, size_t size); // Empty for none
+int Shortcuts_parse(const char* text); // 0 for an empty text, -1 if it isn't a valid shortcut
+
+#endif

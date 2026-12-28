@@ -15,10 +15,9 @@
 #endif
 
 #define TABLE_WIDTH        488.0f
-#define TABLE_HEIGHT       310.0f // The titles and 10 actions
-#define TEXT_HEIGHT        32.0f  // With its margin
+#define TABLE_HEIGHT       338.0f // The titles and 11 actions
 #define BUTTON_WIDTH       76.0f
-#define MESSAGE_SIZE       128
+#define TEXT_SIZE          128
 
 #define KEY_WINDOW_WIDTH   440.0f
 #define KEY_WINDOW_HEIGHT  169.0f
@@ -48,8 +47,6 @@ static UI_Table table =
     .default_focus = true
 };
 
-static char message[MESSAGE_SIZE];
-static int message_row = -1; // It's shown while this row is selected
 static bool is_key_wrong = false;
 
 static UI_Window key_window;
@@ -81,13 +78,10 @@ static void key_window_on_key(uint8_t key)
     }
 
     const int action = table.selected_row_id;
-    message_row = -1;
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
         if (i != action && shortcuts[i] == shortcut)
         {
-            snprintf(message, sizeof(message), "%s was the shortcut of \"%s\", which has none now.", shortcut_texts[i], Shortcuts_get_name(i));
-            message_row = action;
             set_shortcut(i, 0);
         }
     }
@@ -106,7 +100,7 @@ static void key_window_render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    char text[MESSAGE_SIZE];
+    char text[TEXT_SIZE];
     snprintf(text, sizeof(text), "Press the new shortcut of \"%s\".", Shortcuts_get_name(table.selected_row_id));
     UI_text_render(text, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
@@ -137,7 +131,6 @@ static void load(void)
         rows[i] = (UI_TableRow){ i, row_texts[i], false };
     }
 
-    message_row = -1;
     table.selected_row_id = -1;
     UI_table_go_to_row(&table, 0);
     table.row_clicked_count = 0;
@@ -158,7 +151,6 @@ static void button_change_click(void)
 static void button_remove_click(void)
 {
     set_shortcut(table.selected_row_id, 0);
-    message_row = -1;
 }
 
 static void button_defaults_click(void)
@@ -167,14 +159,10 @@ static void button_defaults_click(void)
     {
         set_shortcut(i, Shortcuts_get_default(i));
     }
-    message_row = -1;
 }
 
 static void render(const UI_Window* window, float x, float y)
 {
-    const float left_x = x;
-    const float top_y = y;
-
     UI_table_render(window, &table, &x, &y);
 
     if (table.row_clicked_count == 2)
@@ -182,9 +170,6 @@ static void render(const UI_Window* window, float x, float y)
         button_change_click();
     }
     table.row_clicked_count = 0;
-
-    UI_text_render(message_row >= 0 && message_row == table.selected_row_id ? message : "Double click an action to change its shortcut.",
-        left_x, top_y + TABLE_HEIGHT + UI_theme_current->CONTROLS_MARGIN, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 }
 
 static void render_buttons(const UI_Window* window, float x, float y)
@@ -201,5 +186,5 @@ static void render_buttons(const UI_Window* window, float x, float y)
 
 UI_SettingsPage UI_settings_shortcuts =
 {
-    UI_TEXT_ICON_KEYBOARD " Shortcuts", TABLE_WIDTH, TABLE_HEIGHT + TEXT_HEIGHT, load, NULL, render, render_buttons, NULL, apply
+    UI_TEXT_ICON_KEYBOARD " Shortcuts", TABLE_WIDTH, TABLE_HEIGHT, load, NULL, render, render_buttons, NULL, apply
 };

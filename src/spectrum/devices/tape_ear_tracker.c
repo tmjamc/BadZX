@@ -9,6 +9,30 @@
 #include <crtdbg.h>
 #endif
 
+// Finds out if a program checks the EAR bit after reading port 0xfe, as the loaders do. The tape player uses it for Auto play: several
+// checks close together are a loader (Tape_player_detect_loader).
+//
+// The same read also returns five keys, so a program that reads the keyboard has the EAR bit in the register too. What tells them apart is
+// what is checked: a loader gets rid of the keys first. Instead of looking for the code of known loaders, the bits are followed:
+//
+// - With a tape inserted, each IN that reads the ULA calls Tape_ear_tracker_start. The next step finds the register with the value (read_port).
+// - Before each of the next instructions, Tape_ear_tracker_step looks at its opcode, without running it, and updates the sources. For each
+//   register, and for the flags, they are two masks: the bits that depend on the EAR bit (ear) and the ones that depend on the keys (keys).
+//   A bit can be in both. A load copies the masks, a rotation moves them, a constant clears them, and a sum spreads them to the higher bits.
+// - It's a check if the result of an AND, the bit tested by a BIT, the counter of a DJNZ, or the flag of a conditional jump, call or return
+//   depends on the EAR bit and not on the keys. The step returns true then, and the tracker stops.
+// - It also stops after MAX_INSTRUCTIONS, and another read of the ULA starts it again from zero.
+//
+// For example, after IN A,(0xfe) the masks of A are 0x40 (ear) and 0x1f (keys):
+//
+//   RRA         ear 0x20, keys 0x0f, and the carry depends on a key
+//   XOR C       The same, if C doesn't come from the port
+//   AND 0x20    ear 0x20, keys 0: a check. With AND 0x1f the keys would stay, and it wouldn't be one
+//
+// The masks say what a bit may depend on, not its value. The real values of the registers are only used to know which bits an AND or an OR
+// lets through. The memory isn't followed: what is written to it and read back, also with PUSH and POP, counts as independent of the port.
+// And some checks are missed, as a CP n with the keys still in A, even when the value of n makes them irrelevant.
+
 #define EAR_BIT          0x40
 #define KEY_BITS         0x1f
 #define MAX_INSTRUCTIONS 64     // After the IN. A loader checks the bit at once

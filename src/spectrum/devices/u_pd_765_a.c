@@ -395,7 +395,7 @@ static void led_on(int unit)
 // While a recording plays nothing is written: it would change the disk that is inserted now, and again each time the playback goes back
 static bool is_write_protected(const UPD_Disk* disk)
 {
-    return disk->write_protect || Rzx_playing;
+    return disk->write_protect || Rzx_playing || Rewind_previewing;
 }
 
 static uint8_t drive_st3(int unit, int head)
@@ -869,16 +869,19 @@ static void sector_done(void)
 
     if (op.write)
     {
-        s->st1 = 0;
-        s->st2 = (op.code == CMD_WRITE_DELETED) ? ST2_CM : 0;
-        if (s->copies > 1 || s->data_length < s->size)
+        if (!Rewind_previewing)
         {
-            s->data_length = s->size;
+            s->st1 = 0;
+            s->st2 = (op.code == CMD_WRITE_DELETED) ? ST2_CM : 0;
+            if (s->copies > 1 || s->data_length < s->size)
+            {
+                s->data_length = s->size;
+            }
+            s->copies = 1;
+            s->copy_index = 0;
+            UPD_disks[op.unit]->modified = true;
+            Rewind_clear();
         }
-        s->copies = 1;
-        s->copy_index = 0;
-        UPD_disks[op.unit]->modified = true;
-        Rewind_clear();
     }
     else if (op.scan)
     {
@@ -1022,7 +1025,17 @@ static void xfer_tick(void)
 
     if (op.write)
     {
-        s->data[op.idx] = data_reg;
+        // Before the first byte, as the sector is only complete after a while
+        if (op.idx == 0)
+        {
+            Rewind_clear();
+        }
+
+        // The command can have started before going back
+        if (!Rewind_previewing)
+        {
+            s->data[op.idx] = data_reg;
+        }
     }
     else
     {
@@ -1127,7 +1140,8 @@ static void commit_format(void)
     const uint8_t cyl = drives[op.unit].cyl;
     const int head = media_head(op.unit, op.head);
 
-    if (cyl >= UPD_MAX_TRACKS || head >= disk->side_count)
+    // The command can have started before going back
+    if (Rewind_previewing || cyl >= UPD_MAX_TRACKS || head >= disk->side_count)
     {
         finish(ST0_IC_ABNORMAL, ST1_ND, 0);
         return;

@@ -72,7 +72,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `FINISH`, in a test that records, also writes the small copy of the recording, as `.finished.rzx`, plays it and compares the
     state it ends in.
   - `REWIND` goes back, at the end of the test, to 8 of the states of its last minute, runs each one to the end again with the same keys, and
-    compares the machine, the tape and the picture.
+    compares the machine, the tape and the picture. It draws each of them as the app does with F12, and checks that this, and returning to the end, change
+    nothing, nor the contents of the first disk.
   - `SEEK`, in a test that plays or records an `.rzx`, goes to 64 frames of the recording, back and forward, and compares the
     machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run. Then it does it again as soon as the
     file is opened, from the states it has: there only what a `.z80` has must be the same.

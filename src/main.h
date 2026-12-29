@@ -18,6 +18,14 @@ void Main_save_snapshot(const char* file_name);
 // A snapshot in the only file of the quick save, which it replaces, and back to it. They tell it
 void Main_quick_save(void);
 void Main_quick_load(void);
+// Goes back in the last minute, one step each time and also while its key is held. It stays paused there until a key of the game is pressed.
+// The index is the one of rewind.h, where Rewind_count() is the moment before going back
+void Main_rewind(void);
+void Main_rewind_to(int index);
+void Main_cancel_rewind(void); // Back to where it was
+extern bool Main_rewinding;
+extern bool Main_rewind_held;
+extern int Main_rewind_index;
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
 // Starts an RZX recording, written to the file when it stops. While a recording plays, goes on recording from that point

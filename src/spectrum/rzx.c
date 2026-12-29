@@ -85,7 +85,6 @@
 #define NEAR_STATES_DISTANCE        (60 * FRAMES_PER_SECOND)
 #define FAR_STATE_FRAMES            (10 * FRAMES_PER_SECOND)    // And between the others, twice each time there are too many
 #define SAVED_STATES_MAX            640                         // About 85 MB
-#define PAGING_SCREEN               0x08                        // Of port 0x7ffd: the screen is in bank 7
 #define RESTORED_FRAMES_MIN         6                           // Run after a state, so that the picture is whole (the ones around a cut can be short)
 #define PICTURES_MAX                (5 * 3600)                  // Five hours, about 120 MB
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
@@ -1023,8 +1022,7 @@ static void add_file_states(void)
             pictures[second] = malloc(RZX_PICTURE_SIZE);
             if (pictures[second] != NULL)
             {
-                const int bank = state->snapshot->model->paging_enabled && (state->snapshot->port_7ffd_value & PAGING_SCREEN) ? 7 : 5;
-                memcpy(pictures[second], state->snapshot->ram + bank * SNAPSHOT_BANK_SIZE, RZX_PICTURE_SIZE);
+                memcpy(pictures[second], Snapshot_get_screen(state->snapshot), RZX_PICTURE_SIZE);
             }
         }
 

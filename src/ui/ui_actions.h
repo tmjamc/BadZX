@@ -30,6 +30,7 @@ void UI_action_run(Shortcuts_Action action);
 void UI_action_open_media(void);
 void UI_action_save_media(void);
 void UI_action_quick_save(void);
+void UI_action_rewind(void);
 void UI_action_quick_load(void);
 void UI_action_screenshot(void);
 void UI_action_pokes(void);

@@ -26,6 +26,8 @@
 #include "settings.h"
 #include "models.h"
 #include "tape_player.h"
+#include "tape_saver.h"
+#include "joystick.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
 #include "paths.h"
@@ -50,11 +52,14 @@
 #define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
 #define MESSAGE_RZX_NOT_FINISHED      UI_TEXT_ICON_WARNING " Small copy not saved."
 #define MESSAGE_RZX_NOT_STARTED       UI_TEXT_ICON_WARNING " Recording not started."
+#define MESSAGE_NOT_REWOUND           UI_TEXT_ICON_REWIND " Can't rewind now."
 #define FRAMES_PER_SECOND             50
 #define TAPE_WAIT_DRAWN_FRAMES        5
 #define RZX_SEEK_MILLISECONDS         12 // Of each frame of the UI
 #define RZX_AUTOSAVE_SECONDS          60
 #define RZX_SEEK_FRAMES               5
+#define REWIND_FIRST_MILLISECONDS     300 // Holding the key, after the first step
+#define REWIND_STEP_MILLISECONDS      100
 #define RZX_SEEK_FIRST_FRAME          2  // The picture of the first ones isn't whole
 
 typedef struct
@@ -80,12 +85,19 @@ bool Main_rzx_seeking = false;
 uint32_t Main_rzx_seek_target;
 float Main_rzx_seek_progress;
 bool Main_rzx_waiting_key = false;
+bool Main_rewinding = false;
+bool Main_rewind_held = false;
+int Main_rewind_index;
 
 static Platform_Thread* thread = NULL;
 static Platform_Atomic thread_running; // Written by the window thread, read by the emulation thread
 static bool reset_request = false;
 static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
+static bool rewind_request = false;
+static bool rewind_was_paused;
+static bool rewind_keys_released; // The ones of the game that were pressed when it started going back
+static int64_t rewind_step_tick;
 static bool rzx_was_playing = false;
 static bool rzx_was_recording = false;
 static char rzx_record_path[PATHS_SIZE]; // The file of the recording that starts
@@ -491,6 +503,142 @@ void Main_undo_rzx_cut(void)
     }
 }
 
+static void show_rewind(int index)
+{
+    Main_rewind_index = index;
+    Spectrum_show_rewind(index);
+    Keyboard_update(); // It was drawn without the keys
+}
+
+static void end_rewind(void)
+{
+    Main_rewinding = false;
+    Main_rewind_held = false;
+    Rewind_forget_present();
+}
+
+static void start_rewind(void)
+{
+    if (Rzx_playing || Rzx_recording)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "Go back in the RZX Recording manager.");
+        return;
+    }
+
+    if (Rewind_count() == 0)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "There is nothing to go back to yet.");
+        return;
+    }
+
+    if (!Rewind_save_present())
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, Tape_saver_is_saving ? MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "The Spectrum is saving to the tape." : MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "Not enough memory.");
+        return;
+    }
+
+    rewind_was_paused = Main_paused;
+    Main_set_paused(true);
+    Main_rewinding = true;
+    rewind_keys_released = false;
+
+    // The first step has to be noticed: it skips a state that has just been saved
+    Main_rewind_index = Rewind_count();
+    if (Main_rewind_index > 1 && Rewind_frame_number - Rewind_get_frame_number(Main_rewind_index - 1) < REWIND_STATE_FRAMES / 2)
+    {
+        Main_rewind_index--;
+    }
+}
+
+static bool is_player_pressing(void)
+{
+    return Keyboard_key_pressed || Joystick_kempston_data != 0x00 || Joystick_fuller_data != 0xff;
+}
+
+// Holding the key goes back. Then it waits, paused, until the player goes on from there with a key of the game
+static void update_rewind(void)
+{
+    const int64_t tick = Platform_get_ticks();
+
+    // Not in the action: the menu that it closes had paused the emulation
+    if (rewind_request)
+    {
+        rewind_request = false;
+        if (!Main_rewinding)
+        {
+            start_rewind();
+        }
+        Main_rewind_to(Main_rewind_index - 1);
+        rewind_step_tick = tick + PLATFORM_TICKS_PER_MILLISECOND * REWIND_FIRST_MILLISECONDS;
+    }
+
+    if (!Main_rewinding)
+    {
+        return;
+    }
+
+    // The pause button, a reset or something that was loaded
+    if (!Main_paused)
+    {
+        end_rewind();
+        return;
+    }
+
+    // The states are of what was there before: another disk, for example
+    if (!Rewind_has_present() || Rzx_playing || Rzx_recording)
+    {
+        end_rewind();
+        Main_set_paused(rewind_was_paused);
+        return;
+    }
+
+    Main_rewind_held = !UI_modal_count && UI_is_shortcut_held(SHORTCUTS_ACTION_REWIND);
+    if (Main_rewind_held)
+    {
+        rewind_keys_released = false;
+        if (tick >= rewind_step_tick)
+        {
+            Main_rewind_to(Main_rewind_index - 1);
+            rewind_step_tick = tick + PLATFORM_TICKS_PER_MILLISECOND * REWIND_STEP_MILLISECONDS;
+        }
+        return;
+    }
+
+    const bool pressing = is_player_pressing();
+    rewind_keys_released |= !pressing;
+    if (rewind_keys_released && pressing)
+    {
+        end_rewind();
+        Main_set_paused(false);
+    }
+}
+
+void Main_rewind(void)
+{
+    rewind_request = true;
+}
+
+void Main_rewind_to(int index)
+{
+    const int target = min(max(index, 0), Rewind_count());
+    if (Main_rewinding && target != Main_rewind_index)
+    {
+        show_rewind(target);
+    }
+}
+
+void Main_cancel_rewind(void)
+{
+    if (!Main_rewinding)
+    {
+        return;
+    }
+
+    Main_rewind_to(Rewind_count());
+    end_rewind();
+    Main_set_paused(rewind_was_paused);
+}
+
 static void free_rzx_job(RzxJob* job)
 {
     Rzx_free(job->recording);
@@ -750,6 +898,7 @@ static void thread_run(void* data)
         // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
         Game_controller_frame();
 
+        update_rewind();
         update_rzx_seek();
         update_rzx_key_wait();
 

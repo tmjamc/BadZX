@@ -728,6 +728,16 @@ void UI_action_save_media(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
 }
 
+void UI_action_rewind(void)
+{
+    close_context();
+
+    if (!UI_modal_count)
+    {
+        Main_rewind();
+    }
+}
+
 void UI_action_quick_save(void)
 {
     close_context();
@@ -1196,6 +1206,7 @@ void UI_action_run(Shortcuts_Action action)
         [SHORTCUTS_ACTION_SAVE_SNAPSHOT] = UI_action_save_media,
         [SHORTCUTS_ACTION_QUICK_SAVE]    = UI_action_quick_save,
         [SHORTCUTS_ACTION_QUICK_LOAD]    = UI_action_quick_load,
+        [SHORTCUTS_ACTION_REWIND]        = UI_action_rewind, // main.c looks at whether it's still held
         [SHORTCUTS_ACTION_SCREENSHOT]    = UI_action_screenshot,
         [SHORTCUTS_ACTION_RESET]         = UI_action_reset,
         [SHORTCUTS_ACTION_SELECT_MODEL]  = UI_action_select_model,

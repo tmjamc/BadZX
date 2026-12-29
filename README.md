@@ -101,6 +101,10 @@ Tapes and disks can be loaded automatically when they're opened (auto-load). Tap
 
 What a program saves with the routine of the ROM (`SAVE`) goes to the inserted tape (`.tap` or `.tzx`), at its end or replacing its contents, or to a new `.tap` file. With the Fastest speed it's saved at once.
 
+### Rewind
+
+- Hold **F12** to go back in the last minute of the game, with a strip of pictures to choose the moment, and go on from there. No recording is needed. Tapes that are loading go back too.
+
 ### RZX recordings
 
 - **Play** `.rzx` recordings, including the ones made by other emulators if they contain their snapshot.

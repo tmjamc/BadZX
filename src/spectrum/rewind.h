@@ -17,9 +17,18 @@ extern uint32_t Rewind_frame_number; // Of the last frame emulated. It goes back
 void Rewind_frame(void);
 void Rewind_clear(void);
 
+extern bool Rewind_previewing; // A few frames run only to draw a state: nothing is written to a disk or a tape
+
 int Rewind_count(void); // From the oldest one, 0
 uint32_t Rewind_get_frame_number(int index);
 // Leaves the machine, the tape and the disk controllers as they were. The states are kept until the next Rewind_frame
 void Rewind_restore(int index);
+const uint8_t* Rewind_get_screen(int index); // Its screen memory
+
+// Where the machine is now, to come back after going to the others: it's the one that follows the last, Rewind_count(). False without memory or
+// while the Spectrum saves to a tape. Rewind_clear also forgets it
+bool Rewind_save_present(void);
+bool Rewind_has_present(void);
+void Rewind_forget_present(void);
 
 #endif

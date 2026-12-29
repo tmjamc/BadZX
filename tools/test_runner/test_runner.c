@@ -1380,7 +1380,7 @@ static void press_keys(int frame, const Event* events, int event_count)
 // Goes back to a state and emulates again up to the last frame of the test, with the same keys and resets
 static void emulate_again(int state, uint32_t end_number, int frames, const Event* events, int event_count, bool forget)
 {
-    Rewind_restore(state);
+    Spectrum_show_rewind(state); // It also draws it, which must not change anything
     for (int frame = frames - (int)(end_number - Rewind_get_frame_number(state)) + 1; frame <= frames; frame++)
     {
         for (int i = 0; i < event_count; i++)
@@ -1408,11 +1408,56 @@ static void emulate_again(int state, uint32_t end_number, int frames, const Even
     }
 }
 
+// What the first disk has, also what was only written in part
+static uint32_t disk_contents(void)
+{
+    mz_ulong crc = MZ_CRC32_INIT;
+    if (disk_type == DISK_BETA && WD_disks[0] != NULL)
+    {
+        crc = mz_crc32(crc, WD_disks[0]->data, (size_t)WD_disks[0]->data_size);
+    }
+
+    if (disk_type == DISK_P3DOS && UPD_disks[0] != NULL)
+    {
+        for (int track = 0; track < UPD_MAX_TRACKS; track++)
+        {
+            for (int side = 0; side < UPD_MAX_SIDES; side++)
+            {
+                const UPD_Track* t = &UPD_disks[0]->tracks[track][side];
+                for (int i = 0; i < t->sector_count; i++)
+                {
+                    const UPD_Sector* s = &t->sectors[i];
+                    const uint8_t header[] = { s->c, s->h, s->r, s->n, s->st1, s->st2, s->copies };
+                    crc = mz_crc32(crc, header, sizeof(header));
+                    crc = mz_crc32(crc, s->data, s->data_length);
+                }
+            }
+        }
+    }
+
+    return (uint32_t)crc;
+}
+
 static void check_rewind(int frames, const Event* events, int event_count)
 {
     const uint32_t end_number = Rewind_frame_number;
     const int count = Rewind_count();
     printf("    Rewind: %d states, the oldest one %d frames ago\n", count, count > 0 ? (int)(end_number - Rewind_get_frame_number(0)) : 0);
+
+    // Going back and returning to the present, which can be in the middle of a write to a disk
+    if (Rewind_save_present())
+    {
+        const uint32_t contents = disk_contents();
+        Machine_State* before = Machine_state_capture();
+        Spectrum_show_rewind(count);
+        Machine_State* after = Machine_state_capture();
+        const char* different = before == NULL || after == NULL ? "memory" : disk_contents() != contents ? "disk" : different_part(before, after);
+        printf("    Rewind to the present: %s%s\n", different != NULL ? different : "identical", different != NULL ? " DIFFERENT" : "");
+        Machine_state_free(before);
+        Machine_state_free(after);
+        Rewind_forget_present();
+    }
+
     if (count == 0)
     {
         return;

@@ -15,6 +15,7 @@
 #include "ui_theme.h"
 #include "tape_player.h"
 #include "ui_window_tape_manager.h"
+#include "ui_window_rewind.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -207,7 +208,7 @@ static void render_message(const UI_Window* window)
 static void render(UI_Window* window)
 {
     window->x = UI_viewport_width - window->width - 16.0f;
-    window->y = UI_viewport_height - window->height - 16.0f + 80.0f * (1.0f - visibility_factor);
+    window->y = UI_viewport_height - window->height - 16.0f + 80.0f * (1.0f - visibility_factor) - UI_window_rewind_height();
 
     update_visibility(window);
 

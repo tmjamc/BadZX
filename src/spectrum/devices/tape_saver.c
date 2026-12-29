@@ -10,6 +10,7 @@
 #include "memory.h"
 #include "models.h"
 #include "rzx.h"
+#include "rewind.h"
 #include "paths.h"
 #include "archive.h"
 #include "bytes.h"
@@ -105,7 +106,7 @@ void Tape_saver_start_block(void)
     Tape_saver_is_saving = true;
 
     // What a recording saves was already saved when it was recorded
-    if (Rzx_playing)
+    if (Rzx_playing || Rewind_previewing)
     {
         return;
     }

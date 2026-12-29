@@ -16,6 +16,8 @@ void Spectrum_emulate_frame(void);
 // Moves the RZX playback to the start of a frame of the recording (the last one at most), back or forward, without sound. It runs a few frames of
 // the ULA in each call, so that the caller can go on with other things: returns true when it's there, or if the playback has ended
 bool Spectrum_seek_rzx(uint32_t frame, int frames_max);
+// Goes to a state of the rewind, or to the present (rewind.h), and draws it. Without sound, nor the keys that are pressed
+void Spectrum_show_rewind(int index);
 void Spectrum_tact(void);
 void Spectrum_set_throttle(bool throttle);
 bool Spectrum_update_throttling(void);

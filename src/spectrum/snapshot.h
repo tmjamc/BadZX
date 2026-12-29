@@ -57,6 +57,7 @@ void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot);
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model);
 bool Snapshot_z80_apply_beta_disk_boot(int unit);
 Snapshot_Z80* Snapshot_z80_capture(void);
+const uint8_t* Snapshot_get_screen(const Snapshot_Z80* snapshot); // The memory of the screen that it shows
 Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name);
 // The .z80 file in memory (malloc), NULL without memory
 uint8_t* Snapshot_z80_write_to_buffer(const Snapshot_Z80* snapshot, size_t* length);

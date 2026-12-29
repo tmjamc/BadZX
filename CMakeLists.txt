@@ -180,6 +180,8 @@ WIN32
     src/ui/ui_window_sound_manager.c
     src/ui/ui_sound_options.c
     src/ui/ui_window_rzx_manager.c
+    src/ui/ui_window_rewind.c
+    src/ui/ui_pictures.c
     src/ui/ui_window_pokes.c
     ${badzx_core_sources}
 )

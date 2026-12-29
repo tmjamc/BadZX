@@ -9,7 +9,6 @@
 #include "main.h"
 #include "models.h"
 #include "rzx.h"
-#include "ula.h"
 #include "ui_actions.h"
 #include "ui_main.h"
 #include "ui_theme.h"
@@ -17,6 +16,7 @@
 #include "ui_button.h"
 #include "ui_check.h"
 #include "ui_rect.h"
+#include "ui_pictures.h"
 #include "ui_collapsible.h"
 #include "ui_window_open_file.h"
 
@@ -29,13 +29,6 @@
 #define FRAMES_PER_SECOND    50
 #define TIME_SIZE            16
 
-#define PICTURE_WIDTH        96.0f
-#define PICTURE_HEIGHT       72.0f
-#define PICTURE_GAP          4.0f
-#define PICTURE_BORDER       2.0f
-#define PICTURE_TIME_HEIGHT  20.0f
-#define TEXTURE_COUNT        32     // More than the pictures of the widest window
-
 #define BOOKMARK_MARGIN_FRAMES 5     // A bookmark so close to the cursor is the one where it is
 
 #define BAR_HEIGHT           14.0f
@@ -47,8 +40,6 @@
 
 #define BUTTON_GROUP_MARGIN  12.0f
 #define RECORD_COLOR         (float[]){ 0.88f, 0.28f, 0.28f, 1.0f }
-#define DIMMED_PICTURE_COLOR (float[]){ 0.5f, 0.5f, 0.5f, 1.0f }
-#define PICTURE_COLOR        (float[]){ 1.0f, 1.0f, 1.0f, 1.0f }
 
 static void render_info(const UI_Window* parent_window, float x, float y, float width);
 static void info_expanded_changed(void);
@@ -149,64 +140,7 @@ static bool can_move(void)
 }
 
 #pragma region Pictures
-typedef struct
-{
-    GLuint id;
-    bool used;
-    int version;
-    uint32_t second;
-    uint32_t last_render;
-} PictureTexture;
-
-static PictureTexture textures[TEXTURE_COUNT];
-static uint32_t render_count;
-
-// The texture of the picture of a second, or 0 if there is no picture. The one drawn longest ago is replaced
-static GLuint get_texture(uint32_t second)
-{
-    const uint8_t* picture = Rzx_get_picture(second);
-    if (picture == NULL)
-    {
-        return 0;
-    }
-
-    PictureTexture* texture = &textures[0];
-    for (int i = 0; i < TEXTURE_COUNT; i++)
-    {
-        if (textures[i].used && textures[i].second == second && textures[i].version == Rzx_pictures_version)
-        {
-            textures[i].last_render = render_count;
-            return textures[i].id;
-        }
-
-        if (textures[i].last_render < texture->last_render)
-        {
-            texture = &textures[i];
-        }
-    }
-
-    static uint32_t pixels[ULA_SCREEN_WIDTH * ULA_SCREEN_HEIGHT];
-    ULA_draw_screen(picture, pixels);
-
-    glActiveTexture(GL_TEXTURE0);
-    if (texture->id == 0)
-    {
-        glGenTextures(1, &texture->id);
-    }
-    glBindTexture(GL_TEXTURE_2D, texture->id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, ULA_SCREEN_WIDTH, ULA_SCREEN_HEIGHT, 0, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    glGenerateMipmap(GL_TEXTURE_2D);
-
-    texture->used = true;
-    texture->version = Rzx_pictures_version;
-    texture->second = second;
-    texture->last_render = render_count;
-    return texture->id;
-}
+static UI_Pictures pictures;
 
 static void picture_click(void)
 {
@@ -231,56 +165,39 @@ static void pictures_wheel(int16_t delta_x, int16_t delta_y)
 // One picture per second, with the one of the cursor in the center, or at the right while recording
 static void render_pictures(const UI_Window* window, float x, float y, float width)
 {
-    static uint32_t seconds[TEXTURE_COUNT]; // What the click receives
+    static uint32_t seconds[UI_PICTURES_COUNT]; // What the click receives
 
-    render_count++;
-
-    const float step = PICTURE_WIDTH + PICTURE_GAP;
-    const float cursor_x = Rzx_recording ? x + width - PICTURE_WIDTH - PICTURE_BORDER : x + roundf((width - PICTURE_WIDTH) / 2.0f);
+    const float step = UI_PICTURE_WIDTH + UI_PICTURE_GAP;
+    const float cursor_x = Rzx_recording ? x + width - UI_PICTURE_WIDTH - UI_PICTURE_BORDER : x + roundf((width - UI_PICTURE_WIDTH) / 2.0f);
     const bool active = total_frames() > 0;
     const int cursor_second = (int)(cursor_frame() / FRAMES_PER_SECOND);
     const int last_second = active ? (int)((total_frames() - 1) / FRAMES_PER_SECOND) : 0;
     const int before = (int)ceilf((cursor_x - x) / step);
-    const int after = (int)ceilf((x + width - cursor_x - PICTURE_WIDTH) / step);
+    const int after = (int)ceilf((x + width - cursor_x - UI_PICTURE_WIDTH) / step);
 
     // The windows draw over the ones under them, so what is out of the strip has to be cut
-    UI_set_scissor(x, y - PICTURE_BORDER, width, PICTURE_HEIGHT + PICTURE_BORDER * 2.0f + PICTURE_TIME_HEIGHT);
+    UI_set_scissor(x, y - UI_PICTURE_BORDER, width, UI_PICTURE_HEIGHT + UI_PICTURE_BORDER * 2.0f + UI_PICTURE_TIME_HEIGHT);
 
-    for (int i = -before; i <= after && i + before < TEXTURE_COUNT; i++)
+    for (int i = -before; i <= after && i + before < UI_PICTURES_COUNT; i++)
     {
         const float picture_x = cursor_x + (float)i * step;
         const int second = cursor_second + i;
         const bool exists = active && second >= 0 && second <= last_second;
-        const GLuint texture = exists ? get_texture((uint32_t)second) : 0;
-
-        if (texture != 0)
-        {
-            UI_text_render_texture(texture, picture_x, y, PICTURE_WIDTH, PICTURE_HEIGHT, i > 0 ? DIMMED_PICTURE_COLOR : PICTURE_COLOR);
-        }
-        else if (exists || !active)
-        {
-            UI_rect_fill(picture_x, y, PICTURE_WIDTH, PICTURE_HEIGHT, 0.0f, UI_theme_current->CONTROLS_BACKGROUND_COLOR);
-        }
-
         if (!exists)
         {
+            if (!active)
+            {
+                UI_picture_render_empty(picture_x, y);
+            }
             continue;
         }
 
-        if (i == 0)
-        {
-            UI_rect_render(picture_x - PICTURE_BORDER, y - PICTURE_BORDER, PICTURE_WIDTH + PICTURE_BORDER * 2.0f, PICTURE_HEIGHT + PICTURE_BORDER * 2.0f, PICTURE_BORDER, 0.0f, PICTURE_BORDER,
-                UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->LIST_SELECTED_MARK_COLOR, false);
-        }
-
         char time[TIME_SIZE];
-        char text[TIME_SIZE + 1];
         format_time(time, (uint32_t)second * FRAMES_PER_SECOND, false);
-        snprintf(text, sizeof(text), UI_TEXT_FONT_SMALL "%s", time);
-        UI_text_render(text, picture_x + roundf((PICTURE_WIDTH - UI_text_width(text)) / 2.0f), y + PICTURE_HEIGHT + PICTURE_BORDER, i == 0 ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_picture_render(&pictures, (uint32_t)second, Rzx_pictures_version, Rzx_get_picture((uint32_t)second), i, time, picture_x, y);
 
         seconds[i + before] = (uint32_t)second;
-        if (can_move() && UI_is_mouse_over(window, fmaxf(picture_x, x), y, fminf(picture_x + PICTURE_WIDTH, x + width) - fmaxf(picture_x, x), PICTURE_HEIGHT))
+        if (can_move() && UI_is_mouse_over(window, fmaxf(picture_x, x), y, fminf(picture_x + UI_PICTURE_WIDTH, x + width) - fmaxf(picture_x, x), UI_PICTURE_HEIGHT))
         {
             UI_set_hover(&seconds[i + before], picture_click);
         }
@@ -288,7 +205,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
 
     glDisable(GL_SCISSOR_TEST);
 
-    if (can_move() && UI_is_mouse_over(window, x, y, width, PICTURE_HEIGHT))
+    if (can_move() && UI_is_mouse_over(window, x, y, width, UI_PICTURE_HEIGHT))
     {
         void* sender = UI_hover_sender;
         UI_set_hover_wheel(sender, pictures_wheel);
@@ -523,7 +440,7 @@ static void update_height(UI_Window* window)
 
     info.content_height = UI_text_line_height() * INFO_LINE_COUNT;
 
-    window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * 2.0f + UI_theme_current->CONTROLS_MARGIN + PICTURE_HEIGHT + PICTURE_TIME_HEIGHT + BAR_MARGIN * 2.0f + BAR_HEIGHT + padding +
+    window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * 2.0f + UI_theme_current->CONTROLS_MARGIN + UI_PICTURE_HEIGHT + UI_PICTURE_TIME_HEIGHT + BAR_MARGIN * 2.0f + BAR_HEIGHT + padding +
         UI_theme_current->TOOL_BUTTON_SIZE + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
     window->min_height = window->height;
     window->max_height = window->height;
@@ -644,7 +561,7 @@ static void render(UI_Window* window)
     y += UI_text_line_height() + UI_theme_current->CONTROLS_MARGIN;
 
     render_pictures(window, x, y, width);
-    y += PICTURE_HEIGHT + PICTURE_TIME_HEIGHT + BAR_MARGIN * 2.0f;
+    y += UI_PICTURE_HEIGHT + UI_PICTURE_TIME_HEIGHT + BAR_MARGIN * 2.0f;
 
     render_bar(window, x, y, width);
     y += BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
@@ -680,11 +597,7 @@ void UI_window_rzx_manager_open(void)
 
 void UI_window_rzx_manager_clean_up(void)
 {
-    for (int i = 0; i < TEXTURE_COUNT; i++)
-    {
-        glDeleteTextures(1, &textures[i].id);
-        textures[i] = (PictureTexture){ 0 };
-    }
+    UI_pictures_clean_up(&pictures);
 }
 
 void UI_window_rzx_manager_show(void)

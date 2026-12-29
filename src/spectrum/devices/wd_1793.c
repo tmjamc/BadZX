@@ -365,14 +365,15 @@ static void read_disk_data(WD_Disk* disk, uint8_t* buffer, int count)
 // While a recording plays nothing is written: it would change the disk that is inserted now, and again each time the playback goes back
 static bool is_write_protected(const WD_Disk* disk)
 {
-    return disk->write_protect || Rzx_playing;
+    return disk->write_protect || Rzx_playing || Rewind_previewing;
 }
 
 static void write_disk_data(WD_Disk* disk, const uint8_t* buffer, int count)
 {
     while (count--)
     {
-        if (disk->data_index < disk->data_size)
+        // The command can have started before going back
+        if (disk->data_index < disk->data_size && !Rewind_previewing)
         {
             disk->data[disk->data_index] = *buffer;
             disk->modified = true;

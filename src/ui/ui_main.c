@@ -26,6 +26,7 @@
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
+#include "ui_window_rewind.h"
 #include "ui_window_context_menu.h"
 #include "app.h"
 #include "ula.h"
@@ -243,10 +244,20 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         {
             UI_window_close(NULL, true);
         }
+        else
+        {
+            Main_cancel_rewind();
+        }
         return;
     }
 
-    if (pressed && key == KEYBOARD_KEY_F12)
+    if (pressed && Main_rewinding && !UI_modal_count && (key == KEYBOARD_KEY_LEFT || key == KEYBOARD_KEY_RIGHT))
+    {
+        Main_rewind_to(Main_rewind_index + (key == KEYBOARD_KEY_LEFT ? -1 : 1));
+        return;
+    }
+
+    if (pressed && key == KEYBOARD_KEY_F11)
     {
         show_debug = !show_debug;
         return;
@@ -767,6 +778,7 @@ void UI_init(void)
     UI_line_init();
 
     UI_window_top_menu_open();
+    UI_window_rewind_open();
     UI_window_notification_open();
 
     if (Settings_current.windows.tape_manager.open)
@@ -830,10 +842,12 @@ void UI_clean_up(void)
     UI_window_close(&UI_window_open_file, true);
     UI_window_close(&UI_window_top_menu, true);
     UI_window_close(&UI_window_notification, true);
+    UI_window_close(&UI_window_rewind, true);
     UI_window_close(&UI_window_error, true);
 
     UI_window_tape_manager_clean_up();
     UI_window_rzx_manager_clean_up();
+    UI_window_rewind_clean_up();
     UI_window_open_file_clean_up();
 
     free(window_list);
@@ -938,6 +952,12 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
         {
             return;
         }
+    }
+
+    // They move in the strip
+    if (pressed && Main_rewinding && !UI_modal_count && (key == KEYBOARD_KEY_LEFT || key == KEYBOARD_KEY_RIGHT))
+    {
+        return;
     }
 
     UI_key_pressed[key] = pressed;

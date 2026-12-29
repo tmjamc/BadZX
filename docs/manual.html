@@ -108,6 +108,7 @@ function toggleTheme()
         </ul></li>
     <li><a href="#running">Pause, reset and speed</a></li>
     <li><a href="#saving">Saving your game</a></li>
+    <li><a href="#rewind">Going back a few seconds</a></li>
     <li><a href="#screenshots">Screenshots</a></li>
     <li><a href="#pokes">Pokes: infinite lives and more</a></li>
     <li><a href="#managers">The managers</a>
@@ -344,6 +345,26 @@ function toggleTheme()
     <li>A snapshot doesn't include the tape or the disks. If the game still needs them, insert them again with auto load unchecked.</li>
 </ul>
 
+<h2 id="rewind">Going back a few seconds</h2>
+<p>BadZX remembers the last minute of the game, so you can undo a mistake without having saved anything:</p>
+<ol>
+    <li>Hold <kbd>F12</kbd>. The game goes back half a second at a time.</li>
+    <li>Release it at the moment you want. The game stays paused, with a strip of pictures at the bottom. To choose another moment, press <kbd>←</kbd> or <kbd>→</kbd>, turn the mouse wheel or click a picture.</li>
+    <li>Press any key of the game, or use your joystick, to go on from there. <kbd>Esc</kbd> returns to where you were, as if nothing had happened.</li>
+</ol>
+<figure>
+    <img src="images/rewind.png" width="784" height="506" alt="A game paused one and a half seconds back, with a strip of pictures of the last seconds at the bottom">
+    <figcaption>One and a half seconds back. The pictures after that moment are darker.</figcaption>
+</figure>
+<p><b>Rewind</b>, in the context menu, does the same as pressing the key once. The strip uses the arrow keys, so go on with another key.</p>
+<ul>
+    <li><b>Tapes</b> go back too, so you can do it while a game loads.</li>
+    <li><b>A reset</b> can be undone in this way.</li>
+    <li><b>Loading something, changing the model or changing a disk</b> starts the minute again. So does writing to a disk, because the disk can't go back.</li>
+    <li><b>A tape saved with <code>SAVE</code></b> keeps what was already written to it.</li>
+    <li><b>RZX recordings</b> have their own way to <a href="#rzx-bookmarks">go back</a>, in their manager.</li>
+</ul>
+
 <h2 id="screenshots">Screenshots</h2>
 <p>Press <kbd>F10</kbd>, or choose <b>Take screenshot</b> in the context menu. A window asks how to save the picture, <b>As shown</b> or <b>Raw</b>:</p>
 <ul>
@@ -505,6 +526,7 @@ function toggleTheme()
     <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
     <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
     <tr><td><kbd>F10</kbd></td><td>Take screenshot</td></tr>
+    <tr><td><kbd>F12</kbd> (hold)</td><td><a href="#rewind">Go back</a> in the last minute</td></tr>
     <tr><td><kbd>Tab</kbd></td><td><a href="#basic-keys">Symbols and commands</a> of the Spectrum</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>Full screen or window</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Exit</td></tr>

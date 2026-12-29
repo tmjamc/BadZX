@@ -15,6 +15,13 @@ Files
   of the new one. With the UI detached, what the Spectrum wrote to the disk while
   the name was typed was lost.
 
+Rewind
+------
+- Hold F12 to go back in the last minute of the game. It stays paused, with
+  pictures of each half second to choose another moment. A key of the game goes on
+  from there, and Esc returns to where you were. Tapes that are loading go back
+  too. It's also in the context menu, and the key can be changed.
+
 RZX
 ---
 - The RZX Recording manager is a timeline: a strip with a picture of each second

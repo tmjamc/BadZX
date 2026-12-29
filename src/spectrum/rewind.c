@@ -27,8 +27,10 @@ typedef struct
 } State;
 
 uint32_t Rewind_frame_number = 0;
+bool Rewind_previewing = false;
 
 static State states[REWIND_STATE_COUNT]; // In a ring
+static State present; // Where the machine was before going back
 static int first_state = 0;
 static int state_count = 0;
 static int frames_since_state = 0;
@@ -36,7 +38,7 @@ static int restored_index = -1; // -1 when the machine hasn't gone back
 
 static State* get_state(int index)
 {
-    return &states[(first_state + index) % REWIND_STATE_COUNT];
+    return index == state_count ? &present : &states[(first_state + index) % REWIND_STATE_COUNT];
 }
 
 static void free_state(State* state)
@@ -51,21 +53,45 @@ static void truncate_states(int count)
 {
     while (state_count > count)
     {
-        free_state(get_state(--state_count));
+        free_state(get_state(state_count - 1));
+        state_count--;
     }
 }
 
 void Rewind_clear(void)
 {
+    if (Rewind_previewing)
+    {
+        return; // The states are being used, and nothing has changed
+    }
+
     truncate_states(0);
+    free_state(&present);
     frames_since_state = 0;
     restored_index = -1;
 }
 
+static bool capture(State* state)
+{
+    state->machine = Machine_state_capture();
+    if (state->machine == NULL)
+    {
+        return false;
+    }
+
+    state->frame_number = Rewind_frame_number;
+    state->tacts = ULA_tacts;
+    state->random = Random_get_state();
+    Tape_player_get_state(&state->tape);
+    state->wd = WD_get_state();
+    state->upd = UPD_get_state();
+    return true;
+}
+
 static void add_state(void)
 {
-    Machine_State* machine = Machine_state_capture();
-    if (machine == NULL)
+    State state = { 0 };
+    if (!capture(&state))
     {
         return;
     }
@@ -77,14 +103,8 @@ static void add_state(void)
         state_count--;
     }
 
-    State* state = get_state(state_count++);
-    state->frame_number = Rewind_frame_number;
-    state->machine = machine;
-    state->tacts = ULA_tacts;
-    state->random = Random_get_state();
-    Tape_player_get_state(&state->tape);
-    state->wd = WD_get_state();
-    state->upd = UPD_get_state();
+    state_count++;
+    *get_state(state_count - 1) = state;
     frames_since_state = 0;
 }
 
@@ -120,6 +140,27 @@ uint32_t Rewind_get_frame_number(int index)
     return get_state(index)->frame_number;
 }
 
+const uint8_t* Rewind_get_screen(int index)
+{
+    return Snapshot_get_screen(get_state(index)->machine->snapshot);
+}
+
+bool Rewind_save_present(void)
+{
+    Rewind_forget_present();
+    return !Tape_saver_is_saving && capture(&present);
+}
+
+bool Rewind_has_present(void)
+{
+    return present.machine != NULL;
+}
+
+void Rewind_forget_present(void)
+{
+    free_state(&present);
+}
+
 void Rewind_restore(int index)
 {
     const State* state = get_state(index);
@@ -131,5 +172,5 @@ void Rewind_restore(int index)
     UPD_set_state(state->upd);
     Random_set_state(state->random);
     Rewind_frame_number = state->frame_number;
-    restored_index = index;
+    restored_index = index < state_count ? index : -1;
 }

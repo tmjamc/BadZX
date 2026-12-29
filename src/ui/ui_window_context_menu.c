@@ -16,7 +16,7 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               18     // Without the one that stops a playback
+#define ITEM_COUNT               19     // Without the one that stops a playback
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
 #define COMPACT_ITEM_HEIGHT      24.0f
@@ -108,6 +108,7 @@ static void render(UI_Window* window)
     render_action(window, "      Save snapshot", UI_action_save_media, SHORTCUTS_ACTION_SAVE_SNAPSHOT, left_x, &y);
     render_action(window, "      Quick save", UI_action_quick_save, SHORTCUTS_ACTION_QUICK_SAVE, left_x, &y);
     render_action(window, "      Quick load", UI_action_quick_load, SHORTCUTS_ACTION_QUICK_LOAD, left_x, &y);
+    render_action(window, "      Rewind", UI_action_rewind, SHORTCUTS_ACTION_REWIND, left_x, &y);
     render_action(window, "      Take screenshot", UI_action_screenshot, SHORTCUTS_ACTION_SCREENSHOT, left_x, &y);
     render_action(window, "      Reset", UI_action_reset, SHORTCUTS_ACTION_RESET, left_x, &y);
     render_action(window, "      Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES, left_x, &y);

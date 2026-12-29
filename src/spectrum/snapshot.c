@@ -33,6 +33,7 @@
 #define SNAP_RESOURCE_TYPE         "SNAPSHOT"
 
 #define PORT_1FFD_MOTOR            0x08
+#define PORT_7FFD_SCREEN           0x08 // The screen is in bank 7
 #define ADDRESS_PAGED_BANK         0xc000
 #define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshot, at 0x5d3e
 #define TRD_RUN_NAME_OFFSET        0x1d3e
@@ -312,6 +313,16 @@ void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot)
 static const Model_Info* file_model(const Model_Info* model)
 {
     return Model_get_info(model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_ZX_SPECTRUM_48K_ID : model->id);
+}
+
+const uint8_t* Snapshot_get_screen(const Snapshot_Z80* snapshot)
+{
+    if (!snapshot->model->paging_enabled)
+    {
+        return snapshot->ram;
+    }
+
+    return snapshot->ram + (snapshot->port_7ffd_value & PORT_7FFD_SCREEN ? 7 : 5) * SNAPSHOT_BANK_SIZE;
 }
 
 Snapshot_Z80* Snapshot_z80_capture(void)

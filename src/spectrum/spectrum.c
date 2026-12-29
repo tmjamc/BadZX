@@ -32,6 +32,8 @@
 
 #define SEEK_DRAWN_FRAMES                   6 // The last ones, for GigaScreen and the flash bug, which use the previous ones. The frames of a recording around a cut can be very short
 
+#define KEYBOARD_ROWS                       8
+
 #define FLAG_CARRY                          0x01
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
@@ -302,6 +304,37 @@ void Spectrum_emulate_frame(void)
     }
 
     Audio_end_frame();
+}
+
+void Spectrum_show_rewind(int index)
+{
+    Rewind_restore(index);
+
+    const uint8_t rows[KEYBOARD_ROWS] = { 0 };
+    ULA_set_keyboard_rows(rows);
+
+    Rewind_previewing = true;
+    for (int i = 0; i < SEEK_DRAWN_FRAMES; i++)
+    {
+        Audio_start_frame();
+        ULA_update_render_skipping(false);
+        ULA_start_bus_noise();
+
+        const int frame = ULA_current_frame;
+        while (frame == ULA_current_frame)
+        {
+            if (!is_interrupt_signal_active() || !Z80_request_interrupt())
+            {
+                step();
+            }
+        }
+    }
+    Rewind_previewing = false;
+
+    // The picture stays, with its noise
+    const uint8_t* bus_noise = ULA_bus_noise;
+    Rewind_restore(index);
+    ULA_bus_noise = bus_noise;
 }
 
 bool Spectrum_seek_rzx(uint32_t frame, int frames_max)

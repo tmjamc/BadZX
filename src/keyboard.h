@@ -54,6 +54,7 @@ typedef struct
 } Keyboard_Stroke;
 
 void Keyboard_update(void);
+extern bool Keyboard_key_pressed; // Any key of the Spectrum in the last update
 
 // Keys typed by BadZX, one after the other. Meanwhile, the Spectrum doesn't receive the PC keyboard, the joysticks nor the on-screen keyboard
 void Keyboard_type(const Keyboard_Stroke* new_strokes, int count); // All of them, or none if they don't fit

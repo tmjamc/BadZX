@@ -655,10 +655,16 @@ static void open_record_dialog(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_record_rzx_file);
 }
 
-// Asks for the file first: the recording starts when it's accepted
+// Asks for the file first: the recording starts when it's accepted. A recording that goes on keeps its file, unless it's already written
 void UI_action_record_rzx(void)
 {
     close_context();
+
+    if (Rzx_reviewing && !Rzx_review_has_file())
+    {
+        Main_record_rzx(NULL);
+        return;
+    }
 
     if (Rzx_record_unsaved)
     {
@@ -678,8 +684,7 @@ void UI_action_save_rzx(void)
 void UI_action_stop_rzx(void)
 {
     close_context();
-    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
-    Rzx_record_stop();
+    Main_stop_rzx();
 }
 
 void UI_action_save_media(void)

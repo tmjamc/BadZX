@@ -45,6 +45,7 @@ static const KeyMapping KEY_MAPPINGS[] =
 };
 
 bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
+bool Keyboard_key_pressed = false;
 
 static Keyboard_Stroke strokes[STROKES_MAX];
 static int stroke_count = 0;
@@ -100,6 +101,12 @@ void Keyboard_update(void)
         {
             rows[KEY_MAPPINGS[i].row] |= (uint8_t)(1 << KEY_MAPPINGS[i].bit);
         }
+    }
+
+    Keyboard_key_pressed = false;
+    for (int i = 0; i < KEYBOARD_ROWS; i++)
+    {
+        Keyboard_key_pressed |= rows[i] != 0;
     }
 
     ULA_set_keyboard_rows(rows);

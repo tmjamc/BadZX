@@ -75,6 +75,7 @@ char Main_rzx_name[PATHS_SIZE] = "";
 bool Main_rzx_seeking = false;
 uint32_t Main_rzx_seek_target;
 float Main_rzx_seek_progress;
+bool Main_rzx_waiting_key = false;
 
 static Platform_Thread* thread = NULL;
 static Platform_Atomic thread_running; // Written by the window thread, read by the emulation thread
@@ -87,6 +88,8 @@ static char rzx_record_path[PATHS_SIZE]; // The file of the recording that start
 static bool rzx_take_over_was_pending = false;
 static char rzx_message[128]; // The notification keeps the pointer
 static uint32_t rzx_seek_start;
+static bool rzx_key_released;         // While it waits for a key: the one that accepted the file name can still be pressed
+static bool rzx_record_same_file;
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
 static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
@@ -147,11 +150,21 @@ static void notify_rzx_playback(void)
     const bool take_over_was_pending = rzx_take_over_was_pending;
     rzx_take_over_was_pending = Rzx_take_over_pending;
 
+    if (Rzx_playing && take_over_was_pending && !Rzx_take_over_pending)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "The playback ended before.");
+    }
+
     if (Rzx_playing == rzx_was_playing)
     {
         return;
     }
     rzx_was_playing = Rzx_playing;
+
+    if (Rzx_reviewing)
+    {
+        return; // The one that was being recorded
+    }
 
     if (Rzx_playing)
     {
@@ -187,7 +200,7 @@ static void notify_rzx_playback(void)
 
 void Main_seek_rzx(uint32_t frame)
 {
-    if (!Rzx_playing || Rzx_take_over_pending)
+    if ((Rzx_recording && !Rzx_record_review()) || !Rzx_playing || Rzx_take_over_pending)
     {
         return;
     }
@@ -208,6 +221,11 @@ void Main_seek_rzx(uint32_t frame)
 // One that hasn't been reached yet starts from its snapshot, without running what is before it
 void Main_go_to_rzx_bookmark(int index)
 {
+    if ((Rzx_recording && !Rzx_record_review()) || index >= Rzx_bookmark_count())
+    {
+        return;
+    }
+
     const uint32_t frame = Rzx_get_bookmark(index).frame;
     if (Rzx_playing && !Rzx_take_over_pending && frame > Rzx_frames_played && Rzx_get_picture(frame / FRAMES_PER_SECOND) == NULL)
     {
@@ -268,7 +286,7 @@ static void update_rzx_end(void)
 // Tells how a recording was written. If it failed, asks for another name: the recording is still in memory
 static void notify_rzx_written(void)
 {
-    if (Rzx_record_unsaved)
+    if (Rzx_record_unsaved || Rzx_record_write_result == RZX_ERR_WRITE || Rzx_record_write_result == RZX_ERR_NO_MEMORY)
     {
         UI_window_confirm_show("Recording not saved",
             Rzx_record_write_result == RZX_ERR_NO_MEMORY ?
@@ -308,20 +326,117 @@ static void notify_rzx_written(void)
 // Tells when a recording starts and how it ended
 static void notify_rzx_recording(void)
 {
-    if (Rzx_recording == rzx_was_recording)
+    if (Rzx_record_ended)
     {
-        return;
+        Rzx_record_ended = false;
+        notify_rzx_written();
     }
-    rzx_was_recording = Rzx_recording;
 
-    if (Rzx_recording)
+    if (Rzx_recording != rzx_was_recording && Rzx_recording)
     {
         set_rzx_name(rzx_record_path);
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_RECORDING, NULL);
     }
-    else
+    rzx_was_recording = Rzx_recording;
+}
+
+static void start_rzx_recording(void)
+{
+    // At the end there's nothing left to play: it goes on from a little before
+    if (Rzx_playback_at_end)
     {
-        notify_rzx_written();
+        while (!Spectrum_seek_rzx(Rzx_frames_total - min(Rzx_frames_total, RZX_END_FRAMES), RZX_SEEK_FRAMES))
+        {
+        }
+    }
+
+    const Rzx_Result result = Rzx_record_start(rzx_record_same_file ? NULL : rzx_record_path);
+    if (result != RZX_OK)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_UNSUPPORTED_MODEL ?
+            (Model_is_custom(Model_current) ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_CUSTOM : MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_INVES) :
+            MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "Not enough memory.");
+        return;
+    }
+
+    // The name is shown when it starts: taking over a playback can wait
+    rzx_take_over_was_pending = Rzx_take_over_pending;
+}
+
+void Main_record_rzx(const char* file_name)
+{
+    rzx_record_same_file = file_name == NULL;
+    if (file_name != NULL)
+    {
+        snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
+    }
+
+    // Paused to choose the point: it waits until the player is ready
+    if (Rzx_playing && Main_paused)
+    {
+        Main_rzx_waiting_key = true;
+        rzx_key_released = false;
+        return;
+    }
+
+    start_rzx_recording();
+}
+
+// Resuming also starts it, and going to another point cancels it
+static void update_rzx_key_wait(void)
+{
+    if (!Main_rzx_waiting_key)
+    {
+        return;
+    }
+
+    if (!Rzx_playing || Main_rzx_seeking)
+    {
+        Main_rzx_waiting_key = false;
+        return;
+    }
+
+    rzx_key_released |= !Keyboard_key_pressed;
+    if (!Main_paused || (rzx_key_released && Keyboard_key_pressed))
+    {
+        Main_rzx_waiting_key = false;
+        Main_set_paused(false);
+        start_rzx_recording();
+    }
+}
+
+void Main_stop_rzx(void)
+{
+    Main_rzx_waiting_key = false;
+
+    if (Rzx_recording && Rzx_record_review())
+    {
+        Main_set_paused(true);
+    }
+
+    if (Rzx_reviewing && Rzx_review_modified)
+    {
+        (void)Rzx_review_save();
+        return;
+    }
+
+    // The player goes on from here
+    if (Rzx_playing)
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+        Main_set_paused(false);
+        return;
+    }
+
+    (void)Rzx_record_stop();
+}
+
+void Main_undo_rzx_cut(void)
+{
+    if (Rzx_undo_cut())
+    {
+        Main_rzx_seeking = false;
+        Main_seek_rzx(Rzx_cut_frame);
     }
 }
 
@@ -585,6 +700,7 @@ static void thread_run(void* data)
         Game_controller_frame();
 
         update_rzx_seek();
+        update_rzx_key_wait();
 
         // While a tape is converted, it's paused once the Spectrum waits for it and its screen is drawn
         tape_wait_frames = UI_window_tape_manager_is_waiting() ? tape_wait_frames + 1 : 0;
@@ -617,8 +733,8 @@ static void thread_run(void* data)
             }
         }
 
-        notify_rzx_recording();
         notify_rzx_playback();
+        notify_rzx_recording(); // After it, as closing a recording can also write it
         UI_action_update_tape_saving();
         UI_action_update_disks();
 
@@ -769,36 +885,6 @@ void Main_play_rzx(const char* file_name)
     }
 
     Jobs_run(rzx_load_work, rzx_load_done, job);
-}
-
-void Main_record_rzx(const char* file_name)
-{
-    // At the end there's nothing left to play: it goes on from the start of the last frame
-    if (Rzx_playback_at_end)
-    {
-        while (!Spectrum_seek_rzx(Rzx_frames_total - 1, RZX_SEEK_FRAMES))
-        {
-        }
-    }
-
-    const Rzx_Result result = Rzx_record_start(file_name);
-    if (result != RZX_OK)
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_UNSUPPORTED_MODEL ?
-            (Model_is_custom(Model_current) ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_CUSTOM : MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_INVES) :
-            MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "Not enough memory.");
-        return;
-    }
-
-    // The name is shown when it starts: taking over a playback can wait
-    snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
-    rzx_take_over_was_pending = Rzx_take_over_pending;
-
-    // The playback was probably paused to choose the point
-    if (Rzx_take_over_pending)
-    {
-        Main_set_paused(false);
-    }
 }
 
 void Main_save_rzx(const char* file_name)

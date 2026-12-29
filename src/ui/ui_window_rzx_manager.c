@@ -27,7 +27,6 @@
 #define INFO_LINE_COUNT      4
 #define INFO_LABEL_WIDTH     80.0f
 #define FRAMES_PER_SECOND    50
-#define ROLLBACK_MIN_FRAMES  (2 * FRAMES_PER_SECOND)
 #define TIME_SIZE            16
 
 #define PICTURE_WIDTH        96.0f
@@ -142,6 +141,12 @@ static uint32_t total_frames(void)
 static uint32_t cursor_frame(void)
 {
     return Main_rzx_seeking ? Main_rzx_seek_target : Rzx_playing ? Rzx_frames_played : total_frames();
+}
+
+// Going to another point of a recording in progress stops it, to review it
+static bool can_move(void)
+{
+    return (Rzx_playing && !Rzx_take_over_pending) || (Rzx_recording && Rzx_bookmark_count() > 0);
 }
 
 #pragma region Pictures
@@ -276,7 +281,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
         UI_text_render(text, picture_x + roundf((PICTURE_WIDTH - UI_text_width(text)) / 2.0f), y + PICTURE_HEIGHT + PICTURE_BORDER, i == 0 ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
         seconds[i + before] = (uint32_t)second;
-        if (Rzx_playing && UI_is_mouse_over(window, fmaxf(picture_x, x), y, fminf(picture_x + PICTURE_WIDTH, x + width) - fmaxf(picture_x, x), PICTURE_HEIGHT))
+        if (can_move() && UI_is_mouse_over(window, fmaxf(picture_x, x), y, fminf(picture_x + PICTURE_WIDTH, x + width) - fmaxf(picture_x, x), PICTURE_HEIGHT))
         {
             UI_set_hover(&seconds[i + before], picture_click);
         }
@@ -284,7 +289,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
 
     glDisable(GL_SCISSOR_TEST);
 
-    if (Rzx_playing && UI_is_mouse_over(window, x, y, width, PICTURE_HEIGHT))
+    if (can_move() && UI_is_mouse_over(window, x, y, width, PICTURE_HEIGHT))
     {
         void* sender = UI_hover_sender;
         UI_set_hover_wheel(sender, pictures_wheel);
@@ -318,7 +323,7 @@ static void update_bar_dragging(float x, float width)
         return;
     }
 
-    if (!Rzx_playing)
+    if (!can_move())
     {
         bar_dragging = false;
         return;
@@ -438,7 +443,7 @@ static void render_bar(const UI_Window* window, float x, float y, float width)
             snprintf(tooltip, sizeof(tooltip), "%s", time);
         }
 
-        if (Rzx_playing)
+        if (can_move())
         {
             UI_set_hover(&bar_dragging, bar_click);
         }
@@ -446,26 +451,6 @@ static void render_bar(const UI_Window* window, float x, float y, float width)
     }
 }
 #pragma endregion
-
-// Goes back to the last bookmark and goes on recording from there. If it's automatic and has just been made, to the one before, so clicking
-// again goes further back (not with a manual one, which would be lost).
-static void roll_back(void)
-{
-    int index = Rzx_bookmark_count() - 1;
-    if (index > 0)
-    {
-        const Rzx_Bookmark last = Rzx_get_bookmark(index);
-        if (last.type == RZX_BOOKMARK_AUTOMATIC && Rzx_frames_recorded - last.frame < ROLLBACK_MIN_FRAMES)
-        {
-            index--;
-        }
-    }
-
-    if (Rzx_record_rollback(index))
-    {
-        Main_set_paused(false);
-    }
-}
 
 static int previous_bookmark(void)
 {
@@ -498,12 +483,6 @@ static int next_bookmark(void)
 
 static void button_previous_bookmark_click(void)
 {
-    if (Rzx_recording)
-    {
-        roll_back();
-        return;
-    }
-
     Main_go_to_rzx_bookmark(previous_bookmark());
 }
 
@@ -584,9 +563,13 @@ static void render_state(float x, float y, float width)
     {
         format_time(time, Rzx_frames_played, Main_paused);
         snprintf(state, sizeof(state), "%s  %s / %s%s", Main_paused ? "Paused" : "Playing", time, total, Rzx_take_over_pending ? " (starting to record)" : "");
+        if (Main_rzx_waiting_key)
+        {
+            snprintf(state, sizeof(state), UI_TEXT_ICON_RECORD " %s  Press a key to record from here", time);
+        }
         if (Main_paused)
         {
-            snprintf(position, sizeof(position), "Frame %u of %u", Rzx_frames_played + 1, Rzx_frames_total);
+            snprintf(position, sizeof(position), "%sFrame %u of %u", Rzx_reviewing && Rzx_review_modified ? "Not saved.  " : "", Rzx_frames_played + 1, Rzx_frames_total);
         }
     }
     else if (Rzx_recording)
@@ -614,26 +597,27 @@ static void render_button(const UI_Window* window, const char* icon, const char*
 static void render_buttons(const UI_Window* window, float x, float y)
 {
     const float group_margin = BUTTON_GROUP_MARGIN - UI_theme_current->TOOL_BUTTON_MARGIN;
-    const bool can_move = Rzx_playing && !Rzx_take_over_pending;
+    const bool enabled = can_move();
     const bool can_record = Rzx_can_record_model(Model_current);
     const bool has_bookmarks = Rzx_bookmark_count() > 0;
 
     render_button(window, UI_TEXT_ICON_FOLDER_OPEN, "Play a recording", !Rzx_recording, button_open_click, &x, y);
     x += group_margin;
 
-    render_button(window, UI_TEXT_ICON_REWIND, Rzx_recording ? "Go back to the last bookmark and record from there" : "Previous bookmark", has_bookmarks && (can_move || Rzx_recording), button_previous_bookmark_click, &x, y);
-    render_button(window, UI_TEXT_ICON_LEFT_ARROW, "Previous frame", can_move, button_previous_frame_click, &x, y);
+    render_button(window, UI_TEXT_ICON_REWIND, "Previous bookmark", enabled && has_bookmarks, button_previous_bookmark_click, &x, y);
+    render_button(window, UI_TEXT_ICON_PREVIOUS_FRAME, "Previous frame", enabled, button_previous_frame_click, &x, y);
     render_button(window, Main_paused && !Main_rzx_seeking ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, "Pause / Resume", true, button_pause_click, &x, y);
-    render_button(window, UI_TEXT_ICON_RIGHT_ARROW, "Next frame", can_move && cursor_frame() + 1 < Rzx_frames_total, button_next_frame_click, &x, y);
-    render_button(window, UI_TEXT_ICON_FORWARD, "Next bookmark", can_move && next_bookmark() >= 0, button_next_bookmark_click, &x, y);
+    render_button(window, UI_TEXT_ICON_NEXT_FRAME, "Next frame", enabled && Rzx_playing && cursor_frame() + 1 < Rzx_frames_total, button_next_frame_click, &x, y);
+    render_button(window, UI_TEXT_ICON_FORWARD, "Next bookmark", enabled && Rzx_playing && next_bookmark() >= 0, button_next_bookmark_click, &x, y);
     x += group_margin;
 
     if (!can_record && UI_is_mouse_over(window, x, y, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE))
     {
         UI_set_tooltip(Model_is_custom(Model_current) ? "The custom models can't be recorded" : "The Inves Spectrum+ can't be recorded");
     }
-    render_button(window, UI_TEXT_ICON_RECORD, Rzx_playing ? "Record from this point" : "Record", !Rzx_recording && !Rzx_take_over_pending && !Main_rzx_seeking && can_record, UI_action_record_rzx, &x, y);
-    render_button(window, UI_TEXT_ICON_STOP, Rzx_recording ? "Stop and save the recording" : "Stop", Rzx_playing || Rzx_recording, UI_action_stop_rzx, &x, y);
+    render_button(window, UI_TEXT_ICON_RECORD, Rzx_playing ? "Record from this point" : "Record", !Rzx_recording && !Rzx_take_over_pending && !Main_rzx_seeking && !Main_rzx_waiting_key && can_record, UI_action_record_rzx, &x, y);
+    render_button(window, UI_TEXT_ICON_STOP, Rzx_recording ? "Stop and save the recording" : Rzx_reviewing ? (Rzx_review_modified ? "Save the recording" : "Close the recording") : "Stop", Rzx_playing || Rzx_recording, UI_action_stop_rzx, &x, y);
+    render_button(window, UI_TEXT_ICON_UNDO, Rzx_cut_undone ? "Redo: go back to what you recorded last" : "Undo: bring back what was here before recording from the middle", Rzx_can_undo_cut(), Main_undo_rzx_cut, &x, y);
     x += group_margin;
 
     render_button(window, UI_TEXT_ICON_BOOKMARK, "Insert a bookmark", Rzx_recording && has_bookmarks && !Rzx_record_bookmark_pending, Rzx_record_bookmark, &x, y);

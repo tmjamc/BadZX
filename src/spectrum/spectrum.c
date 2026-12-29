@@ -29,7 +29,7 @@
 #define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
 #define ROM_PAGE_48K_BASIC                  1
 
-#define SEEK_DRAWN_FRAMES                   3 // The last ones, for GigaScreen and the flash bug, which use the previous ones
+#define SEEK_DRAWN_FRAMES                   6 // The last ones, for GigaScreen and the flash bug, which use the previous ones. The frames of a recording around a cut can be very short
 
 #define FLAG_CARRY                          0x01
 
@@ -186,7 +186,6 @@ static inline void step_record(void)
     {
         if (Rzx_record_interrupt_signal())
         {
-            Z80_request_interrupt_after_ei();
             return;
         }
     }

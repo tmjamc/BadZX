@@ -115,7 +115,7 @@ static void render(UI_Window* window)
     // Only while a recording plays (the menu is taller then)
     if (Rzx_playing)
     {
-        render_item(window, "      Stop playback", UI_action_stop_rzx, NULL, left_x, &y);
+        render_item(window, Rzx_reviewing ? (Rzx_review_modified ? "      Save the recording" : "      Close the recording") : "      Stop playback", UI_action_stop_rzx, NULL, left_x, &y);
     }
 
     render_separator(left_x, &y);

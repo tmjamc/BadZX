@@ -75,7 +75,8 @@
 #define NEAR_STATES_DISTANCE        (60 * FRAMES_PER_SECOND)
 #define FAR_STATE_FRAMES            (10 * FRAMES_PER_SECOND)    // And between the others, twice each time there are too many
 #define SAVED_STATES_MAX            640                         // About 85 MB
-#define RESTORED_FRAMES_MIN         2                           // Run after a state, so that the picture is whole
+#define RESTORED_FRAMES_MIN         6                           // Run after a state, so that the picture is whole (the ones around a cut can be short)
+#define NO_SECOND                   UINT32_MAX                  // Of the states that aren't at the start of a second. It's odd, so never one of the far ones
 #define PICTURES_MAX                (5 * 3600)                  // Five hours, about 120 MB
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
@@ -96,7 +97,7 @@ static Rzx_Recording* current;  // The one that plays or is being recorded
 static Rzx_Recording* unsaved;  // The last one recorded, if it could not be written
 static int next_bookmark_id;
 
-// Where the playback is in it. The recording always goes on at its end
+// Where the playback is in it. The recording always goes on at its end, and they are the ones of its last saved state
 static int block_index;
 static uint32_t frame_index;
 static uint32_t in_index;
@@ -106,6 +107,7 @@ static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA 
 typedef struct
 {
     uint32_t frame;                 // Rzx_frames_played
+    uint32_t second;                // To keep some of them. It doesn't change when the frames before it do (join_record_block)
     int block_index;
     uint32_t frame_index;
     int64_t interrupt_distance;     // From ULA_tacts to next_interrupt_tacts
@@ -117,6 +119,29 @@ typedef struct
 static SavedState saved_states[SAVED_STATES_MAX + 1]; // In the order of their frames
 static int saved_state_count = 0;
 static uint32_t far_state_frames = FAR_STATE_FRAMES;
+
+// What was after the point where a recording went on, to bring it back
+typedef struct
+{
+    int block_id;               // The block with that point
+    int block_index;
+    uint32_t frame_index;       // Its last frame before that point
+    Rzx_Frame frame;            // As it was, whole
+    uint32_t frame_count;       // Of the block
+    uint32_t start_frame;       // Of the block, when it was cut
+    Rzx_Block* blocks;          // The ones after it
+    int block_count;
+    SavedState* states;
+    int state_count;
+    uint8_t** pictures;
+    uint32_t picture_start;
+    uint32_t picture_count;
+} Tail;
+
+static Tail cut;
+static bool has_cut = false;
+bool Rzx_cut_undone = false;
+uint32_t Rzx_cut_frame;
 
 static uint8_t* pictures[PICTURES_MAX]; // Of each second, of the one that plays or is being recorded
 int Rzx_pictures_version = 0;
@@ -131,10 +156,17 @@ Rzx_Result Rzx_record_stop_reason = RZX_OK;
 Rzx_Result Rzx_record_write_result = RZX_OK;
 bool Rzx_record_unsaved = false;
 
-static char* record_file_name;
-static char* take_over_file_name;       // The record_file_name of the recording that takes over the playback
+bool Rzx_reviewing = false;
+bool Rzx_review_modified = false;
+bool Rzx_record_ended = false;
+
+static char* record_file_name;          // Of the recording in progress, or of the one that is being reviewed
+static bool record_file_written = false;
+static char* take_over_file_name;       // The record_file_name of the recording that takes over the playback. NULL: the same
 static int record_signal_frame;         // ULA_current_frame of the last interrupt signal that ended a frame
 static uint32_t record_frame_offset;    // Where the INs of the current frame start in the block's data
+
+static Rzx_Result close_recording(bool write);
 
 static void free_block(Rzx_Block* block)
 {
@@ -709,6 +741,20 @@ static int find_saved_state(uint32_t frame)
     return index;
 }
 
+// Frees the states after the frame
+static void truncate_saved_states(uint32_t frame)
+{
+    while (saved_state_count > 0 && saved_states[saved_state_count - 1].frame > frame)
+    {
+        Machine_state_free(saved_states[--saved_state_count].machine);
+    }
+}
+
+static bool is_far_state(const SavedState* state)
+{
+    return state->second % (far_state_frames / FRAMES_PER_SECOND) == 0 || (state->jumped && far_state_frames == FAR_STATE_FRAMES);
+}
+
 // Leaves all the states around the playback, and some of the others
 static void prune_saved_states(void)
 {
@@ -717,8 +763,7 @@ static void prune_saved_states(void)
     {
         const uint32_t frame = saved_states[i].frame;
         const uint32_t distance = frame > Rzx_frames_played ? frame - Rzx_frames_played : Rzx_frames_played - frame;
-        const bool jumped = saved_states[i].jumped && far_state_frames == FAR_STATE_FRAMES;
-        if (frame % far_state_frames == 0 || jumped || distance <= NEAR_STATES_DISTANCE)
+        if (is_far_state(&saved_states[i]) || distance <= NEAR_STATES_DISTANCE)
         {
             saved_states[count++] = saved_states[i];
         }
@@ -752,7 +797,8 @@ static void save_state(bool jumped)
     }
 
     memmove(&saved_states[previous + 2], &saved_states[previous + 1], (saved_state_count - previous - 1) * sizeof(SavedState));
-    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, jumped, machine };
+    const uint32_t second = Rzx_frames_played % FRAMES_PER_SECOND == 0 ? Rzx_frames_played / FRAMES_PER_SECOND : NO_SECOND;
+    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, second, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, jumped, machine };
     saved_state_count++;
 
     prune_saved_states();
@@ -827,14 +873,19 @@ void Rzx_playback_start(Rzx_Recording* recording)
     save_picture(0);
 }
 
-// The recording stays open
-static void end_playback(Rzx_PlaybackEnd end)
+static void cancel_take_over(void)
 {
-    clear_saved_states();
     free(take_over_file_name);
     take_over_file_name = NULL;
     Rzx_take_over_pending = false;
+}
+
+// The recording stays open
+static void end_playback(Rzx_PlaybackEnd end)
+{
+    cancel_take_over();
     Rzx_playing = false;
+    Rzx_reviewing = false;
     Rzx_playback_at_end = false;
     Rzx_interrupt_after_instruction = false;
     Rzx_playback_end = end;
@@ -847,10 +898,16 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end)
         return;
     }
 
-    Rzx_free(current);
-    current = NULL;
-    truncate_pictures(0);
+    const bool write = Rzx_reviewing && Rzx_review_modified;
     end_playback(end);
+
+    const Rzx_Result result = close_recording(write);
+    if (write)
+    {
+        Rzx_record_stop_reason = RZX_OK;
+        Rzx_record_write_result = result;
+        Rzx_record_ended = true;
+    }
 }
 
 static void desync(uint32_t ins_read)
@@ -895,8 +952,9 @@ static void end_playback_frame(void)
         return;
     }
 
-    if (Rzx_playback_stays_open && !Rzx_take_over_pending && Rzx_frames_played + 1 >= Rzx_frames_total)
+    if (Rzx_playback_stays_open && Rzx_frames_played + 1 >= Rzx_frames_total)
     {
+        cancel_take_over();
         Rzx_playback_at_end = true;
         return;
     }
@@ -995,6 +1053,139 @@ void Rzx_playback_jump(int index)
 
     save_state(true);
     save_picture(Rzx_frames_played);
+}
+#pragma endregion
+
+#pragma region Cut
+static void free_tail(Tail* tail)
+{
+    for (int i = 0; i < tail->block_count; i++)
+    {
+        free_block(&tail->blocks[i]);
+    }
+
+    for (int i = 0; i < tail->state_count; i++)
+    {
+        Machine_state_free(tail->states[i].machine);
+    }
+
+    for (uint32_t i = 0; i < tail->picture_count; i++)
+    {
+        free(tail->pictures[i]);
+    }
+
+    free(tail->blocks);
+    free(tail->states);
+    free(tail->pictures);
+    *tail = (Tail){ 0 };
+}
+
+static void free_cut(void)
+{
+    free_tail(&cut);
+    has_cut = false;
+    Rzx_cut_undone = false;
+}
+
+// Moves what is after a frame of a block out of the recording. Returns false without memory, and nothing changes
+static bool take_tail(Tail* tail, int number, uint32_t last_frame_index)
+{
+    Rzx_Block* block = &current->blocks[number];
+    const uint32_t frame = block->start_frame + last_frame_index;
+    const int first_state = find_saved_state(frame) + 1;
+    const uint32_t picture_start = min(frame / RZX_PICTURE_FRAMES + 1, PICTURES_MAX);
+    uint32_t picture_end = PICTURES_MAX;
+    while (picture_end > picture_start && pictures[picture_end - 1] == NULL)
+    {
+        picture_end--;
+    }
+
+    *tail = (Tail){ .block_id = block->id, .block_index = number, .frame_index = last_frame_index, .frame = block->frames[last_frame_index],
+        .frame_count = block->frame_count, .start_frame = block->start_frame, .picture_start = picture_start };
+
+    // One more, as they can be empty
+    tail->blocks = malloc((current->block_count - number) * sizeof(Rzx_Block));
+    tail->states = malloc((saved_state_count - first_state + 1) * sizeof(SavedState));
+    tail->pictures = malloc((picture_end - picture_start + 1) * sizeof(uint8_t*));
+    if (tail->blocks == NULL || tail->states == NULL || tail->pictures == NULL)
+    {
+        free_tail(tail);
+        return false;
+    }
+
+    tail->block_count = current->block_count - number - 1;
+    memcpy(tail->blocks, block + 1, tail->block_count * sizeof(Rzx_Block));
+    current->block_count = number + 1;
+    block->frame_count = last_frame_index + 1;
+
+    // The far ones are enough to come back
+    for (int i = first_state; i < saved_state_count; i++)
+    {
+        if (is_far_state(&saved_states[i]))
+        {
+            tail->states[tail->state_count++] = saved_states[i];
+        }
+        else
+        {
+            Machine_state_free(saved_states[i].machine);
+        }
+    }
+    saved_state_count = first_state;
+
+    tail->picture_count = picture_end - picture_start;
+    memcpy(tail->pictures, &pictures[picture_start], tail->picture_count * sizeof(uint8_t*));
+    memset(&pictures[picture_start], 0, tail->picture_count * sizeof(uint8_t*));
+    Rzx_pictures_version++;
+    return true;
+}
+
+static int find_block(int id)
+{
+    int number = 0;
+    while (current->blocks[number].id != id)
+    {
+        number++;
+    }
+
+    return number;
+}
+
+// The opposite of take_tail, at the end of the recording, which has room for its blocks. Some bookmarks before it may have been removed since then
+static void put_tail(Tail* tail)
+{
+    const int number = current->block_count - 1;
+    Rzx_Block* block = &current->blocks[number];
+    block->frames[tail->frame_index] = tail->frame;
+    block->frame_count = tail->frame_count;
+
+    memcpy(block + 1, tail->blocks, tail->block_count * sizeof(Rzx_Block));
+    current->block_count += tail->block_count;
+    for (int i = number + 1; i < current->block_count; i++)
+    {
+        current->blocks[i].start_frame = current->blocks[i - 1].start_frame + current->blocks[i - 1].frame_count;
+    }
+
+    for (int i = 0; i < tail->state_count && saved_state_count < SAVED_STATES_MAX; i++)
+    {
+        SavedState* state = &saved_states[saved_state_count++];
+        *state = tail->states[i];
+        tail->states[i].machine = NULL;
+        state->frame += block->start_frame - tail->start_frame;
+        state->block_index += number - tail->block_index;
+    }
+
+    memcpy(&pictures[tail->picture_start], tail->pictures, tail->picture_count * sizeof(uint8_t*));
+    Rzx_pictures_version++;
+
+    // What has been moved isn't freed
+    tail->block_count = 0;
+    tail->picture_count = 0;
+    free_tail(tail);
+}
+
+bool Rzx_can_undo_cut(void)
+{
+    return has_cut && !Rzx_take_over_pending;
 }
 #pragma endregion
 
@@ -1099,6 +1290,15 @@ static Snapshot_Z80* capture_file_snapshot(Rzx_Result* result)
     return snapshot;
 }
 
+// At the start of a frame of the recording, as the playback will have it
+static void save_record_state(bool jumped)
+{
+    block_index = current->block_count - 1;
+    frame_index = current_record_block()->frame_count;
+    Rzx_frames_played = Rzx_frames_recorded;
+    save_state(jumped);
+}
+
 // Starts a block with a snapshot of the current state. A bookmark doesn't change the machine: the playback goes on through it.
 static Rzx_Result begin_record_block(Rzx_BookmarkType type)
 {
@@ -1133,6 +1333,12 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     block->snapshot = snapshot;
     block->tstates = current_tstate();
 
+    if (type == RZX_BOOKMARK_START || type == RZX_BOOKMARK_BREAK)
+    {
+        set_next_interrupt();
+        save_record_state(true);
+    }
+
     Rzx_info.block_count = current->block_count;
     add_info_model(Model_current);
 
@@ -1162,8 +1368,8 @@ Rzx_Result Rzx_record_start(const char* file_name)
 
     if (Rzx_playing)
     {
-        char* name = string_copy(file_name);
-        if (name == NULL)
+        char* name = file_name != NULL ? string_copy(file_name) : NULL;
+        if (file_name != NULL && name == NULL)
         {
             return RZX_ERR_NO_MEMORY;
         }
@@ -1189,6 +1395,7 @@ Rzx_Result Rzx_record_start(const char* file_name)
 
     Rzx_record_discard();
 
+    record_file_written = false;
     Rzx_recording = true;
     Rzx_record_block_pending = true;
     Rzx_record_bookmark_pending = false;
@@ -1208,17 +1415,30 @@ bool Rzx_take_over(void)
         return false;
     }
 
+    // What is after this point is kept until the next time, but at the end, where there's nothing: then the one before can still be undone
+    if (block_index < current->block_count - 1 || frame_index + RZX_END_FRAMES < current->blocks[block_index].frame_count)
+    {
+        free_cut();
+        has_cut = take_tail(&cut, block_index, frame_index);
+    }
+
     // What was played, with the current frame cut here
     truncate_blocks(block_index + 1);
     truncate_pictures(Rzx_frames_played / RZX_PICTURE_FRAMES + 1);
+    truncate_saved_states(Rzx_frames_played);
     Rzx_Block* last = current_record_block();
     last->frame_count = frame_index + 1;
     last->frames[frame_index].fetch_count = (uint16_t)Z80_fetch_count;
     last->frames[frame_index].in_count = (uint16_t)in_index;
 
     Rzx_record_discard();
-    record_file_name = take_over_file_name;
-    take_over_file_name = NULL;
+    if (take_over_file_name != NULL)
+    {
+        free(record_file_name);
+        record_file_name = take_over_file_name;
+        take_over_file_name = NULL;
+        record_file_written = false;
+    }
     Rzx_frames_recorded = Rzx_frames_played + 1;
     set_creator();
     update_info(Rzx_frames_recorded);
@@ -1248,9 +1468,31 @@ static void join_record_block(int index)
         return;
     }
 
-    Rzx_Frame* cut = &previous->frames[previous->frame_count - 1];
-    cut->fetch_count = (uint16_t)(cut->fetch_count + block->frames[0].fetch_count);
-    cut->in_count = (uint16_t)(cut->in_count + block->frames[0].in_count);
+    // The states of the block go on in the one before. One at its start would be in the middle of a frame
+    const uint32_t previous_count = previous->frame_count;
+    int state_count = 0;
+    for (int i = 0; i < saved_state_count; i++)
+    {
+        SavedState state = saved_states[i];
+        if (state.block_index == index && state.frame_index == 0)
+        {
+            Machine_state_free(state.machine);
+            continue;
+        }
+
+        if (state.block_index >= index)
+        {
+            state.frame_index += state.block_index == index ? previous_count - 1 : 0;
+            state.block_index--;
+            state.frame--;
+        }
+        saved_states[state_count++] = state;
+    }
+    saved_state_count = state_count;
+
+    Rzx_Frame* joined = &previous->frames[previous_count - 1];
+    joined->fetch_count = (uint16_t)(joined->fetch_count + block->frames[0].fetch_count);
+    joined->in_count = (uint16_t)(joined->in_count + block->frames[0].in_count);
 
     for (uint32_t i = 1; i < block->frame_count; i++)
     {
@@ -1290,6 +1532,13 @@ static void prune_automatic_bookmarks(void)
     {
         if (current->blocks[i].type != RZX_BOOKMARK_AUTOMATIC)
         {
+            continue;
+        }
+
+        // The block of a cut has to stay as it is, to undo it
+        if (has_cut && (current->blocks[i].id == cut.block_id || (i > 0 && current->blocks[i - 1].id == cut.block_id)))
+        {
+            previous = i;
             continue;
         }
 
@@ -1377,6 +1626,9 @@ bool Rzx_record_interrupt_signal(void)
         return false;
     }
 
+    set_next_interrupt();
+    Z80_request_interrupt_after_ei();
+    save_record_state(false);
     save_picture(Rzx_frames_recorded);
 
     if (Settings_current.devices.rzx_automatic_bookmarks && Rzx_frames_recorded - current_record_block()->start_frame >= AUTOMATIC_BOOKMARK_FRAMES)
@@ -1429,34 +1681,92 @@ void Rzx_record_bookmark(void)
     }
 }
 
-bool Rzx_record_rollback(int index)
+// Leaves the playback at the end of the recording, to go to any frame from there
+static void set_playback_at_end(void)
 {
-    if (!Rzx_recording || index < 0 || index >= Rzx_bookmark_count())
+    block_index = current->block_count - 1;
+    frame_index = current->blocks[block_index].frame_count - 1;
+    Rzx_frames_total = current->blocks[block_index].start_frame + current->blocks[block_index].frame_count;
+    Rzx_frames_played = Rzx_frames_total - 1;
+    Rzx_frames_recorded = Rzx_frames_total;
+    Rzx_playback_at_end = true;
+    Rzx_interrupt_after_instruction = false;
+    update_info(Rzx_frames_total);
+}
+
+bool Rzx_record_review(void)
+{
+    if (!Rzx_recording || current->block_count == 0)
     {
         return false;
     }
 
-    const int block_number = find_bookmark_block(index);
-    Rzx_Block* block = &current->blocks[block_number];
-    truncate_blocks(block_number + 1);
-    truncate_pictures(block->start_frame / RZX_PICTURE_FRAMES + 1);
-    block->frame_count = 0;
-    block->data_length = 0;
-
-    // While a block is pending, applying the snapshot doesn't start another one
-    Rzx_record_block_pending = true;
-    Snapshot_z80_apply(block->snapshot);
-    set_tstate(block->tstates);
-    start_record_block();
-
-    // A block of another emulator can start in the interrupt signal: the playback takes the interrupt there, but in the first block
-    if (block_number > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
+    // The frame until now, unless it has just started
+    Rzx_Block* block = current_record_block();
+    if (Z80_fetch_count > 0 || block->data_length > record_frame_offset)
     {
-        Z80_request_interrupt_after_ei();
+        (void)end_record_frame();
     }
 
-    Rzx_frames_recorded = block->start_frame;
-    update_info(Rzx_frames_recorded);
+    if (block->frame_count == 0)
+    {
+        if (current->block_count == 1)
+        {
+            return false;
+        }
+        truncate_blocks(current->block_count - 1);
+    }
+
+    Rzx_recording = false;
+    Rzx_record_block_pending = false;
+    Rzx_record_bookmark_pending = false;
+    Rzx_record_automatic_pending = false;
+    Rzx_record_stop_reason = RZX_OK;
+
+    Rzx_playing = true;
+    Rzx_reviewing = true;
+    Rzx_review_modified = true;
+    Rzx_playback_end = RZX_PLAYBACK_NONE;
+    set_playback_at_end();
+    return true;
+}
+
+bool Rzx_review_has_file(void)
+{
+    return record_file_written;
+}
+
+bool Rzx_undo_cut(void)
+{
+    if (!Rzx_can_undo_cut() || (Rzx_recording && !Rzx_record_review()) || !Rzx_reviewing)
+    {
+        return false;
+    }
+
+    const int number = find_block(cut.block_id);
+    const int count = max(number + 1 + cut.block_count, current->block_count);
+    Rzx_Block* blocks = realloc(current->blocks, count * sizeof(Rzx_Block));
+    if (blocks == NULL)
+    {
+        return false;
+    }
+    current->blocks = blocks;
+
+    Tail tail;
+    if (!take_tail(&tail, number, cut.frame_index))
+    {
+        return false;
+    }
+
+    put_tail(&cut);
+    cut = tail;
+    Rzx_cut_undone = !Rzx_cut_undone;
+    Rzx_review_modified = true;
+    Rzx_cut_frame = blocks[number].start_frame + cut.frame_index;
+
+    // The machine is the one of what is no longer there
+    set_playback_at_end();
+    (void)Rzx_playback_restore(Rzx_cut_frame);
     return true;
 }
 #pragma endregion
@@ -1631,6 +1941,29 @@ void Rzx_record_discard(void)
 
 Rzx_Result Rzx_record_save(const char* file_name)
 {
+    if (unsaved == NULL && Rzx_reviewing)
+    {
+        char* name = string_copy(file_name);
+        if (name == NULL)
+        {
+            Rzx_record_write_result = RZX_ERR_NO_MEMORY;
+            return Rzx_record_write_result;
+        }
+
+        Rzx_record_write_result = write_recording(current, name);
+        if (Rzx_record_write_result != RZX_OK)
+        {
+            free(name);
+            return Rzx_record_write_result;
+        }
+
+        free(record_file_name);
+        record_file_name = name;
+        record_file_written = true;
+        Rzx_review_modified = false;
+        return RZX_OK;
+    }
+
     if (unsaved == NULL)
     {
         return RZX_ERR_NO_INPUT;
@@ -1645,21 +1978,20 @@ Rzx_Result Rzx_record_save(const char* file_name)
     return Rzx_record_write_result;
 }
 
-Rzx_Result Rzx_record_stop(void)
+Rzx_Result Rzx_review_save(void)
 {
-    if (!Rzx_recording)
-    {
-        return RZX_OK;
-    }
+    const Rzx_Result result = Rzx_record_save(record_file_name);
+    Rzx_record_ended = true;
+    return result;
+}
 
-    Rzx_recording = false;
-    Rzx_record_stop_reason = RZX_OK;
-
+// Frees the current recording and all that goes with it. If it can't be written, it's kept as unsaved
+static Rzx_Result close_recording(bool write)
+{
     Rzx_Result result = RZX_ERR_NO_INPUT;
-    if (current->block_count > 0)
+    if (write && current->block_count > 0)
     {
-        // The frame until now (without memory, the file ends at the one before)
-        (void)end_record_frame();
+        Rzx_record_discard();
         unsaved = current;
         current = NULL;
         Rzx_record_unsaved = true;
@@ -1668,15 +2000,36 @@ Rzx_Result Rzx_record_stop(void)
 
     Rzx_free(current);
     current = NULL;
-
     free(record_file_name);
     record_file_name = NULL;
+    free_cut();
+    clear_saved_states();
     truncate_pictures(0);
+    return result;
+}
+
+Rzx_Result Rzx_record_stop(void)
+{
+    if (!Rzx_recording)
+    {
+        return RZX_OK;
+    }
+
+    Rzx_recording = false;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
     Rzx_record_automatic_pending = false;
-    Rzx_record_write_result = result;
-    return result;
+    Rzx_record_stop_reason = RZX_OK;
+
+    // The frame until now (without memory, the file ends at the one before)
+    if (current->block_count > 0)
+    {
+        (void)end_record_frame();
+    }
+
+    Rzx_record_write_result = close_recording(true);
+    Rzx_record_ended = true;
+    return Rzx_record_write_result;
 }
 #pragma endregion
 

@@ -22,7 +22,11 @@ RZX
   bar or turn the mouse wheel to go to any moment, back or forward, or move one
   frame at a time. The list of bookmarks is gone: they are lines in the bar.
 - At its end, a recording stays open and paused instead of closing.
-- Record from this point also works with the playback paused.
+- Record from this point also works with the playback paused. It waits until you
+  press a key.
+- While recording you can go back to any moment too, without deleting anything,
+  and record again from there. Undo brings back what was after that point.
+- Stop saves the recording and leaves it open to review it. Stop again closes it.
 - Playing a recording doesn't write to the disks in the drives. Going back to a
   bookmark could write to them again.
 

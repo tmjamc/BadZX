@@ -20,10 +20,15 @@ void Main_quick_load(void);
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
 // Starts an RZX recording, written to the file when it stops. While a recording plays, goes on recording from that point
+// While a recording plays, it goes on from there. If it's paused, when a key is pressed. NULL: in the file of the one that is being reviewed
 void Main_record_rzx(const char* file_name);
+extern bool Main_rzx_waiting_key;
+// Writes the recording, which stays open to review it, or closes it if it has nothing to write
+void Main_stop_rzx(void);
+void Main_undo_rzx_cut(void);
 // Saves with another name the recording that could not be written
 void Main_save_rzx(const char* file_name);
-// Pauses the playback at a frame, back or forward. It takes a while if that part hasn't been played: Main_rzx_seeking until then
+// Pauses the playback at a frame, back or forward. A recording in progress stops, to review it. It takes a while if that part hasn't been played: Main_rzx_seeking until then
 void Main_seek_rzx(uint32_t frame);
 void Main_go_to_rzx_bookmark(int index);
 void Main_cancel_rzx_seek(void);

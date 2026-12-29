@@ -4,6 +4,7 @@
 #include <string.h>
 #include "ula.h"
 #include "settings.h"
+#include "rzx.h"
 #include "str.h"
 #include "paths.h"
 #include "file.h"
@@ -319,6 +320,12 @@ static void read_disk_data(WD_Disk* disk, uint8_t* buffer, int count)
         *buffer++ = (disk->data_index < disk->data_length) ? disk->data[disk->data_index] : 0;
         disk->data_index++;
     }
+}
+
+// While a recording plays nothing is written: it would change the disk that is inserted now, and again each time the playback goes back
+static bool is_write_protected(const WD_Disk* disk)
+{
+    return disk->write_protect || Rzx_playing;
 }
 
 static void write_disk_data(WD_Disk* disk, const uint8_t* buffer, int count)
@@ -829,7 +836,7 @@ static void start_type_ii_iii(void)
     {
         if (command & 0x20)
         {
-            if (WD_disks[selected_disk_index]->write_protect)
+            if (is_write_protected(WD_disks[selected_disk_index]))
             {
                 status |= WD_STATUS_PROTECTED;
                 end_process();
@@ -853,7 +860,7 @@ static void start_type_ii_iii(void)
     }
     else if ((command & 0xf0) == 0xf0)
     {
-        if (WD_disks[selected_disk_index]->write_protect)
+        if (is_write_protected(WD_disks[selected_disk_index]))
         {
             status |= WD_STATUS_PROTECTED;
             end_process();
@@ -1633,7 +1640,7 @@ uint8_t WD_io_read(uint16_t port)
             {
                 if (status & WD_STATUS_SET_WP)
                 {
-                    if (WD_disks[selected_disk_index]->write_protect)
+                    if (is_write_protected(WD_disks[selected_disk_index]))
                     {
                         r |= WD_STATUS_PROTECTED;
                     }
@@ -1724,7 +1731,7 @@ void WD_tact(void)
 
     if (WD_disks[selected_disk_index])
     {
-        if ((control & WD_WRITING) && !WD_disks[selected_disk_index]->write_protect)
+        if ((control & WD_WRITING) && !is_write_protected(WD_disks[selected_disk_index]))
         {
             disk_step_write(byte_to_write);
             disk_mark = 0;

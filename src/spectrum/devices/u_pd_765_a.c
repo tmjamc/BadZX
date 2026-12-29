@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ula.h"
+#include "rzx.h"
 #include "str.h"
 #include "paths.h"
 #include "file.h"
@@ -351,12 +352,18 @@ static void led_on(int unit)
     led_off_count = UPD_LED_TIME;
 }
 
+// While a recording plays nothing is written: it would change the disk that is inserted now, and again each time the playback goes back
+static bool is_write_protected(const UPD_Disk* disk)
+{
+    return disk->write_protect || Rzx_playing;
+}
+
 static uint8_t drive_st3(int unit, int head)
 {
     const Drive* d = &drives[unit];
     uint8_t st3 = (uint8_t)((head << 2) | unit);
 
-    if (UPD_disks[unit] && UPD_disks[unit]->write_protect)
+    if (UPD_disks[unit] && is_write_protected(UPD_disks[unit]))
     {
         st3 |= ST3_WP;
     }
@@ -1018,7 +1025,7 @@ static void execute_data_command(void)
         return;
     }
 
-    if (op.write && UPD_disks[op.unit]->write_protect)
+    if (op.write && is_write_protected(UPD_disks[op.unit]))
     {
         finish(ST0_IC_ABNORMAL, ST1_NW, 0);
         return;
@@ -1165,7 +1172,7 @@ static void execute_format(void)
         return;
     }
 
-    if (UPD_disks[op.unit]->write_protect)
+    if (is_write_protected(UPD_disks[op.unit]))
     {
         finish(ST0_IC_ABNORMAL, ST1_NW, 0);
         return;

@@ -28,6 +28,16 @@ typedef struct
     uint8_t im;
 } Z80_Registers;
 
+// What the CPU has besides its registers
+typedef struct
+{
+    bool halted;
+    bool iff2_read;
+    bool interrupt_just_enabled;
+    bool retry_opcode;
+    uint8_t opcode; // The one already fetched, only with retry_opcode
+} Z80_InternalState;
+
 #define Z80_OPCODE_HALT 0x76
 
 extern Z80_Registers Z80_registers;
@@ -42,6 +52,8 @@ bool Z80_request_interrupt_after_ei(void);
 bool Z80_is_interrupt_delayed_by_ei(void);
 // Right after an EI or between two prefixes: a state that a snapshot can't hold
 bool Z80_has_pending_state(void);
+Z80_InternalState Z80_get_internal_state(void);
+void Z80_set_internal_state(const Z80_InternalState* state);
 
 void Z80_xor_byte(uint8_t byte);
 void Z80_cp_byte(uint8_t byte);

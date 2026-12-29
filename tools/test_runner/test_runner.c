@@ -21,6 +21,8 @@
 //           "frame:BOOKMARK" inserts a bookmark in the recording and "frame:ROLLBACK" goes back to the last one
 //           (ROLLBACK3: to the number 3, from 0). "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
 //           AUTOMARKS turns the automatic bookmarks on.
+//           SEEK, in a test that plays or records an .rzx, goes to frames of the recording back and forward, and compares the
+//           machine and the picture with the ones of a run that never goes back.
 //           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
 //           "frame:INSERT" inserts that file, to load it again.
 //           "frame:NEWDISK" inserts an empty disk in drive A, and "frame:SAVEDISK" saves the one that is there as .saved.trd or
@@ -48,6 +50,7 @@
 #include "spectrum.h"
 #include "models.h"
 #include "snapshot.h"
+#include "machine_state.h"
 #include "rzx.h"
 #include "ula.h"
 #include "z80.h"
@@ -89,6 +92,9 @@
 #define RAM_PAGE_SIZE    0x4000
 #define RAM_PAGE_COUNT   8
 #define DISK_CHECK_FRAMES 50
+#define SEEK_COUNT       64
+#define SEEK_SLICE       10
+#define SEEK_ERRORS_MAX  5
 #define FNV_OFFSET       0xcbf29ce484222325ULL
 #define FNV_PRIME        0x100000001b3ULL
 
@@ -176,6 +182,7 @@ static bool resave_sna;
 static bool custom_rom;
 static bool record;
 static bool automatic_bookmarks;
+static bool seek;
 static bool save_tape;
 static DiskType disk_type;
 static DiskActivity disk_activity;
@@ -309,6 +316,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "AUTOMARKS") == 0)
         {
             automatic_bookmarks = true;
+            continue;
+        }
+
+        if (_stricmp(token, "SEEK") == 0)
+        {
+            seek = true;
             continue;
         }
 
@@ -761,6 +774,166 @@ static void check_bookmarks(const char* name, const Snapshot_Z80* recorded)
     printf("    RZX played from its bookmarks: %d of %d end in the same state\n", same, count);
 }
 
+typedef struct
+{
+    uint32_t frame;
+    Machine_State* state;
+    uint32_t picture;
+} SeekPoint;
+
+static int compare_seek_points(const void* a, const void* b)
+{
+    const uint32_t x = ((const SeekPoint*)a)->frame;
+    const uint32_t y = ((const SeekPoint*)b)->frame;
+    return x < y ? -1 : x > y;
+}
+
+static void seek_to(uint32_t frame)
+{
+    while (!Spectrum_seek_rzx(frame, SEEK_SLICE))
+    {
+    }
+}
+
+static uint32_t picture_checksum(void)
+{
+    return (uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t*)ULA_unmixed_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+}
+
+// Field by field: the structure of a chip has bytes between its fields, with anything in them
+static bool same_ay(const AY_State* a, const AY_State* b)
+{
+    bool same = a->active_chip == b->active_chip && a->second_chip_used == b->second_chip_used;
+    for (int i = 0; i < AY_CHIP_COUNT; i++)
+    {
+        const AY_Chip* x = &a->chips[i];
+        const AY_Chip* y = &b->chips[i];
+        same = same && x->selected_register == y->selected_register && memcmp(x->registers, y->registers, sizeof(x->registers)) == 0 &&
+               memcmp(x->samples, y->samples, sizeof(x->samples)) == 0 && memcmp(x->tone_tick, y->tone_tick, sizeof(x->tone_tick)) == 0 &&
+               memcmp(x->tone_high, y->tone_high, sizeof(x->tone_high)) == 0 && memcmp(x->tone_period, y->tone_period, sizeof(x->tone_period)) == 0 &&
+               x->noise_tick == y->noise_tick && x->noise_period == y->noise_period && x->noise_value == y->noise_value && x->noise_toggle == y->noise_toggle &&
+               x->env_internal_tick == y->env_internal_tick && x->env_tick == y->env_tick && x->env_period == y->env_period &&
+               x->env_first == y->env_first && x->env_rev == y->env_rev && x->env_counter == y->env_counter;
+    }
+
+    return same;
+}
+
+// The first part that isn't the same in both, or NULL
+static const char* different_part(const Machine_State* a, const Machine_State* b)
+{
+    return !same_state(a->snapshot, b->snapshot) || a->snapshot->trdos_paged != b->snapshot->trdos_paged ? "snapshot" :
+           memcmp(&a->z80, &b->z80, sizeof(a->z80)) != 0 ? "Z80" :
+           memcmp(&a->ula, &b->ula, sizeof(a->ula)) != 0 ? "ULA" :
+           !same_ay(&a->ay, &b->ay) ? "AY" :
+           a->dac_sample != b->dac_sample ? "DAC" : NULL;
+}
+
+static bool start_playback(const char* name)
+{
+    Rzx_Result result;
+    Rzx_Recording* recording = Rzx_read_from_file(name, &result);
+    if (recording == NULL)
+    {
+        return false;
+    }
+
+    Rzx_playback_start(recording);
+    Spectrum_set_throttle(false);
+    Spectrum_update_throttling();
+    return true;
+}
+
+// Goes to frames of the recording, back and forward, and compares the machine and the picture with the ones of a run that never goes back.
+// After it the recording has to end as when it's played whole
+static void check_seeks(const char* name)
+{
+    if (!start_playback(name))
+    {
+        printf("    RZX not read to go to its frames\n");
+        return;
+    }
+
+    // The order of the points is the one of the seeks: any frame, and the ones around the last one
+    const uint32_t total = Rzx_frames_total;
+    SeekPoint order[SEEK_COUNT] = { 0 };
+    uint32_t random = 1;
+    for (int i = 0; i < SEEK_COUNT; i++)
+    {
+        random = random * 1103515245 + 12345;
+        const uint32_t value = random >> 8;
+        const uint32_t last = i > 0 ? order[i - 1].frame : 0;
+        const uint32_t frame = i % 4 == 1 ? last + 1 : i % 4 == 2 ? (last > 2 ? last - 2 : 0) : i % 8 == 3 ? last + value % 200 : value % total;
+        order[i].frame = i == 0 ? total - 1 : i == 8 ? 0 : i == 16 ? 1 : i == 24 ? 2 : min(frame, total - 1);
+    }
+
+    SeekPoint sorted[SEEK_COUNT];
+    memcpy(sorted, order, sizeof(sorted));
+    qsort(sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
+    for (int i = 0; i < SEEK_COUNT; i++)
+    {
+        seek_to(sorted[i].frame);
+        sorted[i].state = Machine_state_capture();
+        sorted[i].picture = picture_checksum();
+    }
+
+    // The end of a run without seeks: from the start of the last frame it can stop in another point, if that frame has no fetches
+    start_playback(name);
+    play_recording_to_end();
+    const Rzx_PlaybackEnd whole_end = Rzx_playback_end;
+    Snapshot_Z80* whole = Snapshot_z80_capture();
+
+    int same_machines = 0;
+    int same_pictures = 0;
+    int shown = 0;
+    double slowest = 0;
+    start_playback(name);
+    for (int i = 0; i < SEEK_COUNT && Rzx_playing; i++)
+    {
+        const uint64_t start = Platform_get_ticks();
+        seek_to(order[i].frame);
+        const double time = (double)(Platform_get_ticks() - start) * 1000 / PLATFORM_TICKS_PER_SECOND;
+        slowest = i > 0 && time > slowest ? time : slowest; // The first one runs the whole recording
+
+        const SeekPoint* expected = bsearch(&order[i], sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
+        Machine_State* state = Machine_state_capture();
+        const char* different = state == NULL || expected->state == NULL ? "memory" : different_part(state, expected->state);
+        const bool same = different == NULL && Rzx_frames_played == expected->frame;
+        // The first frames have no whole picture before them
+        const bool same_picture = expected->frame <= 2 || picture_checksum() == expected->picture;
+        same_machines += same;
+        same_pictures += same_picture;
+        if ((!same || !same_picture) && shown++ < SEEK_ERRORS_MAX)
+        {
+            printf("    RZX seek %d, frame %u of %u: %s DIFFERENT\n", i, Rzx_frames_played, expected->frame, different != NULL ? different : same ? "picture" : "position");
+        }
+        Machine_state_free(state);
+    }
+
+    play_recording_to_end();
+    Snapshot_Z80* end = Snapshot_z80_capture();
+    printf("    RZX seeks: %d of %d machines and %d pictures identical, the end %s\n", same_machines, SEEK_COUNT, same_pictures,
+        end != NULL && whole != NULL && Rzx_playback_end == whole_end && same_state(whole, end) ? "identical" : "DIFFERENT");
+    printf("    RZX slowest seek: %.0f ms\n", slowest);
+
+    Snapshot_z80_free(end);
+    Snapshot_z80_free(whole);
+    for (int i = 0; i < SEEK_COUNT; i++)
+    {
+        Machine_state_free(sorted[i].state);
+    }
+}
+
+static bool* disk_modified(void)
+{
+    if (disk_type == DISK_BETA)
+    {
+        return WD_disks[0] != NULL ? &WD_disks[0]->modified : NULL;
+    }
+
+    return disk_type == DISK_P3DOS && UPD_disks[0] != NULL ? &UPD_disks[0]->modified : NULL;
+}
+
 // Plays the recording just made and compares the state it ends in with the one the recorded run ended in
 static void check_recording(const char* name, const Snapshot_Z80* recorded)
 {
@@ -770,6 +943,13 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     {
         printf("    RZX recorded but not read: error %d\n", (int)result);
         return;
+    }
+
+    bool* modified = disk_modified();
+    const bool written = modified != NULL && *modified;
+    if (modified != NULL)
+    {
+        *modified = false;
     }
 
     print_rzx_blocks(recording);
@@ -782,6 +962,16 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     if (Rzx_info.block_count > 1)
     {
         check_bookmarks(name, recorded);
+    }
+
+    if (seek)
+    {
+        check_seeks(name);
+    }
+
+    if (modified != NULL)
+    {
+        printf("    RZX disk: %s by the recorded run, %s by the playback\n", written ? "changed" : "not changed", *modified ? "CHANGED" : "not changed");
     }
 }
 
@@ -1178,6 +1368,10 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     if (rzx_test && !record)
     {
         print_rzx_end();
+        if (seek)
+        {
+            check_seeks(path);
+        }
     }
 
     if (save_tape)
@@ -1283,6 +1477,7 @@ int main(int argc, char** argv)
         custom_rom = false;
         record = false;
         automatic_bookmarks = false;
+        seek = false;
         save_tape = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;

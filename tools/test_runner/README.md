@@ -68,6 +68,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `frame:BOOKMARK` inserts a bookmark in the recording, and `frame:ROLLBACK` goes back to the last one (`ROLLBACK3`: to the
     number 3, from 0). `AUTOMARKS` turns the automatic bookmarks on. The file is also played from each bookmark.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
+  - `SEEK`, in a test that plays or records an `.rzx`, goes to 64 frames of the recording, back and forward, and compares the
+    machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run.
 
 For every test the output folder gets:
 

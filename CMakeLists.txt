@@ -41,6 +41,7 @@ set(badzx_core_sources
     src/spectrum/rzx.c
     src/spectrum/pokes.c
     src/spectrum/snapshot.c
+    src/spectrum/machine_state.c
     src/spectrum/snapshot_sna.c
     src/spectrum/snapshot_sem.c
     src/spectrum/snapshot_sp.c

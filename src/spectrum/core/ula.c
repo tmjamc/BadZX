@@ -24,6 +24,7 @@
 #define SCREEN_ATTRIBUTES               0x1800
 
 #define FLASH_FRAME_BIT                 0x10
+#define DEVICES_PERIOD_MASK             0x1f // The slowest one, the AY, runs every 32 T-states
 
 #define SNOW_R_BITS                     0x7f
 
@@ -42,7 +43,6 @@
 #define ROM_ADDRESS_MASK                0xc000  // Zero for the addresses of the ROM, 0x0000-0x3fff
 #define NO_BORDER_SNOW_TACT             (-BORDER_CELL_TACTS)
 
-#define ULAPLUS_PALETTE_SIZE            64
 #define ULAPLUS_GROUP_MASK              0xc0
 #define ULAPLUS_GROUP_PALETTE           0x00
 #define ULAPLUS_GROUP_MODE              0x40
@@ -90,7 +90,7 @@ static const uint32_t PALETTE[16] =
     0xffffffff    // bright white
 };
 
-static const uint8_t ULAPLUS_STANDARD_PALETTE[ULAPLUS_PALETTE_SIZE] =
+static const uint8_t ULAPLUS_STANDARD_PALETTE[ULA_PLUS_PALETTE_SIZE] =
 {
     0x00, 0x02, 0x14, 0x16, 0xa0, 0xa2, 0xb4, 0xb6,   // ink,   normal
     0x00, 0x02, 0x14, 0x16, 0xa0, 0xa2, 0xb4, 0xb6,   // paper, normal
@@ -153,8 +153,8 @@ static uint32_t last_cell_paper;
 static uint8_t last_cell_flash;         // whether it was inverted by flash (0x80)
 static uint8_t last_cell_last_bit;      // and the bit of its last pixel
 static uint8_t plus_register;
-static uint8_t plus_palette[ULAPLUS_PALETTE_SIZE];
-static uint32_t plus_colors[ULAPLUS_PALETTE_SIZE];
+static uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
+static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
 
 static void render_up_to(int last_tact);
 static void skip_drawn_tacts(void);
@@ -271,6 +271,11 @@ static void update_plus_on(void)
     }
 }
 
+static inline void set_flash_mask(void)
+{
+    flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
+}
+
 static inline void end_frame(void)
 {
     render_up_to(tacts_per_frame - 1);
@@ -285,7 +290,7 @@ static inline void end_frame(void)
         bus_noise_buffer_index = 1 - bus_noise_buffer_index;
         memset(bus_noise_buffer[bus_noise_buffer_index], 0, ULA_BUS_NOISE_SIZE);
     }
-    flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
+    set_flash_mask();
     flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
     update_plus_on(); // The setting may have changed
 
@@ -641,7 +646,7 @@ static void ulaplus_reset(void)
     plus_on = false;
     plus_register = 0;
 
-    for (int i = 0; i < ULAPLUS_PALETTE_SIZE; i++)
+    for (int i = 0; i < ULA_PLUS_PALETTE_SIZE; i++)
     {
         plus_palette[i] = ULAPLUS_STANDARD_PALETTE[i];
         plus_colors[i] = grb_to_color(plus_palette[i]);
@@ -1004,6 +1009,36 @@ void ULA_update_render_skipping(bool throttle)
     {
         disable_render_counter = THROTTLE_SKIPPED_RENDER_FRAMES;
     }
+}
+
+void ULA_get_internal_state(ULA_InternalState* state)
+{
+    state->device_tact = (int)(ULA_tacts & DEVICES_PERIOD_MASK);
+    state->current_frame = ULA_current_frame;
+    state->snow_active_phase = snow_active_phase;
+    state->port_data = ULA_port_data;
+    state->plus_mode = plus_mode;
+    state->plus_register = plus_register;
+    memcpy(state->plus_palette, plus_palette, sizeof(plus_palette));
+}
+
+void ULA_set_internal_state(const ULA_InternalState* state)
+{
+    ULA_tacts = state->device_tact;
+    ULA_current_frame = state->current_frame;
+    set_flash_mask();
+    snow_active_phase = state->snow_active_phase;
+    ULA_port_data = state->port_data;
+
+    plus_mode = state->plus_mode;
+    plus_register = state->plus_register;
+    memcpy(plus_palette, state->plus_palette, sizeof(plus_palette));
+    for (int i = 0; i < ULA_PLUS_PALETTE_SIZE; i++)
+    {
+        plus_colors[i] = grb_to_color(plus_palette[i]);
+    }
+    plus_on = plus_mode && Settings_current.display.ulaplus;
+    rebuild_border_colors();
 }
 
 // Called before each frame. The bus noise is only stored for the frames that are drawn: the others keep the last picture and its noise

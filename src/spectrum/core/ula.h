@@ -19,6 +19,20 @@
 #define ULA_BUS_NOISE_WIDTH (ULA_FRAME_WIDTH / 2)
 #define ULA_BUS_NOISE_SIZE  (ULA_BUS_NOISE_WIDTH * ULA_FRAME_HEIGHT)
 
+#define ULA_PLUS_PALETTE_SIZE 64
+
+// What the ULA has besides the border and the T-state of a snapshot
+typedef struct
+{
+    int device_tact;        // Of the clock, inside the period of the devices
+    int current_frame;      // The flash follows it
+    int snow_active_phase;
+    uint8_t port_data;
+    bool plus_mode;
+    uint8_t plus_register;
+    uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
+} ULA_InternalState;
+
 extern uint32_t* ULA_frame;
 extern const uint32_t* ULA_unmixed_frame; // The same frame before GigaScreen mixes it: ULA_frame itself if it's off
 extern const uint8_t* ULA_bus_noise;
@@ -54,5 +68,8 @@ bool ULA_is_space_pressed(void);
 void ULA_update_render_skipping(bool throttle);
 void ULA_start_bus_noise(void);
 void ULA_render_catch_up(void);
+void ULA_get_internal_state(ULA_InternalState* state);
+// After ULA_init and ULA_set_current_tact, when the clock starts from 0
+void ULA_set_internal_state(const ULA_InternalState* state);
 
 #endif

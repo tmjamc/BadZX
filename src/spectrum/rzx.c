@@ -13,6 +13,7 @@
 #include "spectrum.h"
 #include "str.h"
 #include "settings.h"
+#include "machine_state.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -70,6 +71,11 @@
 #define RECORD_MIN_CAPACITY         4096
 #define FRAMES_PER_SECOND           50
 #define AUTOMATIC_BOOKMARK_FRAMES   (5 * FRAMES_PER_SECOND)
+#define NEAR_STATE_FRAMES           (1 * FRAMES_PER_SECOND)     // Between the states saved less than a minute away from the playback
+#define NEAR_STATES_DISTANCE        (60 * FRAMES_PER_SECOND)
+#define FAR_STATE_FRAMES            (10 * FRAMES_PER_SECOND)    // And between the others, twice each time there are too many
+#define SAVED_STATES_MAX            640                         // About 85 MB
+#define RESTORED_FRAMES_MIN         2                           // Run after a state, so that the picture is whole
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
 Rzx_Info Rzx_info;
@@ -92,6 +98,21 @@ static int block_index;
 static uint32_t frame_index;
 static uint32_t in_index;
 static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA would give next
+
+// The machine and the playback at the start of a frame, to go back to it
+typedef struct
+{
+    uint32_t frame;                 // Rzx_frames_played
+    int block_index;
+    uint32_t frame_index;
+    int64_t interrupt_distance;     // From ULA_tacts to next_interrupt_tacts
+    bool interrupt_after_instruction;
+    Machine_State* machine;
+} SavedState;
+
+static SavedState saved_states[SAVED_STATES_MAX + 1]; // In the order of their frames
+static int saved_state_count = 0;
+static uint32_t far_state_frames = FAR_STATE_FRAMES;
 
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
@@ -623,6 +644,82 @@ static void start_block(void)
     frame_index = 0;
 }
 
+static void clear_saved_states(void)
+{
+    for (int i = 0; i < saved_state_count; i++)
+    {
+        Machine_state_free(saved_states[i].machine);
+    }
+
+    saved_state_count = 0;
+    far_state_frames = FAR_STATE_FRAMES;
+}
+
+// The last saved state that isn't after the frame, or -1
+static int find_saved_state(uint32_t frame)
+{
+    int index = saved_state_count - 1;
+    while (index >= 0 && saved_states[index].frame > frame)
+    {
+        index--;
+    }
+
+    return index;
+}
+
+// Leaves all the states around the playback, and some of the others
+static void prune_saved_states(void)
+{
+    int count = 0;
+    for (int i = 0; i < saved_state_count; i++)
+    {
+        const uint32_t frame = saved_states[i].frame;
+        const uint32_t distance = frame > Rzx_frames_played ? frame - Rzx_frames_played : Rzx_frames_played - frame;
+        if (frame % far_state_frames == 0 || distance <= NEAR_STATES_DISTANCE)
+        {
+            saved_states[count++] = saved_states[i];
+        }
+        else
+        {
+            Machine_state_free(saved_states[i].machine);
+        }
+    }
+
+    saved_state_count = count;
+}
+
+// At the start of each frame. Without memory there is one state less
+static void save_state(void)
+{
+    if (Rzx_frames_played % NEAR_STATE_FRAMES != 0)
+    {
+        return;
+    }
+
+    const int previous = find_saved_state(Rzx_frames_played);
+    if (previous >= 0 && saved_states[previous].frame == Rzx_frames_played)
+    {
+        return;
+    }
+
+    Machine_State* machine = Machine_state_capture();
+    if (machine == NULL)
+    {
+        return;
+    }
+
+    memmove(&saved_states[previous + 2], &saved_states[previous + 1], (saved_state_count - previous - 1) * sizeof(SavedState));
+    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, machine };
+    saved_state_count++;
+
+    prune_saved_states();
+    while (saved_state_count > SAVED_STATES_MAX)
+    {
+        far_state_frames *= 2;
+        prune_saved_states();
+    }
+}
+
 // Skips the blocks without frames. Returns false at the end of the recording.
 static bool find_frame(void)
 {
@@ -682,11 +779,13 @@ void Rzx_playback_start(Rzx_Recording* recording)
 
     start_frame();
     Rzx_playing = true;
+    save_state();
 }
 
 // The recording stays open
 static void end_playback(Rzx_PlaybackEnd end)
 {
+    clear_saved_states();
     free(take_over_file_name);
     take_over_file_name = NULL;
     Rzx_take_over_pending = false;
@@ -741,7 +840,7 @@ static void take_interrupt(void)
     }
 }
 
-void Rzx_playback_frame_end(void)
+static void end_playback_frame(void)
 {
     if (in_index != current_frame()->in_count)
     {
@@ -780,6 +879,36 @@ void Rzx_playback_frame_end(void)
     }
 
     take_interrupt();
+}
+
+void Rzx_playback_frame_end(void)
+{
+    end_playback_frame();
+
+    if (Rzx_playing)
+    {
+        save_state();
+    }
+}
+
+bool Rzx_playback_restore(uint32_t frame)
+{
+    const int index = find_saved_state(frame > RESTORED_FRAMES_MIN ? frame - RESTORED_FRAMES_MIN : 0);
+    const bool ahead = Rzx_frames_played <= frame;
+    if (index < 0 || (ahead && saved_states[index].frame <= Rzx_frames_played))
+    {
+        return ahead;
+    }
+
+    const SavedState* state = &saved_states[index];
+    Machine_state_apply(state->machine);
+    block_index = state->block_index;
+    frame_index = state->frame_index;
+    Rzx_frames_played = state->frame;
+    Rzx_interrupt_after_instruction = state->interrupt_after_instruction;
+    next_interrupt_tacts = ULA_tacts + state->interrupt_distance;
+    start_frame();
+    return true;
 }
 
 void Rzx_playback_jump(int index)

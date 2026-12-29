@@ -1800,6 +1800,20 @@ bool Z80_has_pending_state(void)
     return interrupt_just_enabled || retry_opcode;
 }
 
+Z80_InternalState Z80_get_internal_state(void)
+{
+    return (Z80_InternalState){ halted, iff2_read, interrupt_just_enabled, retry_opcode, retry_opcode ? opcode : 0 };
+}
+
+void Z80_set_internal_state(const Z80_InternalState* state)
+{
+    halted = state->halted;
+    iff2_read = state->iff2_read;
+    interrupt_just_enabled = state->interrupt_just_enabled;
+    retry_opcode = state->retry_opcode;
+    opcode = state->opcode;
+}
+
 void Z80_xor_byte(uint8_t byte)
 {
     xor_a(byte);

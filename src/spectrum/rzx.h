@@ -135,6 +135,9 @@ bool Rzx_playback_in(uint8_t* value);
 void Rzx_playback_frame_end(void);
 // Goes on playing from a bookmark
 void Rzx_playback_jump(int index);
+// Before running the recording up to a frame: goes back to the closest saved state if the playback is past it, or forward if there is one
+// ahead. Returns false if it can't be reached. The states are saved while the recording plays, so there are none of what hasn't been played
+bool Rzx_playback_restore(uint32_t frame);
 // The last bookmark that the playback has reached, or -1
 int Rzx_playback_bookmark(void);
 

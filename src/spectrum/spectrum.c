@@ -29,6 +29,8 @@
 #define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
 #define ROM_PAGE_48K_BASIC                  1
 
+#define SEEK_DRAWN_FRAMES                   3 // The last ones, for GigaScreen and the flash bug, which use the previous ones
+
 #define FLAG_CARRY                          0x01
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
@@ -295,6 +297,36 @@ void Spectrum_emulate_frame(void)
     }
 
     Audio_end_frame();
+}
+
+bool Spectrum_seek_rzx(uint32_t frame, int frames_max)
+{
+    // Not while the recording is about to go on from here
+    if (!Rzx_playing || Rzx_take_over_pending)
+    {
+        return true;
+    }
+
+    const uint32_t target = min(frame, Rzx_frames_total - 1);
+    if (!Rzx_playback_restore(target))
+    {
+        return true;
+    }
+
+    for (int i = 0; i < frames_max && Rzx_playing && Rzx_frames_played < target; i++)
+    {
+        Audio_start_frame();
+        ULA_update_render_skipping(target - Rzx_frames_played > SEEK_DRAWN_FRAMES);
+        ULA_start_bus_noise();
+
+        const int ula_frame = ULA_current_frame;
+        while (ula_frame == ULA_current_frame && Rzx_playing && Rzx_frames_played < target)
+        {
+            step_rzx();
+        }
+    }
+
+    return !Rzx_playing || Rzx_frames_played >= target;
 }
 
 void Spectrum_tact(void)

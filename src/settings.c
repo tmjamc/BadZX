@@ -2,12 +2,12 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <limits.h>
 #include "cJSON.h"
 #include "compiler.h"
 #include "paths.h"
 #include "file.h"
-#include "platform.h"
 #include "code_page.h"
 #include "models.h"
 #include "ula.h"
@@ -484,12 +484,12 @@ void Settings_init(void)
     free(json_string);
 }
 
-void Settings_save(void)
+bool Settings_save(void)
 {
     cJSON* root = cJSON_CreateObject();
     if (!root)
     {
-        return;
+        return false;
     }
 
     cJSON* windows = cJSON_AddObjectToObject(root, "windows");
@@ -583,18 +583,12 @@ void Settings_save(void)
 
     if (json_string == NULL)
     {
-        return; // Without memory the file stays as it was
+        return false;
     }
 
     Paths_create_folders(Paths_settings);
 
-    FILE* file = Platform_open_file(Paths_settings, "w");
-
-    if (file != NULL)
-    {
-        fputs(json_string, file);
-        fclose(file);
-    }
-
+    const bool saved = File_write(Paths_settings, json_string, strlen(json_string)) == FILE_WRITE_OK;
     free(json_string);
+    return saved;
 }

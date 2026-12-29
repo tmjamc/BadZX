@@ -6,6 +6,12 @@ Tapes
 - Auto play follows the signal of the tape through the code of the loader, instead
   of looking for known instructions, so it recognises more loaders.
 
+Files
+-----
+- Snapshots, quick saves, recordings, disks and the settings are written to a new
+  file that takes the place of the old one once it's complete. The old one was
+  lost if the disk was full or BadZX closed unexpectedly while saving.
+
 BadZX v0.6.1-alpha - changes since v0.6.0-alpha (28 December 2026)
 ===================================================================
 

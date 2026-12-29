@@ -133,6 +133,16 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits);
 // As fopen
 FILE* Platform_open_file(const char* path, const char* mode);
 
+// Doesn't return until what was written to the file is on the disk, also if the power goes off. Returns false if it could not be written
+bool Platform_flush_file(FILE* file);
+
+// Puts a file in the place of another one of the same folder, or gives it that name if there is none. The new file keeps the permissions of the
+// old one, which is never left half written. Returns false (and nothing changes) if it can't, or if that would replace more than the
+// contents: a link, or a file of another user
+bool Platform_replace_file(const char* path, const char* new_file);
+
+void Platform_delete_file(const char* path);
+
 // Cuts the end of a file. Returns false if it can't
 bool Platform_truncate_file(const char* path, long length);
 

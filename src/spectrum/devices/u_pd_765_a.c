@@ -6,7 +6,6 @@
 #include "ula.h"
 #include "str.h"
 #include "paths.h"
-#include "platform.h"
 #include "file.h"
 #include "random.h"
 #include "bytes.h"
@@ -2167,14 +2166,22 @@ bool UPD_save_disk(int unit, const char* file_name)
         }
     }
 
-    FILE* file = Platform_open_file(file_name, "wb");
-    if (file == NULL)
+    size_t length = 0x100;
+    for (int t = 0; t < disk->track_count; t++)
+    {
+        for (int s = 0; s < disk->side_count; s++)
+        {
+            length += track_size[t][s] == 0 ? 0 : standard ? standard_size : track_size[t][s];
+        }
+    }
+
+    uint8_t* image = calloc(length, 1);
+    if (image == NULL)
     {
         return false;
     }
 
-    uint8_t header[0x100];
-    memset(header, 0, sizeof(header));
+    uint8_t* header = image;
 
     if (standard)
     {
@@ -2198,11 +2205,11 @@ bool UPD_save_disk(int unit, const char* file_name)
     header[0x30] = disk->track_count;
     header[0x31] = disk->side_count;
 
-    bool ok = fwrite(header, 1, sizeof(header), file) == sizeof(header);
+    uint8_t* block = image + 0x100;
 
-    for (int t = 0; ok && t < disk->track_count; t++)
+    for (int t = 0; t < disk->track_count; t++)
     {
-        for (int s = 0; ok && s < disk->side_count; s++)
+        for (int s = 0; s < disk->side_count; s++)
         {
             const UPD_Track* tr = &disk->tracks[t][s];
 
@@ -2211,8 +2218,6 @@ bool UPD_save_disk(int unit, const char* file_name)
                 continue;
             }
 
-            uint8_t block[0x100];
-            memset(block, 0, sizeof(block));
             memcpy(block, "Track-Info\r\n", 12);
             block[0x10] = (uint8_t)t;
             block[0x11] = (uint8_t)s;
@@ -2221,7 +2226,7 @@ bool UPD_save_disk(int unit, const char* file_name)
             block[0x16] = tr->gap3;
             block[0x17] = tr->filler;
 
-            uint32_t total = 0;
+            uint8_t* data = block + 0x100;
 
             for (int i = 0; i < tr->sector_count; i++)
             {
@@ -2235,38 +2240,16 @@ bool UPD_save_disk(int unit, const char* file_name)
                 si[4] = sec->st1;
                 si[5] = sec->st2;
                 bytes_write16(si + 6, sec->data_length);
-                total += sec->data_length;
+                memcpy(data, sec->data, sec->data_length);
+                data += sec->data_length;
             }
 
-            ok = fwrite(block, 1, sizeof(block), file) == sizeof(block);
-
-            for (int i = 0; ok && i < tr->sector_count; i++)
-            {
-                const UPD_Sector* sec = &tr->sectors[i];
-                ok = fwrite(sec->data, 1, sec->data_length, file) == sec->data_length;
-            }
-
-            if (ok)
-            {
-                const uint32_t target = standard ? standard_size : track_size[t][s];
-                const uint32_t padding = target - 0x100 - total;
-                static const uint8_t zeros[256] = { 0 };
-                uint32_t left = padding;
-
-                while (ok && left)
-                {
-                    const uint32_t chunk = left > sizeof(zeros) ? (uint32_t)sizeof(zeros) : left;
-                    ok = fwrite(zeros, 1, chunk, file) == chunk;
-                    left -= chunk;
-                }
-            }
+            block += standard ? standard_size : track_size[t][s];
         }
     }
 
-    if (fclose(file) != 0)
-    {
-        ok = false;
-    }
+    const bool ok = File_write(file_name, image, length) == FILE_WRITE_OK;
+    free(image);
 
     // file_name can be the path of the disk
     char* path = ok ? string_copy(file_name) : NULL;

@@ -213,6 +213,33 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return fopen(path, mode);
 }
 
+bool Platform_flush_file(FILE* file)
+{
+    // Some file systems can't do it
+    return fflush(file) == 0 && (fsync(fileno(file)) == 0 || errno == EINVAL || errno == ENOTSUP);
+}
+
+bool Platform_replace_file(const char* path, const char* new_file)
+{
+    struct stat status;
+    if (lstat(path, &status) == 0)
+    {
+        // rename only needs the permissions of the folder, so it would also replace a read-only file
+        if (!S_ISREG(status.st_mode) || status.st_nlink > 1 || status.st_uid != geteuid() || access(path, W_OK) != 0 ||
+            chmod(new_file, status.st_mode & 07777) != 0)
+        {
+            return false;
+        }
+    }
+
+    return rename(new_file, path) == 0;
+}
+
+void Platform_delete_file(const char* path)
+{
+    unlink(path);
+}
+
 bool Platform_truncate_file(const char* path, long length)
 {
     return truncate(path, length) == 0;

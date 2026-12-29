@@ -9,6 +9,7 @@
 #include "ui_actions.h"
 #include "ui_window_confirm.h"
 #include "ui_window_edit_model.h"
+#include "ui_window_notification.h"
 #include "models.h"
 #include "settings.h"
 
@@ -20,6 +21,8 @@
 #define TABLE_WIDTH         488.0f
 #define TABLE_HEIGHT        338.0f // The titles and 11 models
 #define BUTTON_WIDTH        68.0f
+
+#define MESSAGE_NOT_SAVED   UI_TEXT_ICON_WARNING " Settings not saved." UI_TEXT_DETAIL "The file could not be written."
 
 typedef enum
 {
@@ -92,9 +95,17 @@ static void apply(void)
 }
 
 // The custom models are saved at once, not only when BadZX closes: they would be lost in a crash
+static void save_models(void)
+{
+    if (!Settings_save())
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NOT_SAVED);
+    }
+}
+
 static void on_model_saved(int custom_model)
 {
-    Settings_save();
+    save_models();
     is_running_model_edited |= MODEL_COUNT + custom_model == Model_current_choice();
     fill_table(MODEL_COUNT + custom_model);
 }
@@ -114,7 +125,7 @@ static void delete_model(void)
     const int row = table.selected_row_id;
     is_running_model_edited &= row != Model_current_choice();
     Settings_delete_custom_model(row - MODEL_COUNT);
-    Settings_save();
+    save_models();
     fill_table(Model_current_choice()); // Another one would start with OK
 }
 

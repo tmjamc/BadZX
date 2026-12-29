@@ -172,6 +172,51 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return file;
 }
 
+// Of <io.h>, which can't be included: the compiler finds the io.h of BadZX
+intptr_t __cdecl _get_osfhandle(int file);
+
+bool Platform_flush_file(FILE* file)
+{
+    if (fflush(file) != 0)
+    {
+        return false;
+    }
+
+    // Some network drives can't do it
+    return FlushFileBuffers((HANDLE)_get_osfhandle(_fileno(file))) || GetLastError() == ERROR_INVALID_FUNCTION || GetLastError() == ERROR_NOT_SUPPORTED;
+}
+
+bool Platform_replace_file(const char* path, const char* new_file)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    wchar_t* wide_new_file = Code_page_utf8_to_wide(new_file);
+    bool replaced = false;
+
+    if (wide_path != NULL && wide_new_file != NULL)
+    {
+        const DWORD attributes = GetFileAttributesW(wide_path);
+        const bool is_link = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+
+        // ReplaceFile keeps the permissions and the attributes, but it needs a file to replace, and some drives don't have it
+        replaced = !is_link && (ReplaceFileW(wide_path, wide_new_file, NULL, REPLACEFILE_IGNORE_MERGE_ERRORS | REPLACEFILE_IGNORE_ACL_ERRORS, NULL, NULL) ||
+            MoveFileExW(wide_new_file, wide_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH));
+    }
+
+    free(wide_path);
+    free(wide_new_file);
+    return replaced;
+}
+
+void Platform_delete_file(const char* path)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    if (wide_path != NULL)
+    {
+        DeleteFileW(wide_path);
+    }
+    free(wide_path);
+}
+
 bool Platform_truncate_file(const char* path, long length)
 {
     wchar_t* wide_path = Code_page_utf8_to_wide(path);

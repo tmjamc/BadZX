@@ -15,19 +15,17 @@
 #include <crtdbg.h>
 #endif
 
-#define FRAMES_PER_SECOND 50.0f
 #define WINDOW_MARGIN     16.0f
 #define WINDOW_MAX_WIDTH  1032.0f // Ten pictures
 #define TIME_SIZE         16
 
 static UI_Pictures pictures;
-static int pictures_version = 0; // The numbers of the frames are used again after going back
+static int pictures_version = 0; // The numbers are used again each time
 static bool was_rewinding = false;
 
 static void format_time(char text[TIME_SIZE], int index)
 {
-    const float seconds = (float)(Rewind_get_frame_number(Rewind_count()) - Rewind_get_frame_number(index)) / FRAMES_PER_SECOND;
-    snprintf(text, TIME_SIZE, index == Rewind_count() ? "Now" : "-%.1f s", fmaxf(seconds, 0.1f));
+    snprintf(text, TIME_SIZE, index == Main_rewind_count() ? "Now" : "-%.1f s", fmaxf(Main_rewind_seconds(index), 0.1f));
 }
 
 static void picture_click(void)
@@ -59,7 +57,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
     for (int i = -side; i <= side && i + side < UI_PICTURES_COUNT; i++)
     {
         const int index = Main_rewind_index + i;
-        if (index < 0 || index > Rewind_count())
+        if (index < 0 || index > Main_rewind_count())
         {
             continue;
         }
@@ -67,7 +65,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
         const float picture_x = cursor_x + (float)i * step;
         char time[TIME_SIZE];
         format_time(time, index);
-        UI_picture_render(&pictures, Rewind_get_frame_number(index), pictures_version, Rewind_get_screen(index), i, time, picture_x, y);
+        UI_picture_render(&pictures, (uint32_t)index, pictures_version, Main_get_rewind_screen(index), i, time, picture_x, y);
 
         indexes[i + side] = index;
         const float left = fmaxf(picture_x, x);
@@ -89,7 +87,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
 static void render(UI_Window* window)
 {
     // Rewind_clear can come from something that was done in another window
-    const bool visible = Main_rewinding && Rewind_has_present();
+    const bool visible = Main_rewinding && (Rewind_has_present() || Main_rewind_records() || Main_rewind_plays());
     if (!visible)
     {
         window->height = 0.0f; // It isn't under the mouse either
@@ -126,7 +124,10 @@ static void render(UI_Window* window)
         snprintf(text, sizeof(text), UI_TEXT_ICON_REWIND " %s", time);
         UI_text_render(text, x, y, UI_theme_current->CONTROLS_HOVER_TEXT_COLOR);
 
-        const char* help = Main_rewind_held ? "Release the key to choose the moment" : "Left, Right: choose the moment    A key of the game: go on    Esc: return";
+        const char* help = Main_rewind_held ? "Release the key to choose the moment" :
+            Main_rewind_records() ? "Left, Right: choose the moment    A key of the game: record from here    Esc: return" :
+            Main_rewind_plays() ? "Left, Right: choose the moment    A key of the game: play    Esc: return" :
+            "Left, Right: choose the moment    A key of the game: go on    Esc: return";
         UI_text_render(help, x + width - UI_text_width(help), y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
         if (!Main_rewind_held)

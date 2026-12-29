@@ -68,6 +68,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `frame:BOOKMARK` inserts a bookmark in the recording. The file is also played from each bookmark.
   - `frame:CUT500` goes back to the frame 500 of the recording and records again from there. `frame:UNDO` undoes the last one, or
     does it again, and goes on recording at the end.
+  - `frame:LOOK500` goes to the frame 500 of the recording, returns and goes on recording. The `.rzx` must be the same as without it.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
   - `FINISH`, in a test that records, also writes the small copy of the recording, as `.finished.rzx`, plays it and compares the
     state it ends in.

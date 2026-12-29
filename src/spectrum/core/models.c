@@ -7,6 +7,7 @@
 #include "file.h"
 #include "resources.h"
 #include "rewind.h"
+#include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -362,7 +363,11 @@ static void copy_custom_model(const Model_Info* model)
 
 void Model_set(const Model_Info* model)
 {
-    Rewind_clear(); // They are of another machine
+    // They are of another machine. A playback can go through several ones, and come back
+    if (!Rzx_playing)
+    {
+        Rewind_clear();
+    }
 
     if (!Model_is_custom(model))
     {

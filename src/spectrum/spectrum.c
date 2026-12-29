@@ -313,6 +313,9 @@ void Spectrum_show_rewind(int index)
     const uint8_t rows[KEYBOARD_ROWS] = { 0 };
     ULA_set_keyboard_rows(rows);
 
+    // The present can be shown while a recording plays, and these frames aren't in it
+    const bool rzx_playing = Rzx_playing;
+    Rzx_playing = false;
     Rewind_previewing = true;
     for (int i = 0; i < SEEK_DRAWN_FRAMES; i++)
     {
@@ -330,6 +333,7 @@ void Spectrum_show_rewind(int index)
         }
     }
     Rewind_previewing = false;
+    Rzx_playing = rzx_playing;
 
     // The picture stays, with its noise
     const uint8_t* bus_noise = ULA_bus_noise;

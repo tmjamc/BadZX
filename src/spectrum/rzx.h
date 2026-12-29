@@ -178,6 +178,10 @@ bool Rzx_can_record_model(const Model_Info* model);
 Rzx_Result Rzx_record_stop(void);
 // Ends the recording without writing nor closing it: it becomes a playback, at its end. Returns false (and nothing changes) if nothing was recorded yet
 bool Rzx_record_review(void);
+// Whether nothing has changed since Rzx_record_review, so the recording can go on as if it had never stopped. The caller has to put the machine back
+// as it was then, exactly, before Rzx_record_resume
+bool Rzx_record_can_resume(void);
+void Rzx_record_resume(void);
 // Writes the recording that is being reviewed. It stays open
 Rzx_Result Rzx_review_save(void);
 // It has been written since it started, so to go on recording another file is better

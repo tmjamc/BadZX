@@ -106,6 +106,7 @@ What a program saves with the routine of the ROM (`SAVE`) goes to the inserted t
 - **Play** `.rzx` recordings, including the ones made by other emulators if they contain their snapshot.
 - **Record** what you play, on every model except the Inves Spectrum+ and the custom ones.
 - **Bookmarks.** While recording, go back to a bookmark and play again from there; while a recording plays, jump to any of its bookmarks. They're inserted by hand or automatically (one every 5 seconds, and fewer the older they are).
+- **Timeline.** Go to any moment of a recording, back or forward, with a strip of pictures and a bar, or frame by frame.
 - **Take over.** While a recording plays, go on recording from that point in a new file.
 - All of it is in the **RZX Recording manager**, a window that also shows the progress and the details of the recording.
 

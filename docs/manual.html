@@ -455,23 +455,27 @@ function toggleTheme()
 <p>If you reset the machine, change the model or load something while recording, BadZX asks whether to continue the recording, stop and save it, or cancel. While recording, tapes always load block by block, so the Fastest speed works like Fast.</p>
 
 <h3 id="rzx-bookmarks">Go back when you lose a life</h3>
-<p>Bookmarks are points of the recording that you can return to. The table lists them with their time.</p>
-<figure>
-    <img src="images/rzx-manager.png" width="360" height="413" alt="The RZX Recording manager: the time recorded, the buttons and a table of bookmarks">
-    <figcaption>A recording in progress. The bookmark at 0:13 was added by hand.</figcaption>
-</figure>
+<p>Bookmarks are points of the recording that you can return to. They are the lines of the bar: white for yours, dim for the automatic ones. Point to one to see its name and time.</p>
 <ul>
     <li><b>Insert a bookmark</b> before a difficult part.</li>
-    <li>To return, <b>double-click</b> a bookmark, or use <b>Go back to the last bookmark</b>. The recording continues from there, and everything you played after it is <b>deleted without asking</b>.</li>
+    <li>To return, use <b>Go back to the last bookmark</b>. Click it again at once to go further back, up to the last bookmark of yours. The recording continues from there, and everything you played after it is <b>deleted without asking</b>.</li>
     <li><b>Automatic bookmarks</b>, on by default, add one every 5 seconds. As they get older only some are kept. Your own bookmarks always stay.</li>
 </ul>
 <p>Going back doesn't rewind the tape, which stops, or undo what was written to a disk. It also turns off the extra colours of ULAplus.</p>
 
 <h3 id="rzx-play">Play a recording</h3>
 <p>Open the <code>.rzx</code> file with <kbd>F3</kbd> or from the manager, which opens by itself. While it plays, the recording controls the Spectrum, and your keyboard and joystick do nothing in the game. Choose <b>Stop</b> to take control. Nothing is written to the disks in the drives.</p>
+<figure>
+    <img src="images/rzx-manager.png" width="560" height="351" alt="The RZX Recording manager: a strip of pictures, a bar with the whole recording and the buttons">
+    <figcaption>A recording paused at 0:43. The white line of the bar is a bookmark.</figcaption>
+</figure>
+<p>You can go to any moment of the recording. It pauses there, and nothing is ever deleted:</p>
 <ul>
-    <li>Double-click a bookmark to jump to it, forwards or backwards.</li>
-    <li><b>Record from this point:</b> press <b>Record</b> while it plays and choose a file name. From there, you play. The new file keeps everything up to that point, and the original doesn't change unless you choose to replace it.</li>
+    <li><b>The pictures</b> are one second apart. Click one to go to it, or turn the mouse wheel over them.</li>
+    <li><b>The bar</b> is the whole recording. Click it or drag along it. The lighter part has already been played, and going there takes an instant. Going far beyond it takes longer, because BadZX has to play what is in between. <b>Pause</b> cancels it.</li>
+    <li><b>The buttons</b> go to the previous or next bookmark, and one frame back or forward.</li>
+    <li><b>At the end</b> the recording stays open and paused. <b>Resume</b> plays it again from the start.</li>
+    <li><b>Record from this point:</b> press <b>Record</b>, paused or while it plays, and choose a file name. From there, you play. The new file keeps everything up to that point, and the original doesn't change unless you choose to replace it.</li>
     <li><b>Recording info</b> shows the program that made it, the model and the length.</li>
 </ul>
 

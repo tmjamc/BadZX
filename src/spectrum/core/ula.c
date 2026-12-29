@@ -1011,6 +1011,21 @@ void ULA_update_render_skipping(bool throttle)
     }
 }
 
+void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels)
+{
+    for (int y = 0; y < ULA_SCREEN_HEIGHT; y++)
+    {
+        const uint8_t* line = screen + (((y & 0xc0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2));
+        const uint8_t* attributes = screen + 0x1800 + (y >> 3) * 32;
+
+        for (int x = 0; x < ULA_SCREEN_WIDTH; x++)
+        {
+            const uint8_t attribute = attributes[x >> 3] & 0x7f;
+            *pixels++ = (line[x >> 3] & (0x80 >> (x & 7))) != 0 ? attr_ink[attribute] : attr_paper[attribute];
+        }
+    }
+}
+
 void ULA_get_internal_state(ULA_InternalState* state)
 {
     state->device_tact = (int)(ULA_tacts & DEVICES_PERIOD_MASK);

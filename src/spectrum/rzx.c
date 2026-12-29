@@ -76,6 +76,7 @@
 #define FAR_STATE_FRAMES            (10 * FRAMES_PER_SECOND)    // And between the others, twice each time there are too many
 #define SAVED_STATES_MAX            640                         // About 85 MB
 #define RESTORED_FRAMES_MIN         2                           // Run after a state, so that the picture is whole
+#define PICTURES_MAX                (5 * 3600)                  // Five hours, about 120 MB
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
 Rzx_Info Rzx_info;
@@ -86,6 +87,8 @@ bool Rzx_interrupt_after_instruction = false;
 uint32_t Rzx_frames_played;
 uint32_t Rzx_frames_total;
 Rzx_PlaybackEnd Rzx_playback_end = RZX_PLAYBACK_NONE;
+bool Rzx_playback_stays_open = false;
+bool Rzx_playback_at_end = false;
 uint32_t Rzx_desync_ins_read;
 uint32_t Rzx_desync_ins_recorded;
 
@@ -107,12 +110,16 @@ typedef struct
     uint32_t frame_index;
     int64_t interrupt_distance;     // From ULA_tacts to next_interrupt_tacts
     bool interrupt_after_instruction;
+    bool jumped;                    // Saved after a jump: without it, going back a little would run all that was jumped over
     Machine_State* machine;
 } SavedState;
 
 static SavedState saved_states[SAVED_STATES_MAX + 1]; // In the order of their frames
 static int saved_state_count = 0;
 static uint32_t far_state_frames = FAR_STATE_FRAMES;
+
+static uint8_t* pictures[PICTURES_MAX]; // Of each second, of the one that plays or is being recorded
+int Rzx_pictures_version = 0;
 
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
@@ -514,6 +521,41 @@ static void set_cpu_state(const Snapshot_Z80* snapshot)
     Z80_set_halted(Memory_read(Z80_registers.pc.w) == Z80_OPCODE_HALT);
 }
 
+#pragma region Pictures
+// Frees the pictures from that second on
+static void truncate_pictures(uint32_t second)
+{
+    for (uint32_t i = second; i < PICTURES_MAX; i++)
+    {
+        free(pictures[i]);
+        pictures[i] = NULL;
+    }
+
+    Rzx_pictures_version++;
+}
+
+// At the start of each frame
+static void save_picture(uint32_t frame)
+{
+    const uint32_t second = frame / RZX_PICTURE_FRAMES;
+    if (frame % RZX_PICTURE_FRAMES != 0 || second >= PICTURES_MAX || pictures[second] != NULL)
+    {
+        return;
+    }
+
+    pictures[second] = malloc(RZX_PICTURE_SIZE);
+    if (pictures[second] != NULL)
+    {
+        memcpy(pictures[second], Memory_screen, RZX_PICTURE_SIZE);
+    }
+}
+
+const uint8_t* Rzx_get_picture(uint32_t second)
+{
+    return second < PICTURES_MAX ? pictures[second] : NULL;
+}
+#pragma endregion
+
 #pragma region Bookmarks
 // The blocks without a snapshot aren't bookmarks. Returns the count of blocks at the end.
 static int find_bookmark_block(int index)
@@ -675,7 +717,8 @@ static void prune_saved_states(void)
     {
         const uint32_t frame = saved_states[i].frame;
         const uint32_t distance = frame > Rzx_frames_played ? frame - Rzx_frames_played : Rzx_frames_played - frame;
-        if (frame % far_state_frames == 0 || distance <= NEAR_STATES_DISTANCE)
+        const bool jumped = saved_states[i].jumped && far_state_frames == FAR_STATE_FRAMES;
+        if (frame % far_state_frames == 0 || jumped || distance <= NEAR_STATES_DISTANCE)
         {
             saved_states[count++] = saved_states[i];
         }
@@ -689,9 +732,9 @@ static void prune_saved_states(void)
 }
 
 // At the start of each frame. Without memory there is one state less
-static void save_state(void)
+static void save_state(bool jumped)
 {
-    if (Rzx_frames_played % NEAR_STATE_FRAMES != 0)
+    if (Rzx_frames_played % NEAR_STATE_FRAMES != 0 && !jumped)
     {
         return;
     }
@@ -709,7 +752,7 @@ static void save_state(void)
     }
 
     memmove(&saved_states[previous + 2], &saved_states[previous + 1], (saved_state_count - previous - 1) * sizeof(SavedState));
-    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, machine };
+    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, jumped, machine };
     saved_state_count++;
 
     prune_saved_states();
@@ -769,6 +812,7 @@ void Rzx_playback_start(Rzx_Recording* recording)
     update_info(Rzx_frames_total);
     Rzx_playback_end = RZX_PLAYBACK_NONE;
     Rzx_interrupt_after_instruction = false;
+    Rzx_playback_at_end = false;
 
     start_block();
     if (!find_frame())
@@ -779,7 +823,8 @@ void Rzx_playback_start(Rzx_Recording* recording)
 
     start_frame();
     Rzx_playing = true;
-    save_state();
+    save_state(false);
+    save_picture(0);
 }
 
 // The recording stays open
@@ -790,6 +835,7 @@ static void end_playback(Rzx_PlaybackEnd end)
     take_over_file_name = NULL;
     Rzx_take_over_pending = false;
     Rzx_playing = false;
+    Rzx_playback_at_end = false;
     Rzx_interrupt_after_instruction = false;
     Rzx_playback_end = end;
 }
@@ -803,6 +849,7 @@ void Rzx_playback_stop(Rzx_PlaybackEnd end)
 
     Rzx_free(current);
     current = NULL;
+    truncate_pictures(0);
     end_playback(end);
 }
 
@@ -848,6 +895,12 @@ static void end_playback_frame(void)
         return;
     }
 
+    if (Rzx_playback_stays_open && !Rzx_take_over_pending && Rzx_frames_played + 1 >= Rzx_frames_total)
+    {
+        Rzx_playback_at_end = true;
+        return;
+    }
+
     Rzx_frames_played++;
     frame_index++;
 
@@ -885,21 +938,23 @@ void Rzx_playback_frame_end(void)
 {
     end_playback_frame();
 
-    if (Rzx_playing)
+    if (Rzx_playing && !Rzx_playback_at_end)
     {
-        save_state();
+        save_state(false);
+        save_picture(Rzx_frames_played);
     }
 }
 
 bool Rzx_playback_restore(uint32_t frame)
 {
     const int index = find_saved_state(frame > RESTORED_FRAMES_MIN ? frame - RESTORED_FRAMES_MIN : 0);
-    const bool ahead = Rzx_frames_played <= frame;
+    const bool ahead = Rzx_frames_played <= frame && !Rzx_playback_at_end;
     if (index < 0 || (ahead && saved_states[index].frame <= Rzx_frames_played))
     {
         return ahead;
     }
 
+    Rzx_playback_at_end = false;
     const SavedState* state = &saved_states[index];
     Machine_state_apply(state->machine);
     block_index = state->block_index;
@@ -921,6 +976,7 @@ void Rzx_playback_jump(int index)
     block_index = find_bookmark_block(index);
     Rzx_frames_played = current->blocks[block_index].start_frame;
     Rzx_interrupt_after_instruction = false;
+    Rzx_playback_at_end = false;
 
     start_block();
     if (!find_frame())
@@ -936,22 +992,9 @@ void Rzx_playback_jump(int index)
     {
         take_interrupt();
     }
-}
 
-int Rzx_playback_bookmark(void)
-{
-    if (!Rzx_playing)
-    {
-        return -1;
-    }
-
-    int index = -1;
-    for (int i = 0; i < current->block_count && current->blocks[i].start_frame <= Rzx_frames_played; i++)
-    {
-        index += current->blocks[i].snapshot != NULL;
-    }
-
-    return index;
+    save_state(true);
+    save_picture(Rzx_frames_played);
 }
 #pragma endregion
 
@@ -1094,6 +1137,7 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     add_info_model(Model_current);
 
     start_record_block();
+    save_picture(Rzx_frames_recorded);
     return RZX_OK;
 }
 
@@ -1166,6 +1210,7 @@ bool Rzx_take_over(void)
 
     // What was played, with the current frame cut here
     truncate_blocks(block_index + 1);
+    truncate_pictures(Rzx_frames_played / RZX_PICTURE_FRAMES + 1);
     Rzx_Block* last = current_record_block();
     last->frame_count = frame_index + 1;
     last->frames[frame_index].fetch_count = (uint16_t)Z80_fetch_count;
@@ -1332,6 +1377,8 @@ bool Rzx_record_interrupt_signal(void)
         return false;
     }
 
+    save_picture(Rzx_frames_recorded);
+
     if (Settings_current.devices.rzx_automatic_bookmarks && Rzx_frames_recorded - current_record_block()->start_frame >= AUTOMATIC_BOOKMARK_FRAMES)
     {
         Rzx_record_automatic_pending = true;
@@ -1392,6 +1439,7 @@ bool Rzx_record_rollback(int index)
     const int block_number = find_bookmark_block(index);
     Rzx_Block* block = &current->blocks[block_number];
     truncate_blocks(block_number + 1);
+    truncate_pictures(block->start_frame / RZX_PICTURE_FRAMES + 1);
     block->frame_count = 0;
     block->data_length = 0;
 
@@ -1623,6 +1671,7 @@ Rzx_Result Rzx_record_stop(void)
 
     free(record_file_name);
     record_file_name = NULL;
+    truncate_pictures(0);
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
     Rzx_record_automatic_pending = false;

@@ -68,6 +68,10 @@ bool ULA_is_space_pressed(void);
 void ULA_update_render_skipping(bool throttle);
 void ULA_start_bus_noise(void);
 void ULA_render_catch_up(void);
+// Draws the bytes of a screen, without border, flash nor ULAplus. In the format of ULA_frame
+void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels);
+#define ULA_SCREEN_WIDTH  256
+#define ULA_SCREEN_HEIGHT 192
 void ULA_get_internal_state(ULA_InternalState* state);
 // After ULA_init and ULA_set_current_tact, when the clock starts from 0
 void ULA_set_internal_state(const ULA_InternalState* state);

@@ -279,6 +279,10 @@ void Spectrum_emulate_frame(void)
         if (Rzx_playing)
         {
             step_rzx();
+            if (Rzx_playback_at_end)
+            {
+                return; // In the middle of a frame, which isn't heard
+            }
             continue;
         }
 

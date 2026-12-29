@@ -7,6 +7,8 @@
 #include "snapshot.h"
 
 #define RZX_CREATOR_LENGTH  20
+#define RZX_PICTURE_FRAMES  50      // One picture per second
+#define RZX_PICTURE_SIZE    6912    // The bytes of the screen, without the border
 
 typedef enum
 {
@@ -108,6 +110,8 @@ extern bool Rzx_interrupt_after_instruction; // An interrupt delayed by an EI, t
 extern uint32_t Rzx_frames_played;
 extern uint32_t Rzx_frames_total;
 extern Rzx_PlaybackEnd Rzx_playback_end;    // Why the last playback ended
+extern bool Rzx_playback_stays_open;        // The playback doesn't finish: it waits at the end of the last frame, to go back from there
+extern bool Rzx_playback_at_end;            // It's waiting there
 extern uint32_t Rzx_desync_ins_read;        // On a desync: the INs of the frame, and the recorded ones
 extern uint32_t Rzx_desync_ins_recorded;
 
@@ -138,8 +142,9 @@ void Rzx_playback_jump(int index);
 // Before running the recording up to a frame: goes back to the closest saved state if the playback is past it, or forward if there is one
 // ahead. Returns false if it can't be reached. The states are saved while the recording plays, so there are none of what hasn't been played
 bool Rzx_playback_restore(uint32_t frame);
-// The last bookmark that the playback has reached, or -1
-int Rzx_playback_bookmark(void);
+// The screen at the start of that second, or NULL if it hasn't been played or recorded yet
+const uint8_t* Rzx_get_picture(uint32_t second);
+extern int Rzx_pictures_version;            // Changes when the pictures of some seconds are no longer valid
 
 // Starts recording to the file (written when it stops), and discards an unsaved recording. While a recording plays, takes over from it: the
 // new one has what was played until now, with its bookmarks, and goes on from there (a few instructions later, Rzx_take_over_pending until

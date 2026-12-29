@@ -50,6 +50,9 @@
 #define MESSAGE_RZX_NOT_STARTED       UI_TEXT_ICON_WARNING " Recording not started."
 #define FRAMES_PER_SECOND             50
 #define TAPE_WAIT_DRAWN_FRAMES        5
+#define RZX_SEEK_MILLISECONDS         12 // Of each frame of the UI
+#define RZX_SEEK_FRAMES               5
+#define RZX_SEEK_FIRST_FRAME          2  // The picture of the first ones isn't whole
 
 typedef struct
 {
@@ -69,6 +72,9 @@ typedef struct
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
 char Main_rzx_name[PATHS_SIZE] = "";
+bool Main_rzx_seeking = false;
+uint32_t Main_rzx_seek_target;
+float Main_rzx_seek_progress;
 
 static Platform_Thread* thread = NULL;
 static Platform_Atomic thread_running; // Written by the window thread, read by the emulation thread
@@ -80,6 +86,7 @@ static bool rzx_was_recording = false;
 static char rzx_record_path[PATHS_SIZE]; // The file of the recording that starts
 static bool rzx_take_over_was_pending = false;
 static char rzx_message[128]; // The notification keeps the pointer
+static uint32_t rzx_seek_start;
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
 static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
@@ -176,6 +183,86 @@ static void notify_rzx_playback(void)
     }
 
     UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+}
+
+void Main_seek_rzx(uint32_t frame)
+{
+    if (!Rzx_playing || Rzx_take_over_pending)
+    {
+        return;
+    }
+
+    Main_set_paused(true);
+    const uint32_t target = max(min(frame, Rzx_frames_total - 1), min(RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1));
+    if (Main_rzx_seeking && target == Main_rzx_seek_target)
+    {
+        return;
+    }
+
+    Main_rzx_seeking = true;
+    Main_rzx_seek_target = target;
+    Main_rzx_seek_progress = 0.0f;
+    rzx_seek_start = Rzx_frames_played;
+}
+
+// One that hasn't been reached yet starts from its snapshot, without running what is before it
+void Main_go_to_rzx_bookmark(int index)
+{
+    const uint32_t frame = Rzx_get_bookmark(index).frame;
+    if (Rzx_playing && !Rzx_take_over_pending && frame > Rzx_frames_played && Rzx_get_picture(frame / FRAMES_PER_SECOND) == NULL)
+    {
+        Rzx_playback_jump(index);
+    }
+
+    Main_seek_rzx(frame + RZX_SEEK_FIRST_FRAME);
+}
+
+// It stays where it is, a few frames later to draw them
+void Main_cancel_rzx_seek(void)
+{
+    if (Main_rzx_seeking)
+    {
+        Main_rzx_seek_target = min(Rzx_frames_played + RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1);
+    }
+}
+
+static void update_rzx_seek(void)
+{
+    if (Main_rzx_seeking && (!Rzx_playing || !Main_paused))
+    {
+        Main_rzx_seeking = false;
+    }
+
+    if (!Main_rzx_seeking)
+    {
+        return;
+    }
+
+    const int64_t end_tick = Platform_get_ticks() + PLATFORM_TICKS_PER_MILLISECOND * RZX_SEEK_MILLISECONDS;
+    bool there;
+    do
+    {
+        there = Spectrum_seek_rzx(Main_rzx_seek_target, RZX_SEEK_FRAMES);
+    } while (!there && Platform_get_ticks() < end_tick);
+
+    Main_rzx_seeking = !there;
+
+    // Going back starts before the first position
+    rzx_seek_start = min(rzx_seek_start, Rzx_frames_played);
+    if (Main_rzx_seek_target > rzx_seek_start)
+    {
+        Main_rzx_seek_progress = (float)(Rzx_frames_played - rzx_seek_start) / (float)(Main_rzx_seek_target - rzx_seek_start);
+    }
+}
+
+// The recording stays open and paused at its end. Going on from there plays it again
+static void update_rzx_end(void)
+{
+    if (Rzx_playback_at_end)
+    {
+        Main_set_paused(true);
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_STOP " Playback finished.");
+    }
 }
 
 // Tells how a recording was written. If it failed, asks for another name: the recording is still in memory
@@ -497,14 +584,22 @@ static void thread_run(void* data)
         // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
         Game_controller_frame();
 
+        update_rzx_seek();
+
         // While a tape is converted, it's paused once the Spectrum waits for it and its screen is drawn
         tape_wait_frames = UI_window_tape_manager_is_waiting() ? tape_wait_frames + 1 : 0;
         const bool paused = Main_paused || tape_wait_frames > TAPE_WAIT_DRAWN_FRAMES;
 
         if (!paused)
         {
+            if (Rzx_playback_at_end)
+            {
+                (void)Spectrum_seek_rzx(0, 0);
+            }
+
             Keyboard_type_frame();
             Spectrum_emulate_frame();
+            update_rzx_end();
 
             if (WD_led)
             {
@@ -533,7 +628,7 @@ static void thread_run(void* data)
         }
 
         // While throttled the frames run back to back: render about 60 times per second, not after each one
-        const bool throttled = !paused && Spectrum_throttle;
+        const bool throttled = (!paused && Spectrum_throttle) || Main_rzx_seeking;
 
         const bool rendered = !throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
 
@@ -562,7 +657,7 @@ static void thread_run(void* data)
             Measure_frame(Settings_current.display.full_screen, synchronized, frame_start_tick, frame_ready_tick);
         }
 
-        if (!paused && Spectrum_update_throttling())
+        if ((!paused && Spectrum_update_throttling()) || Main_rzx_seeking)
         {
             continue;
         }
@@ -593,6 +688,7 @@ bool Main_init(void)
     Game_controller_init();
 
     Spectrum_init();
+    Rzx_playback_stays_open = true;
 
     return true;
 }
@@ -677,6 +773,14 @@ void Main_play_rzx(const char* file_name)
 
 void Main_record_rzx(const char* file_name)
 {
+    // At the end there's nothing left to play: it goes on from the start of the last frame
+    if (Rzx_playback_at_end)
+    {
+        while (!Spectrum_seek_rzx(Rzx_frames_total - 1, RZX_SEEK_FRAMES))
+        {
+        }
+    }
+
     const Rzx_Result result = Rzx_record_start(file_name);
     if (result != RZX_OK)
     {
@@ -689,6 +793,12 @@ void Main_record_rzx(const char* file_name)
     // The name is shown when it starts: taking over a playback can wait
     snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
     rzx_take_over_was_pending = Rzx_take_over_pending;
+
+    // The playback was probably paused to choose the point
+    if (Rzx_take_over_pending)
+    {
+        Main_set_paused(false);
+    }
 }
 
 void Main_save_rzx(const char* file_name)

@@ -64,6 +64,7 @@
 #define UI_TEXT_ICON_SAVE                 UI_TEXT_FONT_ICONS "\x3c" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_SETTINGS             UI_TEXT_FONT_ICONS "\x3d" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_PULSE                UI_TEXT_FONT_ICONS "\x3e" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_FORWARD              UI_TEXT_FONT_ICONS "\x3f" UI_TEXT_FONT_NORMAL
 
 // The texts are UTF-8. The fonts only have the characters of cp1252: the others are drawn as a similar one, or ?
 
@@ -74,6 +75,8 @@ void UI_text_render(const char* text, float x, float y, const float rgba[4]);
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width);
 // Draws the part of the texture atlas at (src_x, src_y) at (x, y), at its own size, multiplied by rgba
 void UI_text_render_image(float src_x, float src_y, float width, float height, float x, float y, const float rgba[4]);
+// Draws a whole OpenGL texture in a rectangle, multiplied by rgba
+void UI_text_render_texture(unsigned int texture_id, float x, float y, float width, float height, const float rgba[4]);
 float UI_text_line_height(void);
 float UI_text_width(const char* text);
 float UI_text_height(const char* text);

@@ -1,6 +1,7 @@
 #ifndef MAIN_H
 #define MAIN_H
 
+#include <stdint.h>
 #include <stdbool.h>
 #include "paths.h"
 
@@ -22,6 +23,13 @@ void Main_play_rzx(const char* file_name);
 void Main_record_rzx(const char* file_name);
 // Saves with another name the recording that could not be written
 void Main_save_rzx(const char* file_name);
+// Pauses the playback at a frame, back or forward. It takes a while if that part hasn't been played: Main_rzx_seeking until then
+void Main_seek_rzx(uint32_t frame);
+void Main_go_to_rzx_bookmark(int index);
+void Main_cancel_rzx_seek(void);
+extern bool Main_rzx_seeking;
+extern uint32_t Main_rzx_seek_target;
+extern float Main_rzx_seek_progress; // From 0 to 1
 bool Main_start(void);
 void Main_stop(void);
 void Main_set_paused(bool paused);

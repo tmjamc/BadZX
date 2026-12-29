@@ -679,7 +679,7 @@ static const Glyph glyphs_icons[] =
     /* 3c */ { ATLAS_ICON_SAVE, -2, 2, 20 },
     /* 3d */ { ATLAS_ICON_SETTINGS, -2, 2, 20 },
     /* 3e */ { ATLAS_ICON_PULSE, -2, 2, 20 },
-    /* 3f */ { 0 },
+    /* 3f */ { ATLAS_ICON_FORWARD, -2, 2, 20 },
     /* 40 */ { 0 },
     /* 41 */ { 0 },
     /* 42 */ { 0 },
@@ -1248,6 +1248,25 @@ void UI_text_render_image(float src_x, float src_y, float width, float height, f
     scratch[5] = (GlyphVertex){ x, y1, s0, t1 };
 
     begin_render(rgba);
+    flush_glyphs(1);
+}
+
+void UI_text_render_texture(unsigned int texture_id, float x, float y, float width, float height, const float rgba[4])
+{
+    const float x1 = UI_to_pixels(x + width) / UI_scale;
+    const float y1 = UI_to_pixels(y + height) / UI_scale;
+    x = UI_to_pixels(x) / UI_scale;
+    y = UI_to_pixels(y) / UI_scale;
+
+    scratch[0] = (GlyphVertex){ x, y, 0.0f, 0.0f };
+    scratch[1] = (GlyphVertex){ x1, y, 1.0f, 0.0f };
+    scratch[2] = (GlyphVertex){ x1, y1, 1.0f, 1.0f };
+    scratch[3] = (GlyphVertex){ x, y, 0.0f, 0.0f };
+    scratch[4] = (GlyphVertex){ x1, y1, 1.0f, 1.0f };
+    scratch[5] = (GlyphVertex){ x, y1, 0.0f, 1.0f };
+
+    begin_render(rgba);
+    glBindTexture(GL_TEXTURE_2D, texture_id);
     flush_glyphs(1);
 }
 

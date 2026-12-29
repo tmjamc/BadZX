@@ -12,7 +12,7 @@
 #include "memory.h"
 #include "spectrum.h"
 #include "str.h"
-#include "settings.h"
+#include "platform.h"
 #include "machine_state.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -22,7 +22,7 @@
 // RZX input recording, Ramsoft's specification revision 0.13 (https://worldofspectrum.net/RZXformat.html). Every block starts with
 // its ID and a length that includes these 5 bytes.
 
-#define RZX_MAX_FILE_SIZE           (16 * 1024 * 1024)
+#define RZX_MAX_FILE_SIZE           (128 * 1024 * 1024)
 #define RZX_MAX_INPUT_SIZE          (64 * 1024 * 1024) // Unpacked frames of one input block
 
 #define RZX_SIGNATURE               "RZX!"
@@ -68,15 +68,23 @@
 #define CREATOR_MAJOR               0   // The version of BadZX that writes the file
 #define CREATOR_MINOR               6
 #define SNAPSHOT_EXTENSION          "z80"
+
+// The creator block can have data of the program that made the file: what each input block is, in their order
+#define BLOCK_TYPES_SIGNATURE       "BZX1"
+#define BLOCK_TYPES_SIGNATURE_LENGTH 4
+#define BLOCK_START                 'S'
+#define BLOCK_BREAK                 'R'
+#define BLOCK_BOOKMARK              'B'
+#define BLOCK_TAKE_OVER             'F'
+#define BLOCK_STATE                 'T' // It isn't a bookmark, only a state of the block before it
 #define RECORD_MIN_CAPACITY         4096
 #define FRAMES_PER_SECOND           50
-#define AUTOMATIC_BOOKMARK_FRAMES   (5 * FRAMES_PER_SECOND)
 #define NEAR_STATE_FRAMES           (1 * FRAMES_PER_SECOND)     // Between the states saved less than a minute away from the playback
 #define NEAR_STATES_DISTANCE        (60 * FRAMES_PER_SECOND)
 #define FAR_STATE_FRAMES            (10 * FRAMES_PER_SECOND)    // And between the others, twice each time there are too many
 #define SAVED_STATES_MAX            640                         // About 85 MB
+#define PAGING_SCREEN               0x08                        // Of port 0x7ffd: the screen is in bank 7
 #define RESTORED_FRAMES_MIN         6                           // Run after a state, so that the picture is whole (the ones around a cut can be short)
-#define NO_SECOND                   UINT32_MAX                  // Of the states that aren't at the start of a second. It's odd, so never one of the far ones
 #define PICTURES_MAX                (5 * 3600)                  // Five hours, about 120 MB
 #define PACK_FLAGS                  ((int)TDEFL_WRITE_ZLIB_HEADER | (int)TDEFL_DEFAULT_MAX_PROBES) // zlib, the default level
 
@@ -107,13 +115,15 @@ static int64_t next_interrupt_tacts; // ULA_tacts of the interrupt that the ULA 
 typedef struct
 {
     uint32_t frame;                 // Rzx_frames_played
-    uint32_t second;                // To keep some of them. It doesn't change when the frames before it do (join_record_block)
     int block_index;
     uint32_t frame_index;
     int64_t interrupt_distance;     // From ULA_tacts to next_interrupt_tacts
     bool interrupt_after_instruction;
     bool jumped;                    // Saved after a jump: without it, going back a little would run all that was jumped over
-    Machine_State* machine;
+    Machine_State* machine;         // NULL if it comes from the file and hasn't been played: the snapshot then, without MEMPTR, the flash...
+    Snapshot_Z80* snapshot;
+    uint32_t tstates;
+    Rzx_Packed* packed;             // To write it, or NULL
 } SavedState;
 
 static SavedState saved_states[SAVED_STATES_MAX + 1]; // In the order of their frames
@@ -123,12 +133,10 @@ static uint32_t far_state_frames = FAR_STATE_FRAMES;
 // What was after the point where a recording went on, to bring it back
 typedef struct
 {
-    int block_id;               // The block with that point
-    int block_index;
+    int block_index;            // The block with that point
     uint32_t frame_index;       // Its last frame before that point
     Rzx_Frame frame;            // As it was, whole
     uint32_t frame_count;       // Of the block
-    uint32_t start_frame;       // Of the block, when it was cut
     Rzx_Block* blocks;          // The ones after it
     int block_count;
     SavedState* states;
@@ -149,7 +157,6 @@ int Rzx_pictures_version = 0;
 bool Rzx_recording = false;
 bool Rzx_record_block_pending = false;
 bool Rzx_record_bookmark_pending = false;
-bool Rzx_record_automatic_pending = false;
 bool Rzx_take_over_pending = false;
 uint32_t Rzx_frames_recorded;
 Rzx_Result Rzx_record_stop_reason = RZX_OK;
@@ -168,11 +175,71 @@ static uint32_t record_frame_offset;    // Where the INs of the current frame st
 
 static Rzx_Result close_recording(bool write);
 
+struct Rzx_Packed
+{
+    int references; // Only changed on the emulation thread: a save in progress has its own
+    size_t length;
+    uint8_t* data;
+};
+
+static void release_packed(Rzx_Packed* packed)
+{
+    if (packed != NULL && --packed->references == 0)
+    {
+        free(packed->data);
+        free(packed);
+    }
+}
+
+static Rzx_Packed* new_packed(const uint8_t* data, size_t length)
+{
+    Rzx_Packed* packed = malloc(sizeof(Rzx_Packed));
+    uint8_t* copy = malloc(length);
+    if (packed == NULL || copy == NULL)
+    {
+        free(packed);
+        free(copy);
+        return NULL;
+    }
+
+    memcpy(copy, data, length);
+    *packed = (Rzx_Packed){ 1, length, copy };
+    return packed;
+}
+
+static Rzx_Packed* pack_snapshot(const Snapshot_Z80* snapshot);
+
 static void free_block(Rzx_Block* block)
 {
+    release_packed(block->packed);
     Snapshot_z80_free(block->snapshot);
     free(block->frames);
     free(block->data);
+}
+
+// Makes room for count items. Returns false without memory.
+static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_size)
+{
+    if (count <= *capacity)
+    {
+        return true;
+    }
+
+    size_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
+    while (new_capacity < count)
+    {
+        new_capacity *= 2;
+    }
+
+    void* new_buffer = realloc(*buffer, new_capacity * item_size);
+    if (new_buffer == NULL)
+    {
+        return false;
+    }
+
+    *buffer = new_buffer;
+    *capacity = new_capacity;
+    return true;
 }
 
 #pragma region Reading
@@ -398,6 +465,78 @@ static Rzx_Result read_input(const uint8_t* block, uint32_t block_length, Rzx_Bl
     return read_frames(input, length);
 }
 
+static void free_state(Rzx_State* state)
+{
+    Snapshot_z80_free(state->snapshot);
+    release_packed(state->packed);
+}
+
+// Joins the last block, a saved state (BLOCK_STATE), to the one before it, which goes on in it
+static Rzx_Result join_state_block(Rzx_Recording* recording, const uint8_t* packed, uint32_t packed_length)
+{
+    Rzx_Block* block = &recording->blocks[recording->block_count - 1];
+    Rzx_Block* previous = block - 1;
+    if (block->data_length > UINT32_MAX - previous->data_length)
+    {
+        return RZX_ERR_TOO_BIG;
+    }
+
+    if (!reserve((void**)&previous->frames, &previous->frame_capacity, (size_t)previous->frame_count + block->frame_count, sizeof(Rzx_Frame)) ||
+        !reserve((void**)&previous->data, &previous->data_capacity, (size_t)previous->data_length + block->data_length, 1))
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    // Too many: one of each two is enough
+    if (recording->state_count == SAVED_STATES_MAX)
+    {
+        for (int i = 0; i < recording->state_count; i++)
+        {
+            if (i % 2 == 0)
+            {
+                free_state(&recording->states[i]);
+            }
+            else
+            {
+                recording->states[i / 2] = recording->states[i];
+            }
+        }
+        recording->state_count /= 2;
+    }
+
+    Rzx_State* states = realloc(recording->states, (recording->state_count + 1) * sizeof(Rzx_State));
+    if (states == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+    recording->states = states;
+
+    uint32_t frame = previous->frame_count;
+    for (int i = 0; i < recording->block_count - 2; i++)
+    {
+        frame += recording->blocks[i].frame_count;
+    }
+    states[recording->state_count++] = (Rzx_State){ frame, recording->block_count - 2, previous->frame_count, block->tstates, block->snapshot, new_packed(packed, packed_length) };
+    block->snapshot = NULL;
+
+    for (uint32_t i = 0; i < block->frame_count; i++)
+    {
+        Rzx_Frame* added = &previous->frames[previous->frame_count++];
+        *added = block->frames[i];
+        added->in_offset += previous->data_length;
+    }
+
+    if (block->data_length > 0)
+    {
+        memcpy(previous->data + previous->data_length, block->data, block->data_length);
+        previous->data_length += block->data_length;
+    }
+
+    free_block(block);
+    recording->block_count--;
+    return RZX_OK;
+}
+
 static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* recording)
 {
     if (length < RZX_HEADER_SIZE || memcmp(buffer, RZX_SIGNATURE, 4) != 0)
@@ -406,6 +545,10 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
     }
 
     Snapshot_Z80* snapshot = NULL;
+    const uint8_t* snapshot_block = NULL;
+    const uint8_t* types = NULL; // Of the input blocks, in the files of BadZX
+    size_t type_count = 0;
+    size_t input_count = 0;
     Rzx_Result result = RZX_OK;
     size_t offset = RZX_HEADER_SIZE;
 
@@ -437,10 +580,18 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
                 recording->creator[RZX_CREATOR_LENGTH] = '\0';
                 recording->creator_major = bytes_read16(block + CREATOR_MAJOR_OFFSET);
                 recording->creator_minor = bytes_read16(block + CREATOR_MINOR_OFFSET);
+
+                if (block_length > CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH && strcmp(recording->creator, CREATOR_NAME) == 0 &&
+                    memcmp(block + CREATOR_MIN_SIZE, BLOCK_TYPES_SIGNATURE, BLOCK_TYPES_SIGNATURE_LENGTH) == 0)
+                {
+                    types = block + CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH;
+                    type_count = block_length - CREATOR_MIN_SIZE - BLOCK_TYPES_SIGNATURE_LENGTH;
+                }
                 break;
 
             case RZX_BLOCK_SNAPSHOT:
                 result = read_snapshot(block, block_length, &snapshot);
+                snapshot_block = block;
                 break;
 
             case RZX_BLOCK_INPUT:
@@ -459,6 +610,14 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
                 snapshot = NULL;
 
                 result = read_input(block, block_length, input);
+
+                const uint8_t type = input_count < type_count ? types[input_count] : BLOCK_BOOKMARK;
+                input_count++;
+                input->type = type == BLOCK_BREAK ? RZX_BOOKMARK_BREAK : type == BLOCK_TAKE_OVER ? RZX_BOOKMARK_TAKE_OVER : RZX_BOOKMARK_MANUAL;
+                if (result == RZX_OK && type == BLOCK_STATE && input->snapshot != NULL && recording->block_count > 1)
+                {
+                    result = join_state_block(recording, snapshot_block, bytes_read32(snapshot_block + 1));
+                }
                 break;
             }
 
@@ -718,11 +877,18 @@ static void start_block(void)
     frame_index = 0;
 }
 
+static void free_saved_state(SavedState* state)
+{
+    Machine_state_free(state->machine);
+    Snapshot_z80_free(state->snapshot);
+    release_packed(state->packed);
+}
+
 static void clear_saved_states(void)
 {
     for (int i = 0; i < saved_state_count; i++)
     {
-        Machine_state_free(saved_states[i].machine);
+        free_saved_state(&saved_states[i]);
     }
 
     saved_state_count = 0;
@@ -732,13 +898,22 @@ static void clear_saved_states(void)
 // The last saved state that isn't after the frame, or -1
 static int find_saved_state(uint32_t frame)
 {
-    int index = saved_state_count - 1;
-    while (index >= 0 && saved_states[index].frame > frame)
+    int first = 0;
+    int end = saved_state_count;
+    while (first < end)
     {
-        index--;
+        const int middle = (first + end) / 2;
+        if (saved_states[middle].frame > frame)
+        {
+            end = middle;
+        }
+        else
+        {
+            first = middle + 1;
+        }
     }
 
-    return index;
+    return first - 1;
 }
 
 // Frees the states after the frame
@@ -746,13 +921,13 @@ static void truncate_saved_states(uint32_t frame)
 {
     while (saved_state_count > 0 && saved_states[saved_state_count - 1].frame > frame)
     {
-        Machine_state_free(saved_states[--saved_state_count].machine);
+        free_saved_state(&saved_states[--saved_state_count]);
     }
 }
 
 static bool is_far_state(const SavedState* state)
 {
-    return state->second % (far_state_frames / FRAMES_PER_SECOND) == 0 || (state->jumped && far_state_frames == FAR_STATE_FRAMES);
+    return state->frame % far_state_frames == 0 || (state->jumped && far_state_frames == FAR_STATE_FRAMES);
 }
 
 // Leaves all the states around the playback, and some of the others
@@ -769,7 +944,7 @@ static void prune_saved_states(void)
         }
         else
         {
-            Machine_state_free(saved_states[i].machine);
+            free_saved_state(&saved_states[i]);
         }
     }
 
@@ -785,7 +960,8 @@ static void save_state(bool jumped)
     }
 
     const int previous = find_saved_state(Rzx_frames_played);
-    if (previous >= 0 && saved_states[previous].frame == Rzx_frames_played)
+    const bool exists = previous >= 0 && saved_states[previous].frame == Rzx_frames_played;
+    if (exists && saved_states[previous].machine != NULL)
     {
         return;
     }
@@ -796,9 +972,17 @@ static void save_state(bool jumped)
         return;
     }
 
+    const SavedState state = { Rzx_frames_played, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, jumped, machine, NULL, current_tstate(), exists ? saved_states[previous].packed : NULL };
+    if (exists)
+    {
+        // The one of the file, now exact
+        Snapshot_z80_free(saved_states[previous].snapshot);
+        saved_states[previous] = state;
+        return;
+    }
+
     memmove(&saved_states[previous + 2], &saved_states[previous + 1], (saved_state_count - previous - 1) * sizeof(SavedState));
-    const uint32_t second = Rzx_frames_played % FRAMES_PER_SECOND == 0 ? Rzx_frames_played / FRAMES_PER_SECOND : NO_SECOND;
-    saved_states[previous + 1] = (SavedState){ Rzx_frames_played, second, block_index, frame_index, next_interrupt_tacts - ULA_tacts, Rzx_interrupt_after_instruction, jumped, machine };
+    saved_states[previous + 1] = state;
     saved_state_count++;
 
     prune_saved_states();
@@ -824,6 +1008,33 @@ static bool find_frame(void)
     return true;
 }
 
+// The states of the file, with the pictures of their screens
+static void add_file_states(void)
+{
+    for (int i = 0; i < current->state_count; i++)
+    {
+        const Rzx_State* state = &current->states[i];
+        const uint32_t second = state->frame / RZX_PICTURE_FRAMES;
+        if (state->frame % RZX_PICTURE_FRAMES == 0 && second < PICTURES_MAX && pictures[second] == NULL)
+        {
+            pictures[second] = malloc(RZX_PICTURE_SIZE);
+            if (pictures[second] != NULL)
+            {
+                const int bank = state->snapshot->model->paging_enabled && (state->snapshot->port_7ffd_value & PAGING_SCREEN) ? 7 : 5;
+                memcpy(pictures[second], state->snapshot->ram + bank * SNAPSHOT_BANK_SIZE, RZX_PICTURE_SIZE);
+            }
+        }
+
+        saved_states[saved_state_count++] = (SavedState){ .frame = state->frame, .block_index = state->block_index, .frame_index = state->frame_index, .snapshot = state->snapshot,
+            .tstates = state->tstates, .packed = state->packed };
+    }
+
+    // They aren't of the recording any more
+    free(current->states);
+    current->states = NULL;
+    current->state_count = 0;
+}
+
 // What the file doesn't tell about its blocks
 static void complete_blocks(void)
 {
@@ -838,7 +1049,7 @@ static void complete_blocks(void)
         }
 
         block->id = next_bookmark_id++;
-        block->type = i == 0 ? RZX_BOOKMARK_START : RZX_BOOKMARK_MANUAL;
+        block->type = i == 0 ? RZX_BOOKMARK_START : block->type;
         block->start_frame = frame;
         block->model = model; // Without a snapshot it goes on in the machine of the one before
         frame += block->frame_count;
@@ -869,6 +1080,7 @@ void Rzx_playback_start(Rzx_Recording* recording)
 
     start_frame();
     Rzx_playing = true;
+    add_file_states();
     save_state(false);
     save_picture(0);
 }
@@ -1012,16 +1224,39 @@ bool Rzx_playback_restore(uint32_t frame)
         return ahead;
     }
 
-    Rzx_playback_at_end = false;
+    // The states of the file aren't exact: it doesn't jump to one if it's as fast to run what is left
     const SavedState* state = &saved_states[index];
-    Machine_state_apply(state->machine);
+    if (ahead && state->machine == NULL && frame - Rzx_frames_played <= FAR_STATE_FRAMES)
+    {
+        return true;
+    }
+
+    Rzx_playback_at_end = false;
+    if (state->machine != NULL)
+    {
+        Machine_state_apply(state->machine);
+        next_interrupt_tacts = ULA_tacts + state->interrupt_distance;
+    }
+    else
+    {
+        // Its interrupt is already taken
+        Snapshot_z80_apply(state->snapshot);
+        set_tstate(state->tstates);
+        set_next_interrupt();
+    }
     block_index = state->block_index;
     frame_index = state->frame_index;
     Rzx_frames_played = state->frame;
     Rzx_interrupt_after_instruction = state->interrupt_after_instruction;
-    next_interrupt_tacts = ULA_tacts + state->interrupt_distance;
     start_frame();
     return true;
+}
+
+bool Rzx_is_second_ready(uint32_t second)
+{
+    const uint32_t frame = second * RZX_PICTURE_FRAMES;
+    const int index = find_saved_state(frame);
+    return Rzx_get_picture(second) != NULL || (index >= 0 && frame - saved_states[index].frame < FAR_STATE_FRAMES);
 }
 
 void Rzx_playback_jump(int index)
@@ -1066,7 +1301,7 @@ static void free_tail(Tail* tail)
 
     for (int i = 0; i < tail->state_count; i++)
     {
-        Machine_state_free(tail->states[i].machine);
+        free_saved_state(&tail->states[i]);
     }
 
     for (uint32_t i = 0; i < tail->picture_count; i++)
@@ -1100,8 +1335,8 @@ static bool take_tail(Tail* tail, int number, uint32_t last_frame_index)
         picture_end--;
     }
 
-    *tail = (Tail){ .block_id = block->id, .block_index = number, .frame_index = last_frame_index, .frame = block->frames[last_frame_index],
-        .frame_count = block->frame_count, .start_frame = block->start_frame, .picture_start = picture_start };
+    *tail = (Tail){ .block_index = number, .frame_index = last_frame_index, .frame = block->frames[last_frame_index],
+        .frame_count = block->frame_count, .picture_start = picture_start };
 
     // One more, as they can be empty
     tail->blocks = malloc((current->block_count - number) * sizeof(Rzx_Block));
@@ -1127,7 +1362,7 @@ static bool take_tail(Tail* tail, int number, uint32_t last_frame_index)
         }
         else
         {
-            Machine_state_free(saved_states[i].machine);
+            free_saved_state(&saved_states[i]);
         }
     }
     saved_state_count = first_state;
@@ -1139,18 +1374,7 @@ static bool take_tail(Tail* tail, int number, uint32_t last_frame_index)
     return true;
 }
 
-static int find_block(int id)
-{
-    int number = 0;
-    while (current->blocks[number].id != id)
-    {
-        number++;
-    }
-
-    return number;
-}
-
-// The opposite of take_tail, at the end of the recording, which has room for its blocks. Some bookmarks before it may have been removed since then
+// The opposite of take_tail, at the end of the recording, which has room for its blocks
 static void put_tail(Tail* tail)
 {
     const int number = current->block_count - 1;
@@ -1167,17 +1391,13 @@ static void put_tail(Tail* tail)
 
     for (int i = 0; i < tail->state_count && saved_state_count < SAVED_STATES_MAX; i++)
     {
-        SavedState* state = &saved_states[saved_state_count++];
-        *state = tail->states[i];
-        tail->states[i].machine = NULL;
-        state->frame += block->start_frame - tail->start_frame;
-        state->block_index += number - tail->block_index;
+        saved_states[saved_state_count++] = tail->states[i];
+        tail->states[i] = (SavedState){ 0 }; // What has been moved isn't freed
     }
 
     memcpy(&pictures[tail->picture_start], tail->pictures, tail->picture_count * sizeof(uint8_t*));
     Rzx_pictures_version++;
 
-    // What has been moved isn't freed
     tail->block_count = 0;
     tail->picture_count = 0;
     free_tail(tail);
@@ -1193,31 +1413,6 @@ bool Rzx_can_undo_cut(void)
 static Rzx_Block* current_record_block(void)
 {
     return &current->blocks[current->block_count - 1];
-}
-
-// Makes room for count items. Returns false without memory.
-static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_size)
-{
-    if (count <= *capacity)
-    {
-        return true;
-    }
-
-    size_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
-    while (new_capacity < count)
-    {
-        new_capacity *= 2;
-    }
-
-    void* new_buffer = realloc(*buffer, new_capacity * item_size);
-    if (new_buffer == NULL)
-    {
-        return false;
-    }
-
-    *buffer = new_buffer;
-    *capacity = new_capacity;
-    return true;
 }
 
 // Frees the blocks after the first count ones
@@ -1267,7 +1462,6 @@ static void start_record_block(void)
     record_signal_frame = ULA_current_tact >= Model_current->interrupt_tact ? ULA_current_frame : ULA_current_frame - 1;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
-    Rzx_record_automatic_pending = false;
 }
 
 // The current state as the file will keep it. Returns NULL and why if it can't
@@ -1399,7 +1593,6 @@ Rzx_Result Rzx_record_start(const char* file_name)
     Rzx_recording = true;
     Rzx_record_block_pending = true;
     Rzx_record_bookmark_pending = false;
-    Rzx_record_automatic_pending = false;
     Rzx_frames_recorded = 0;
     set_creator();
     update_info(0);
@@ -1456,117 +1649,9 @@ bool Rzx_take_over(void)
     return true;
 }
 
-// Joins a block to the one before it, which it goes on from: the bookmark between them is lost. The last frame of the first one and the
-// first of the second were a single one, cut by the bookmark. Without memory nothing changes.
-static void join_record_block(int index)
-{
-    Rzx_Block* previous = &current->blocks[index - 1];
-    Rzx_Block* block = &current->blocks[index];
-    if (!reserve((void**)&previous->frames, &previous->frame_capacity, previous->frame_count + block->frame_count, sizeof(Rzx_Frame)) ||
-        !reserve((void**)&previous->data, &previous->data_capacity, previous->data_length + block->data_length, 1))
-    {
-        return;
-    }
-
-    // The states of the block go on in the one before. One at its start would be in the middle of a frame
-    const uint32_t previous_count = previous->frame_count;
-    int state_count = 0;
-    for (int i = 0; i < saved_state_count; i++)
-    {
-        SavedState state = saved_states[i];
-        if (state.block_index == index && state.frame_index == 0)
-        {
-            Machine_state_free(state.machine);
-            continue;
-        }
-
-        if (state.block_index >= index)
-        {
-            state.frame_index += state.block_index == index ? previous_count - 1 : 0;
-            state.block_index--;
-            state.frame--;
-        }
-        saved_states[state_count++] = state;
-    }
-    saved_state_count = state_count;
-
-    Rzx_Frame* joined = &previous->frames[previous_count - 1];
-    joined->fetch_count = (uint16_t)(joined->fetch_count + block->frames[0].fetch_count);
-    joined->in_count = (uint16_t)(joined->in_count + block->frames[0].in_count);
-
-    for (uint32_t i = 1; i < block->frame_count; i++)
-    {
-        Rzx_Frame* frame = &previous->frames[previous->frame_count++];
-        *frame = block->frames[i];
-        frame->in_offset += previous->data_length;
-    }
-
-    if (block->data_length > 0)
-    {
-        memcpy(previous->data + previous->data_length, block->data, block->data_length);
-        previous->data_length += block->data_length;
-    }
-
-    free_block(block);
-    current->block_count--;
-    memmove(block, block + 1, (current->block_count - index) * sizeof(Rzx_Block));
-
-    for (int i = index; i < current->block_count; i++)
-    {
-        current->blocks[i].start_frame--;
-    }
-
-    Rzx_frames_recorded--;
-    Rzx_info.frame_count = Rzx_frames_recorded;
-    Rzx_info.block_count = current->block_count;
-}
-
-// Removes the automatic bookmarks that are too close to the one before for their age, so there are fewer the older they are: 15 seconds
-// apart from 15 seconds back, a minute apart from one minute back and 5 minutes apart from 5 minutes back (the same steps as Fuse)
-static void prune_automatic_bookmarks(void)
-{
-    static const uint32_t STEPS[] = { 300 * FRAMES_PER_SECOND, 60 * FRAMES_PER_SECOND, 15 * FRAMES_PER_SECOND };
-
-    int previous = -1;
-    for (int i = 0; i < current->block_count - 1; i++)
-    {
-        if (current->blocks[i].type != RZX_BOOKMARK_AUTOMATIC)
-        {
-            continue;
-        }
-
-        // The block of a cut has to stay as it is, to undo it
-        if (has_cut && (current->blocks[i].id == cut.block_id || (i > 0 && current->blocks[i - 1].id == cut.block_id)))
-        {
-            previous = i;
-            continue;
-        }
-
-        const uint32_t age = Rzx_frames_recorded - current->blocks[i].start_frame;
-        uint32_t distance = 0;
-        for (int j = 0; j < (int)(sizeof(STEPS) / sizeof(STEPS[0])) && distance == 0; j++)
-        {
-            distance = age >= STEPS[j] ? STEPS[j] : 0;
-        }
-
-        if (previous >= 0 && current->blocks[i].start_frame - current->blocks[previous].start_frame < distance)
-        {
-            const int count = current->block_count;
-            join_record_block(i);
-            if (current->block_count < count)
-            {
-                i--;
-            }
-            continue;
-        }
-
-        previous = i;
-    }
-}
-
 void Rzx_record_start_block(void)
 {
-    const bool bookmark = Rzx_record_bookmark_pending || Rzx_record_automatic_pending;
+    const bool bookmark = Rzx_record_bookmark_pending;
 
     // The .z80 doesn't have the TR-DOS ROM, so a bookmark waits until it's not paged
     if (Z80_has_pending_state() || (bookmark && Memory_beta_disk_rom_enabled))
@@ -1581,17 +1666,11 @@ void Rzx_record_start_block(void)
         return;
     }
 
-    const Rzx_BookmarkType type = Rzx_record_bookmark_pending ? RZX_BOOKMARK_MANUAL : bookmark ? RZX_BOOKMARK_AUTOMATIC : RZX_BOOKMARK_START;
+    const Rzx_BookmarkType type = bookmark ? RZX_BOOKMARK_MANUAL : RZX_BOOKMARK_START;
     const Rzx_Result result = begin_record_block(type);
     if (result != RZX_OK)
     {
         stop_recording_by_core(result);
-        return;
-    }
-
-    if (type == RZX_BOOKMARK_AUTOMATIC)
-    {
-        prune_automatic_bookmarks();
     }
 }
 
@@ -1610,6 +1689,47 @@ void Rzx_record_in(uint8_t value)
     }
 
     block->data[block->data_length++] = value;
+}
+
+// Whether a .z80 has all of it, as the file needs
+static bool is_storable(const SavedState* state)
+{
+    if (state->frame_index == 0 || state->frame % far_state_frames != 0)
+    {
+        return false; // The block has its own snapshot, or it's only here for a while
+    }
+
+    if (state->machine == NULL)
+    {
+        return true;
+    }
+
+    const Machine_State* machine = state->machine;
+    return !machine->snapshot->trdos_paged && !machine->z80.interrupt_just_enabled && !machine->z80.retry_opcode && !machine->ay.second_chip_used &&
+           !state->interrupt_after_instruction && !machine->ula.plus_mode;
+}
+
+static bool pack_state(SavedState* state)
+{
+    if (state->packed == NULL && is_storable(state))
+    {
+        state->packed = pack_snapshot(state->machine != NULL ? state->machine->snapshot : state->snapshot);
+        return true;
+    }
+
+    return false;
+}
+
+// It takes a few milliseconds, so one per frame at most
+static void pack_next_state(void)
+{
+    for (int i = saved_state_count - 1; i >= 0; i--)
+    {
+        if (pack_state(&saved_states[i]))
+        {
+            return;
+        }
+    }
 }
 
 bool Rzx_record_interrupt_signal(void)
@@ -1631,11 +1751,7 @@ bool Rzx_record_interrupt_signal(void)
     save_record_state(false);
     save_picture(Rzx_frames_recorded);
 
-    if (Settings_current.devices.rzx_automatic_bookmarks && Rzx_frames_recorded - current_record_block()->start_frame >= AUTOMATIC_BOOKMARK_FRAMES)
-    {
-        Rzx_record_automatic_pending = true;
-    }
-
+    pack_next_state();
     return true;
 }
 
@@ -1720,7 +1836,6 @@ bool Rzx_record_review(void)
     Rzx_recording = false;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
-    Rzx_record_automatic_pending = false;
     Rzx_record_stop_reason = RZX_OK;
 
     Rzx_playing = true;
@@ -1743,7 +1858,7 @@ bool Rzx_undo_cut(void)
         return false;
     }
 
-    const int number = find_block(cut.block_id);
+    const int number = cut.block_index;
     const int count = max(number + 1 + cut.block_count, current->block_count);
     Rzx_Block* blocks = realloc(current->blocks, count * sizeof(Rzx_Block));
     if (blocks == NULL)
@@ -1820,16 +1935,6 @@ static void output32(Output* output, uint32_t value)
     }
 }
 
-static void output_creator(Output* output)
-{
-    output_bytes(output, (uint8_t[]){ RZX_BLOCK_CREATOR }, 1);
-    output32(output, CREATOR_MIN_SIZE);
-    char name[RZX_CREATOR_LENGTH] = CREATOR_NAME;
-    output_bytes(output, name, RZX_CREATOR_LENGTH);
-    output16(output, CREATOR_MAJOR);
-    output16(output, CREATOR_MINOR);
-}
-
 // A snapshot or input block with its packed data (zlib)
 static void output_packed_block(Output* output, uint8_t id, const uint8_t* header, size_t header_length, const uint8_t* data, size_t length)
 {
@@ -1866,22 +1971,56 @@ static void output_snapshot(Output* output, const Snapshot_Z80* snapshot)
     free(z80);
 }
 
-// The frames of a block as the file keeps them: a frame with the same INs as the previous one only has its header
-static void output_input(Output* output, const Rzx_Block* block)
+static Rzx_Packed* pack_snapshot(const Snapshot_Z80* snapshot)
+{
+    Output output = { 0 };
+    output_snapshot(&output, snapshot);
+    Rzx_Packed* packed = output.failed ? NULL : new_packed(output.data, output.length);
+    free(output.data);
+    return packed;
+}
+
+// An input block of the file, with its snapshot
+typedef struct
+{
+    uint8_t type;
+    Rzx_Packed* snapshot;   // Or NULL
+    uint32_t tstates;
+    const Rzx_Frame* frames;
+    uint32_t frame_count;
+    const uint8_t* data;
+} SavePart;
+
+struct Rzx_Save
+{
+    SavePart* parts;
+    int part_count;
+    void** copies;          // Of what the recording goes on changing
+    int copy_count;
+    char* file_name;
+    int generation;
+    Rzx_Result result;
+};
+
+static Platform_Lock write_lock = PLATFORM_LOCK_INIT;
+static int write_generation = 0; // It changes when the recording is written or closed: an older save must not replace it
+
+// The frames as the file keeps them: a frame with the same INs as the previous one only has its header
+static void output_input(Output* output, const SavePart* part)
 {
     Output frames = { 0 };
-    for (uint32_t i = 0; i < block->frame_count; i++)
+    for (uint32_t i = 0; i < part->frame_count; i++)
     {
-        const Rzx_Frame* frame = &block->frames[i];
-        const Rzx_Frame* previous = i > 0 ? &block->frames[i - 1] : NULL;
+        const Rzx_Frame* frame = &part->frames[i];
+        const Rzx_Frame* previous = i > 0 ? &part->frames[i - 1] : NULL;
         const bool repeat = previous != NULL && frame->in_count > 0 && frame->in_count == previous->in_count &&
-                            memcmp(block->data + frame->in_offset, block->data + previous->in_offset, frame->in_count) == 0;
+                            memcmp(part->data + frame->in_offset, part->data + previous->in_offset, frame->in_count) == 0;
 
         output16(&frames, frame->fetch_count);
         output16(&frames, repeat ? FRAME_REPEAT : frame->in_count);
-        if (!repeat)
+        if (!repeat && frame->in_count > 0)
         {
-            output_bytes(&frames, block->data + frame->in_offset, frame->in_count);
+            output_bytes(&frames, part->data + frame->in_offset, frame->in_count);
         }
     }
 
@@ -1892,8 +2031,8 @@ static void output_input(Output* output, const Rzx_Block* block)
     else
     {
         uint8_t header[INPUT_FRAMES_OFFSET - RZX_BLOCK_HEADER_SIZE] = { 0 };
-        bytes_write32(header + INPUT_FRAME_COUNT_OFFSET - RZX_BLOCK_HEADER_SIZE, block->frame_count);
-        bytes_write32(header + INPUT_TSTATES_OFFSET - RZX_BLOCK_HEADER_SIZE, block->tstates);
+        bytes_write32(header + INPUT_FRAME_COUNT_OFFSET - RZX_BLOCK_HEADER_SIZE, part->frame_count);
+        bytes_write32(header + INPUT_TSTATES_OFFSET - RZX_BLOCK_HEADER_SIZE, part->tstates);
         bytes_write32(header + INPUT_FLAGS_OFFSET - RZX_BLOCK_HEADER_SIZE, INPUT_FLAG_COMPRESSED);
         output_packed_block(output, RZX_BLOCK_INPUT, header, sizeof(header), frames.data, frames.length);
     }
@@ -1901,34 +2040,206 @@ static void output_input(Output* output, const Rzx_Block* block)
     free(frames.data);
 }
 
-static Rzx_Result write_recording(const Rzx_Recording* recording, const char* file_name)
+static void output_creator(Output* output, const Rzx_Save* save)
+{
+    output_bytes(output, (uint8_t[]){ RZX_BLOCK_CREATOR }, 1);
+    output32(output, CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH + (uint32_t)save->part_count);
+    char name[RZX_CREATOR_LENGTH] = CREATOR_NAME;
+    output_bytes(output, name, RZX_CREATOR_LENGTH);
+    output16(output, CREATOR_MAJOR);
+    output16(output, CREATOR_MINOR);
+    output_bytes(output, BLOCK_TYPES_SIGNATURE, BLOCK_TYPES_SIGNATURE_LENGTH);
+    for (int i = 0; i < save->part_count; i++)
+    {
+        output_bytes(output, &save->parts[i].type, 1);
+    }
+}
+
+static void free_save(Rzx_Save* save)
+{
+    for (int i = 0; i < save->part_count; i++)
+    {
+        release_packed(save->parts[i].snapshot);
+    }
+
+    for (int i = 0; i < save->copy_count; i++)
+    {
+        free(save->copies[i]);
+    }
+
+    free(save->parts);
+    free(save->copies);
+    free(save->file_name);
+    free(save);
+}
+
+static const void* copy_for_save(Rzx_Save* save, const void* data, size_t length)
+{
+    void* copy = malloc(length > 0 ? length : 1);
+    if (copy != NULL && length > 0)
+    {
+        memcpy(copy, data, length);
+    }
+
+    save->copies[save->copy_count++] = copy;
+    return copy;
+}
+
+static uint8_t get_block_type(const Rzx_Block* block)
+{
+    switch (block->type)
+    {
+        case RZX_BOOKMARK_START:     return BLOCK_START;
+        case RZX_BOOKMARK_BREAK:     return BLOCK_BREAK;
+        case RZX_BOOKMARK_TAKE_OVER: return BLOCK_TAKE_OVER;
+        default:                     return BLOCK_BOOKMARK;
+    }
+}
+
+static void add_save_part(Rzx_Save* save, uint8_t type, Rzx_Packed* snapshot, uint32_t tstates, const Rzx_Frame* frames, const uint8_t* data)
+{
+    if (snapshot != NULL)
+    {
+        snapshot->references++;
+    }
+
+    save->parts[save->part_count++] = (SavePart){ type, snapshot, tstates, frames, 0, data };
+}
+
+// What the file will have, with a copy of the frames if the recording goes on meanwhile. The states are the saved ones, only of the current
+// recording. Returns NULL without memory
+static Rzx_Save* prepare_save(Rzx_Recording* recording, const char* file_name, bool with_states, bool copy)
+{
+    Rzx_Save* save = calloc(1, sizeof(Rzx_Save));
+    if (save == NULL)
+    {
+        return NULL;
+    }
+
+    save->file_name = string_copy(file_name);
+    save->parts = malloc((recording->block_count + saved_state_count) * sizeof(SavePart));
+    save->copies = malloc(recording->block_count * 2 * sizeof(void*));
+    bool failed = save->file_name == NULL || save->parts == NULL || save->copies == NULL;
+
+    int state = 0;
+    for (int i = 0; i < recording->block_count && !failed; i++)
+    {
+        Rzx_Block* block = &recording->blocks[i];
+        if (block->snapshot != NULL && block->packed == NULL)
+        {
+            block->packed = pack_snapshot(block->snapshot);
+            failed |= block->packed == NULL;
+        }
+
+        const Rzx_Frame* frames = copy ? copy_for_save(save, block->frames, block->frame_count * sizeof(Rzx_Frame)) : block->frames;
+        const uint8_t* data = copy ? copy_for_save(save, block->data, block->data_length) : block->data;
+        failed |= copy && (frames == NULL || data == NULL);
+
+        uint32_t start = 0;
+        add_save_part(save, get_block_type(block), block->packed, block->tstates, frames, data);
+        for (; with_states && state < saved_state_count && saved_states[state].block_index <= i; state++)
+        {
+            const SavedState* saved = &saved_states[state];
+            if (saved->packed == NULL || saved->block_index < i || saved->frame_index <= start || saved->frame_index >= block->frame_count || !is_storable(saved))
+            {
+                continue;
+            }
+
+            save->parts[save->part_count - 1].frame_count = saved->frame_index - start;
+            start = saved->frame_index;
+            add_save_part(save, BLOCK_STATE, saved->packed, saved->tstates, frames + start, data);
+        }
+        save->parts[save->part_count - 1].frame_count = block->frame_count - start;
+    }
+
+    if (failed)
+    {
+        free_save(save);
+        return NULL;
+    }
+
+    save->generation = write_generation;
+    return save;
+}
+
+static void write_save(Rzx_Save* save)
 {
     Output output = { 0 };
     output_bytes(&output, RZX_SIGNATURE, 4);
     output_bytes(&output, (uint8_t[]){ RZX_VERSION_MAJOR, RZX_VERSION_MINOR }, 2);
     output32(&output, 0);
-    output_creator(&output);
+    output_creator(&output, save);
 
-    for (int i = 0; i < recording->block_count; i++)
+    for (int i = 0; i < save->part_count; i++)
     {
-        if (recording->blocks[i].snapshot != NULL)
+        if (save->parts[i].snapshot != NULL)
         {
-            output_snapshot(&output, recording->blocks[i].snapshot);
+            output_bytes(&output, save->parts[i].snapshot->data, save->parts[i].snapshot->length);
         }
-        output_input(&output, &recording->blocks[i]);
+        output_input(&output, &save->parts[i]);
     }
 
-    Rzx_Result result = RZX_OK;
+    save->result = RZX_OK;
     if (output.failed)
     {
-        result = RZX_ERR_NO_MEMORY;
+        save->result = RZX_ERR_NO_MEMORY;
     }
-    else if (File_write(file_name, output.data, output.length) != FILE_WRITE_OK)
+    else
     {
-        result = RZX_ERR_WRITE;
+        Platform_lock(&write_lock);
+        if (save->generation == write_generation && File_write(save->file_name, output.data, output.length) != FILE_WRITE_OK)
+        {
+            save->result = RZX_ERR_WRITE;
+        }
+        Platform_unlock(&write_lock);
     }
 
     free(output.data);
+}
+
+static Rzx_Result write_recording(Rzx_Recording* recording, const char* file_name, bool with_states)
+{
+    // An older save that has not been written yet does nothing from now on
+    Platform_lock(&write_lock);
+    write_generation++;
+    Platform_unlock(&write_lock);
+
+    for (int i = 0; with_states && i < saved_state_count; i++)
+    {
+        (void)pack_state(&saved_states[i]);
+    }
+
+    Rzx_Save* save = prepare_save(recording, file_name, with_states, false);
+    if (save == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+
+    write_save(save);
+    const Rzx_Result result = save->result;
+    free_save(save);
+    return result;
+}
+
+Rzx_Save* Rzx_autosave_prepare(void)
+{
+    if ((!Rzx_recording && !(Rzx_reviewing && Rzx_review_modified)) || record_file_written || current->block_count == 0)
+    {
+        return NULL;
+    }
+
+    return prepare_save(current, record_file_name, true, true);
+}
+
+void Rzx_autosave_write(Rzx_Save* save)
+{
+    write_save(save);
+}
+
+Rzx_Result Rzx_autosave_finish(Rzx_Save* save)
+{
+    const Rzx_Result result = save->result;
+    free_save(save);
     return result;
 }
 
@@ -1937,6 +2248,17 @@ void Rzx_record_discard(void)
     Rzx_free(unsaved);
     unsaved = NULL;
     Rzx_record_unsaved = false;
+}
+
+static Rzx_Result write_unsaved(const char* file_name, bool with_states)
+{
+    Rzx_record_write_result = write_recording(unsaved, file_name, with_states);
+    if (Rzx_record_write_result == RZX_OK)
+    {
+        Rzx_record_discard();
+    }
+
+    return Rzx_record_write_result;
 }
 
 Rzx_Result Rzx_record_save(const char* file_name)
@@ -1950,7 +2272,7 @@ Rzx_Result Rzx_record_save(const char* file_name)
             return Rzx_record_write_result;
         }
 
-        Rzx_record_write_result = write_recording(current, name);
+        Rzx_record_write_result = write_recording(current, name, true);
         if (Rzx_record_write_result != RZX_OK)
         {
             free(name);
@@ -1969,13 +2291,7 @@ Rzx_Result Rzx_record_save(const char* file_name)
         return RZX_ERR_NO_INPUT;
     }
 
-    Rzx_record_write_result = write_recording(unsaved, file_name);
-    if (Rzx_record_write_result == RZX_OK)
-    {
-        Rzx_record_discard();
-    }
-
-    return Rzx_record_write_result;
+    return write_unsaved(file_name, false); // Its states were freed when it ended
 }
 
 Rzx_Result Rzx_review_save(void)
@@ -1995,7 +2311,7 @@ static Rzx_Result close_recording(bool write)
         unsaved = current;
         current = NULL;
         Rzx_record_unsaved = true;
-        result = Rzx_record_save(record_file_name);
+        result = write_unsaved(record_file_name, true);
     }
 
     Rzx_free(current);
@@ -2018,7 +2334,6 @@ Rzx_Result Rzx_record_stop(void)
     Rzx_recording = false;
     Rzx_record_block_pending = false;
     Rzx_record_bookmark_pending = false;
-    Rzx_record_automatic_pending = false;
     Rzx_record_stop_reason = RZX_OK;
 
     // The frame until now (without memory, the file ends at the one before)
@@ -2045,6 +2360,12 @@ void Rzx_free(Rzx_Recording* recording)
         free_block(&recording->blocks[i]);
     }
 
+    for (int i = 0; i < recording->state_count; i++)
+    {
+        free_state(&recording->states[i]);
+    }
+
     free(recording->blocks);
+    free(recording->states);
     free(recording);
 }

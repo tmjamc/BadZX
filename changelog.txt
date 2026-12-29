@@ -27,6 +27,12 @@ RZX
 - While recording you can go back to any moment too, without deleting anything,
   and record again from there. Undo brings back what was after that point.
 - Stop saves the recording and leaves it open to review it. Stop again closes it.
+- The automatic bookmarks are gone, as any moment can be reached without them.
+- The file is also written every minute while recording, and when you go back, so
+  little is lost if BadZX closes unexpectedly.
+- The recordings keep the state of the Spectrum every 10 seconds, so any moment
+  can be reached as soon as they're opened. The files are bigger. Other emulators
+  see these states as normal snapshots of the recording.
 - Playing a recording doesn't write to the disks in the drives. Going back to a
   bookmark could write to them again.
 

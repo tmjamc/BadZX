@@ -37,15 +37,16 @@ typedef struct
     uint32_t in_offset; // In the block's data
 } Rzx_Frame;
 
-// Each block that starts with a snapshot is a bookmark: a point that the playback can jump to. A file doesn't tell the types, so in a playback they are all manual but the start.
+// Each block that starts with a snapshot is a bookmark: a point that the playback can jump to. The files of other programs don't tell the types, so they are all manual but the start.
 typedef enum
 {
     RZX_BOOKMARK_START,     // The start of the recording
     RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
     RZX_BOOKMARK_MANUAL,    // Rzx_record_bookmark
-    RZX_BOOKMARK_TAKE_OVER, // Where the recording went on from a playback
-    RZX_BOOKMARK_AUTOMATIC  // Every few seconds, with the setting on. The older ones are removed, more of them the older they are
+    RZX_BOOKMARK_TAKE_OVER  // Where the recording went on from a playback
 } Rzx_BookmarkType;
+
+typedef struct Rzx_Packed Rzx_Packed; // A snapshot as the file keeps it
 
 typedef struct
 {
@@ -55,6 +56,7 @@ typedef struct
     const Model_Info* model;
     Snapshot_Z80* snapshot;     // The state at its start, with the exact registers if it was recorded or played here (a file doesn't have MEMPTR and Q).
                                 // NULL in some blocks of other emulators, which go on from the one before
+    Rzx_Packed* packed;         // The snapshot, or NULL until it's written
     uint32_t tstates;           // T-state of the frame at its start
     uint32_t frame_count;
     size_t frame_capacity;
@@ -64,6 +66,17 @@ typedef struct
     size_t data_capacity;
 } Rzx_Block;
 
+// A state in the middle of a block: the file has it as another block, with a mark, so that the playback can go to any frame soon
+typedef struct
+{
+    uint32_t frame;             // The frames before it
+    int block_index;
+    uint32_t frame_index;
+    uint32_t tstates;
+    Snapshot_Z80* snapshot;
+    Rzx_Packed* packed;
+} Rzx_State;
+
 // The same for the one that plays and the one that is being recorded
 typedef struct
 {
@@ -72,6 +85,8 @@ typedef struct
     uint16_t creator_minor;
     int block_count;
     Rzx_Block* blocks;
+    int state_count;            // Only of the ones read from a file, until they are played
+    Rzx_State* states;
 } Rzx_Recording;
 
 typedef enum
@@ -120,7 +135,6 @@ extern uint32_t Rzx_desync_ins_recorded;
 extern bool Rzx_recording;
 extern bool Rzx_record_block_pending;       // Recording, but its next block starts outside the interrupt signal
 extern bool Rzx_record_bookmark_pending;    // A bookmark waits for a state that a snapshot can hold (it needs the emulation running)
-extern bool Rzx_record_automatic_pending;   // The same, for an automatic bookmark
 extern bool Rzx_take_over_pending;          // Playing, but the recording goes on from here as soon as the state can be held by a snapshot
 extern uint32_t Rzx_frames_recorded;        // Of the last recording, in all its blocks
 extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped the recording by itself
@@ -144,6 +158,8 @@ void Rzx_playback_jump(int index);
 bool Rzx_playback_restore(uint32_t frame);
 // The screen at the start of that second, or NULL if it hasn't been played or recorded yet
 const uint8_t* Rzx_get_picture(uint32_t second);
+// Whether the playback can go there soon: it has been played or recorded, or the file has a state close before it
+bool Rzx_is_second_ready(uint32_t second);
 extern int Rzx_pictures_version;            // Changes when the pictures of some seconds are no longer valid
 
 // A recording made here can be reviewed: it plays from memory, it's written when it's closed, and it can go on from any frame
@@ -174,12 +190,20 @@ extern uint32_t Rzx_cut_frame;              // Where the last call left the play
 // Writes the unsaved recording, or the one that is being reviewed, to another file. If it fails, nothing changes
 Rzx_Result Rzx_record_save(const char* file_name);
 void Rzx_record_discard(void);
+
+// Writes the recording in progress, or the one that is being reviewed, without stopping it, in case something fails before it's saved. The first
+// and the last ones go on the emulation thread, and the write on any other. NULL if there is nothing to write, or if the file is already the
+// one that the user saved. The write does nothing if the recording has been written or closed since then
+typedef struct Rzx_Save Rzx_Save;
+Rzx_Save* Rzx_autosave_prepare(void);
+void Rzx_autosave_write(Rzx_Save* save);
+Rzx_Result Rzx_autosave_finish(Rzx_Save* save);
 // While a take over is pending, outside the interrupt signal: returns true if the playback became a recording (or ended without memory)
 bool Rzx_take_over(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where it ends the frame and takes the interrupt
 bool Rzx_record_interrupt_signal(void);
-// Outside the signal, while a block or a bookmark (also automatic) is pending: starts its block, unless the machine is in a state that a snapshot can't hold
+// Outside the signal, while a block or a bookmark is pending: starts its block, unless the machine is in a state that a snapshot can't hold
 void Rzx_record_start_block(void);
 // After a reset or a snapshot load: ends the block and starts another one with the new state
 void Rzx_record_break(void);

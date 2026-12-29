@@ -117,7 +117,6 @@ static const char* bookmark_name(Rzx_BookmarkType type)
         case RZX_BOOKMARK_START:     return "Start of the recording";
         case RZX_BOOKMARK_BREAK:     return "Reset or load";
         case RZX_BOOKMARK_TAKE_OVER: return "Recorded from here";
-        case RZX_BOOKMARK_AUTOMATIC: return "Automatic";
         default:                     return "Bookmark";
     }
 }
@@ -356,21 +355,21 @@ static void update_bar_dragging(float x, float width)
     }
 }
 
-// The parts already played, which have their pictures, are lighter
-static void render_played_parts(float x, float y, float width, uint32_t total)
+// The parts where the playback can go at once are lighter: the ones already played, and the ones with states in the file
+static void render_ready_parts(float x, float y, float width, uint32_t total)
 {
     const uint32_t second_count = (total + FRAMES_PER_SECOND - 1) / FRAMES_PER_SECOND;
     uint32_t start = 0;
     while (start < second_count)
     {
-        if (Rzx_get_picture(start) == NULL)
+        if (!Rzx_is_second_ready(start))
         {
             start++;
             continue;
         }
 
         uint32_t end = start + 1;
-        while (end < second_count && Rzx_get_picture(end) != NULL)
+        while (end < second_count && Rzx_is_second_ready(end))
         {
             end++;
         }
@@ -397,7 +396,7 @@ static void render_bar(const UI_Window* window, float x, float y, float width)
         return;
     }
 
-    render_played_parts(x, y, width, total);
+    render_ready_parts(x, y, width, total);
 
     const bool hover = UI_is_mouse_over(window, x, y - BAR_MARGIN, width, BAR_HEIGHT + BAR_MARGIN * 2.0f);
     float bookmark_distance = MARK_HOVER_DISTANCE;
@@ -408,7 +407,7 @@ static void render_bar(const UI_Window* window, float x, float y, float width)
         const float mark_x = x + roundf((width - MARK_WIDTH) * (float)bookmark.frame / (float)total);
         if (bookmark.type != RZX_BOOKMARK_START)
         {
-            UI_rect_fill(mark_x, y + 2.0f, MARK_WIDTH, BAR_HEIGHT - 4.0f, 0.0f, bookmark.type == RZX_BOOKMARK_AUTOMATIC ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR);
+            UI_rect_fill(mark_x, y + 2.0f, MARK_WIDTH, BAR_HEIGHT - 4.0f, 0.0f, UI_theme_current->CONTROLS_HOVER_TEXT_COLOR);
         }
 
         const float distance = fabsf((float)UI_mouse_x - mark_x);
@@ -517,11 +516,6 @@ static void button_pause_click(void)
     UI_action_pause_resume();
 }
 
-static void automatic_bookmarks_click(void)
-{
-    Settings_current.devices.rzx_automatic_bookmarks = !Settings_current.devices.rzx_automatic_bookmarks;
-}
-
 // The height fits the contents, so only the width can be changed
 static void update_height(UI_Window* window)
 {
@@ -530,7 +524,7 @@ static void update_height(UI_Window* window)
     info.content_height = UI_text_line_height() * INFO_LINE_COUNT;
 
     window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * 2.0f + UI_theme_current->CONTROLS_MARGIN + PICTURE_HEIGHT + PICTURE_TIME_HEIGHT + BAR_MARGIN * 2.0f + BAR_HEIGHT + padding +
-        UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
+        UI_theme_current->TOOL_BUTTON_SIZE + padding + UI_theme_current->LIST_ROW_HEIGHT + (info.expanded ? info.content_height + UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f : 0.0f) + padding;
     window->min_height = window->height;
     window->max_height = window->height;
 }
@@ -638,9 +632,8 @@ static void render(UI_Window* window)
         return;
     }
 
-    const float left_x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     const float width = window->width - 2.0f * UI_theme_current->WINDOW_CLIENT_PADDING;
-    float x = left_x;
+    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
     UI_text_render_trim(Main_rzx_name[0] ? Main_rzx_name : "(No recording)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, width);
@@ -656,16 +649,8 @@ static void render(UI_Window* window)
     y += BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
     render_buttons(window, x, y);
-    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    const float check_y = y;
-    if (UI_check_render(window, &(UI_Check){ "Automatic bookmarks", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.rzx_automatic_bookmarks, automatic_bookmarks_click }, &x, &y))
-    {
-        UI_set_tooltip("One every 5 seconds while recording. Fewer are kept the older they are");
-    }
-
-    x = left_x;
-    y = check_y + UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->WINDOW_CLIENT_PADDING;
     info.width = width;
     UI_collapsible_render(window, &info, &x, &y);
 }

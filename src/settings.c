@@ -76,7 +76,6 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_fast_loading = SETTINGS_DEFAULT_TAPE_FAST_LOADING;
     Settings_current.devices.tape_instant_loading = SETTINGS_DEFAULT_TAPE_INSTANT_LOADING;
     Settings_current.devices.tape_fast_loading_mute = SETTINGS_DEFAULT_TAPE_FAST_LOADING_MUTE;
-    Settings_current.devices.rzx_automatic_bookmarks = true;
     Settings_current.devices.tape_expand_blocks = SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS;
     Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
@@ -438,7 +437,6 @@ void Settings_init(void)
             read_bool(devices, "tapeFastLoading", &d->tape_fast_loading);
             read_bool(devices, "tapeInstantLoading", &d->tape_instant_loading);
             read_bool(devices, "tapeFastLoadingMute", &d->tape_fast_loading_mute);
-            read_bool(devices, "rzxAutomaticBookmarks", &d->rzx_automatic_bookmarks);
             read_bool(devices, "tapeExpandBlocks", &d->tape_expand_blocks);
             read_bool(devices, "tapeArchiveInfoExpanded", &d->tape_archive_info_expanded);
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
@@ -548,7 +546,6 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(devices, "tapeFastLoading", Settings_current.devices.tape_fast_loading);
     cJSON_AddBoolToObject(devices, "tapeInstantLoading", Settings_current.devices.tape_instant_loading);
     cJSON_AddBoolToObject(devices, "tapeFastLoadingMute", Settings_current.devices.tape_fast_loading_mute);
-    cJSON_AddBoolToObject(devices, "rzxAutomaticBookmarks", Settings_current.devices.rzx_automatic_bookmarks);
     cJSON_AddBoolToObject(devices, "tapeExpandBlocks", Settings_current.devices.tape_expand_blocks);
     cJSON_AddBoolToObject(devices, "tapeArchiveInfoExpanded", Settings_current.devices.tape_archive_info_expanded);
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);

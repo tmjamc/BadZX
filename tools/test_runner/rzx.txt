@@ -35,12 +35,12 @@ pentagon | 3000 | BadZX_Deploy\benchmark\atarin - 12000.z80 | RECORD
 128k | 14000 | tapes\TESTS\Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER RECORD
 plus2a | 14000 | tapes\TESTS\Timing Test v0.3 (2013-12-09)(Rak, Patrik)[!].zip\timingtest-0.3\timing.tap | 2000:0 2010:ENTER RECORD
 
-# Bookmarks, also the automatic ones, and going back to record again
+# Bookmarks, the saved states of the file, and going back to record again
 48k | 3000 | BadZX_Deploy\benchmark\rain - 10000.z80 | 500:BOOKMARK 1200:BOOKMARK 1700:CUT1200 2300:BOOKMARK RECORD
 128k | 3000 | BadZX_Deploy\benchmark\amc - 3000.z80 | 400:BOOKMARK 900:RESET 1400:BOOKMARK 1900:CUT450 2000:UNDO 2300:UNDO 2500:CUT300 RECORD
 plus3 | 3000 | BadZX_Deploy\benchmark\robocop3 - 5200.z80 | 600:BOOKMARK 1500:CUT0 2000:UNDO RECORD SEEK
-pentagon | 6000 | BadZX_Deploy\benchmark\atarin - 12000.z80 | 3000:CUT2500 3010:CUT1000 3300:UNDO 4500:UNDO AUTOMARKS RECORD SEEK
-48k | 11000 | tapes\edge-tests\48k\Cobra.tzx | AUTOMARKS RECORD
+pentagon | 6000 | BadZX_Deploy\benchmark\atarin - 12000.z80 | 3000:CUT2500 3010:CUT1000 3300:UNDO 4500:UNDO RECORD SEEK
+48k | 11000 | tapes\edge-tests\48k\Cobra.tzx | RECORD SEEK
 
 # Taking over a recording that plays
 48k | 4000 | Emulators\Zero 0.8\programs\Action Replay\garfield.rzx | 1500:TAKEOVER 2500:BOOKMARK

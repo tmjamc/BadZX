@@ -65,13 +65,13 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
     `frame:INSERT` inserts that file, to load it again.
   - `frame:NEWDISK` inserts an empty disk in drive A. `frame:SAVEDISK` saves the disk that is there as `.saved.trd` or
     `.saved.dsk` (into the output folder), shows its checksum and inserts that file.
-  - `frame:BOOKMARK` inserts a bookmark in the recording. `AUTOMARKS` turns the automatic bookmarks on. The file is also played
-    from each bookmark.
+  - `frame:BOOKMARK` inserts a bookmark in the recording. The file is also played from each bookmark.
   - `frame:CUT500` goes back to the frame 500 of the recording and records again from there. `frame:UNDO` undoes the last one, or
     does it again, and goes on recording at the end.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
   - `SEEK`, in a test that plays or records an `.rzx`, goes to 64 frames of the recording, back and forward, and compares the
-    machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run.
+    machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run. Then it does it again as soon as the
+    file is opened, from the states it has: there only what a `.z80` has must be the same.
 
 For every test the output folder gets:
 

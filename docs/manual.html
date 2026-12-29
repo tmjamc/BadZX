@@ -444,7 +444,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="rzx">Recording your games (RZX)</h2>
-<p>An RZX recording keeps everything you do in a game, not a video, so it takes very little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
+<p>An RZX recording keeps everything you do in a game, not a video, so it takes little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
 
 <h3 id="rzx-record">Record</h3>
 <ol>
@@ -452,6 +452,7 @@ function toggleTheme()
     <li>Play. A notification at the bottom right shows the time recorded.</li>
     <li>Choose <b>Stop</b>. The file is saved at this moment, and the recording stays open and paused, in case you want to <a href="#rzx-play">look at it</a> or change it. Choose <b>Stop</b> again to close it and go on with the game.</li>
 </ol>
+<p>The file is also written every minute while you record, and each time you go back. If BadZX closes unexpectedly, you only lose what came after that.</p>
 <p>If you reset the machine, change the model or load something while recording, BadZX asks whether to continue the recording, stop and save it, or cancel. While recording, tapes always load block by block, so the Fastest speed works like Fast.</p>
 
 <h3 id="rzx-bookmarks">Go back when you lose a life</h3>
@@ -463,23 +464,19 @@ function toggleTheme()
 </ol>
 <p><b>Undo</b>, next to Stop, brings back what you had after that point, also while recording. Choose it again to return to the new part. Only the last time is kept, until you close the recording.</p>
 <p>If you reset the machine or open something else while the recording is paused, it's saved and closed. If it's already saved, <b>Record</b> asks for a file name, so you can keep both.</p>
-<p>Bookmarks help you find a point. They are the lines of the bar: white for yours, dim for the automatic ones. Point to one to see its name and time.</p>
-<ul>
-    <li><b>Insert a bookmark</b> before a difficult part.</li>
-    <li><b>Automatic bookmarks</b>, on by default, add one every 5 seconds. As they get older only some are kept. Your own bookmarks always stay.</li>
-</ul>
+<p>Bookmarks help you find a point. They are the white lines of the bar. Point to one to see its name and time. While recording, <b>Insert a bookmark</b> adds one, for example before a difficult part.</p>
 <p>Going back doesn't rewind the tape, which stops, or undo what was written to a disk. If the game loads more parts, look for the right place of the tape before recording again.</p>
 
 <h3 id="rzx-play">Play a recording</h3>
 <p>Open the <code>.rzx</code> file with <kbd>F3</kbd> or from the manager, which opens by itself. While it plays, the recording controls the Spectrum, and your keyboard and joystick do nothing in the game. Choose <b>Stop</b> to take control. Nothing is written to the disks in the drives.</p>
 <figure>
-    <img src="images/rzx-manager.png" width="560" height="351" alt="The RZX Recording manager: a strip of pictures, a bar with the whole recording and the buttons">
+    <img src="images/rzx-manager.png" width="560" height="319" alt="The RZX Recording manager: a strip of pictures, a bar with the whole recording and the buttons">
     <figcaption>A recording paused at 0:43. The white line of the bar is a bookmark.</figcaption>
 </figure>
 <p>You can go to any moment of the recording. It pauses there, and nothing is ever deleted:</p>
 <ul>
     <li><b>The pictures</b> are one second apart. Click one to go to it, or turn the mouse wheel over them.</li>
-    <li><b>The bar</b> is the whole recording. Click it or drag along it. The lighter part has already been played, and going there takes an instant. Going far beyond it takes longer, because BadZX has to play what is in between. <b>Pause</b> cancels it.</li>
+    <li><b>The bar</b> is the whole recording. Click it or drag along it. Going to the lighter parts takes an instant. The recordings made with this version of BadZX are light from the start. With others, only what has already been played is, and going far beyond it takes longer, because BadZX has to play what is in between. <b>Pause</b> cancels it.</li>
     <li><b>The buttons</b> go to the previous or next bookmark, and one frame back or forward.</li>
     <li><b>At the end</b> the recording stays open and paused. <b>Resume</b> plays it again from the start.</li>
     <li><b>Record from this point:</b> press <b>Record</b>, paused or while it plays, and choose a file name. If it was paused, it waits until you press a key. From there, you play. The new file keeps everything up to that point, and the original doesn't change unless you choose to replace it.</li>

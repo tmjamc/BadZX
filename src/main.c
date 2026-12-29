@@ -51,6 +51,7 @@
 #define FRAMES_PER_SECOND             50
 #define TAPE_WAIT_DRAWN_FRAMES        5
 #define RZX_SEEK_MILLISECONDS         12 // Of each frame of the UI
+#define RZX_AUTOSAVE_SECONDS          60
 #define RZX_SEEK_FRAMES               5
 #define RZX_SEEK_FIRST_FRAME          2  // The picture of the first ones isn't whole
 
@@ -90,6 +91,10 @@ static char rzx_message[128]; // The notification keeps the pointer
 static uint32_t rzx_seek_start;
 static bool rzx_key_released;         // While it waits for a key: the one that accepted the file name can still be pressed
 static bool rzx_record_same_file;
+static bool rzx_autosave_due = false;    // Something has been recorded since the last one
+static bool rzx_autosave_running = false;
+static bool rzx_autosave_failed = false; // It has already been told
+static int64_t rzx_autosave_tick;
 
 // Returned strings are literals: the notification window keeps the pointer, not a copy
 static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
@@ -227,7 +232,7 @@ void Main_go_to_rzx_bookmark(int index)
     }
 
     const uint32_t frame = Rzx_get_bookmark(index).frame;
-    if (Rzx_playing && !Rzx_take_over_pending && frame > Rzx_frames_played && Rzx_get_picture(frame / FRAMES_PER_SECOND) == NULL)
+    if (Rzx_playing && !Rzx_take_over_pending && frame > Rzx_frames_played && !Rzx_is_second_ready(frame / FRAMES_PER_SECOND))
     {
         Rzx_playback_jump(index);
     }
@@ -288,6 +293,7 @@ static void notify_rzx_written(void)
 {
     if (Rzx_record_unsaved || Rzx_record_write_result == RZX_ERR_WRITE || Rzx_record_write_result == RZX_ERR_NO_MEMORY)
     {
+        rzx_autosave_due = false; // It would fail again
         UI_window_confirm_show("Recording not saved",
             Rzx_record_write_result == RZX_ERR_NO_MEMORY ?
                 UI_TEXT_ICON_WARNING " There is not enough memory to write the file.\n      The recording is kept for now. Do you want to try again?" :
@@ -361,6 +367,46 @@ static void start_rzx_recording(void)
 
     // The name is shown when it starts: taking over a playback can wait
     rzx_take_over_was_pending = Rzx_take_over_pending;
+    rzx_autosave_failed = false;
+}
+
+static void rzx_autosave_work(void* data)
+{
+    Rzx_autosave_write(data);
+}
+
+static void rzx_autosave_done(void* data, bool completed)
+{
+    rzx_autosave_running = false;
+    if (Rzx_autosave_finish(data) != RZX_OK && completed && !rzx_autosave_failed)
+    {
+        rzx_autosave_failed = true;
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_WARNING " Recording not saved yet." UI_TEXT_DETAIL "The file could not be written.");
+    }
+}
+
+// Writes the recording in progress each minute and when it's going to be reviewed, in case BadZX doesn't end well
+static void update_rzx_autosave(bool paused)
+{
+    const int64_t tick = Platform_get_ticks();
+    if (Rzx_recording && !rzx_autosave_due && !paused)
+    {
+        rzx_autosave_due = true;
+        rzx_autosave_tick = tick;
+    }
+
+    if (!rzx_autosave_due || rzx_autosave_running || Main_rzx_seeking || (Rzx_recording && tick - rzx_autosave_tick < (int64_t)PLATFORM_TICKS_PER_SECOND * RZX_AUTOSAVE_SECONDS))
+    {
+        return;
+    }
+
+    rzx_autosave_due = false;
+    Rzx_Save* save = Rzx_autosave_prepare();
+    if (save != NULL)
+    {
+        rzx_autosave_running = true;
+        Jobs_run_save(rzx_autosave_work, rzx_autosave_done, save);
+    }
 }
 
 void Main_record_rzx(const char* file_name)
@@ -437,6 +483,7 @@ void Main_undo_rzx_cut(void)
     {
         Main_rzx_seeking = false;
         Main_seek_rzx(Rzx_cut_frame);
+        rzx_autosave_due = true;
     }
 }
 
@@ -735,6 +782,7 @@ static void thread_run(void* data)
 
         notify_rzx_playback();
         notify_rzx_recording(); // After it, as closing a recording can also write it
+        update_rzx_autosave(paused);
         UI_action_update_tape_saving();
         UI_action_update_disks();
 

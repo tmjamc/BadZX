@@ -20,7 +20,6 @@
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
 //           "frame:BOOKMARK" inserts a bookmark in the recording. "frame:CUT500" goes back to the frame 500 of the recording and
 //           records again from there, and "frame:UNDO" undoes it (or does it again) and goes on at its end. "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
-//           AUTOMARKS turns the automatic bookmarks on.
 //           SEEK, in a test that plays or records an .rzx, goes to frames of the recording back and forward, and compares the
 //           machine and the picture with the ones of a run that never goes back.
 //           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
@@ -95,6 +94,7 @@
 #define SEEK_COUNT       64
 #define SEEK_SLICE       10
 #define SEEK_ERRORS_MAX  5
+#define RUN_STEP         100
 #define FNV_OFFSET       0xcbf29ce484222325ULL
 #define FNV_PRIME        0x100000001b3ULL
 
@@ -182,7 +182,6 @@ static bool resave;
 static bool resave_sna;
 static bool custom_rom;
 static bool record;
-static bool automatic_bookmarks;
 static bool seek;
 static bool save_tape;
 static DiskType disk_type;
@@ -311,12 +310,6 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "ROM") == 0)
         {
             custom_rom = true;
-            continue;
-        }
-
-        if (_stricmp(token, "AUTOMARKS") == 0)
-        {
-            automatic_bookmarks = true;
             continue;
         }
 
@@ -724,7 +717,7 @@ static bool same_state(const Snapshot_Z80* a, const Snapshot_Z80* b)
     return x->af.w == y->af.w && x->bc.w == y->bc.w && x->de.w == y->de.w && x->hl.w == y->hl.w &&
            x->af_.w == y->af_.w && x->bc_.w == y->bc_.w && x->de_.w == y->de_.w && x->hl_.w == y->hl_.w &&
            x->ix.w == y->ix.w && x->iy.w == y->iy.w && x->sp.w == y->sp.w && x->pc.w == y->pc.w && x->mem_ptr.w == y->mem_ptr.w &&
-           x->i == y->i && ((x->r ^ y->r) & 0x7f) == 0 && x->r7 == y->r7 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
+           x->i == y->i && ((x->r ^ y->r) & 0x7f) == 0 && ((x->r7 ^ y->r7) & 0x80) == 0 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
            a->ula_tact == b->ula_tact && a->border == b->border && a->port_7ffd_value == b->port_7ffd_value &&
            a->port_1ffd_value == b->port_1ffd_value && a->model == b->model && memcmp(a->ram, b->ram, sizeof(a->ram)) == 0;
 }
@@ -880,6 +873,15 @@ static bool start_playback(const char* name)
     return true;
 }
 
+// Without the saved states of the file: they don't have all of the machine
+static void run_to(uint32_t frame)
+{
+    while (Rzx_playing && Rzx_frames_played < frame)
+    {
+        seek_to(min(frame, Rzx_frames_played + RUN_STEP));
+    }
+}
+
 // Goes to frames of the recording, back and forward, and compares the machine and the picture with the ones of a run that never goes back.
 // After it the recording has to end as when it's played whole
 static void check_seeks(const char* name)
@@ -908,7 +910,7 @@ static void check_seeks(const char* name)
     qsort(sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
     for (int i = 0; i < SEEK_COUNT; i++)
     {
-        seek_to(sorted[i].frame);
+        run_to(sorted[i].frame);
         sorted[i].state = Machine_state_capture();
         sorted[i].picture = picture_checksum();
     }
@@ -924,6 +926,7 @@ static void check_seeks(const char* name)
     int shown = 0;
     double slowest = 0;
     start_playback(name);
+    run_to(order[0].frame);
     for (int i = 0; i < SEEK_COUNT && Rzx_playing; i++)
     {
         const uint64_t start = Platform_get_ticks();
@@ -951,6 +954,37 @@ static void check_seeks(const char* name)
     printf("    RZX seeks: %d of %d machines and %d pictures identical, the end %s\n", same_machines, SEEK_COUNT, same_pictures,
         end != NULL && whole != NULL && Rzx_playback_end == whole_end && same_state(whole, end) ? "identical" : "DIFFERENT");
     printf("    RZX slowest seek: %.0f ms\n", slowest);
+    Snapshot_z80_free(end);
+
+    // Again without running it whole before: from the states of the file, which only have what a .z80 has
+    int same_snapshots = 0;
+    slowest = 0;
+    start_playback(name);
+    uint32_t ready_seconds = 0;
+    const uint32_t seconds = (total + RZX_PICTURE_FRAMES - 1) / RZX_PICTURE_FRAMES;
+    for (uint32_t i = 0; i < seconds; i++)
+    {
+        ready_seconds += Rzx_is_second_ready(i);
+    }
+
+    for (int i = 0; i < SEEK_COUNT && Rzx_playing; i++)
+    {
+        const uint64_t start = Platform_get_ticks();
+        seek_to(order[i].frame);
+        const double time = (double)(Platform_get_ticks() - start) * 1000 / PLATFORM_TICKS_PER_SECOND;
+        slowest = time > slowest ? time : slowest;
+
+        const SeekPoint* expected = bsearch(&order[i], sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
+        Snapshot_Z80* snapshot = Snapshot_z80_capture();
+        same_snapshots += snapshot != NULL && expected->state != NULL && same_state(snapshot, expected->state->snapshot) && Rzx_frames_played == expected->frame;
+        Snapshot_z80_free(snapshot);
+    }
+
+    play_recording_to_end();
+    end = Snapshot_z80_capture();
+    printf("    RZX with %u of %u seconds ready when it's opened\n", ready_seconds, seconds);
+    printf("    RZX seeks as soon as it's opened: %d of %d snapshots identical, the end %s, the slowest %.0f ms\n", same_snapshots, SEEK_COUNT,
+        end != NULL && whole != NULL && Rzx_playback_end == whole_end && same_state(whole, end) ? "identical" : "DIFFERENT", slowest);
 
     Snapshot_z80_free(end);
     Snapshot_z80_free(whole);
@@ -1253,7 +1287,6 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.devices.rzx_automatic_bookmarks = automatic_bookmarks;
     Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
@@ -1517,7 +1550,6 @@ int main(int argc, char** argv)
         resave_sna = false;
         custom_rom = false;
         record = false;
-        automatic_bookmarks = false;
         seek = false;
         save_tape = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;

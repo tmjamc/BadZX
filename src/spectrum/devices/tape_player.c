@@ -6,6 +6,7 @@
 #include "models.h"
 #include "bytes.h"
 #include "settings.h"
+#include "tape_ear_tracker.h"
 #include "memory.h"
 #include "z80.h"
 
@@ -56,7 +57,6 @@ Tape_PlayerBlock* Tape_player_blocks = NULL;
 int Tape_player_block_count = 0;
 int Tape_player_block_index = 0;
 int16_t Tape_player_sample = 0;
-bool Tape_player_ear_bit_tracking = false;
 bool Tape_player_loader_active = false;
 bool Tape_player_is_playing = false;
 bool Tape_player_is_loading = false;
@@ -73,7 +73,6 @@ static uint8_t data_bits_mask = 0;
 static int port_read_count = 0;
 static bool ear_bit_checked = false;
 static int64_t last_ear_bit_checked_tact = 0;
-static uint8_t ear_bit_mask;
 static float progress_total = 0.0f;
 static int auto_stop_counter = 0;
 
@@ -797,10 +796,9 @@ void Tape_player_stop(void)
     pulses_count = 0;
     recording_block_index = -1;
 
-    Tape_player_ear_bit_tracking = false;
+    Tape_ear_tracker_stop();
     port_read_count = 0;
     ear_bit_checked = false;
-    ear_bit_mask = 0x00;
 }
 
 bool Tape_player_get_signal(bool from_ula)
@@ -870,149 +868,14 @@ void Tape_player_detect_loader(void)
         Tape_player_loader_active = false;
     }
 
-    Tape_player_ear_bit_tracking = true;
     ear_bit_checked = false;
-    ear_bit_mask = 0x40;
+    Tape_ear_tracker_start();
 }
 
 // Track if bit 6 of A register is eventually checked by an AND before the next port read
 void Tape_player_track_ear_bit(void)
 {
-    switch (Memory_read(Z80_registers.pc.w))
-    {
-        // case 0x0f: // RRCA
-        //     ear_bit_mask >>= 1;
-        //     if (ear_bit_mask == 0)
-        //     {
-        //         ear_bit_mask = 0x80;
-        //     }
-        //     break;
-
-        case 0x1f: // RRA
-            ear_bit_mask >>= 1;
-            if (ear_bit_mask == 0)
-            {
-                ear_bit_checked = false;
-                Tape_player_ear_bit_tracking = false;
-            }
-            break;
-
-        case 0x87: // ADD A,A, with the sign flag as the bit (P4 tape format), only if a JP P or a JP M follows
-        {
-            const uint8_t next_opcode = Memory_read(Z80_registers.pc.w + 1);
-            ear_bit_checked = ear_bit_mask == 0x40 && (next_opcode == 0xf2 || next_opcode == 0xfa);
-            Tape_player_ear_bit_tracking = false;
-            break;
-        }
-
-        case 0xe0: // RET PO, with the parity flag as the bit (digital formats of zx-p4-tape), only just after an IN F,(C)
-        case 0xe8: // RET PE
-        case 0xe2: // JP PO
-        case 0xea: // JP PE
-            if (Memory_read(Z80_registers.pc.w - 2) == 0xed && Memory_read(Z80_registers.pc.w - 1) == 0x70)
-            {
-                ear_bit_checked = true;
-                Tape_player_ear_bit_tracking = false;
-            }
-            break;
-
-        // case 0x07: // RLCA
-        //     ear_bit_mask <<= 1;
-        //     if (ear_bit_mask == 0)
-        //     {
-        //         ear_bit_mask = 0x01;
-        //     }
-        //     break;
-
-        // case 0x17: // RLA
-        //     ear_bit_mask <<= 1;
-        //     if (ear_bit_mask == 0)
-        //     {
-        //         ear_bit_checked = false;
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        //     break;
-
-        case 0xe6: // AND nn
-            ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.pc.w + 1));
-            Tape_player_ear_bit_tracking = false;
-            break;
-
-        // case 0xa0: // AND A,B
-        //     ear_bit_checked = (ear_bit_mask == Z80_registers.bc.b.h);
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        // case 0xa1: // AND A,C
-        //     ear_bit_checked = (ear_bit_mask == Z80_registers.bc.b.l);
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        // case 0xa2: // AND A,D
-        //     ear_bit_checked = (ear_bit_mask == Z80_registers.de.b.h);
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        // case 0xa3: // AND A,E
-        //     ear_bit_checked = (ear_bit_mask == Z80_registers.de.b.l);
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        case 0xa4: // AND A,H
-            ear_bit_checked = (ear_bit_mask == Z80_registers.hl.b.h);
-            Tape_player_ear_bit_tracking = false;
-            break;
-
-        // case 0xa5: // AND A,L
-        //     ear_bit_checked = (ear_bit_mask == Z80_registers.hl.b.l);
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        // case 0xa6: // AND (HL)
-        //     ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.hl.w));
-        //     Tape_player_ear_bit_tracking = false;
-        //     break;
-
-        // case 0xdd:
-        // {
-        //     const uint8_t opcode = Memory_read(Z80_registers.pc.w + 1);
-        //     if (opcode == 0xa4) // AND A,IXH
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Z80_registers.ix.b.h);
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        //     else if (opcode == 0xa5) // AND A,IXL
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Z80_registers.ix.b.l);
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        //     else if (opcode == 0xa6) // AND A,(IX+dd)
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.ix.w + (int8_t)Memory_read(Z80_registers.pc.w + 2)));
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        // }
-
-        // case 0xfd:
-        // {
-        //     const uint8_t opcode = Memory_read(Z80_registers.pc.w + 1);
-        //     if (opcode == 0xa4) // AND A,IYH
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Z80_registers.iy.b.h);
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        //     else if (opcode == 0xa5) // AND A,IYL
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Z80_registers.iy.b.l);
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        //     else if (opcode == 0xa6) // AND A,(IY+dd)
-        //     {
-        //         ear_bit_checked = (ear_bit_mask == Memory_read(Z80_registers.iy.w + (int8_t)Memory_read(Z80_registers.pc.w + 2)));
-        //         Tape_player_ear_bit_tracking = false;
-        //     }
-        // }
-    }
+    ear_bit_checked = Tape_ear_tracker_step();
 }
 
 float Tape_player_get_progress(void)

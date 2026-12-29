@@ -21,7 +21,6 @@ extern Tape_PlayerBlock* Tape_player_blocks;
 extern int Tape_player_block_count;
 extern int Tape_player_block_index;
 extern int16_t Tape_player_sample;
-extern bool Tape_player_ear_bit_tracking;
 extern bool Tape_player_loader_active;
 extern bool Tape_player_is_playing;
 extern bool Tape_player_is_loading;

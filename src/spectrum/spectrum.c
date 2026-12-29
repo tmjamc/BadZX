@@ -13,6 +13,7 @@
 #include "wd_1793.h"
 #include "tape.h"
 #include "tape_player.h"
+#include "tape_ear_tracker.h"
 #include "tape_saver.h"
 #include "pokes.h"
 #include "audio.h"
@@ -138,7 +139,7 @@ static inline void step(void)
         update_beta_disk_rom();
     }
 
-    if (Tape_player_ear_bit_tracking)
+    if (Tape_ear_tracker_active)
     {
         Tape_player_track_ear_bit();
     }

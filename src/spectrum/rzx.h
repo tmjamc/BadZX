@@ -34,22 +34,42 @@ typedef struct
     uint32_t in_offset; // In the block's data
 } Rzx_Frame;
 
+// Each block that starts with a snapshot is a bookmark: a point that the recording in progress can go back to, or that the playback can
+// jump to. A file doesn't tell the types, so in a playback they are all manual but the start.
+typedef enum
+{
+    RZX_BOOKMARK_START,     // The start of the recording
+    RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
+    RZX_BOOKMARK_MANUAL,    // Rzx_record_bookmark
+    RZX_BOOKMARK_TAKE_OVER, // Where the recording went on from a playback
+    RZX_BOOKMARK_AUTOMATIC  // Every few seconds, with the setting on. The older ones are removed, more of them the older they are
+} Rzx_BookmarkType;
+
 typedef struct
 {
-    Snapshot_Z80* snapshot; // The snapshot before the block, applied when it starts (NULL: none)
-    uint32_t tstates;       // T-state of the frame at the start of the block
+    int id;                     // Of its bookmark
+    Rzx_BookmarkType type;
+    uint32_t start_frame;       // The frames before it
+    const Model_Info* model;
+    Snapshot_Z80* snapshot;     // The state at its start, with the exact registers if it was recorded or played here (a file doesn't have MEMPTR and Q).
+                                // NULL in some blocks of other emulators, which go on from the one before
+    uint32_t tstates;           // T-state of the frame at its start
     uint32_t frame_count;
+    size_t frame_capacity;
     Rzx_Frame* frames;
-    uint8_t* data;          // The unpacked frames, which the IN bytes point into
-} Rzx_InputBlock;
+    uint8_t* data;              // What the frames point into: their IN bytes (and their headers, in the blocks read from a file)
+    uint32_t data_length;
+    size_t data_capacity;
+} Rzx_Block;
 
+// The same for the one that plays and the one that is being recorded
 typedef struct
 {
     char creator[RZX_CREATOR_LENGTH + 1];
     uint16_t creator_major;
     uint16_t creator_minor;
     int block_count;
-    Rzx_InputBlock* blocks;
+    Rzx_Block* blocks;
 } Rzx_Recording;
 
 typedef enum
@@ -74,17 +94,6 @@ typedef struct
 } Rzx_Info;
 
 extern Rzx_Info Rzx_info;
-
-// Each block that starts with a snapshot is a bookmark: a point that the recording in progress can go back to, or that the playback can
-// jump to. A file doesn't tell the types, so in a playback they are all manual but the start.
-typedef enum
-{
-    RZX_BOOKMARK_START,     // The start of the recording
-    RZX_BOOKMARK_BREAK,     // After a reset or a snapshot load
-    RZX_BOOKMARK_MANUAL,    // Rzx_record_bookmark
-    RZX_BOOKMARK_TAKE_OVER, // Where the recording went on from a playback
-    RZX_BOOKMARK_AUTOMATIC  // Every few seconds, with the setting on. The older ones are removed, more of them the older they are
-} Rzx_BookmarkType;
 
 typedef struct
 {

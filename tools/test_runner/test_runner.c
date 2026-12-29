@@ -642,7 +642,7 @@ static void print_rzx_blocks(const Rzx_Recording* recording)
 
     for (int i = 0; i < recording->block_count; i++)
     {
-        const Rzx_InputBlock* block = &recording->blocks[i];
+        const Rzx_Block* block = &recording->blocks[i];
         uint32_t fetches = 0;
         uint32_t ins = 0;
         for (uint32_t j = 0; j < block->frame_count; j++)

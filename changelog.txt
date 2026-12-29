@@ -11,6 +11,9 @@ Files
 - Snapshots, quick saves, recordings, disks and the settings are written to a new
   file that takes the place of the old one once it's complete. The old one was
   lost if the disk was full or BadZX closed unexpectedly while saving.
+- Disk manager: New asks about the changes of the disk in the drive after the name
+  of the new one. With the UI detached, what the Spectrum wrote to the disk while
+  the name was typed was lost.
 
 BadZX v0.6.1-alpha - changes since v0.6.0-alpha (28 December 2026)
 ===================================================================

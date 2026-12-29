@@ -126,18 +126,12 @@ static void button_beta_open_click(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_BETA, on_select_beta_file);
 }
 
-static void new_beta_disk(void)
-{
-    UI_action_new_beta_disk(asked_drive);
-}
-
 static void button_beta_new_click(void)
 {
     const int drive = find_drive(beta_buttons, BETA_DRIVE_COUNT);
     if (drive != -1)
     {
-        asked_drive = drive;
-        UI_action_ask_beta_disk_changes("New disk", drive, new_beta_disk);
+        UI_action_new_beta_disk(drive);
     }
 }
 
@@ -176,18 +170,12 @@ static void button_p3dos_open_click(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_FLOPPY_P3DOS, on_select_p3dos_file);
 }
 
-static void new_p3dos_disk(void)
-{
-    UI_action_new_p3dos_disk(asked_drive);
-}
-
 static void button_p3dos_new_click(void)
 {
     const int drive = find_drive(p3dos_buttons, P3DOS_DRIVE_COUNT);
     if (drive != -1)
     {
-        asked_drive = drive;
-        UI_action_ask_p3dos_disk_changes("New disk", drive, new_p3dos_disk);
+        UI_action_new_p3dos_disk(drive);
     }
 }
 

@@ -383,24 +383,6 @@ static void save_disk(const char* path)
     }
 }
 
-static void create_disk(const char* path)
-{
-    // Tried first, so the disk in the drive stays if the file can't be written
-    if (File_write(path, "", 0) != FILE_WRITE_OK)
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NOT_CREATED);
-        return;
-    }
-
-    if (!(saves_beta_disk ? WD_insert_empty_disk(saved_drive) : UPD_insert_empty_disk(saved_drive)))
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NO_MEMORY);
-        return;
-    }
-
-    write_disk(path);
-}
-
 static void on_disk_file(const char* file_name)
 {
     if (file_name == NULL || !file_name[0])
@@ -437,22 +419,6 @@ static void save_or_ask(const char* path)
     }
 
     save_disk(path);
-}
-
-void UI_action_new_beta_disk(int drive)
-{
-    saves_beta_disk = true;
-    saved_drive = drive;
-    saving_asked_disk = false;
-    ask_disk_file(create_disk);
-}
-
-void UI_action_new_p3dos_disk(int drive)
-{
-    saves_beta_disk = false;
-    saved_drive = drive;
-    saving_asked_disk = false;
-    ask_disk_file(create_disk);
 }
 
 void UI_action_save_beta_disk(int drive)
@@ -553,6 +519,7 @@ static void ask_disk_changes(const char* title, int disks, void(*action)(void))
     lose_disks_title = title;
     lose_disks_action = action;
     asked_disk_saved = false;
+    saving_asked_disk = false;
     ask_next_disk();
 }
 
@@ -564,6 +531,65 @@ void UI_action_ask_beta_disk_changes(const char* title, int drive, void(*action)
 void UI_action_ask_p3dos_disk_changes(const char* title, int drive, void(*action)(void))
 {
     ask_disk_changes(title, 1 << (BETA_DRIVE_COUNT + drive), action);
+}
+
+static char new_disk_path[PATHS_SIZE];
+
+static void insert_new_disk(void)
+{
+    saving_asked_disk = false;
+
+    // Tried first, so the disk in the drive stays if the file can't be written
+    if (File_write(new_disk_path, "", 0) != FILE_WRITE_OK)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NOT_CREATED);
+        return;
+    }
+
+    if (!(saves_beta_disk ? WD_insert_empty_disk(saved_drive) : UPD_insert_empty_disk(saved_drive)))
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_DISK_NO_MEMORY);
+        return;
+    }
+
+    write_disk(new_disk_path);
+}
+
+static void replace_disk(void)
+{
+    // The old disk may have just been saved to the file chosen for the new one
+    if (saving_asked_disk && Paths_file_exists(new_disk_path))
+    {
+        static char message[PATHS_SIZE + 128];
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s already exists.\n      Do you want to replace it with an empty disk?", Paths_get_file_name(new_disk_path));
+        UI_window_confirm_show("New disk", message, "Replace", "Cancel", insert_new_disk);
+        return;
+    }
+
+    insert_new_disk();
+}
+
+// It asks about the disk in the drive once the name is chosen: with the UI detached, the Spectrum can write to it until then
+static void create_disk(const char* path)
+{
+    strcpy(new_disk_path, path);
+    ask_disk_changes("New disk", 1 << (saves_beta_disk ? saved_drive : BETA_DRIVE_COUNT + saved_drive), replace_disk);
+}
+
+void UI_action_new_beta_disk(int drive)
+{
+    saves_beta_disk = true;
+    saved_drive = drive;
+    saving_asked_disk = false;
+    ask_disk_file(create_disk);
+}
+
+void UI_action_new_p3dos_disk(int drive)
+{
+    saves_beta_disk = false;
+    saved_drive = drive;
+    saving_asked_disk = false;
+    ask_disk_file(create_disk);
 }
 
 void UI_action_update_disks(void)

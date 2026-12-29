@@ -8,6 +8,7 @@
 extern bool Main_paused;
 extern float Main_frame_time;
 extern char Main_rzx_name[PATHS_SIZE]; // The last recording played or recorded, without its path. Empty if there is none
+extern char Main_rzx_path[PATHS_SIZE];
 
 bool Main_init(void);
 void Main_clean_up(void);
@@ -28,6 +29,8 @@ void Main_stop_rzx(void);
 void Main_undo_rzx_cut(void);
 // Saves with another name the recording that could not be written
 void Main_save_rzx(const char* file_name);
+// Writes a small copy of the recording that plays, without bookmarks
+void Main_finish_rzx(const char* file_name);
 // Pauses the playback at a frame, back or forward. A recording in progress stops, to review it. It takes a while if that part hasn't been played: Main_rzx_seeking until then
 void Main_seek_rzx(uint32_t frame);
 void Main_go_to_rzx_bookmark(int index);

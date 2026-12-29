@@ -69,6 +69,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `frame:CUT500` goes back to the frame 500 of the recording and records again from there. `frame:UNDO` undoes the last one, or
     does it again, and goes on recording at the end.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
+  - `FINISH`, in a test that records, also writes the small copy of the recording, as `.finished.rzx`, plays it and compares the
+    state it ends in.
   - `SEEK`, in a test that plays or records an `.rzx`, goes to 64 frames of the recording, back and forward, and compares the
     machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run. Then it does it again as soon as the
     file is opened, from the states it has: there only what a `.z80` has must be the same.

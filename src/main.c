@@ -47,6 +47,7 @@
 #define MESSAGE_QUICK_LOADED          UI_TEXT_ICON_MEMORY " Quick loaded."
 #define MESSAGE_CONVERTING_TAPE       UI_TEXT_ICON_TAPE " Converting the tape." UI_TEXT_DETAIL "The recording is turned into blocks."
 #define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
+#define MESSAGE_RZX_NOT_FINISHED      UI_TEXT_ICON_WARNING " Small copy not saved."
 #define MESSAGE_RZX_NOT_STARTED       UI_TEXT_ICON_WARNING " Recording not started."
 #define FRAMES_PER_SECOND             50
 #define TAPE_WAIT_DRAWN_FRAMES        5
@@ -73,6 +74,7 @@ typedef struct
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
 char Main_rzx_name[PATHS_SIZE] = "";
+char Main_rzx_path[PATHS_SIZE] = "";
 bool Main_rzx_seeking = false;
 uint32_t Main_rzx_seek_target;
 float Main_rzx_seek_progress;
@@ -147,6 +149,7 @@ static const char* rzx_result_message(Rzx_Result result)
 static void set_rzx_name(const char* file_name)
 {
     snprintf(Main_rzx_name, sizeof(Main_rzx_name), "%s", Paths_get_file_name(file_name));
+    snprintf(Main_rzx_path, sizeof(Main_rzx_path), "%s", file_name);
 }
 
 // Tells when a playback starts and how it ended
@@ -370,15 +373,15 @@ static void start_rzx_recording(void)
     rzx_autosave_failed = false;
 }
 
-static void rzx_autosave_work(void* data)
+static void rzx_save_work(void* data)
 {
-    Rzx_autosave_write(data);
+    Rzx_save_write(data);
 }
 
 static void rzx_autosave_done(void* data, bool completed)
 {
     rzx_autosave_running = false;
-    if (Rzx_autosave_finish(data) != RZX_OK && completed && !rzx_autosave_failed)
+    if (Rzx_save_end(data, NULL) != RZX_OK && completed && !rzx_autosave_failed)
     {
         rzx_autosave_failed = true;
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_WARNING " Recording not saved yet." UI_TEXT_DETAIL "The file could not be written.");
@@ -405,7 +408,7 @@ static void update_rzx_autosave(bool paused)
     if (save != NULL)
     {
         rzx_autosave_running = true;
-        Jobs_run_save(rzx_autosave_work, rzx_autosave_done, save);
+        Jobs_run_save(rzx_save_work, rzx_autosave_done, save);
     }
 }
 
@@ -943,6 +946,43 @@ void Main_save_rzx(const char* file_name)
     }
 
     notify_rzx_written();
+}
+
+static void rzx_finish_done(void* data, bool completed)
+{
+    size_t length;
+    const Rzx_Result result = Rzx_save_end(data, &length);
+    if (!completed)
+    {
+        return;
+    }
+
+    if (result == RZX_OK)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_SAVE " Small copy saved." UI_TEXT_DETAIL "%u KB.", (unsigned)((length + 1023) / 1024));
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+        return;
+    }
+
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_NO_MEMORY ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "Not enough memory." :
+        MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The file could not be written.");
+}
+
+void Main_finish_rzx(const char* file_name)
+{
+    if (!Rzx_playing)
+    {
+        return; // It ended while the name was typed
+    }
+
+    Rzx_Save* save = Rzx_finish_prepare(file_name);
+    if (save == NULL)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "Not enough memory.");
+        return;
+    }
+
+    Jobs_run_save(rzx_save_work, rzx_finish_done, save);
 }
 
 bool Main_start(void)

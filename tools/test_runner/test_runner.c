@@ -20,6 +20,7 @@
 //           and compares the state it ends in with the recorded run's. "frame:RESET" resets the machine at the start of that frame.
 //           "frame:BOOKMARK" inserts a bookmark in the recording. "frame:CUT500" goes back to the frame 500 of the recording and
 //           records again from there, and "frame:UNDO" undoes it (or does it again) and goes on at its end. "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
+//           FINISH, in a test that records, also writes the small copy of the recording, plays it and compares the state it ends in.
 //           SEEK, in a test that plays or records an .rzx, goes to frames of the recording back and forward, and compares the
 //           machine and the picture with the ones of a run that never goes back.
 //           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
@@ -183,6 +184,7 @@ static bool resave_sna;
 static bool custom_rom;
 static bool record;
 static bool seek;
+static bool finish;
 static bool save_tape;
 static DiskType disk_type;
 static DiskActivity disk_activity;
@@ -316,6 +318,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "SEEK") == 0)
         {
             seek = true;
+            continue;
+        }
+
+        if (_stricmp(token, "FINISH") == 0)
+        {
+            finish = true;
             continue;
         }
 
@@ -1004,6 +1012,44 @@ static bool* disk_modified(void)
     return disk_type == DISK_P3DOS && UPD_disks[0] != NULL ? &UPD_disks[0]->modified : NULL;
 }
 
+// Writes the small copy of a recording, plays it and compares the state it ends in
+static void check_finished(const char* name, const Snapshot_Z80* recorded)
+{
+    char copy_name[PATH_SIZE];
+    snprintf(copy_name, sizeof(copy_name), "%.*s.finished.rzx", (int)strlen(name) - 4, name);
+    if (!start_playback(name))
+    {
+        return;
+    }
+
+    Rzx_Save* save = Rzx_finish_prepare(copy_name);
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    if (save == NULL)
+    {
+        printf("    RZX not finished: no memory\n");
+        return;
+    }
+
+    size_t length;
+    Rzx_save_write(save);
+    const Rzx_Result result = Rzx_save_end(save, &length);
+    Rzx_Result read_result;
+    Rzx_Recording* recording = result == RZX_OK ? Rzx_read_from_file(copy_name, &read_result) : NULL;
+    if (recording == NULL)
+    {
+        printf("    RZX finished but not read: error %d\n", (int)(result != RZX_OK ? result : read_result));
+        return;
+    }
+
+    printf("    RZX small copy, %u bytes:\n", (unsigned)length);
+    print_rzx_blocks(recording);
+    Rzx_playback_start(recording);
+    Spectrum_set_throttle(false);
+    play_recording_to_end();
+    print_rzx_end();
+    printf("    RZX small copy: state %s\n", ends_in_state(recorded) ? "identical" : "DIFFERENT");
+}
+
 // Plays the recording just made and compares the state it ends in with the one the recorded run ended in
 static void check_recording(const char* name, const Snapshot_Z80* recorded)
 {
@@ -1037,6 +1083,11 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     if (seek)
     {
         check_seeks(name);
+    }
+
+    if (finish)
+    {
+        check_finished(name, recorded);
     }
 
     if (modified != NULL)
@@ -1551,6 +1602,7 @@ int main(int argc, char** argv)
         custom_rom = false;
         record = false;
         seek = false;
+        finish = false;
         save_tape = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;

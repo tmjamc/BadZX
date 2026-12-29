@@ -49,6 +49,7 @@
 #define MESSAGE_NO_QUICK_SAVE          UI_TEXT_ICON_WARNING " There is no quick save yet."
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_RZX_FINISH_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Small copy not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
 #define MESSAGE_POKES_NOT_LOADED       UI_TEXT_ICON_WARNING " Pokes not loaded." UI_TEXT_DETAIL "The file is not a readable .pok, or it has no pokes."
@@ -267,6 +268,21 @@ static void on_record_rzx_file(const char* file_name)
 static void on_save_rzx_file(const char* file_name)
 {
     save_rzx_file(file_name, MESSAGE_RZX_SAVE_PATH_TOO_LONG, Main_save_rzx);
+}
+
+static void on_finish_rzx_file(const char* file_name)
+{
+    // The copy never replaces the recording that it's made from
+    char path[PATHS_SIZE];
+    snprintf(path, sizeof(path), "%s%s", file_name != NULL ? file_name : "", file_name != NULL && Paths_has_file_extension(file_name, "rzx") ? "" : ".rzx");
+    if (Paths_are_equal(path, Main_rzx_path))
+    {
+        UI_window_open_file_keep_open();
+        UI_window_error_show("This is the file of the recording itself.\n      Choose another name for the small copy.");
+        return;
+    }
+
+    save_rzx_file(file_name, MESSAGE_RZX_FINISH_PATH_TOO_LONG, Main_finish_rzx);
 }
 
 static bool tape_not_created = false; // The new tape for what the Spectrum is saving
@@ -679,6 +695,25 @@ void UI_action_save_rzx(void)
 {
     close_context();
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_save_rzx_file);
+}
+
+void UI_action_finish_rzx(void)
+{
+    close_context();
+
+    if (!Rzx_playing)
+    {
+        return;
+    }
+
+    static const char ADDED[] = " finished.rzx";
+    char name[UI_EDIT_MAX_LENGTH + 1];
+    const char* extension = Paths_get_file_extension(Main_rzx_name);
+    const int length = (int)strlen(Main_rzx_name) - (extension != NULL ? (int)strlen(extension) + 1 : 0);
+    snprintf(name, sizeof(name), "%.*s%s", max(min(length, UI_EDIT_MAX_LENGTH - (int)sizeof(ADDED)), 0), Main_rzx_name, ADDED);
+
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_finish_rzx_file);
+    UI_window_open_file_suggest_name("Save small copy", name);
 }
 
 void UI_action_stop_rzx(void)

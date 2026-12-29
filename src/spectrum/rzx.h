@@ -52,6 +52,7 @@ typedef struct
 {
     int id;                     // Of its bookmark
     Rzx_BookmarkType type;
+    bool continues;             // It goes on from the middle of the last frame of the block before, so they can be joined. Only known of the ones that BadZX marked
     uint32_t start_frame;       // The frames before it
     const Model_Info* model;
     Snapshot_Z80* snapshot;     // The state at its start, with the exact registers if it was recorded or played here (a file doesn't have MEMPTR and Q).
@@ -191,13 +192,18 @@ extern uint32_t Rzx_cut_frame;              // Where the last call left the play
 Rzx_Result Rzx_record_save(const char* file_name);
 void Rzx_record_discard(void);
 
-// Writes the recording in progress, or the one that is being reviewed, without stopping it, in case something fails before it's saved. The first
-// and the last ones go on the emulation thread, and the write on any other. NULL if there is nothing to write, or if the file is already the
-// one that the user saved. The write does nothing if the recording has been written or closed since then
+// A file that is written in three steps: the first and the last ones go on the emulation thread, and the write on any other
 typedef struct Rzx_Save Rzx_Save;
+void Rzx_save_write(Rzx_Save* save);
+Rzx_Result Rzx_save_end(Rzx_Save* save, size_t* length); // The length of the file can be NULL
+
+// The recording in progress, or the one that is being reviewed, without stopping it, in case something fails before it's saved. NULL if there
+// is nothing to write, or if the file is already the one that the user saved. Nothing is written if the recording has been written or closed since then
 Rzx_Save* Rzx_autosave_prepare(void);
-void Rzx_autosave_write(Rzx_Save* save);
-Rzx_Result Rzx_autosave_finish(Rzx_Save* save);
+
+// A small copy of the one that plays or is being reviewed, without its bookmarks and states. The blocks that don't go on from the one before keep
+// their snapshots: a reset, a load, and the ones of files that don't tell it. NULL without memory
+Rzx_Save* Rzx_finish_prepare(const char* file_name);
 // While a take over is pending, outside the interrupt signal: returns true if the playback became a recording (or ended without memory)
 bool Rzx_take_over(void);
 void Rzx_record_in(uint8_t value);

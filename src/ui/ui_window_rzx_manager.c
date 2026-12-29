@@ -615,6 +615,7 @@ static void render_buttons(const UI_Window* window, float x, float y)
     x += group_margin;
 
     render_button(window, UI_TEXT_ICON_BOOKMARK, "Insert a bookmark", Rzx_recording && has_bookmarks && !Rzx_record_bookmark_pending, Rzx_record_bookmark, &x, y);
+    render_button(window, UI_TEXT_ICON_SAVE, "Finish: save a small copy, without bookmarks, to share", Rzx_playing && !Rzx_take_over_pending, UI_action_finish_rzx, &x, y);
 
     // Only while the last recording could not be written
     if (Rzx_record_unsaved)

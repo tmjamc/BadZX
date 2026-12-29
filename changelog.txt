@@ -33,6 +33,8 @@ RZX
 - The recordings keep the state of the Spectrum every 10 seconds, so any moment
   can be reached as soon as they're opened. The files are bigger. Other emulators
   see these states as normal snapshots of the recording.
+- Finish saves a small copy of a recording to share it, without its bookmarks and
+  states. The recording itself doesn't change.
 - Playing a recording doesn't write to the disks in the drives. Going back to a
   bookmark could write to them again.
 

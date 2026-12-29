@@ -39,6 +39,7 @@ void UI_action_reset(void);
 void UI_action_select_model(void);
 void UI_action_record_rzx(void);
 void UI_action_save_rzx(void); // The recording that could not be written, with another name
+void UI_action_finish_rzx(void); // A small copy of the one that plays
 void UI_action_stop_rzx(void); // The playback or the recording
 void UI_action_new_tape(void); // Creates an empty .tap file and inserts it
 void UI_action_new_beta_disk(int drive); // Asks for the name, creates the file of an empty disk and inserts it, after asking about the changes of the one in the drive

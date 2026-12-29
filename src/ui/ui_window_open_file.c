@@ -140,6 +140,7 @@ static char recording_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char tape_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char beta_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char p3dos_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
+static char suggested_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 // What is saved with each filter. The last one is for all the others
 static const struct
@@ -1000,6 +1001,20 @@ UI_Window UI_window_open_file =
     700.0f, 540.0f, 0.0f, 0.0f, // It fits in the smallest main window
     button_ok_click, on_key, on_char
 };
+
+void UI_window_open_file_suggest_name(const char* title, const char* name)
+{
+    if (on_select_file == NULL || mode != UI_OPEN_FILE_MODE_SAVE)
+    {
+        return;
+    }
+
+    snprintf(suggested_name, sizeof(suggested_name), "%s", name);
+    UI_window_open_file.title = title;
+    edit_file_name.text = suggested_name;
+    edit_file_name.caret_position = -1;
+    edit_file_name.has_undo = false;
+}
 
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
 {

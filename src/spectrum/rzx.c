@@ -76,7 +76,9 @@
 #define BLOCK_BREAK                 'R'
 #define BLOCK_BOOKMARK              'B'
 #define BLOCK_TAKE_OVER             'F'
+#define BLOCK_UNKNOWN               'U' // A bookmark that may not go on from the block before it: from a file without marks
 #define BLOCK_STATE                 'T' // It isn't a bookmark, only a state of the block before it
+#define NO_GENERATION               (-1)
 #define RECORD_MIN_CAPACITY         4096
 #define FRAMES_PER_SECOND           50
 #define NEAR_STATE_FRAMES           (1 * FRAMES_PER_SECOND)     // Between the states saved less than a minute away from the playback
@@ -611,9 +613,10 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
 
                 result = read_input(block, block_length, input);
 
-                const uint8_t type = input_count < type_count ? types[input_count] : BLOCK_BOOKMARK;
+                const uint8_t type = input_count < type_count ? types[input_count] : BLOCK_UNKNOWN;
                 input_count++;
                 input->type = type == BLOCK_BREAK ? RZX_BOOKMARK_BREAK : type == BLOCK_TAKE_OVER ? RZX_BOOKMARK_TAKE_OVER : RZX_BOOKMARK_MANUAL;
+                input->continues = (type == BLOCK_BOOKMARK || type == BLOCK_TAKE_OVER) && recording->block_count > 1;
                 if (result == RZX_OK && type == BLOCK_STATE && input->snapshot != NULL && recording->block_count > 1)
                 {
                     result = join_state_block(recording, snapshot_block, bytes_read32(snapshot_block + 1));
@@ -1522,6 +1525,7 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
     memset(block, 0, sizeof(Rzx_Block));
     block->id = next_bookmark_id++;
     block->type = type;
+    block->continues = type == RZX_BOOKMARK_MANUAL || type == RZX_BOOKMARK_TAKE_OVER;
     block->start_frame = Rzx_frames_recorded;
     block->model = Model_current;
     block->snapshot = snapshot;
@@ -1998,7 +2002,8 @@ struct Rzx_Save
     void** copies;          // Of what the recording goes on changing
     int copy_count;
     char* file_name;
-    int generation;
+    int generation;         // Or NO_GENERATION: it's always written
+    size_t length;          // Of the file
     Rzx_Result result;
 };
 
@@ -2092,7 +2097,7 @@ static uint8_t get_block_type(const Rzx_Block* block)
         case RZX_BOOKMARK_START:     return BLOCK_START;
         case RZX_BOOKMARK_BREAK:     return BLOCK_BREAK;
         case RZX_BOOKMARK_TAKE_OVER: return BLOCK_TAKE_OVER;
-        default:                     return BLOCK_BOOKMARK;
+        default:                     return block->continues ? BLOCK_BOOKMARK : BLOCK_UNKNOWN;
     }
 }
 
@@ -2179,6 +2184,7 @@ static void write_save(Rzx_Save* save)
         output_input(&output, &save->parts[i]);
     }
 
+    save->length = output.length;
     save->result = RZX_OK;
     if (output.failed)
     {
@@ -2187,7 +2193,7 @@ static void write_save(Rzx_Save* save)
     else
     {
         Platform_lock(&write_lock);
-        if (save->generation == write_generation && File_write(save->file_name, output.data, output.length) != FILE_WRITE_OK)
+        if ((save->generation == write_generation || save->generation == NO_GENERATION) && File_write(save->file_name, output.data, output.length) != FILE_WRITE_OK)
         {
             save->result = RZX_ERR_WRITE;
         }
@@ -2231,14 +2237,132 @@ Rzx_Save* Rzx_autosave_prepare(void)
     return prepare_save(current, record_file_name, true, true);
 }
 
-void Rzx_autosave_write(Rzx_Save* save)
+// Joins the blocks from first to end, which go on one from another, in a new part. The last frame of a block and the first one of the next
+// were a single one, cut by the bookmark
+static bool add_joined_part(Rzx_Save* save, int first, int end)
+{
+    size_t frame_count = 0;
+    size_t length = 0;
+    for (int i = first; i < end; i++)
+    {
+        const Rzx_Block* block = &current->blocks[i];
+        frame_count += block->frame_count;
+        length += block->data_length;
+        if (i > first && block->frame_count > 0)
+        {
+            const Rzx_Block* previous = block - 1;
+            length += (size_t)block->frames[0].in_count + (previous->frame_count > 1 ? previous->frames[previous->frame_count - 1].in_count : UINT16_MAX);
+        }
+    }
+
+    Rzx_Frame* frames = malloc((frame_count + 1) * sizeof(Rzx_Frame));
+    uint8_t* data = malloc(length + 1);
+    save->copies[save->copy_count++] = frames;
+    save->copies[save->copy_count++] = data;
+    if (frames == NULL || data == NULL || length > UINT32_MAX)
+    {
+        return false;
+    }
+
+    uint32_t count = 0;
+    uint32_t used = 0;
+    for (int i = first; i < end; i++)
+    {
+        const Rzx_Block* block = &current->blocks[i];
+        const uint32_t start = used;
+        if (block->data_length > 0)
+        {
+            memcpy(data + used, block->data, block->data_length);
+            used += block->data_length;
+        }
+
+        for (uint32_t j = 0; j < block->frame_count; j++)
+        {
+            Rzx_Frame frame = block->frames[j];
+            frame.in_offset += start;
+            if (i > first && j == 0)
+            {
+                // Its INs may not be together, or be the ones of another frame too, so they are copied
+                Rzx_Frame* cut_frame = &frames[count - 1];
+                memmove(data + used, data + cut_frame->in_offset, cut_frame->in_count);
+                memmove(data + used + cut_frame->in_count, data + frame.in_offset, frame.in_count);
+                cut_frame->in_offset = used;
+                cut_frame->in_count = (uint16_t)(cut_frame->in_count + frame.in_count);
+                cut_frame->fetch_count = (uint16_t)(cut_frame->fetch_count + frame.fetch_count);
+                used += cut_frame->in_count;
+                continue;
+            }
+
+            frames[count++] = frame;
+        }
+    }
+
+    const Rzx_Block* block = &current->blocks[first];
+    add_save_part(save, get_block_type(block), block->packed, block->tstates, frames, data);
+    save->parts[save->part_count - 1].frame_count = count;
+    return true;
+}
+
+Rzx_Save* Rzx_finish_prepare(const char* file_name)
+{
+    if (!Rzx_playing)
+    {
+        return NULL;
+    }
+
+    Rzx_Save* save = calloc(1, sizeof(Rzx_Save));
+    if (save == NULL)
+    {
+        return NULL;
+    }
+
+    save->generation = NO_GENERATION;
+    save->file_name = string_copy(file_name);
+    save->parts = malloc(current->block_count * sizeof(SavePart));
+    save->copies = malloc(current->block_count * 2 * sizeof(void*));
+    bool failed = save->file_name == NULL || save->parts == NULL || save->copies == NULL;
+
+    for (int i = 0; i < current->block_count && !failed;)
+    {
+        Rzx_Block* block = &current->blocks[i];
+        if (block->snapshot != NULL && block->packed == NULL)
+        {
+            block->packed = pack_snapshot(block->snapshot);
+            failed = block->packed == NULL;
+        }
+
+        int end = i + 1;
+        while (block->frame_count > 0 && end < current->block_count && current->blocks[end].continues)
+        {
+            end++;
+        }
+
+        failed = failed || !add_joined_part(save, i, end);
+        i = end;
+    }
+
+    if (failed)
+    {
+        free_save(save);
+        return NULL;
+    }
+
+    return save;
+}
+
+void Rzx_save_write(Rzx_Save* save)
 {
     write_save(save);
 }
 
-Rzx_Result Rzx_autosave_finish(Rzx_Save* save)
+Rzx_Result Rzx_save_end(Rzx_Save* save, size_t* length)
 {
     const Rzx_Result result = save->result;
+    if (length != NULL)
+    {
+        *length = save->length;
+    }
+
     free_save(save);
     return result;
 }

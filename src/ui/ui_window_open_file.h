@@ -33,6 +33,8 @@ extern UI_Window UI_window_open_file;
 // Not over another modal window, except to open a ROM, from the window that edits a model, or a .pok, from the one of the pokes
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
+// After opening it to save: another title, and a name that isn't kept for the next time
+void UI_window_open_file_suggest_name(const char* title, const char* name);
 // Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file
 void UI_window_open_file_keep_open(void);
 

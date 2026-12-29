@@ -1,5 +1,6 @@
 #include "tape_ear_tracker.h"
 
+#include <assert.h>
 #include <stdint.h>
 #include <string.h>
 #include "memory.h"
@@ -48,11 +49,7 @@
 #define PREFIX_IY        0xfd
 
 // The bits of a register, or the flags, that depend on the EAR bit and on the keys that were read with it
-typedef struct
-{
-    uint8_t ear;
-    uint8_t keys;
-} Source;
+typedef Tape_EarSource Source;
 
 // In the order of the opcodes. The flags take the place of (HL)
 typedef enum
@@ -91,6 +88,8 @@ bool Tape_ear_tracker_active = false;
 static const Source NO_SOURCE = { 0, 0 };
 static const uint8_t CONDITION_FLAGS[4] = { FLAG_Z, FLAG_C, FLAG_P, FLAG_S };
 
+static_assert(REGISTER_COUNT == TAPE_EAR_TRACKER_REGISTERS, "The state has one of each");
+
 static Source sources[REGISTER_COUNT];
 static Source shadow_sources[REGISTER_COUNT]; // AF' BC' DE' HL'
 static bool just_read;                        // The next instruction is the first one after the IN
@@ -106,6 +105,24 @@ void Tape_ear_tracker_start(void)
 void Tape_ear_tracker_stop(void)
 {
     Tape_ear_tracker_active = false;
+}
+
+void Tape_ear_tracker_get_state(Tape_EarTrackerState* state)
+{
+    state->active = Tape_ear_tracker_active;
+    state->just_read = just_read;
+    state->instruction_count = instruction_count;
+    memcpy(state->sources, sources, sizeof(sources));
+    memcpy(state->shadow_sources, shadow_sources, sizeof(shadow_sources));
+}
+
+void Tape_ear_tracker_set_state(const Tape_EarTrackerState* state)
+{
+    Tape_ear_tracker_active = state->active;
+    just_read = state->just_read;
+    instruction_count = state->instruction_count;
+    memcpy(sources, state->sources, sizeof(sources));
+    memcpy(shadow_sources, state->shadow_sources, sizeof(shadow_sources));
 }
 
 #pragma region Sources

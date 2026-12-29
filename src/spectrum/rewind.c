@@ -1,0 +1,135 @@
+#include "rewind.h"
+
+#include <stdlib.h>
+#include "machine_state.h"
+#include "ula.h"
+#include "beeper.h"
+#include "tape_player.h"
+#include "tape_saver.h"
+#include "wd_1793.h"
+#include "u_pd_765_a.h"
+#include "rzx.h"
+#include "random.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+typedef struct
+{
+    uint32_t frame_number;
+    Machine_State* machine;
+    int64_t tacts; // ULA_tacts: the disk controllers and the tape measure from it
+    uint32_t random; // The disk of the +3 turns with it
+    Tape_PlayerState tape;
+    void* wd;
+    void* upd;
+} State;
+
+uint32_t Rewind_frame_number = 0;
+
+static State states[REWIND_STATE_COUNT]; // In a ring
+static int first_state = 0;
+static int state_count = 0;
+static int frames_since_state = 0;
+static int restored_index = -1; // -1 when the machine hasn't gone back
+
+static State* get_state(int index)
+{
+    return &states[(first_state + index) % REWIND_STATE_COUNT];
+}
+
+static void free_state(State* state)
+{
+    Machine_state_free(state->machine);
+    free(state->wd);
+    free(state->upd);
+    *state = (State){ 0 };
+}
+
+static void truncate_states(int count)
+{
+    while (state_count > count)
+    {
+        free_state(get_state(--state_count));
+    }
+}
+
+void Rewind_clear(void)
+{
+    truncate_states(0);
+    frames_since_state = 0;
+    restored_index = -1;
+}
+
+static void add_state(void)
+{
+    Machine_State* machine = Machine_state_capture();
+    if (machine == NULL)
+    {
+        return;
+    }
+
+    if (state_count == REWIND_STATE_COUNT)
+    {
+        free_state(&states[first_state]);
+        first_state = (first_state + 1) % REWIND_STATE_COUNT;
+        state_count--;
+    }
+
+    State* state = get_state(state_count++);
+    state->frame_number = Rewind_frame_number;
+    state->machine = machine;
+    state->tacts = ULA_tacts;
+    state->random = Random_get_state();
+    Tape_player_get_state(&state->tape);
+    state->wd = WD_get_state();
+    state->upd = UPD_get_state();
+    frames_since_state = 0;
+}
+
+void Rewind_frame(void)
+{
+    if (Rzx_playing || Rzx_recording)
+    {
+        Rewind_clear();
+        return;
+    }
+
+    if (restored_index >= 0)
+    {
+        truncate_states(restored_index + 1);
+        restored_index = -1;
+        frames_since_state = 0;
+    }
+
+    Rewind_frame_number++;
+    if (++frames_since_state >= REWIND_STATE_FRAMES && !Tape_saver_is_saving)
+    {
+        add_state();
+    }
+}
+
+int Rewind_count(void)
+{
+    return state_count;
+}
+
+uint32_t Rewind_get_frame_number(int index)
+{
+    return get_state(index)->frame_number;
+}
+
+void Rewind_restore(int index)
+{
+    const State* state = get_state(index);
+    Machine_state_apply(state->machine);
+    ULA_tacts = state->tacts;
+    Beeper_init(); // It measures from the clock
+    Tape_player_set_state(&state->tape);
+    WD_set_state(state->wd);
+    UPD_set_state(state->upd);
+    Random_set_state(state->random);
+    Rewind_frame_number = state->frame_number;
+    restored_index = index;
+}

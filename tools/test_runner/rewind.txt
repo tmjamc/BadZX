@@ -1,0 +1,13 @@
+# Going back to states of the last minute: each one must end as the test did ("8 of 8 ends identical"), in games, tapes and disks that were
+# loading, a reset, the Inves, the 16K, a custom ROM and after a disk was written, which leaves nothing before it to go back to. Run it as disk.txt.
+48k | 4000 | BadZX_Deploy\benchmark\rain - 10000.z80 | REWIND
+inves | 4000 | BadZX_Deploy\benchmark\rain - 10000.z80 | REWIND
+128k | 4500 | BadZX_Deploy\benchmark\amc - 3000.z80 | 4300:RESET REWIND
+16k | 3000 | tapes\edge-tests\48k\Cobra.tzx | REWIND
+48k | 3500 | tapes\edge-tests\48k\Cobra.tzx | NOINSTANT REWIND
+48k | 6000 | tapes\wav\FalconPatrol2.wav | NOINSTANT REWIND
+pentagon | 1509 | BadZX_Deploy\demos\pentagon\the_pencils_party.trd | REWIND
+pentagon | 3500 | BadZX_Deploy\ulaplus\plasmula.SCL | ULAPLUS REWIND
+plus3 | 1003 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk | REWIND
+plus3 | 1750 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk | REWIND 5:RESET 150:CS+6 165:ENTER 400:1 415:0 430:SPACE 445:R 460:E 475:M 490:ENTER 550:S 565:A 580:V 595:E 610:SPACE 625:SS+P 640:T 655:E 670:S 685:T 700:SS+P 715:ENTER 1210:ENTER 1280:C 1295:A 1310:T 1325:ENTER
+48k | 400 | tapes\TESTS\TSTR (1998)(Gimeno Fortea, Pedro)[!].zip\TSTR.BIN | ROM REWIND

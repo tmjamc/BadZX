@@ -5,6 +5,9 @@
 #include <string.h>
 #include "ula.h"
 #include "rzx.h"
+#include "rewind.h"
+#include "state_parts.h"
+#include "models.h"
 #include "str.h"
 #include "paths.h"
 #include "file.h"
@@ -227,6 +230,43 @@ static struct
     int fmt_i;
     uint8_t fmt_ids[UPD_MAX_SECTORS][4];
 } op;
+
+// Every variable of the controller, for UPD_get_state. The pointers of op are to the disk
+static const State_Part STATE_PARTS[] =
+{
+    STATE_PART(drives),
+    STATE_PART(phase),
+    STATE_PART(cmd),
+    STATE_PART(cmd_index),
+    STATE_PART(cmd_length),
+    STATE_PART(result),
+    STATE_PART(result_length),
+    STATE_PART(result_index),
+    STATE_PART(drq),
+    STATE_PART(data_reg),
+    STATE_PART(int_result),
+    STATE_PART(stp_ms),
+    STATE_PART(hut_ms),
+    STATE_PART(hld_ms),
+    STATE_PART(non_dma),
+    STATE_PART(head_loaded),
+    STATE_PART(head_unload_counter),
+    STATE_PART(speedlock),
+    STATE_PART(last_sector_read),
+    STATE_PART(tact_counter),
+    STATE_PART(last_sync),
+    STATE_PART(led_off_count),
+    STATE_PART(op),
+    STATE_PART(UPD_drive),
+    STATE_PART(UPD_led),
+    STATE_PART(UPD_track),
+    STATE_PART(UPD_side),
+    STATE_PART(UPD_sector),
+    STATE_PART(UPD_motor),
+    STATE_PART(UPD_speedlock_hack)
+};
+
+#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
 
 static uint16_t sector_bytes(uint8_t n)
 {
@@ -838,6 +878,7 @@ static void sector_done(void)
         s->copies = 1;
         s->copy_index = 0;
         UPD_disks[op.unit]->modified = true;
+        Rewind_clear();
     }
     else if (op.scan)
     {
@@ -1138,6 +1179,7 @@ static void commit_format(void)
     }
 
     disk->modified = true;
+    Rewind_clear();
 
     if (op.fmt_sc)
     {
@@ -2003,6 +2045,24 @@ void UPD_reset(void)
     last_sync = ULA_tacts;
 }
 
+void* UPD_get_state(void)
+{
+    uint8_t* saved = Model_current->id == MODEL_ZX_SPECTRUM_128K_PLUS3_ID ? malloc(State_parts_size(STATE_PARTS, STATE_PART_COUNT)) : NULL;
+    if (saved != NULL)
+    {
+        State_parts_get(STATE_PARTS, STATE_PART_COUNT, saved);
+    }
+    return saved;
+}
+
+void UPD_set_state(const void* saved)
+{
+    if (saved != NULL)
+    {
+        State_parts_set(STATE_PARTS, STATE_PART_COUNT, saved);
+    }
+}
+
 void UPD_clean_up(void)
 {
     for (int i = 0; i < 4; i++)
@@ -2014,6 +2074,7 @@ void UPD_clean_up(void)
 static void put_disk(int unit, UPD_Disk* disk)
 {
     UPD_disks[unit] = disk;
+    Rewind_clear();
     drives[unit].flipped = false;
     jitter_position(unit, UPD_LOAD_FACT);
 }
@@ -2123,6 +2184,7 @@ void UPD_eject_disk(int unit)
 
     free_disk(UPD_disks[unit]);
     UPD_disks[unit] = NULL;
+    Rewind_clear();
     drives[unit].ready = drives[unit].ready_target = false;
     drives[unit].flipped = false;
 }

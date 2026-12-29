@@ -20,6 +20,7 @@
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
 #include "rzx.h"
+#include "rewind.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -228,6 +229,7 @@ void Spectrum_clean_up(void)
     Pokes_clean_up();
     WD_clean_up();
     UPD_clean_up();
+    Rewind_clear();
     ULA_clean_up();
     Memory_clean_up();
 }

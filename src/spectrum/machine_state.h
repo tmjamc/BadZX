@@ -9,8 +9,8 @@
 #include "ay_3_8912.h"
 
 // The exact state of the machine at any instruction, only in memory: a snapshot and what its formats can't hold. Without the tape and the
-// disk drives: applying it stops the tape and resets the controllers, as a snapshot does. Not for the Inves nor the custom models yet:
-// the snapshot turns them into the 48K and their base.
+// disk drives: applying it stops the tape and resets the controllers, as a snapshot does. The snapshot has the current model, also the Inves and
+// the custom ones, that the files can't have; a custom model can't be applied after changing to another one.
 typedef struct
 {
     Snapshot_Z80* snapshot;

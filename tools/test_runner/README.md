@@ -71,6 +71,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `frame:TAKEOVER`, in a test that plays an `.rzx`, goes on recording from that frame, as `RECORD`.
   - `FINISH`, in a test that records, also writes the small copy of the recording, as `.finished.rzx`, plays it and compares the
     state it ends in.
+  - `REWIND` goes back, at the end of the test, to 8 of the states of its last minute, runs each one to the end again with the same keys, and
+    compares the machine, the tape and the picture.
   - `SEEK`, in a test that plays or records an `.rzx`, goes to 64 frames of the recording, back and forward, and compares the
     machine and the picture of each one with those of a run that never goes back, and the end with the one of a normal run. Then it does it again as soon as the
     file is opened, from the states it has: there only what a `.z80` has must be the same.
@@ -101,6 +103,7 @@ For every test the output folder gets:
 - `disk.txt`: demos and games on disk, and a save, a list and a format on the Beta disk and the +3. Its paths are relative to the
   same folder as the ones of `benchmark.txt`. To check a change, run the whole list with both builds and compare the screens and the
   `Disk:` lines: the drives keep their position from one test to the next, so a checksum depends on the tests before it.
+- `rewind.txt`: going back in games, and in tapes and disks that are loading. Run it as `disk.txt`.
 - `rzx.txt`: RZX recordings of other emulators, played to their end, and recordings made by the runner, replayed and compared. Its
   paths are relative to the same folder as the ones of `benchmark.txt`.
 - `benchmark.txt`: games and demos to compare the speed (fps) of two builds. Its paths are relative to the folder that holds

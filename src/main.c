@@ -32,6 +32,7 @@
 #include "platform.h"
 #include "measure.h"
 #include "rzx.h"
+#include "rewind.h"
 #include "screenshot.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -765,6 +766,7 @@ static void thread_run(void* data)
 
             Keyboard_type_frame();
             Spectrum_emulate_frame();
+            Rewind_frame();
             update_rzx_end();
 
             if (WD_led)

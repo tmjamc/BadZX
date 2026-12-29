@@ -75,6 +75,7 @@ static bool ear_bit_checked = false;
 static int64_t last_ear_bit_checked_tact = 0;
 static float progress_total = 0.0f;
 static int auto_stop_counter = 0;
+static int list_version = 0; // It changes with each tape
 
 // The last place of a recording that a loader read, where it goes on after it stops by itself
 static int recording_block_index = -1; // -1 when it isn't stopped there
@@ -244,6 +245,14 @@ static bool recording_must_stop(void)
     return Settings_current.devices.tape_auto_start_stop && ULA_tacts - recording_read_tact > (int64_t)Model_current->cpu_hz * RECORDING_IDLE_SECONDS;
 }
 
+static void read_pulses(const Tape_Block* block)
+{
+    for (int i = 0; i < block->value; i++)
+    {
+        pulses[i] = bytes_read16(block->data + i * 2);
+    }
+}
+
 // Returns the first step of the block. The blocks without edges are skipped
 static Step prepare_block(const Tape_Block* block)
 {
@@ -259,10 +268,7 @@ static Step prepare_block(const Tape_Block* block)
             return STEP_PURE_TONE;
 
         case TAPE_BLOCK_PULSE_SEQUENCE:
-            for (int i = 0; i < block->value; i++)
-            {
-                pulses[i] = bytes_read16(block->data + i * 2);
-            }
+            read_pulses(block);
             pulses_count = 0;
             return STEP_PULSE_SEQUENCE;
 
@@ -645,6 +651,7 @@ done:
 
 Tape_PlayerListResult Tape_player_build_block_list(void)
 {
+    list_version++;
     progress_total = 0.0f;
     free(Tape_player_progress_stop_points);
     Tape_player_progress_stop_points = NULL;
@@ -819,6 +826,7 @@ bool Tape_player_get_signal(bool from_ula)
 
 void Tape_player_clean_up(void)
 {
+    list_version++;
     free(Tape_player_progress_stop_points);
     Tape_player_progress_stop_points = NULL;
     Tape_player_progress_stop_points_count = 0;
@@ -930,4 +938,66 @@ float Tape_player_get_progress(void)
     }
 
     return progress / progress_total;
+}
+
+void Tape_player_get_state(Tape_PlayerState* state)
+{
+    *state = (Tape_PlayerState)
+    {
+        .list_version = list_version,
+        .block_index = Tape_player_block_index,
+        .sample = Tape_player_sample,
+        .loader_active = Tape_player_loader_active,
+        .is_playing = Tape_player_is_playing,
+        .is_loading = Tape_player_is_loading,
+        .step = current_step,
+        .next_edge_distance = next_edge_tact - ULA_tacts,
+        .signal = tape_signal,
+        .pulses_count = pulses_count,
+        .data_index = data_index,
+        .data_bits_mask = data_bits_mask,
+        .port_read_count = port_read_count,
+        .ear_bit_checked = ear_bit_checked,
+        .ear_bit_checked_distance = last_ear_bit_checked_tact - ULA_tacts,
+        .auto_stop_counter = auto_stop_counter,
+        .recording_block_index = recording_block_index,
+        .recording_data_index = recording_data_index,
+        .recording_bits_mask = recording_bits_mask,
+        .recording_read_distance = recording_read_tact - ULA_tacts
+    };
+    Tape_ear_tracker_get_state(&state->ear_tracker);
+}
+
+void Tape_player_set_state(const Tape_PlayerState* state)
+{
+    if (state->list_version != list_version)
+    {
+        return;
+    }
+
+    Tape_player_block_index = state->block_index;
+    Tape_player_sample = state->sample;
+    Tape_player_loader_active = state->loader_active;
+    Tape_player_is_playing = state->is_playing;
+    Tape_player_is_loading = state->is_loading;
+    current_step = (Step)state->step;
+    next_edge_tact = ULA_tacts + state->next_edge_distance;
+    tape_signal = state->signal;
+    pulses_count = state->pulses_count;
+    data_index = state->data_index;
+    data_bits_mask = state->data_bits_mask;
+    port_read_count = state->port_read_count;
+    ear_bit_checked = state->ear_bit_checked;
+    last_ear_bit_checked_tact = ULA_tacts + state->ear_bit_checked_distance;
+    auto_stop_counter = state->auto_stop_counter;
+    recording_block_index = state->recording_block_index;
+    recording_data_index = state->recording_data_index;
+    recording_bits_mask = state->recording_bits_mask;
+    recording_read_tact = ULA_tacts + state->recording_read_distance;
+    Tape_ear_tracker_set_state(&state->ear_tracker);
+
+    if (current_step == STEP_PULSE_SEQUENCE)
+    {
+        read_pulses(Tape_player_blocks[Tape_player_block_index].block);
+    }
 }

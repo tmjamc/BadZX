@@ -213,7 +213,11 @@ bool Snapshot_z80_apply_beta_disk_boot(int unit)
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 {
     Model_set(snapshot->model);
+    Snapshot_z80_restore(snapshot);
+}
 
+void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
+{
     Audio_clear_buffers();
 
     Memory_clean_up();

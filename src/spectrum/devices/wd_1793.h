@@ -42,6 +42,10 @@ uint8_t WD_io_read(uint16_t port);
 void WD_tact(void);
 bool WD_is_motor_on(void);
 void WD_reset(void);
+// The state of the controller and where the disks are, not what they have: only for the disks that were inserted then. NULL if it's off or
+// without memory, and setting NULL does nothing. To be freed with free()
+void* WD_get_state(void);
+void WD_set_state(const void* saved);
 void WD_clean_up(void);
 bool WD_insert_disk(int unit, const char* file_name);
 bool WD_insert_empty_disk(int unit); // Formatted, without a file

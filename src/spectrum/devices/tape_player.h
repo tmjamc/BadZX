@@ -3,12 +3,39 @@
 
 #include <stdbool.h>
 #include "tape.h"
+#include "tape_ear_tracker.h"
 
 typedef struct
 {
     const Tape_Block* block;
     int block_index;
 } Tape_PlayerBlock;
+
+// Where the tape is. The times are from the current T-state
+typedef struct
+{
+    int list_version; // The tape that it's of
+    int block_index;
+    int16_t sample;
+    bool loader_active;
+    bool is_playing;
+    bool is_loading;
+    int step;
+    int64_t next_edge_distance;
+    bool signal;
+    int pulses_count;
+    uint32_t data_index;
+    uint8_t data_bits_mask;
+    int port_read_count;
+    bool ear_bit_checked;
+    int64_t ear_bit_checked_distance;
+    int auto_stop_counter;
+    int recording_block_index;
+    uint32_t recording_data_index;
+    uint8_t recording_bits_mask;
+    int64_t recording_read_distance;
+    Tape_EarTrackerState ear_tracker;
+} Tape_PlayerState;
 
 typedef enum
 {
@@ -38,5 +65,7 @@ void Tape_player_clean_up(void);
 void Tape_player_detect_loader(void);
 void Tape_player_track_ear_bit(void);
 float Tape_player_get_progress(void);
+void Tape_player_get_state(Tape_PlayerState* state);
+void Tape_player_set_state(const Tape_PlayerState* state); // Does nothing if the tape is another one
 
 #endif

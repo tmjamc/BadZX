@@ -57,6 +57,9 @@ extern UPD_Disk* UPD_disks[4];
 void UPD_set_motor(bool on);
 void UPD_tact(void);
 void UPD_reset(void);
+// As WD_get_state and WD_set_state. NULL if the model isn't the +3
+void* UPD_get_state(void);
+void UPD_set_state(const void* saved);
 void UPD_clean_up(void);
 bool UPD_insert_disk(int unit, const char* file_name);
 bool UPD_insert_empty_disk(int unit); // Formatted, without a file

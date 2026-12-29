@@ -6,6 +6,7 @@
 #include "settings.h"
 #include "file.h"
 #include "resources.h"
+#include "rewind.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -361,6 +362,8 @@ static void copy_custom_model(const Model_Info* model)
 
 void Model_set(const Model_Info* model)
 {
+    Rewind_clear(); // They are of another machine
+
     if (!Model_is_custom(model))
     {
         Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;

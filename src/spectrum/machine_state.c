@@ -1,14 +1,19 @@
 #include "machine_state.h"
 
 #include <stdlib.h>
+#include <string.h>
 #include "memory.h"
 #include "beeper.h"
 #include "dac.h"
 #include "settings.h"
+#include "models.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define INVES_UNDER_ROM_PAGE 3
+#define INVES_UNDER_ROM_BANK 3 // Of the snapshot, after the 48K
 
 Machine_State* Machine_state_capture(void)
 {
@@ -25,6 +30,12 @@ Machine_State* Machine_state_capture(void)
         return NULL;
     }
 
+    state->snapshot->model = Model_current;
+    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    {
+        memcpy(state->snapshot->ram + INVES_UNDER_ROM_BANK * SNAPSHOT_BANK_SIZE, Memory_get_ram_page(INVES_UNDER_ROM_PAGE), SNAPSHOT_BANK_SIZE);
+    }
+
     state->z80 = Z80_get_internal_state();
     ULA_get_internal_state(&state->ula);
     AY_get_state(&state->ay);
@@ -34,7 +45,23 @@ Machine_State* Machine_state_capture(void)
 
 void Machine_state_apply(const Machine_State* state)
 {
-    Snapshot_z80_apply(state->snapshot);
+    if (state->snapshot->model == Model_current)
+    {
+        Snapshot_z80_restore(state->snapshot);
+    }
+    else
+    {
+        Snapshot_z80_apply(state->snapshot);
+    }
+
+    if (Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID)
+    {
+        // The writes to the ROM go to it
+        for (int i = 0; i < SNAPSHOT_BANK_SIZE; i++)
+        {
+            Memory_write((uint16_t)i, state->snapshot->ram[INVES_UNDER_ROM_BANK * SNAPSHOT_BANK_SIZE + i]);
+        }
+    }
 
     // The Beta disk may have been turned off since then
     if (state->snapshot->trdos_paged && Settings_current.devices.beta_disk)

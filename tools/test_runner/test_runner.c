@@ -21,6 +21,7 @@
 //           "frame:BOOKMARK" inserts a bookmark in the recording. "frame:CUT500" goes back to the frame 500 of the recording and
 //           records again from there, and "frame:UNDO" undoes it (or does it again) and goes on at its end. "frame:TAKEOVER", in a test that plays an .rzx, records from there as RECORD.
 //           FINISH, in a test that records, also writes the small copy of the recording, plays it and compares the state it ends in.
+//           REWIND goes back to states of the last minute, emulates again up to the end and compares the machine, the tape and the picture.
 //           SEEK, in a test that plays or records an .rzx, goes to frames of the recording back and forward, and compares the
 //           machine and the picture with the ones of a run that never goes back.
 //           SAVETAPE keeps what the test saves on tape as .saved.tap (in the output folder) and lists its blocks at the end, and
@@ -52,6 +53,7 @@
 #include "snapshot.h"
 #include "machine_state.h"
 #include "rzx.h"
+#include "rewind.h"
 #include "ula.h"
 #include "z80.h"
 #include "beeper.h"
@@ -96,6 +98,8 @@
 #define SEEK_SLICE       10
 #define SEEK_ERRORS_MAX  5
 #define RUN_STEP         100
+#define REWIND_CHECKS         8
+#define REWIND_PICTURE_FRAMES 6 // The first ones after a state use the previous ones, for GigaScreen and the flash bug
 #define FNV_OFFSET       0xcbf29ce484222325ULL
 #define FNV_PRIME        0x100000001b3ULL
 
@@ -185,6 +189,7 @@ static bool custom_rom;
 static bool record;
 static bool seek;
 static bool finish;
+static bool go_back;
 static bool save_tape;
 static DiskType disk_type;
 static DiskActivity disk_activity;
@@ -318,6 +323,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "SEEK") == 0)
         {
             seek = true;
+            continue;
+        }
+
+        if (_stricmp(token, "REWIND") == 0)
+        {
+            go_back = true;
             continue;
         }
 
@@ -650,6 +661,18 @@ static bool load_rom(const char* path)
     }
 
     const bool loaded = Memory_set_rom_page(0, data, length);
+    if (loaded)
+    {
+        // As a custom model, so that going back keeps the ROM. The devices are the ones of the test
+        const bool ay = Settings_current.devices.ay_3_8912;
+        const bool beta_disk = Settings_current.devices.beta_disk;
+        Model_Info model = *Model_current;
+        model.rom_pages[0] = data;
+        Model_set(&model);
+        Settings_current.devices.ay_3_8912 = ay;
+        Settings_current.devices.beta_disk = beta_disk;
+    }
+
     free(data);
     return loaded;
 }
@@ -864,6 +887,15 @@ static const char* different_part(const Machine_State* a, const Machine_State* b
            memcmp(&a->ula, &b->ula, sizeof(a->ula)) != 0 ? "ULA" :
            !same_ay(&a->ay, &b->ay) ? "AY" :
            a->dac_sample != b->dac_sample ? "DAC" : NULL;
+}
+
+static bool same_tape(const Tape_PlayerState* a, const Tape_PlayerState* b)
+{
+    // The times only matter while they are used
+    return a->block_index == b->block_index && a->loader_active == b->loader_active && a->is_playing == b->is_playing && a->is_loading == b->is_loading &&
+           a->step == b->step && (!a->is_playing || a->next_edge_distance == b->next_edge_distance) && a->signal == b->signal && a->pulses_count == b->pulses_count &&
+           a->data_index == b->data_index && a->data_bits_mask == b->data_bits_mask && a->port_read_count == b->port_read_count &&
+           a->auto_stop_counter == b->auto_stop_counter && a->recording_block_index == b->recording_block_index;
 }
 
 static bool start_playback(const char* name)
@@ -1329,6 +1361,104 @@ static void print_saved_tape(void)
     free(data);
 }
 
+static void press_keys(int frame, const Event* events, int event_count)
+{
+    memset(keyboard_rows, 0, sizeof(keyboard_rows));
+
+    for (int i = 0; i < event_count; i++)
+    {
+        if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+        {
+            for (int row = 0; row < KEYBOARD_ROWS; row++)
+            {
+                keyboard_rows[row] |= events[i].rows[row];
+            }
+        }
+    }
+}
+
+// Goes back to a state and emulates again up to the last frame of the test, with the same keys and resets
+static void emulate_again(int state, uint32_t end_number, int frames, const Event* events, int event_count, bool forget)
+{
+    Rewind_restore(state);
+    for (int frame = frames - (int)(end_number - Rewind_get_frame_number(state)) + 1; frame <= frames; frame++)
+    {
+        for (int i = 0; i < event_count; i++)
+        {
+            if (events[i].reset && events[i].frame == frame)
+            {
+                Spectrum_reset();
+            }
+        }
+
+        press_keys(frame, events, event_count);
+        Keyboard_update();
+        if (no_scroll)
+        {
+            Memory_write(SCR_CT_ADDRESS, 0xff);
+        }
+
+        Spectrum_set_throttle(false);
+        Spectrum_update_throttling();
+        Spectrum_emulate_frame();
+        if (forget)
+        {
+            Rewind_frame();
+        }
+    }
+}
+
+static void check_rewind(int frames, const Event* events, int event_count)
+{
+    const uint32_t end_number = Rewind_frame_number;
+    const int count = Rewind_count();
+    printf("    Rewind: %d states, the oldest one %d frames ago\n", count, count > 0 ? (int)(end_number - Rewind_get_frame_number(0)) : 0);
+    if (count == 0)
+    {
+        return;
+    }
+
+    // The machine and the tape are the ones that the test left. The picture is from one of the last states, as the test doesn't draw them all
+    Machine_State* end = Machine_state_capture();
+    Tape_PlayerState end_tape;
+    Tape_player_get_state(&end_tape);
+    emulate_again(max(count - 2, 0), end_number, frames, events, event_count, false);
+    const uint32_t end_picture = picture_checksum();
+
+    int same = 0;
+    uint32_t random = 1;
+    for (int i = 0; i < REWIND_CHECKS; i++)
+    {
+        random = random * 1103515245 + 12345;
+        const int state = i == 0 ? 0 : i == 1 ? count - 1 : i == REWIND_CHECKS - 1 ? count / 2 : (int)((random >> 8) % (uint32_t)count);
+        const uint32_t number = Rewind_get_frame_number(state);
+        emulate_again(state, end_number, frames, events, event_count, i == REWIND_CHECKS - 1);
+
+        Machine_State* machine = Machine_state_capture();
+        Tape_PlayerState tape;
+        Tape_player_get_state(&tape);
+        const char* different = machine == NULL || end == NULL ? "memory" : different_part(machine, end);
+        if (different == NULL && !same_tape(&tape, &end_tape))
+        {
+            different = "tape";
+        }
+        if (different == NULL && end_number - number >= REWIND_PICTURE_FRAMES && picture_checksum() != end_picture)
+        {
+            different = "picture";
+        }
+
+        same += different == NULL;
+        if (different != NULL)
+        {
+            printf("    Rewind to %u frames ago: %s DIFFERENT\n", end_number - number, different);
+        }
+        Machine_state_free(machine);
+    }
+
+    printf("    Rewind: %d of %d ends identical, %d states after going on from one\n", same, REWIND_CHECKS, Rewind_count());
+    Machine_state_free(end);
+}
+
 static void run_test(int index, const ModelName* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
@@ -1386,8 +1516,6 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
 
     for (int frame = 1; frame <= frames; frame++)
     {
-        memset(keyboard_rows, 0, sizeof(keyboard_rows));
-
         for (int i = 0; i < event_count; i++)
         {
             if (events[i].reset && events[i].frame == frame)
@@ -1432,16 +1560,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
             }
         }
 
-        for (int i = 0; i < event_count; i++)
-        {
-            if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
-            {
-                for (int row = 0; row < KEYBOARD_ROWS; row++)
-                {
-                    keyboard_rows[row] |= events[i].rows[row];
-                }
-            }
-        }
+        press_keys(frame, events, event_count);
 
         // In the emulator the joystick update sends the keyboard to the ULA every frame
         Keyboard_update();
@@ -1454,6 +1573,11 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
         Spectrum_set_throttle(Tape_player_is_fast_loading());
         Spectrum_emulate_frame();
         Spectrum_update_throttling();
+
+        if (go_back)
+        {
+            Rewind_frame();
+        }
 
         if (save_tape && Tape_saver_write() == TAPE_SAVER_ERR_WRITE)
         {
@@ -1490,6 +1614,10 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     update_transcript();
     save_screenshot(output_folder, index, path, frames, true);
     save_transcript(output_folder, index, path);
+    if (go_back)
+    {
+        check_rewind(frames, events, event_count);
+    }
     if (rzx_test && !record)
     {
         print_rzx_end();
@@ -1603,6 +1731,7 @@ int main(int argc, char** argv)
         record = false;
         seek = false;
         finish = false;
+        go_back = false;
         save_tape = false;
         const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
         const int frames = field_count >= 3 ? atoi(fields[1]) : 0;

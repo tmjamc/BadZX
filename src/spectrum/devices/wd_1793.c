@@ -5,6 +5,8 @@
 #include "ula.h"
 #include "settings.h"
 #include "rzx.h"
+#include "rewind.h"
+#include "state_parts.h"
 #include "str.h"
 #include "paths.h"
 #include "file.h"
@@ -300,6 +302,44 @@ static int write_track_sector;
 
 static int led_off_count = 0;
 
+// Every variable of the controller, for WD_get_state
+static const State_Part STATE_PARTS[] =
+{
+    STATE_PART(state),
+    STATE_PART(step_state),
+    STATE_PART(next_state),
+    STATE_PART(control),
+    STATE_PART(counter),
+    STATE_PART(command),
+    STATE_PART(track),
+    STATE_PART(sector),
+    STATE_PART(data),
+    STATE_PART(data_seek_register),
+    STATE_PART(status),
+    STATE_PART(header),
+    STATE_PART(header_index),
+    STATE_PART(selected_disk_index),
+    STATE_PART(previous_disk_index),
+    STATE_PART(retries),
+    STATE_PART(skipped_steps),
+    STATE_PART(mark_at_head),
+    STATE_PART(byte_at_head),
+    STATE_PART(byte_to_write),
+    STATE_PART(side),
+    STATE_PART(scl_converted),
+    STATE_PART(track_0),
+    STATE_PART(write_track_mark),
+    STATE_PART(write_track_sector),
+    STATE_PART(led_off_count),
+    STATE_PART(WD_drive),
+    STATE_PART(WD_led),
+    STATE_PART(WD_track),
+    STATE_PART(WD_side),
+    STATE_PART(WD_sector)
+};
+
+#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
+
 static void led_on(int value)
 {
     WD_drive = selected_disk_index;
@@ -336,6 +376,7 @@ static void write_disk_data(WD_Disk* disk, const uint8_t* buffer, int count)
         {
             disk->data[disk->data_index] = *buffer;
             disk->modified = true;
+            Rewind_clear();
 
             if (disk->data_index >= disk->data_length)
             {
@@ -1871,6 +1912,59 @@ void WD_reset(void)
     scl_converted = false;
 }
 
+void* WD_get_state(void)
+{
+    const size_t size = State_parts_size(STATE_PARTS, STATE_PART_COUNT);
+    WD_Disk* saved = WD_enabled ? calloc(1, sizeof(WD_Disk) * 4 + size) : NULL;
+    if (saved == NULL)
+    {
+        return NULL;
+    }
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (WD_disks[i] != NULL)
+        {
+            saved[i] = *WD_disks[i];
+        }
+    }
+
+    State_parts_get(STATE_PARTS, STATE_PART_COUNT, (uint8_t*)(saved + 4));
+    return saved;
+}
+
+void WD_set_state(const void* saved)
+{
+    if (saved == NULL || !WD_enabled)
+    {
+        return;
+    }
+
+    const WD_Disk* disks = saved;
+    for (int i = 0; i < 4; i++)
+    {
+        WD_Disk* disk = WD_disks[i];
+        if (disk == NULL)
+        {
+            continue;
+        }
+
+        // Not its file nor if it was saved
+        disk->byte_at_head = disks[i].byte_at_head;
+        disk->signal = disks[i].signal;
+        disk->track_index = disks[i].track_index;
+        disk->index = disks[i].index;
+        disk->index_delay = disks[i].index_delay;
+        memcpy(disk->sector_buffer, disks[i].sector_buffer, sizeof(disk->sector_buffer));
+        disk->sector_buffer_index = disks[i].sector_buffer_index;
+        disk->data_index = disks[i].data_index;
+        disk->scl_data_offset = disks[i].scl_data_offset;
+        disk->track_0_side_1_data = disks[i].track_0_side_1_data;
+    }
+
+    State_parts_set(STATE_PARTS, STATE_PART_COUNT, (const uint8_t*)(disks + 4));
+}
+
 void WD_clean_up(void)
 {
     for (int i = 0; i < 4; i++)
@@ -1981,6 +2075,7 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
     disk->sector_buffer_index = 0xff;
 
     WD_disks[unit] = disk;
+    Rewind_clear();
 
     control |= WD_POWER_0 << unit;
 
@@ -2102,6 +2197,7 @@ void WD_eject_disk(int unit)
         free(WD_disks[unit]->data);
         free(WD_disks[unit]);
         WD_disks[unit] = NULL;
+        Rewind_clear();
 
         if (selected_disk_index == unit)
         {

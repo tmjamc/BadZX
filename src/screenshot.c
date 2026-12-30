@@ -15,6 +15,7 @@
 #include "str.h"
 #include "ui_text.h"
 #include "ui_main.h"
+#include "ui_actions.h"
 #include "ui_window_notification.h"
 #include "ui_window_screenshot.h"
 
@@ -119,6 +120,11 @@ static void save_done(void* data, bool completed)
             snprintf(message, sizeof(message), UI_TEXT_ICON_DISPLAY " Screenshot saved in your %s." UI_TEXT_DETAIL "%s", job->in_user_folder ? "home folder" : "pictures", Paths_get_file_name(job->path));
         }
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, message);
+
+        if (job->no_memory || job->result != FILE_WRITE_OK)
+        {
+            UI_action_save_failed();
+        }
     }
 
     free_job(job);

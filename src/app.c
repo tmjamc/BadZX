@@ -1178,6 +1178,7 @@ NO_INLINE int App_main(int argument_count, char** arguments)
     }
 
     int exit_code = 1;
+    bool settings_failed = false;
 
     Platform_keep_awake(true);
 
@@ -1216,7 +1217,7 @@ NO_INLINE int App_main(int argument_count, char** arguments)
                 }
 
                 save_windows_layout();
-                Settings_save();
+                settings_failed = !Settings_save();
 
                 exit_code = 0;
             }
@@ -1227,8 +1228,17 @@ NO_INLINE int App_main(int argument_count, char** arguments)
         free(replace_copied_text(NULL));
     }
 
-    Paths_clean_up();
     glfwTerminate();
+
+    // Without the window, so that it doesn't seem to be hung
+    if (settings_failed)
+    {
+        char message[PATHS_SIZE + 64];
+        snprintf(message, sizeof(message), "The settings could not be saved:\n%s", Paths_settings);
+        App_show_error(message);
+    }
+
+    Paths_clean_up();
 
     Platform_keep_awake(false);
 

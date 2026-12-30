@@ -768,6 +768,7 @@ static void snapshot_save_done(void* data, bool completed)
     if (completed && job->result != SNAPSHOT_Z80_OK)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->result));
+        UI_action_save_failed();
     }
 
     free_snapshot_job(job);
@@ -1099,6 +1100,7 @@ static void rzx_finish_done(void* data, bool completed)
     UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_NO_MEMORY ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "Not enough memory." :
         result == RZX_ERR_TOO_BIG ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The recording is too long." :
         MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The file could not be written.");
+    UI_action_save_failed();
 }
 
 void Main_finish_rzx(const char* file_name)

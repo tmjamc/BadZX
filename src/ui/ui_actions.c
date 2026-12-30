@@ -61,6 +61,7 @@
 #define MESSAGE_DISK_NOT_CREATED       UI_TEXT_ICON_WARNING " Disk not created." UI_TEXT_DETAIL "The file could not be written."
 #define MESSAGE_DISK_NO_MEMORY         UI_TEXT_ICON_WARNING " Disk not created." UI_TEXT_DETAIL "Not enough memory."
 #define MESSAGE_DISK_SAVED             UI_TEXT_ICON_FLOPPY " Disk saved."
+#define SAVE_WAIT_SECONDS      3   // When it exits. After it, it asks
 #define SAVE_END_FRAMES        100 // For blocks without a header. The ROM waits 50 between the header and the data of a SAVE
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
@@ -609,6 +610,7 @@ void UI_action_new_p3dos_disk(int drive)
 
 static bool exit_answered = false; // The recording is the last thing to look at before closing
 static void write_recording_and_close(void);
+static void update_closing(void);
 
 // The last recording, or the one that is being reviewed, has something that no file has
 static bool is_recording_unsaved(void)
@@ -630,13 +632,14 @@ void UI_action_update_disks(void)
         exit_answered = false;
         write_recording_and_close();
     }
+    update_closing();
 
     bool modified = false;
     for (int i = 0; i < BETA_DRIVE_COUNT + P3DOS_DRIVE_COUNT; i++)
     {
         modified |= is_disk_modified(i);
     }
-    App_set_ask_before_close(modified || Tape_saver_has_blocks() || Rzx_recording || is_recording_unsaved());
+    App_set_ask_before_close(modified || Tape_saver_has_blocks() || Rzx_recording || is_recording_unsaved() || Jobs_is_saving());
 
     if (App_take_close_question())
     {
@@ -852,6 +855,8 @@ static bool question_tape_changed = false; // The answer was about a tape that i
 static bool replace_saved_tape = false;
 static bool save_written = false; // Something was written since the last answer
 static bool closing = false;
+static bool closing_waits = false;   // For the files that are being saved
+static int64_t closing_tick;
 
 static void ask_new_tape(void)
 {
@@ -1174,10 +1179,51 @@ void UI_action_help(void)
     Jobs_run(help_work, help_done, &message);
 }
 
-static void close_app(void)
+static void close_app_now(void)
 {
     closing = true;
     App_close();
+}
+
+// It closes in update_closing, once the files that are being saved are written: later nobody could tell that one failed
+static void close_app(void)
+{
+    if (!closing_waits)
+    {
+        closing = true;
+        closing_waits = true;
+        closing_tick = Platform_get_ticks();
+    }
+}
+
+static void update_closing(void)
+{
+    if (!closing_waits)
+    {
+        return;
+    }
+
+    if (!Jobs_is_saving())
+    {
+        closing_waits = false;
+        close_app_now();
+    }
+    else if (Platform_get_ticks() - closing_tick > (int64_t)PLATFORM_TICKS_PER_SECOND * SAVE_WAIT_SECONDS)
+    {
+        closing_waits = false;
+        closing = false;
+        UI_window_confirm_show("Exit emulator", UI_TEXT_ICON_WARNING " A file is still being saved.\n      If you exit now, it can be lost.", "Exit", "Cancel", close_app_now);
+    }
+}
+
+void UI_action_save_failed(void)
+{
+    if (closing_waits)
+    {
+        closing_waits = false;
+        closing = false;
+        UI_window_error_show("A file could not be saved, so BadZX is still open.\n      You can save it again, or exit without it.");
+    }
 }
 
 // If it can't be written there either, BadZX stays open and Main_save_rzx asks for another name

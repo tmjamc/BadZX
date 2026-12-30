@@ -463,7 +463,12 @@ void Platform_keep_awake(bool awake)
 
 void Platform_show_error(const char* message)
 {
-    MessageBoxA(NULL, message, NULL, MB_OK | MB_ICONERROR);
+    wchar_t* wide_message = Code_page_utf8_to_wide(message);
+    if (wide_message != NULL)
+    {
+        MessageBoxW(NULL, wide_message, NULL, MB_OK | MB_ICONERROR);
+        free(wide_message);
+    }
 }
 
 void Platform_attach_console(void)

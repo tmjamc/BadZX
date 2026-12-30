@@ -31,6 +31,8 @@ static JobList finished;
 static bool stopping = false;
 static bool is_saving = false; // The worker is doing a save
 
+static int save_count = 0; // Only for the thread that adds the jobs, which is also the one that finishes them
+
 static Platform_Thread* worker = NULL;
 
 static void push(JobList* list, Job* job)
@@ -158,6 +160,7 @@ static void add_job(Job_Work work, Job_Done done, void* data, bool is_save)
     job->done = done;
     job->data = data;
     job->is_save = is_save;
+    save_count += is_save;
 
     Platform_lock(&lock);
     push(&waiting, job);
@@ -175,6 +178,11 @@ void Jobs_run_save(Job_Work work, Job_Done done, void* data)
     add_job(work, done, data, true);
 }
 
+bool Jobs_is_saving(void)
+{
+    return save_count > 0;
+}
+
 void Jobs_process_finished(void)
 {
     Platform_lock(&lock);
@@ -185,6 +193,7 @@ void Jobs_process_finished(void)
     Job* job;
     while ((job = pop(&list)) != NULL)
     {
+        save_count -= job->is_save;
         job->done(job->data, true);
         free(job);
     }

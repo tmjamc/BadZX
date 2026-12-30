@@ -767,7 +767,11 @@ void UI_action_pause_resume(void)
 void UI_action_reset(void)
 {
     close_context();
-    UI_action_ask_recording("Reset", NULL, Main_reset);
+
+    if (!UI_modal_count)
+    {
+        UI_action_ask_recording("Reset", NULL, Main_reset);
+    }
 }
 
 void UI_action_show_rom_file_error(const char* first_line, Model_RomResult result, const char* path)

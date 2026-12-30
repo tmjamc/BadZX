@@ -6,6 +6,7 @@
 #include "resources.h"
 #include "texture_atlas.h"
 #include "texture_fonts_2x.h"
+#define STBI_ONLY_GIF // Besides the .png, for the screens of the games
 #include "stb_image.h"
 #include "shaders.h"
 #include "ui_theme.h"
@@ -25,6 +26,7 @@
 #define RING_VERTS                (64 * 1024)
 #define KERNED_FONT_COUNT         2 // All but the icons
 #define TEXTURE_2X_PIXELS         2.0f // Pixels of texture_2x.png per unit
+#define IMAGE_SIZE_MAX            2048 // Of an image that doesn't come with BadZX
 
 typedef enum
 {
@@ -955,6 +957,16 @@ uint8_t* UI_text_load_image(int resource_id, int* width, int* height)
 
     int channels;
     return resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, width, height, &channels, 4) : NULL;
+}
+
+uint8_t* UI_text_decode_image(const uint8_t* data, size_t length, int* width, int* height)
+{
+    int channels;
+    if (!stbi_info_from_memory(data, (int)length, width, height, &channels) || *width < 1 || *height < 1 || *width > IMAGE_SIZE_MAX || *height > IMAGE_SIZE_MAX)
+    {
+        return NULL;
+    }
+    return stbi_load_from_memory(data, (int)length, width, height, &channels, 4);
 }
 
 static GLuint load_texture(int resource_id, GLint filter, float* width, float* height)

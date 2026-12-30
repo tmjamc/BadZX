@@ -1,6 +1,7 @@
 #ifndef UI_TEXT_H
 #define UI_TEXT_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -72,6 +73,7 @@
 void UI_text_init(void);
 void UI_text_clean_up(void);
 uint8_t* UI_text_load_image(int resource_id, int* width, int* height); // RGBA of a PNG resource, or NULL. Released with free
+uint8_t* UI_text_decode_image(const uint8_t* data, size_t length, int* width, int* height); // The same with a .png or .gif in memory
 void UI_text_render(const char* text, float x, float y, const float rgba[4]);
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width);
 // Draws the part of the texture atlas at (src_x, src_y) at (x, y), at its own size, multiplied by rgba

@@ -20,12 +20,14 @@
 // The checks use a server of their own
 #ifndef GAME_LOOKUP_SERVER
 #define GAME_LOOKUP_SERVER "https://api.zxinfo.dk/v5"
+#define GAME_LOOKUP_MEDIA  "https://zxinfo.dk/media"
 #endif
 
 #define USER_AGENT          "BadZX/0.8" // The server asks the programs for their name. Also to change in each version
 #define DATABASE_FILE_NAME  "games.db"
 #define FILE_MAX_LENGTH     (64 * 1024 * 1024)
 #define ANSWER_MAX_LENGTH   (2 * 1024 * 1024)
+#define PICTURE_MAX_LENGTH  (512 * 1024)
 #define SEARCH_SIZE         "30"
 #define ONLINE_DELAY        (PLATFORM_TICKS_PER_SECOND / 2)
 #define LOOK_AGAIN_SECONDS  (30 * 24 * 60 * 60) // The games that aren't there today can be there another day
@@ -37,7 +39,8 @@ typedef enum
     STEP_NONE,
     STEP_DATABASE,
     STEP_ONLINE,
-    STEP_CHOICE
+    STEP_CHOICE,
+    STEP_SCREENS // Of a game that is in the database without them
 } Step;
 
 typedef struct
@@ -46,15 +49,25 @@ typedef struct
     int file_number; // Of the file selected then, to ignore the answers about another one
     char path[PATHS_SIZE];
     uint8_t md5[MD5_LENGTH]; // But for the database, that calculates it
-    Game_Info choice; // Its ID is 0 for none
+    Game_Info choice; // Its ID is 0 for none. In STEP_SCREENS, the game
 } Request;
+
+// What is still to come after an answer
+typedef enum
+{
+    NEXT_NOTHING,
+    NEXT_ANSWER, // Another one, already asked for
+    NEXT_ONLINE, // The database doesn't have the file
+    NEXT_SCREENS // Nor the screens of the game
+} Next;
 
 typedef struct
 {
     Game_Lookup lookup;
     int file_number;
     uint8_t md5[MD5_LENGTH];
-    bool needs_online; // The database doesn't have it
+    Next next;
+    bool taken; // By the emulation thread
 } Answer;
 
 // Two, so a server that doesn't answer never delays what is in the database
@@ -83,7 +96,16 @@ static char selected_path[PATHS_SIZE];
 static uint8_t selected_md5[MD5_LENGTH];
 static int selected_file_number;
 static int64_t selected_ticks;
-static bool asked_online;
+static Next next_step;
+
+static void free_screens(Game_Lookup* lookup)
+{
+    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
+    {
+        free(lookup->screens[i].data);
+        lookup->screens[i] = (Game_Picture){ 0 };
+    }
+}
 
 static void copy_json_text(char* buffer, size_t size, const cJSON* text)
 {
@@ -177,22 +199,128 @@ static void save_no_game(const uint8_t* md5, time_t look_again)
     Platform_unlock(&database_lock);
 }
 
-static Game_LookupState save_game_of_file(const uint8_t* md5, int game_id, Game_Info* game)
+// All that the server knows of a game, or NULL. The caller deletes it
+static cJSON* get_entry(int game_id, Game_Info* game)
 {
     char address[ADDRESS_SIZE];
     snprintf(address, sizeof(address), "%s/entries/%07d?mode=compact", GAME_LOOKUP_SERVER, game_id);
 
-    cJSON* json;
-    const bool read = get_json(address, &json) == 200 && read_game(json, game);
-    cJSON_Delete(json);
+    cJSON* entry;
+    if (get_json(address, &entry) != 200 || !read_game(entry, game))
+    {
+        cJSON_Delete(entry);
+        return NULL;
+    }
+    return entry;
+}
 
-    if (!read)
+// The entry is kept, for its screens
+static Game_LookupState save_game_of_file(const uint8_t* md5, int game_id, Game_Info* game, cJSON** entry)
+{
+    *entry = get_entry(game_id, game);
+    if (*entry == NULL)
     {
         return GAME_LOOKUP_NO_ANSWER;
     }
 
     save_file(md5, game);
     return GAME_LOOKUP_FOUND;
+}
+
+// A server can answer with something else, as a page that says that the file isn't there
+static bool is_picture(const uint8_t* data, size_t length)
+{
+    return length == GAME_LOOKUP_SCREEN_LENGTH || (length > 4 && (memcmp(data, "GIF8", 4) == 0 || memcmp(data, "\x89PNG", 4) == 0));
+}
+
+// Returns false if it has to be tried again another time. Without a picture in that address, its data is NULL
+static bool download_picture(const cJSON* path, Game_Picture* picture)
+{
+    if (!cJSON_IsString(path) || path->valuestring[0] != '/')
+    {
+        return true;
+    }
+
+    char address[ADDRESS_SIZE];
+    int length = snprintf(address, sizeof(address), "%s", GAME_LOOKUP_MEDIA);
+    for (const char* c = path->valuestring; *c != '\0'; c++)
+    {
+        if (length + 4 > ADDRESS_SIZE)
+        {
+            return true;
+        }
+
+        const bool plain = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("/-._~", *c) != NULL;
+        length += snprintf(address + length, (size_t)(ADDRESS_SIZE - length), plain ? "%c" : "%%%02X", (uint8_t)*c);
+    }
+
+    const int status = Http_client_get(address, PICTURE_MAX_LENGTH, &picture->data, &picture->length);
+    if (status == 200 && picture->data != NULL && is_picture(picture->data, picture->length))
+    {
+        return true;
+    }
+
+    free(picture->data);
+    *picture = (Game_Picture){ 0 };
+    return status == 200 || status == 404;
+}
+
+// The first one of that type, or NULL
+static const cJSON* find_screen(const cJSON* entry, const char* type)
+{
+    const cJSON* screens = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(entry, "_source"), "screens");
+    const cJSON* screen;
+    cJSON_ArrayForEach(screen, screens)
+    {
+        const cJSON* screen_type = cJSON_GetObjectItemCaseSensitive(screen, "type");
+        if (cJSON_IsString(screen_type) && strcmp(screen_type->valuestring, type) == 0)
+        {
+            return screen;
+        }
+    }
+    return NULL;
+}
+
+// Not all the screens are there as the memory of the Spectrum: the others are images
+static bool download_screen(const cJSON* entry, Game_Screen screen, Game_Picture* picture)
+{
+    const cJSON* item = find_screen(entry, screen == GAME_SCREEN_LOADING ? "Loading screen" : "Running screen");
+    if (item == NULL && screen == GAME_SCREEN_RUNNING)
+    {
+        item = find_screen(entry, "Opening screen");
+    }
+
+    return download_picture(cJSON_GetObjectItemCaseSensitive(item, "scrUrl"), picture)
+        && (picture->data != NULL || download_picture(cJSON_GetObjectItemCaseSensitive(item, "url"), picture));
+}
+
+// Another file of the same game can have saved them. Returns false if one isn't there
+static bool read_screens(Game_Lookup* found)
+{
+    bool complete = true;
+
+    Platform_lock(&database_lock);
+    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
+    {
+        Game_Picture* picture = &found->screens[i];
+        picture->data = Game_database_read_screen(found->game.id, (Game_Screen)i, &picture->length);
+        complete = complete && picture->data != NULL;
+    }
+    Platform_unlock(&database_lock);
+    return complete;
+}
+
+// The ones that the game is known not to have
+static void remove_empty_screens(Game_Lookup* found)
+{
+    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
+    {
+        if (found->screens[i].length == 0)
+        {
+            free(found->screens[i].data);
+            found->screens[i].data = NULL;
+        }
+    }
 }
 
 // The other computers of ZXDB, that BadZX doesn't emulate. An unknown one can be a Spectrum
@@ -241,7 +369,7 @@ static void add_candidates(const cJSON* hits, const char* title, Game_NamesLiken
     }
 }
 
-static Game_LookupState search_by_name(const Request* request, Game_Lookup* found)
+static Game_LookupState search_by_name(const Request* request, Game_Lookup* found, cJSON** entry)
 {
     char title[GAME_NAMES_SIZE];
     Game_names_get_title(request->path, title);
@@ -267,7 +395,7 @@ static Game_LookupState search_by_name(const Request* request, Game_Lookup* foun
 
         if (same_count == 1)
         {
-            return save_game_of_file(request->md5, found->candidates[0].id, &found->game);
+            return save_game_of_file(request->md5, found->candidates[0].id, &found->game, entry);
         }
 
         if (found->candidate_count > 0)
@@ -289,7 +417,7 @@ static bool is_replaced(void)
     return replaced;
 }
 
-static Game_LookupState look_online(const Request* request, Game_Lookup* found)
+static Game_LookupState look_online(const Request* request, Game_Lookup* found, cJSON** entry)
 {
     char address[ADDRESS_SIZE];
     int length = snprintf(address, sizeof(address), "%s/filecheck/", GAME_LOOKUP_SERVER);
@@ -311,13 +439,13 @@ static Game_LookupState look_online(const Request* request, Game_Lookup* found)
 
     if (status == 200 && game_id > 0)
     {
-        return save_game_of_file(request->md5, game_id, &found->game);
+        return save_game_of_file(request->md5, game_id, &found->game, entry);
     }
 
-    return status == 404 ? search_by_name(request, found) : GAME_LOOKUP_NO_ANSWER;
+    return status == 404 ? search_by_name(request, found, entry) : GAME_LOOKUP_NO_ANSWER;
 }
 
-static Game_LookupState save_choice(const Request* request, Game_Lookup* found)
+static Game_LookupState save_choice(const Request* request, Game_Lookup* found, cJSON** entry)
 {
     if (request->choice.id == 0)
     {
@@ -325,13 +453,32 @@ static Game_LookupState save_choice(const Request* request, Game_Lookup* found)
         return GAME_LOOKUP_NOT_FOUND;
     }
 
-    if (save_game_of_file(request->md5, request->choice.id, &found->game) == GAME_LOOKUP_NO_ANSWER)
+    if (save_game_of_file(request->md5, request->choice.id, &found->game, entry) == GAME_LOOKUP_NO_ANSWER)
     {
         // What is known of it, without the authors
         found->game = request->choice;
         save_file(request->md5, &found->game);
     }
     return GAME_LOOKUP_FOUND;
+}
+
+static void get_screens(const cJSON* entry, Game_Lookup* found)
+{
+    if (!read_screens(found))
+    {
+        for (int i = 0; i < GAME_SCREEN_COUNT && !is_replaced(); i++)
+        {
+            Game_Picture* picture = &found->screens[i];
+            if (picture->data == NULL && download_screen(entry, (Game_Screen)i, picture))
+            {
+                Platform_lock(&database_lock);
+                Game_database_save_screen(found->game.id, (Game_Screen)i, picture->data != NULL ? picture->data : (const uint8_t*)"", picture->length);
+                Platform_unlock(&database_lock);
+            }
+        }
+    }
+
+    remove_empty_screens(found);
 }
 
 static void look_in_database(const char* path, Answer* found)
@@ -351,10 +498,13 @@ static void look_in_database(const char* path, Answer* found)
     const Game_DatabaseResult database_result = Game_database_find_file(found->md5, time(NULL), &found->lookup.game);
     Platform_unlock(&database_lock);
 
+    found->next = NEXT_NOTHING;
     switch (database_result)
     {
         case GAME_DATABASE_FOUND:
             found->lookup.state = GAME_LOOKUP_FOUND;
+            found->next = read_screens(&found->lookup) ? NEXT_NOTHING : NEXT_SCREENS;
+            remove_empty_screens(&found->lookup);
             break;
 
         case GAME_DATABASE_NO_GAME:
@@ -363,7 +513,7 @@ static void look_in_database(const char* path, Answer* found)
 
         default:
             found->lookup.state = GAME_LOOKUP_SEARCHING;
-            found->needs_online = true;
+            found->next = NEXT_ONLINE;
             break;
     }
 }
@@ -385,13 +535,19 @@ static bool take_request(Worker* worker, Request* request)
     return taken;
 }
 
+// The screens are no longer of who gives it
 static void give_answer(const Request* request, Answer* new_answer)
 {
     Platform_lock(&lock);
     new_answer->file_number = request->file_number;
     if (request->file_number >= answer.file_number) // A late one doesn't replace what is known of the file selected now
     {
+        free_screens(&answer.lookup);
         answer = *new_answer;
+    }
+    else
+    {
+        free_screens(&new_answer->lookup);
     }
     Platform_unlock(&lock);
 }
@@ -434,14 +590,32 @@ static void run_online(void* data)
     {
         Answer found = { 0 };
         memcpy(found.md5, request.md5, MD5_LENGTH);
+        cJSON* entry = NULL;
 
         if (request.step == STEP_CHOICE)
         {
-            found.lookup.state = save_choice(&request, &found.lookup);
+            found.lookup.state = save_choice(&request, &found.lookup, &entry);
+        }
+        else if (request.step == STEP_SCREENS)
+        {
+            entry = can_ask ? get_entry(request.choice.id, &found.lookup.game) : NULL;
+            found.lookup.game = request.choice;
+            found.lookup.state = GAME_LOOKUP_FOUND;
         }
         else
         {
-            found.lookup.state = can_ask ? look_online(&request, &found.lookup) : GAME_LOOKUP_NO_ANSWER;
+            found.lookup.state = can_ask ? look_online(&request, &found.lookup, &entry) : GAME_LOOKUP_NO_ANSWER;
+        }
+
+        if (entry != NULL)
+        {
+            // The game first, without waiting for its screens
+            Answer game = found;
+            game.next = NEXT_ANSWER;
+            give_answer(&request, &game);
+
+            get_screens(entry, &found.lookup);
+            cJSON_Delete(entry);
         }
 
         give_answer(&request, &found);
@@ -460,7 +634,7 @@ static void send_request(Step step, const Game_Info* choice)
         worker->thread = Platform_thread_start(step == STEP_DATABASE ? run_database : run_online, NULL);
         if (worker->thread == NULL)
         {
-            shown.state = GAME_LOOKUP_NONE;
+            next_step = NEXT_NOTHING;
             return;
         }
     }
@@ -478,7 +652,7 @@ static void send_request(Step step, const Game_Info* choice)
     Platform_condition_signal(&worker->request_waiting);
     Platform_unlock(&lock);
 
-    shown.state = GAME_LOOKUP_SEARCHING;
+    next_step = NEXT_ANSWER;
 }
 
 void Game_lookup_select(const char* path)
@@ -496,41 +670,65 @@ void Game_lookup_select(const char* path)
     strcpy(selected_path, path);
     selected_file_number++;
     selected_ticks = Platform_get_ticks();
-    asked_online = false;
+    next_step = NEXT_NOTHING;
     shown.state = GAME_LOOKUP_NONE;
+    free_screens(&shown);
+    shown.screens_version++;
 
     if (path[0] != '\0')
     {
         send_request(STEP_DATABASE, NULL);
+        shown.state = next_step == NEXT_ANSWER ? GAME_LOOKUP_SEARCHING : GAME_LOOKUP_NONE;
     }
+}
+
+// The screens that are already shown stay if the new answer doesn't have them: the server failed
+static void take_answer(void)
+{
+    Game_Lookup previous = shown;
+
+    shown = answer.lookup;
+    shown.screens_version = previous.screens_version + 1;
+    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
+    {
+        if (shown.screens[i].data == NULL)
+        {
+            shown.screens[i] = previous.screens[i];
+            previous.screens[i].data = NULL;
+        }
+        answer.lookup.screens[i] = (Game_Picture){ 0 };
+    }
+    free_screens(&previous);
+
+    memcpy(selected_md5, answer.md5, MD5_LENGTH);
+    next_step = answer.next;
+    answer.taken = true;
 }
 
 const Game_Lookup* Game_lookup_update(void)
 {
-    if (shown.state != GAME_LOOKUP_SEARCHING && shown.state != GAME_LOOKUP_NOT_ONLINE)
+    if (next_step == NEXT_ANSWER)
     {
-        return &shown;
+        Platform_lock(&lock);
+        if (answer.file_number == selected_file_number && !answer.taken)
+        {
+            take_answer();
+        }
+        Platform_unlock(&lock);
     }
 
-    bool unknown = false;
-
-    Platform_lock(&lock);
-    if (answer.file_number == selected_file_number)
+    if (next_step == NEXT_ONLINE)
     {
-        shown = answer.lookup;
-        memcpy(selected_md5, answer.md5, MD5_LENGTH);
-        unknown = answer.needs_online;
+        shown.state = Game_lookup_online ? GAME_LOOKUP_SEARCHING : GAME_LOOKUP_NOT_ONLINE;
     }
-    Platform_unlock(&lock);
 
-    if (unknown && !Game_lookup_online)
+    if ((next_step == NEXT_ONLINE || next_step == NEXT_SCREENS) && Game_lookup_online && Platform_get_ticks() - selected_ticks >= ONLINE_DELAY)
     {
-        shown.state = GAME_LOOKUP_NOT_ONLINE;
-    }
-    else if (unknown && !asked_online && Platform_get_ticks() - selected_ticks >= ONLINE_DELAY)
-    {
-        asked_online = true;
-        send_request(STEP_ONLINE, NULL);
+        send_request(next_step == NEXT_ONLINE ? STEP_ONLINE : STEP_SCREENS, &shown.game);
+        if (next_step == NEXT_NOTHING && shown.state == GAME_LOOKUP_SEARCHING)
+        {
+            shown.state = GAME_LOOKUP_NO_ANSWER;
+        }
     }
 
     return &shown;
@@ -545,6 +743,7 @@ void Game_lookup_choose(int candidate)
 
     static const Game_Info NO_GAME = { 0 };
     send_request(STEP_CHOICE, candidate >= 0 ? &shown.candidates[candidate] : &NO_GAME);
+    shown.state = GAME_LOOKUP_SEARCHING;
 }
 
 void Game_lookup_clean_up(void)
@@ -566,4 +765,9 @@ void Game_lookup_clean_up(void)
         Platform_thread_wait(database_worker.thread, STOP_WAIT_MS);
         database_worker.thread = NULL;
     }
+
+    free_screens(&shown);
+    Platform_lock(&lock);
+    free_screens(&answer.lookup);
+    Platform_unlock(&lock);
 }

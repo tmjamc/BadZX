@@ -9,6 +9,7 @@
 // its functions are only for the emulation thread
 
 #define GAME_LOOKUP_CANDIDATES_MAX 8
+#define GAME_LOOKUP_SCREEN_LENGTH  6912
 
 typedef enum
 {
@@ -21,10 +22,19 @@ typedef enum
     GAME_LOOKUP_NO_ANSWER   // Without network, or the server failed. It's tried again when the file is selected again
 } Game_LookupState;
 
+// As it was downloaded: a screen of the Spectrum (GAME_LOOKUP_SCREEN_LENGTH bytes), or the file of a .gif or .png
+typedef struct
+{
+    uint8_t* data; // NULL if there is none
+    size_t length;
+} Game_Picture;
+
 typedef struct
 {
     Game_LookupState state;
     Game_Info game;                                    // Found
+    Game_Picture screens[GAME_SCREEN_COUNT];           // Found. They come after the rest
+    int screens_version;                               // Another number each time that they change
     Game_Info candidates[GAME_LOOKUP_CANDIDATES_MAX];  // Several, the most similar ones first. Without their authors
     int candidate_count;
 } Game_Lookup;

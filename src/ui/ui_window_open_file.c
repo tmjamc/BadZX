@@ -24,6 +24,7 @@
 #include "ui_focus.h"
 #include "ui_check.h"
 #include "ui_dropdown.h"
+#include "ui_game_pictures.h"
 #include "ui_rect.h"
 #include "ui_window_confirm.h"
 
@@ -41,8 +42,8 @@
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
 #define ICON_LENGTH         4 // Icon and space before the file name
-#define GAME_PANEL_HEIGHT   116.0f // A normal line and four small ones
 #define GAME_PANEL_PADDING  8.0f
+#define GAME_PANEL_HEIGHT   (UI_GAME_PICTURE_HEIGHT + GAME_PANEL_PADDING * 2.0f) // Also a normal line and four small ones
 #define GAME_CANDIDATES_MAX 4
 #define GAME_LINE_SIZE      512
 #define GAME_SEARCH_DELAY   (PLATFORM_TICKS_PER_SECOND / 4) // What is in the database comes sooner, and the message would blink
@@ -816,8 +817,8 @@ static void ask_game_lookup(void)
     Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_OFF;
 
     UI_window_confirm_show("Information about your games",
-        "BadZX can show the title, the year and the authors of the game that\n"
-        "you select in this window. They come from ZXInfo (zxinfo.dk), a free\n"
+        "BadZX can show the title, the authors and the screens of the game\n"
+        "that you select in this window. They come from ZXInfo (zxinfo.dk), a free\n"
         "website with the data of ZXDB, and are kept on this computer.\n"
         "\n"
         "ZXInfo receives a code calculated from the contents of the file and,\n"
@@ -896,6 +897,7 @@ static void render_game(UI_Window* window, float x, float y, float width)
             break;
 
         case GAME_LOOKUP_FOUND:
+            width -= UI_game_pictures_render(lookup, x + width, y);
             render_game_line(game->title, UI_TEXT_FONT_NORMAL, x, &y, width, UI_theme_current->CONTROLS_TEXT_COLOR);
             write_game_line(line, game->publisher, game->year);
             render_game_line(line, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
@@ -1324,6 +1326,7 @@ void UI_window_open_file_clean_up(void)
     user_folders_clean_up();
     UI_table_clean_up(&files_table);
     UI_table_clean_up(&recent_folders_table);
+    UI_game_pictures_clean_up();
 }
 
 void UI_window_open_file_keep_open(void)

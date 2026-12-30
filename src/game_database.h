@@ -34,7 +34,8 @@ typedef enum
 typedef enum
 {
     GAME_SCREEN_LOADING = 0,
-    GAME_SCREEN_RUNNING = 1
+    GAME_SCREEN_RUNNING = 1,
+    GAME_SCREEN_COUNT
 } Game_Screen;
 
 // Creates the file if it doesn't exist. One that can't be read is kept with another name (.damaged), and a new one starts. Returns false if there
@@ -50,10 +51,11 @@ Game_DatabaseResult Game_database_find_file(const uint8_t md5[GAME_DATABASE_MD5_
 bool Game_database_save_file(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game);
 bool Game_database_save_no_game(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], time_t look_again); // 0: never, as the user decided it
 
-// A picture as it was downloaded: a screen of the Spectrum (6912 bytes) or a file of an image
+// A picture as it was downloaded: a screen of the Spectrum (6912 bytes) or a file of an image. Without data (length 0, data isn't NULL), the game
+// is known to have none
 bool Game_database_save_screen(int game_id, Game_Screen screen, const uint8_t* data, size_t length);
 
-// The caller frees it. Returns NULL if it isn't there
+// The caller frees it. Returns NULL if it isn't there, and a length of 0 if the game has none
 uint8_t* Game_database_read_screen(int game_id, Game_Screen screen, size_t* length);
 
 #endif

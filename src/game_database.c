@@ -268,12 +268,15 @@ uint8_t* Game_database_read_screen(int game_id, Game_Screen screen, size_t* leng
     sqlite3_stmt* statement = prepare("SELECT data FROM screens WHERE game_id = ? AND screen = ?");
     if (check(sqlite3_bind_int(statement, 1, game_id)) && check(sqlite3_bind_int(statement, 2, screen)) && next_row(statement))
     {
-        const void* data = sqlite3_column_blob(statement, 0);
+        const void* data = sqlite3_column_blob(statement, 0); // NULL if it's empty
         const size_t data_length = (size_t)sqlite3_column_bytes(statement, 0);
 
-        if (data != NULL && (copy = malloc(data_length)) != NULL)
+        if (sqlite3_errcode(database) != SQLITE_NOMEM && (copy = malloc(data_length + 1)) != NULL)
         {
-            memcpy(copy, data, data_length);
+            if (data != NULL)
+            {
+                memcpy(copy, data, data_length);
+            }
             *length = data_length;
         }
     }

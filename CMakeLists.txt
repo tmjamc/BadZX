@@ -152,6 +152,7 @@ WIN32
     src/ui/ui_dropdown.c
     src/ui/ui_edit.c
     src/ui/ui_focus.c
+    src/ui/ui_game_pictures.c
     src/ui/ui_theme.c
     src/ui/ui_button.c
     src/ui/ui_check.c

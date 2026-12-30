@@ -21,7 +21,7 @@
 #define TIME_SIZE         16
 
 static UI_Pictures pictures;
-static int pictures_version = 0; // The numbers are used again each time
+static int pictures_version = 0; // The numbers of the frames are used again after going back
 static bool was_rewinding = false;
 
 static void format_time(char text[TIME_SIZE], int index)
@@ -67,7 +67,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
         const float picture_x = cursor_x + (float)i * step;
         char time[TIME_SIZE];
         format_time(time, index);
-        UI_picture_render(&pictures, (uint32_t)index, pictures_version, Rewind_get_screen(index), i, time, picture_x, y);
+        UI_picture_render(&pictures, Rewind_get_frame_number(index), pictures_version, Rewind_get_screen(index), i, time, picture_x, y);
 
         indexes[i + side] = index;
         const float left = fmaxf(picture_x, x);
@@ -88,8 +88,8 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
 
 static void render(UI_Window* window)
 {
-    // Rewind_clear can come from something that was done in another window. With an RZX, all of this is in its manager
-    const bool visible = Main_rewinding && Rewind_has_present() && !Main_rewind_plays();
+    // Rewind_clear can come from something that was done in another window
+    const bool visible = Main_rewinding && Rewind_has_present();
     if (!visible)
     {
         window->height = 0.0f; // It isn't under the mouse either

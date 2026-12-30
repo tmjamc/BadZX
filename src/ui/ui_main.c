@@ -253,7 +253,7 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
 
     if (pressed && Main_rewinding && !UI_modal_count && (key == KEYBOARD_KEY_LEFT || key == KEYBOARD_KEY_RIGHT))
     {
-        Main_rewind_step(key == KEYBOARD_KEY_LEFT ? -1 : 1);
+        Main_rewind_to(Main_rewind_index + (key == KEYBOARD_KEY_LEFT ? -1 : 1));
         return;
     }
 

@@ -142,8 +142,7 @@ uint32_t Rewind_get_frame_number(int index)
 
 const uint8_t* Rewind_get_screen(int index)
 {
-    const Machine_State* machine = get_state(index)->machine;
-    return machine != NULL ? Snapshot_get_screen(machine->snapshot) : NULL;
+    return Snapshot_get_screen(get_state(index)->machine->snapshot);
 }
 
 bool Rewind_save_present(void)

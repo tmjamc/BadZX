@@ -21,8 +21,8 @@ Rewind
   pictures of each half second to choose another moment. A key of the game goes on
   from there, and Esc returns to where you were. Tapes that are loading go back
   too. It's also in the context menu, and the key can be changed.
-- It works in the RZX recordings too, a second at a time. While recording, a key of
-  the game records again from there, and Esc goes on as if nothing had happened.
+- It works while an RZX plays too, a second at a time. While one is recorded, F12
+  pauses and opens the RZX Recording manager instead.
 
 RZX
 ---

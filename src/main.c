@@ -93,6 +93,7 @@ bool Main_rzx_seeking = false;
 uint32_t Main_rzx_seek_target;
 float Main_rzx_seek_progress;
 bool Main_rzx_waiting_key = false;
+bool Main_rzx_shown = false;
 bool Main_rewinding = false;
 bool Main_rewind_held = false;
 int Main_rewind_index;
@@ -106,8 +107,7 @@ static bool rewind_request = false;
 static bool rewind_was_paused;
 static bool rewind_keys_released; // The ones of the game that were pressed when it started going back
 static int64_t rewind_step_tick;
-static bool rewind_rzx;               // It goes back in the recording that plays, or in the one in progress
-static bool rewind_records;           // The one in progress: a key goes on recording
+static bool rewind_rzx;               // It goes back in the recording that plays
 static uint32_t rewind_rzx_frame;     // Where it was
 static RewindEnd rewind_end;          // It waits until the recording is there
 static bool rzx_was_playing = false;
@@ -535,25 +535,27 @@ static void show_rewind(int index)
 
 static void start_rewind(void)
 {
-    rewind_rzx = Rzx_playing || Rzx_recording;
-    rewind_rzx_frame = Rzx_recording ? Rzx_frames_recorded : Main_rzx_seeking ? Main_rzx_seek_target : Rzx_frames_played;
-    if (rewind_rzx ? Rzx_take_over_pending || rewind_rzx_frame < FRAMES_PER_SECOND / 2 : Rewind_count() == 0)
+    // A recording in progress isn't rewound: it's paused, and its manager has all to go back
+    if (Rzx_recording || Rzx_take_over_pending || Main_rzx_waiting_key)
+    {
+        Main_set_paused(true);
+        Main_rzx_shown = true;
+        UI_window_rzx_manager_show();
+        return;
+    }
+
+    rewind_rzx = Rzx_playing;
+    rewind_rzx_frame = Main_rzx_seeking ? Main_rzx_seek_target : Rzx_frames_played;
+    if (rewind_rzx ? rewind_rzx_frame < FRAMES_PER_SECOND / 2 : Rewind_count() == 0)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "There is nothing to go back to yet.");
         return;
     }
 
     // To play from another point, its frame is enough
-    if ((!rewind_rzx || Rzx_recording) && !Rewind_save_present())
+    if (!rewind_rzx && !Rewind_save_present())
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, Tape_saver_is_saving ? MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "The Spectrum is saving to the tape." : MESSAGE_NOT_REWOUND UI_TEXT_DETAIL "Not enough memory.");
-        return;
-    }
-
-    rewind_records = Rzx_recording;
-    if (rewind_records && !Rzx_record_review())
-    {
-        Rewind_forget_present();
         return;
     }
 
@@ -586,7 +588,7 @@ static bool is_player_pressing(void)
 // Returns false if something else has ended the recording, or records from there. The RZX manager can move it
 static bool is_rewinding_rzx(void)
 {
-    return Rzx_playing && !Main_rzx_waiting_key && !Rzx_take_over_pending && (!rewind_records || Rzx_reviewing);
+    return Rzx_playing && !Main_rzx_waiting_key && !Rzx_take_over_pending;
 }
 
 // To the start of a second. The first step back has to be noticed, as without a recording
@@ -604,39 +606,17 @@ static void step_rzx(int direction)
     }
 }
 
-// The recording goes on as if it had never stopped
-static void resume_rzx_recording(void)
-{
-    Main_rzx_seeking = false;
-    Spectrum_show_rewind(Rewind_count());
-    Rzx_record_resume();
-    Keyboard_update(); // It was drawn without the keys
-}
-
 static void go_on_from_rewind(void)
 {
-    const bool at_present = Main_rzx_seek_target >= Rzx_frames_total - 1;
-    const bool resume = rewind_rzx && rewind_records && at_present && Rzx_record_can_resume() && Rewind_has_present();
-    const bool record = rewind_rzx && rewind_records && !resume;
-    if (resume)
-    {
-        resume_rzx_recording();
-    }
-
     end_rewind();
     Main_set_paused(false);
-
-    if (record)
-    {
-        rzx_record_same_file = true;
-        start_rzx_recording();
-    }
 }
 
 // Holding the key goes back. Then it waits, paused, until the player goes on from there with a key of the game
 static void update_rewind(void)
 {
     const int64_t tick = Platform_get_ticks();
+    Main_rzx_shown = Main_rzx_shown && Main_paused;
 
     // Not in the action: the menu that it closes had paused the emulation
     if (rewind_request)
@@ -721,14 +701,9 @@ static void update_rewind(void)
     }
 }
 
-bool Main_rewind_records(void)
-{
-    return Main_rewinding && rewind_rzx && rewind_records;
-}
-
 bool Main_rewind_plays(void)
 {
-    return Main_rewinding && rewind_rzx && !rewind_records;
+    return Main_rewinding && rewind_rzx;
 }
 
 void Main_rewind(void)
@@ -764,23 +739,14 @@ void Main_cancel_rewind(void)
         return;
     }
 
-    if (Main_rewind_records() && Rzx_record_can_resume() && Rewind_has_present())
+    if (rewind_rzx)
     {
-        resume_rzx_recording();
-    }
-    else if (rewind_rzx)
-    {
-        // If it can't be resumed, the recording waits paused at its end
-        rewind_was_paused |= rewind_records;
         Main_seek_rzx(rewind_rzx_frame);
         rewind_end = REWIND_END_CANCEL;
         return;
     }
-    else
-    {
-        Main_rewind_to(Rewind_count());
-    }
 
+    Main_rewind_to(Rewind_count());
     end_rewind();
     Main_set_paused(rewind_was_paused);
 }
@@ -924,6 +890,10 @@ static inline void process_requests(void)
 {
     if (rzx_ready != NULL)
     {
+        // They were in the one before
+        end_rewind();
+        Main_rzx_waiting_key = false;
+
         Rzx_playback_start(rzx_ready);
         rzx_ready = NULL;
         Main_set_paused(false);

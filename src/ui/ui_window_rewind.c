@@ -89,7 +89,7 @@ static void render_pictures(const UI_Window* window, float x, float y, float wid
 static void render(UI_Window* window)
 {
     // Rewind_clear can come from something that was done in another window. With an RZX, all of this is in its manager
-    const bool visible = Main_rewinding && Rewind_has_present() && !Main_rewind_records() && !Main_rewind_plays();
+    const bool visible = Main_rewinding && Rewind_has_present() && !Main_rewind_plays();
     if (!visible)
     {
         window->height = 0.0f; // It isn't under the mouse either

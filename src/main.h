@@ -27,8 +27,8 @@ void Main_cancel_rewind(void); // Back to where it was
 extern bool Main_rewinding;
 extern bool Main_rewind_held;
 extern int Main_rewind_index;
-bool Main_rewind_records(void); // It's going back in the recording in progress
-bool Main_rewind_plays(void);   // In the one that plays
+bool Main_rewind_plays(void);         // It's going back in the RZX that plays
+extern bool Main_rzx_shown;           // The key paused a recording in progress: the RZX manager is shown until it goes on
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
 // Starts an RZX recording, written to the file when it stops. While a recording plays, goes on recording from that point

@@ -118,7 +118,6 @@ typedef struct
     bool bookmark;
     bool cut;
     uint32_t cut_frame;
-    bool look;
     bool undo;
     bool take_over;
     bool insert_saved;
@@ -384,13 +383,6 @@ static int parse_events(char* text, Event* events)
         {
             event->cut = true;
             event->cut_frame = (uint32_t)atoi(colon + 4);
-            continue;
-        }
-
-        if (_strnicmp(colon + 1, "LOOK", 4) == 0)
-        {
-            event->look = true;
-            event->cut_frame = (uint32_t)atoi(colon + 5);
             continue;
         }
 
@@ -847,32 +839,6 @@ static void cut_recording(uint32_t frame)
     seek_to(frame);
     printf("    RZX recorded again from frame %u of %u\n", Rzx_frames_played, total);
     (void)Rzx_record_start(NULL);
-}
-
-// Goes back to a frame of the recording in progress, returns to the present and goes on recording, as if nothing had happened
-static void look_back(uint32_t frame)
-{
-    if (Rzx_take_over_pending || !Rewind_save_present() || !Rzx_record_review())
-    {
-        printf("    RZX not looked back\n");
-        return;
-    }
-
-    seek_to(frame);
-    printf("    RZX looked back at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
-    if (Rzx_record_can_resume())
-    {
-        Spectrum_show_rewind(Rewind_count());
-        Rzx_record_resume();
-    }
-    else
-    {
-        // Just after a reset
-        printf("    RZX recorded again from its end\n");
-        seek_to(Rzx_frames_total - min(Rzx_frames_total, RZX_END_FRAMES));
-        (void)Rzx_record_start(NULL);
-    }
-    Rewind_forget_present();
 }
 
 // Brings back what was after the last cut and goes on recording at its end
@@ -1401,7 +1367,7 @@ static void press_keys(int frame, const Event* events, int event_count)
 
     for (int i = 0; i < event_count; i++)
     {
-        if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].look && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+        if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
         {
             for (int row = 0; row < KEYBOARD_ROWS; row++)
             {
@@ -1610,11 +1576,6 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
             if (events[i].cut && events[i].frame == frame)
             {
                 cut_recording(events[i].cut_frame);
-            }
-
-            if (events[i].look && events[i].frame == frame)
-            {
-                look_back(events[i].cut_frame);
             }
 
             if (events[i].undo && events[i].frame == frame)

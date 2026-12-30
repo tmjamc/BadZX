@@ -174,17 +174,6 @@ static char* take_over_file_name;       // The record_file_name of the recording
 static int record_signal_frame;         // ULA_current_frame of the last interrupt signal that ended a frame
 static uint32_t record_frame_offset;    // Where the INs of the current frame start in the block's data
 
-// What the recorder had when its recording started to be reviewed, to go on as if nothing had happened
-typedef struct
-{
-    bool valid;                 // Nothing has been changed since then
-    bool frame_ended;           // Its last frame was ended before its time
-    bool bookmark_pending;
-    int signal_distance;        // From record_signal_frame to ULA_current_frame
-} Resume;
-
-static Resume resume;
-
 static Rzx_Result close_recording(bool write);
 
 struct Rzx_Packed
@@ -1637,7 +1626,6 @@ bool Rzx_take_over(void)
     last->frames[frame_index].fetch_count = (uint16_t)Z80_fetch_count;
     last->frames[frame_index].in_count = (uint16_t)in_index;
 
-    resume.valid = false;
     Rzx_record_discard();
     if (take_over_file_name != NULL)
     {
@@ -1831,14 +1819,11 @@ bool Rzx_record_review(void)
         return false;
     }
 
-    resume = (Resume){ true, false, Rzx_record_bookmark_pending, ULA_current_frame - record_signal_frame };
-
     // The frame until now, unless it has just started
     Rzx_Block* block = current_record_block();
     if (Z80_fetch_count > 0 || block->data_length > record_frame_offset)
     {
-        resume.frame_ended = end_record_frame();
-        resume.valid = resume.frame_ended;
+        (void)end_record_frame();
     }
 
     if (block->frame_count == 0)
@@ -1848,7 +1833,6 @@ bool Rzx_record_review(void)
             return false;
         }
         truncate_blocks(current->block_count - 1);
-        resume.valid = false;
     }
 
     Rzx_recording = false;
@@ -1862,35 +1846,6 @@ bool Rzx_record_review(void)
     Rzx_playback_end = RZX_PLAYBACK_NONE;
     set_playback_at_end();
     return true;
-}
-
-bool Rzx_record_can_resume(void)
-{
-    return Rzx_reviewing && resume.valid;
-}
-
-void Rzx_record_resume(void)
-{
-    end_playback(RZX_PLAYBACK_TAKEN_OVER);
-
-    // The last frame goes on from where it was
-    Rzx_Block* block = current_record_block();
-    record_frame_offset = block->data_length;
-    Z80_fetch_count = 0;
-    Rzx_frames_recorded = Rzx_frames_total;
-    if (resume.frame_ended)
-    {
-        const Rzx_Frame* frame = &block->frames[--block->frame_count];
-        record_frame_offset = frame->in_offset;
-        Z80_fetch_count = frame->fetch_count;
-        Rzx_frames_recorded--;
-    }
-
-    record_signal_frame = ULA_current_frame - resume.signal_distance;
-    Rzx_record_bookmark_pending = resume.bookmark_pending;
-    Rzx_recording = true;
-    resume.valid = false;
-    update_info(Rzx_frames_recorded);
 }
 
 bool Rzx_review_has_file(void)
@@ -1920,7 +1875,6 @@ bool Rzx_undo_cut(void)
         return false;
     }
 
-    resume.valid = false;
     put_tail(&cut);
     cut = tail;
     Rzx_cut_undone = !Rzx_cut_undone;
@@ -2472,8 +2426,6 @@ Rzx_Result Rzx_review_save(void)
 // Frees the current recording and all that goes with it. If it can't be written, it's kept as unsaved
 static Rzx_Result close_recording(bool write)
 {
-    resume.valid = false;
-
     Rzx_Result result = RZX_ERR_NO_INPUT;
     if (write && current->block_count > 0)
     {

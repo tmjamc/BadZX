@@ -607,6 +607,15 @@ void UI_action_new_p3dos_disk(int drive)
     ask_disk_file(create_disk);
 }
 
+static bool exit_answered = false; // The recording is the last thing to look at before closing
+static void write_recording_and_close(void);
+
+// The last recording, or the one that is being reviewed, has something that no file has
+static bool is_recording_unsaved(void)
+{
+    return Rzx_record_unsaved || (Rzx_reviewing && Rzx_review_modified);
+}
+
 void UI_action_update_disks(void)
 {
     if (asked_disk_saved && !UI_modal_count)
@@ -615,12 +624,19 @@ void UI_action_update_disks(void)
         ask_next_disk();
     }
 
+    // Once the windows of the other questions are closed, as they release their pause
+    if (exit_answered && !UI_modal_count)
+    {
+        exit_answered = false;
+        write_recording_and_close();
+    }
+
     bool modified = false;
     for (int i = 0; i < BETA_DRIVE_COUNT + P3DOS_DRIVE_COUNT; i++)
     {
         modified |= is_disk_modified(i);
     }
-    App_set_ask_before_close(modified || Tape_saver_has_blocks());
+    App_set_ask_before_close(modified || Tape_saver_has_blocks() || Rzx_recording || is_recording_unsaved());
 
     if (App_take_close_question())
     {
@@ -962,7 +978,7 @@ void UI_action_update_tape_saving(void)
     }
 
     // With the UI in its own window the Spectrum goes on while another window waits for an answer. After saving a disk of a question, the next one comes first
-    if (UI_modal_count || asked_disk_saved || closing)
+    if (UI_modal_count || asked_disk_saved || exit_answered || closing)
     {
         return;
     }
@@ -1159,9 +1175,58 @@ static void close_app(void)
     App_close();
 }
 
+// If it can't be written there either, BadZX stays open and Main_save_rzx asks for another name
+static void save_recording_and_close(const char* file_name)
+{
+    Main_save_rzx(file_name);
+    if (!is_recording_unsaved())
+    {
+        close_app();
+    }
+}
+
+static void on_save_last_rzx_file(const char* file_name)
+{
+    save_rzx_file(file_name, MESSAGE_RZX_SAVE_PATH_TOO_LONG, save_recording_and_close);
+}
+
+static void ask_last_rzx_file(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_save_last_rzx_file);
+}
+
+// The recording is written here and not when the emulator ends, as then it's too late to ask for another file
+static void write_recording_and_close(void)
+{
+    if (Rzx_recording && Rzx_record_review())
+    {
+        Main_set_paused(true);
+    }
+
+    if (Rzx_reviewing && Rzx_review_modified)
+    {
+        (void)Rzx_review_save();
+        Rzx_record_ended = false; // The question below tells it
+    }
+
+    if (is_recording_unsaved())
+    {
+        UI_window_confirm_show_choice("Exit emulator", UI_TEXT_ICON_WARNING " The file of the last recording could not be written.\n      If you exit now, the recording will be lost. Do you want to save it with another name?",
+            "Save as", "Don't save", "Cancel", ask_last_rzx_file, close_app);
+        return;
+    }
+
+    close_app();
+}
+
+static void on_exit_answered(void)
+{
+    exit_answered = true;
+}
+
 static void ask_disks_and_close(void)
 {
-    ask_disk_changes("Exit emulator", ALL_DISKS, close_app);
+    ask_disk_changes("Exit emulator", ALL_DISKS, on_exit_answered);
 }
 
 void UI_action_quit(void)

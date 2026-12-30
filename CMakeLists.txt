@@ -27,7 +27,7 @@ endif()
 # Optional knobs, driven from CMakePresets.json
 set(BADZX_PGO "OFF" CACHE STRING "Profile-guided optimization: OFF, GEN or USE")
 set_property(CACHE BADZX_PGO PROPERTY STRINGS OFF GEN USE)
-set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for BadZX.pgd / .pgc files")
+set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for the profile: BadZX.pgd and .pgc files, or a gcc folder with .gcda files")
 
 # The emulated machine and the file reading, shared by BadZX and the test runner
 set(badzx_core_sources
@@ -268,6 +268,32 @@ if(MSVC)
         target_link_options(BadZX PRIVATE
             $<$<CONFIG:Release>:/USEPROFILE:PGD=${BADZX_PGO_DIR}/BadZX.pgd>)
     endif()
+endif()
+
+# On Linux, only with GCC (tools/pgo_linux.sh)
+if(NOT MSVC AND NOT BADZX_PGO STREQUAL "OFF")
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR "BADZX_PGO needs MSVC or GCC")
+    endif()
+
+    # The names of the files of the profile have the path of the object files, without the build folder: it's different in GEN and USE
+    set(badzx_profile_dir "${BADZX_PGO_DIR}/gcc")
+    set(badzx_pgo_options "-fprofile-prefix-path=${CMAKE_BINARY_DIR}")
+
+    if(BADZX_PGO STREQUAL "GEN")
+        # Atomic: there are several threads
+        list(APPEND badzx_pgo_options "-fprofile-generate=${badzx_profile_dir}" -fprofile-update=prefer-atomic)
+    else()
+        # Without the profile, GCC would only warn
+        file(GLOB badzx_profile_files "${badzx_profile_dir}/*.gcda")
+        if(NOT badzx_profile_files)
+            message(FATAL_ERROR "There is no profile in ${badzx_profile_dir}: train the GEN build first")
+        endif()
+        list(APPEND badzx_pgo_options "-fprofile-use=${badzx_profile_dir}")
+    endif()
+
+    target_compile_options(BadZX PRIVATE ${badzx_pgo_options})
+    target_link_options(BadZX PRIVATE ${badzx_pgo_options})
 endif()
 
 if(WIN32)

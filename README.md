@@ -314,5 +314,11 @@ cmake --build build/x64-release-pgo-use --parallel
 
 The PGO configuration uses the `pgo` directory in the repository by default. The profile-use build depends on profile data having been generated first; it is not a standalone alternative to the normal Release build.
 
+On Linux, `tools/pgo_linux.sh` does everything with GCC 12 or later, with the presets `linux-release-pgo-gen` and `linux-release-pgo-use`. The result is `build/linux-release-pgo-use/BadZX`:
+
+```bash
+bash tools/pgo_linux.sh <folder of the files>
+```
+
 
 *BadZX is a work in progress. There are a lot of features, functionalities and optional ideas planned to implement.*

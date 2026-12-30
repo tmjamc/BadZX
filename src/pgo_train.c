@@ -251,8 +251,17 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
             continue;
         }
 
+        // The list uses the separator of Windows
+        for (char* c = fields[2]; *c != '\0'; c++)
+        {
+            if (*c == '\\')
+            {
+                *c = PATHS_SEPARATOR;
+            }
+        }
+
         char path[PATHS_SIZE];
-        snprintf(path, sizeof(path), "%s\\%s", base_folder, fields[2]);
+        snprintf(path, sizeof(path), "%s" PATHS_SEPARATOR_TEXT "%s", base_folder, fields[2]);
 
         if (!run_line(++index, model, frames, (Speed)speed, path))
         {

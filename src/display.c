@@ -148,6 +148,12 @@ static void update_shader(void)
     Platform_atomic_store(&viewport_changed, true);
 }
 
+// Not with fmod: built on a recent Linux, it would need glibc 2.38
+static float get_fraction(double value)
+{
+    return (float)(value - floor(value));
+}
+
 // The colour subcarrier in the two last frames, for the shaders with a PAL signal
 static void set_subcarrier(void)
 {
@@ -157,7 +163,7 @@ static void set_subcarrier(void)
     const bool odd_lines = ((model->tacts_per_frame / model->tacts_per_line) & 1) != 0;
 
     glUniform1f(u_pixels_per_cycle, (float)(PIXELS_PER_TACT / cycles_per_tact));
-    glUniform1f(u_line_phase, (float)fmod(cycles_per_tact * model->tacts_per_line, 1.0));
+    glUniform1f(u_line_phase, get_fraction(cycles_per_tact * model->tacts_per_line));
 
     const int numbers[FRAME_COUNT] = { ULA_frame_number, ULA_previous_frame_number };
     float phases[FRAME_COUNT];
@@ -165,7 +171,7 @@ static void set_subcarrier(void)
     for (int i = 0; i < FRAME_COUNT; i++)
     {
         const double frame_cycles = model->locked_subcarrier ? 0.0 : numbers[i] * UNLOCKED_CYCLES_PER_FRAME;
-        phases[i] = (float)fmod(SUBCARRIER_START + frame_cycles, 1.0);
+        phases[i] = get_fraction(SUBCARRIER_START + frame_cycles);
         v_signs[i] = odd_lines && (numbers[i] & 1) != 0 ? -1.0f : 1.0f;
     }
     glUniform2f(u_frame_phases, phases[CURRENT_FRAME], phases[PREVIOUS_FRAME]);

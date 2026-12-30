@@ -64,6 +64,18 @@
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
         },
         {
+            "name": "linux-release-pgo-gen",
+            "displayName": "Linux Release (PGO instrument)",
+            "inherits": "linux-release",
+            "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "BADZX_PGO": "GEN" }
+        },
+        {
+            "name": "linux-release-pgo-use",
+            "displayName": "Linux Release (PGO optimized)",
+            "inherits": "linux-release",
+            "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "BADZX_PGO": "USE" }
+        },
+        {
             "name": "macos-debug",
             "displayName": "macOS Debug",
             "inherits": "linux-debug",

@@ -58,7 +58,7 @@ The following features are implemented in the current version.
 
 - Display shaders that reproduce several ways of connecting a Spectrum to a television, including:
   - RF (the default)
-  - Composite
+  - Composite, with a real PAL signal: fine patterns of pixels get false colours, which programs such as *Chromatrons Attack* use to draw
   - S-Video
   - RGB
 - A crisp scaling shader designed to avoid uneven pixel sizes when scaling by non-integer factors.

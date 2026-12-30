@@ -13,95 +13,111 @@ uniform bool u_scanlines;         // draw the dark gaps between the lines
 #define scanlineSharpness 1.5   // higher = thinner bright line, wider dark gap
 #define scanlineBoost     1.15  // brightness compensation for the darkening
 
-// ---- Composite video color artifacts ----
-// The picture is encoded the way a composite signal is (luma + chroma on a
-// subcarrier), then decoded again with simple filters. Sharp luma edges leak
-// into chroma (colored fringes, dither turning into solid colors) and chroma
-// leaks into luma (dot crawl pattern). Flat areas pass through unchanged.
-#define artifactStrength        0.3         // 0.0 = off, 1.0 = full composite decode
-#define artifactPixelsPerCycle  1.6         // source pixels per subcarrier cycle
-                                            //   4.0  ~ 14.3 MHz pixel clock (CGA 640, Apple II 560)
-                                            //   2.0  ~ 7.16 MHz pixel clock (CGA 320, Apple II 280)
-                                            //   ~1.6 ~ ZX Spectrum (7 MHz pixel clock, 4.43 MHz PAL)
-#define artifactPhaseOffset     0.0         // radians, rotates the artifact hues
-#define artifactLinePhase       TAU / 14.0  // radians added per scanline (PI = NTSC 180 deg/line)
-#define artifactSaturation      0.4         // chroma gain
-#define artifactLumaWidth       1.0         // luma filter half-width, in subcarrier cycles
-#define artifactChromaWidth     2.0         // chroma filter half-width, in cycles (2.0 = more color bleed)
-                                            //   keep both widths whole numbers so the carrier is
-                                            //   cancelled exactly and flat areas stay clean
-#define artifactSubsamples      3           // signal samples per source pixel (quality vs. speed)
+// ---- PAL composite signal ----
+// The picture is encoded as the composite signal is (luma + chroma on a subcarrier, with V inverted on every other line) and decoded
+// again as a TV does. The TV takes the fine patterns of the luma for colour: fringes on the edges, and solid colours made with black
+// and white pixels. In flat areas the picture doesn't change.
+uniform float u_pixels_per_cycle; // Spectrum pixels per cycle of the subcarrier
+uniform float u_line_phase;       // cycles that the subcarrier advances from the start of a line to the start of the next one
+uniform float u_frame_phase;      // cycles at the start of the first line of the frame
+uniform float u_first_v_sign;     // of V in the first line: 1.0 or -1.0
+
+#define compositeStrength   1.0   // 0.0 = off, 1.0 = the whole decoded picture
+#define lumaWidth           1.0   // luma filter half-width, in subcarrier cycles
+#define chromaWidth         2.0   // chroma filter half-width, in cycles (more = more colour bleed)
+                                  //   keep both whole so the carrier is cancelled and flat areas stay clean
+#define SUBSAMPLES          4     // signal samples per Spectrum pixel
+#define TAPS                4     // pixels on each side that can be inside the filters: chromaWidth cycles
 
 const float TAU = 6.2831853;
 
-const mat3 RGB2YIQ = mat3(0.299,  0.596,  0.211,
-                          0.587, -0.274, -0.523,
-                          0.114, -0.322,  0.312);
+// PAL (BT.601) YUV
+const mat3 RGB_TO_YUV = mat3(0.299, -0.14713,  0.615,
+                             0.587, -0.28886, -0.51499,
+                             0.114,  0.436,   -0.10001);
 
-const mat3 YIQ2RGB = mat3(1.0,    1.0,    1.0,
-                          0.956, -0.272, -1.106,
-                          0.621, -0.647,  1.703);
+const mat3 YUV_TO_RGB = mat3(1.0,      1.0,      1.0,
+                             0.0,     -0.39465,  2.03211,
+                             1.13983, -0.58060,  0.0);
 
-// Filter half-width in source pixels; the loop covers every pixel that can contribute
-const int ARTIFACT_TAPS = int(ceil(max(artifactLumaWidth, artifactChromaWidth) * artifactPixelsPerCycle));
-
-vec3 compositeArtifacts(vec2 uv)
+vec3 compositePicture(vec2 uv)
 {
-    float x       = uv.x * u_frame_size.x;
-    float lineIdx = floor(uv.y * u_frame_size.y);
-    float base    = floor(x);
-    float phase0  = lineIdx * artifactLinePhase + artifactPhaseOffset;
+    float x     = uv.x * u_frame_size.x;
+    float y     = uv.y * u_frame_size.y - 0.5;
+    float base  = floor(x);
 
-    float hLuma   = artifactLumaWidth   * artifactPixelsPerCycle;
-    float hChroma = artifactChromaWidth * artifactPixelsPerCycle;
+    // The two lines to blend, and the one above them for the delay line. Each vec3 has a value of each line.
+    vec3 lines  = floor(y) + vec3(-1.0, 0.0, 1.0);
+    vec3 rows   = (clamp(lines, 0.0, u_frame_size.y - 1.0) + 0.5) / u_frame_size.y;
+    vec3 phases = TAU * fract(lines * u_line_phase + u_frame_phase);
+    vec3 sines  = sin(phases);
+    vec3 cosines = cos(phases);
+    vec3 vSigns = u_first_v_sign * (1.0 - 2.0 * mod(lines, 2.0));
 
-    float yAcc = 0.0;
-    float yW   = 0.0;
-    vec2  cAcc = vec2(0.0);
-    float cW   = 0.0;
+    float hLuma   = lumaWidth   * u_pixels_per_cycle;
+    float hChroma = chromaWidth * u_pixels_per_cycle;
 
-    for (int k = -ARTIFACT_TAPS; k <= ARTIFACT_TAPS; k++)
+    vec3  lumas         = vec3(0.0);
+    vec3  sinChromas    = vec3(0.0);
+    vec3  cosChromas    = vec3(0.0);
+    float lumaWeights   = 0.0;
+    float chromaWeights = 0.0;
+
+    for (int k = -TAPS; k <= TAPS; k++)
     {
-        float n  = base + float(k);                // source pixel index
-        float nc = clamp(n, 0.0, u_frame_size.x - 1.0);
-        vec3 rgb = texture(u_frame, vec2((nc + 0.5) / u_frame_size.x, uv.y)).rgb;
-        vec3 yiq = RGB2YIQ * rgb;
+        float n = base + float(k);
+        float u = (clamp(n, 0.0, u_frame_size.x - 1.0) + 0.5) / u_frame_size.x;
+        // explicit LOD 0: no derivative / LOD computation per fetch
+        mat3 yuv = transpose(RGB_TO_YUV * mat3(textureLod(u_frame, vec2(u, rows.x), 0.0).rgb,
+                                               textureLod(u_frame, vec2(u, rows.y), 0.0).rgb,
+                                               textureLod(u_frame, vec2(u, rows.z), 0.0).rgb));
 
-        // The pixel is a constant color, but the subcarrier keeps running inside it
-        for (int j = 0; j < artifactSubsamples; j++)
+        // U sin(p + phase) + V cos(p + phase), as a sine and a cosine of p: p is the same in the three lines
+        vec3 v         = yuv[2] * vSigns;
+        vec3 sinLevels = yuv[1] * cosines - v * sines;
+        vec3 cosLevels = yuv[1] * sines + v * cosines;
+
+        // The pixel has one colour, but the subcarrier keeps running inside it
+        for (int j = 0; j < SUBSAMPLES; j++)
         {
-            float t = n + (float(j) + 0.5) / float(artifactSubsamples);
+            float t = n + (float(j) + 0.5) / float(SUBSAMPLES);
             float d = abs(t - x);
+            float p = TAU * t / u_pixels_per_cycle;
+            float s = sin(p);
+            float c = cos(p);
 
-            // Triangle windows, one for the luma path and one for the chroma path
+            vec3 signal = yuv[0] + sinLevels * s + cosLevels * c;
+
+            // Triangle windows: a low-pass for the luma, and for the chroma after multiplying it by the carrier
             float wl = max(0.0, 1.0 - d / hLuma);
             float wc = max(0.0, 1.0 - d / hChroma);
 
-            // Encode: luma + chroma modulated on the subcarrier
-            float ph = TAU * t / artifactPixelsPerCycle + phase0;
-            vec2  cs = vec2(cos(ph), sin(ph));
-            float s  = yiq.x + artifactSaturation * dot(yiq.yz, cs);
-
-            // Decode: low-pass for luma, synchronous demodulation + low-pass for chroma
-            yAcc += s * wl;
-            yW   += wl;
-            cAcc += s * cs * wc;
-            cW   += wc;
+            lumas         += signal * wl;
+            lumaWeights   += wl;
+            sinChromas    += signal * (s * wc);
+            cosChromas    += signal * (c * wc);
+            chromaWeights += wc;
         }
     }
 
-    float Y  = yAcc / max(yW, 1e-4);
-    vec2  IQ = 2.0 * cAcc / max(cW, 1e-4);
+    lumas      /= lumaWeights;
+    sinChromas *= 2.0 / chromaWeights;
+    cosChromas *= 2.0 / chromaWeights;
 
-    return YIQ2RGB * vec3(Y, IQ);
+    vec3 us = sinChromas * cosines + cosChromas * sines;
+    vec3 vs = (cosChromas * cosines - sinChromas * sines) * vSigns;
+
+    // The TV averages the chroma of each line with the one of the line above (the PAL delay line)
+    float blend   = y - lines.y;
+    vec3  weights = vec3(0.5 * (1.0 - blend), 0.5, 0.5 * blend);
+    return YUV_TO_RGB * vec3(mix(lumas.y, lumas.z, blend), dot(us, weights), dot(vs, weights));
 }
 
 void main()
 {
     vec4 final = texture(u_frame, tex_coord);
 
-    // Composite color artifacts
-    final.rgb = mix(final.rgb, clamp(compositeArtifacts(tex_coord), 0.0, 1.0), artifactStrength);
+    final.rgb = mix(final.rgb, clamp(compositePicture(tex_coord), 0.0, 1.0), compositeStrength);
 
     if (u_scanlines)
     {

@@ -51,6 +51,7 @@ typedef struct
     int active_screen_page;
     const int* rom_resource_ids;
     const uint8_t* rom_pages[MODEL_ROM_PAGES_MAX]; // Custom models: the 16K that replace each page of rom_resource_ids, NULL to keep it
+    bool locked_subcarrier;      // The pixels and the PAL colour subcarrier come from the same crystal: 1.25 cycles per T-state (display.c)
     bool has_bus_noise;          // Lines from the noise of the CPU's accesses outside the ROM, diagonal in the border (jailbars.frag)
     bool has_jailbars;           // Vertical bands on the screen from the noise of the ULA's memory reads (jailbars.frag)
     bool has_snow;

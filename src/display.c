@@ -31,6 +31,12 @@
 #define TEXTURE_HEIGHT      ((float)ULA_FRAME_HEIGHT)
 #define JAILBARS_VERTEX_COUNT   4
 #define BUS_NOISE_TEXTURE_UNIT  1
+#define SUBCARRIER_HZ               4433618.75  // Of the colour in PAL
+#define LOCKED_CYCLES_PER_TACT      1.25
+#define PIXELS_PER_TACT             2
+// Without a common crystal, the tolerance of the two adds up to some cycles per frame, another number in each machine: a slow drift
+#define UNLOCKED_CYCLES_PER_FRAME   0.02
+#define SUBCARRIER_START            0.5         // Cycles at the left edge of the frame. Its hues are the ones of the emulator CLK.
 
 enum
 {
@@ -74,6 +80,10 @@ static Platform_Atomic swap_interval;
 static int current_swap_interval = 0;
 static int u_time = -1;
 static int u_scanlines = -1;
+static int u_pixels_per_cycle = -1;
+static int u_line_phase = -1;
+static int u_frame_phase = -1;
+static int u_first_v_sign = -1;
 
 static Vertex vertices[VERTEX_COUNT] =
 {
@@ -116,8 +126,27 @@ static void update_shader(void)
     u_viewport_size = glGetUniformLocation(shader_id, "u_viewport_size");
     u_time = glGetUniformLocation(shader_id, "u_time");
     u_scanlines = glGetUniformLocation(shader_id, "u_scanlines"); // -1, ignored, in the shaders without scanlines
+    u_pixels_per_cycle = glGetUniformLocation(shader_id, "u_pixels_per_cycle");
+    u_line_phase = glGetUniformLocation(shader_id, "u_line_phase");
+    u_frame_phase = glGetUniformLocation(shader_id, "u_frame_phase");
+    u_first_v_sign = glGetUniformLocation(shader_id, "u_first_v_sign");
 
     Platform_atomic_store(&viewport_changed, true);
+}
+
+// The colour subcarrier in the frame to show, for the shader with a PAL signal
+static void set_subcarrier(void)
+{
+    const Model_Info* model = Model_current;
+    const double cycles_per_tact = model->locked_subcarrier ? LOCKED_CYCLES_PER_TACT : SUBCARRIER_HZ / model->cpu_hz;
+    const double frame_cycles = model->locked_subcarrier ? 0.0 : ULA_current_frame * UNLOCKED_CYCLES_PER_FRAME;
+    // V is inverted on every other line, so with an odd number of lines it starts each frame with the other sign
+    const bool odd_lines = ((model->tacts_per_frame / model->tacts_per_line) & 1) != 0;
+
+    glUniform1f(u_pixels_per_cycle, (float)(PIXELS_PER_TACT / cycles_per_tact));
+    glUniform1f(u_line_phase, (float)fmod(cycles_per_tact * model->tacts_per_line, 1.0));
+    glUniform1f(u_frame_phase, (float)fmod(SUBCARRIER_START + frame_cycles, 1.0));
+    glUniform1f(u_first_v_sign, odd_lines && (ULA_current_frame & 1) != 0 ? -1.0f : 1.0f);
 }
 
 static void update_screen_quad(void)
@@ -350,6 +379,10 @@ void Display_in_thread_render(void)
     if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_RF)
     {
         glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
+    }
+    else if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE)
+    {
+        set_subcarrier();
     }
 
     glBindVertexArray(VAO);

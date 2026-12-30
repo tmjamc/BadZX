@@ -14,6 +14,7 @@
 #include "jobs.h"
 #include "archive.h"
 #include "game_lookup.h"
+#include "models.h"
 #include "ui_text.h"
 #include "ui_edit.h"
 #include "ui_list.h"
@@ -46,6 +47,7 @@
 #define GAME_PANEL_PADDING  8.0f
 #define GAME_PANEL_HEIGHT   (UI_GAME_PICTURE_HEIGHT + GAME_PANEL_PADDING * 2.0f) // Also a normal line and four small ones
 #define GAME_CANDIDATES_MAX 4
+#define GAME_MODELS_MAX     4
 #define GAME_BUTTON_WIDTH   80.0f
 #define GAME_LINE_SIZE      512
 #define GAME_SEARCH_DELAY   (PLATFORM_TICKS_PER_SECOND / 4) // What is in the database comes sooner, and the message would blink
@@ -105,6 +107,8 @@ static float min_column_date_width = 0.0f;
 static bool show_hidden_files = false;
 static uint16_t file_filter;
 static int model_choice = 0;
+static int user_model_choice = 0;             // The current model, or the last one that the user chose in the dialog
+static bool is_model_chosen_for_file = false; // The user chose it with the selected file, so it isn't changed for its game
 static UI_OpenFileMode mode = UI_OPEN_FILE_MODE_OPEN;
 
 static uint32_t search_text[SEARCH_SIZE]; // Unicode, in lower case
@@ -176,6 +180,26 @@ static UI_Edit edit_file_name =
 static char game_row_path[PATHS_SIZE] = ""; // Of the selected row, or empty if it can't have a game
 static bool game_zip_pending = false;       // The row is a zip, and its files aren't known yet
 static bool game_zip_listing = false;
+
+// The models for the machines of ZXDB, the best one first. The other machines, as the Scorpion, have none
+static const struct
+{
+    const char* name;
+    Model_Id models[GAME_MODELS_MAX];
+}
+GAME_MACHINES[] =
+{
+    { "ZX-Spectrum 16K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 16K/48K",     { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 48K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 48K/128K",    { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128K",        { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +2",      { MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_ID } },
+    { "ZX-Spectrum 128 +2A/+3",  { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +2B",     { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +3",      { MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "Pentagon 128",            { MODEL_PENTAGON_128K_ID } }
+};
 static int64_t game_ticks = 0;
 
 static void(*on_select_file)(const char*);
@@ -780,6 +804,12 @@ static void game_zip_done(void* data, bool completed)
 // Follows the selected row. A zip has a game if it has only one file
 static void update_game(void)
 {
+    // The zip that is being opened keeps its game and the model for it, as its only file can be loaded next
+    if (listing_pending && open_single_file)
+    {
+        return;
+    }
+
     const int row = files_table.selected_row_id;
     const char* name = !listing_pending && row >= 0 && row < files_table.row_count ? files_table.rows[row].column_values[COLUMN_NAME] : NULL;
     const bool is_zip = name != NULL && name[1] == UI_TEXT_ICON_FOLDER_ZIP[1];
@@ -790,6 +820,7 @@ static void update_game(void)
         snprintf(game_row_path, sizeof(game_row_path), "%s", path != NULL ? path : "");
         game_zip_pending = is_zip;
         game_ticks = Platform_get_ticks();
+        is_model_chosen_for_file = false;
         Game_lookup_select(is_zip ? NULL : path);
     }
     free(path);
@@ -881,11 +912,53 @@ static void render_candidates(const Game_Lookup* lookup, float x, float y, float
     }
 }
 
+// The model for the auto load of a tape: the one of the user if it's right for the game, otherwise the best one for it
+static int get_model_for_game(const Game_Lookup* lookup)
+{
+    const char* path = Game_lookup_get_path();
+    const bool is_tape = Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx") || Paths_has_file_extension(path, "pzx") || Paths_has_file_extension(path, "wav");
+    if (!is_tape || lookup->state != GAME_LOOKUP_FOUND)
+    {
+        return user_model_choice;
+    }
+
+    for (int i = 0; i < (int)(sizeof(GAME_MACHINES) / sizeof(GAME_MACHINES[0])); i++)
+    {
+        const Model_Id* models = GAME_MACHINES[i].models;
+        if (strcmp(lookup->game.machine, GAME_MACHINES[i].name) != 0)
+        {
+            continue;
+        }
+
+        for (int j = 0; j < GAME_MODELS_MAX && models[j] != 0; j++)
+        {
+            if (models[j] == Model_choice_id(user_model_choice))
+            {
+                return user_model_choice;
+            }
+        }
+
+        for (int choice = 0; choice < MODEL_COUNT; choice++)
+        {
+            if (Model_choice_id(choice) == models[0])
+            {
+                return choice;
+            }
+        }
+    }
+
+    return user_model_choice;
+}
+
 static void render_game(UI_Window* window, float x, float y, float width)
 {
     update_game();
     Game_lookup_online = Settings_current.game_lookup == SETTINGS_GAME_LOOKUP_ON;
     const Game_Lookup* lookup = Game_lookup_update();
+    if (!is_model_chosen_for_file)
+    {
+        model_choice = get_model_for_game(lookup);
+    }
 
     UI_rect_render(x, y, width, GAME_PANEL_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
 
@@ -953,22 +1026,18 @@ static void render_game(UI_Window* window, float x, float y, float width)
 static void select_model(int choice)
 {
     model_choice = choice;
+    user_model_choice = choice;
+    is_model_chosen_for_file = true;
 }
 
 static void select_previous_model(void)
 {
-    if (--model_choice < 0)
-    {
-        model_choice = Model_choice_count() - 1;
-    }
+    select_model((model_choice > 0 ? model_choice : Model_choice_count()) - 1);
 }
 
 static void select_next_model(void)
 {
-    if (++model_choice >= Model_choice_count())
-    {
-        model_choice = 0;
-    }
+    select_model((model_choice + 1) % Model_choice_count());
 }
 
 static void render(UI_Window* window)
@@ -1287,6 +1356,8 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     recent_folders_table.row_clicked_count = 0;
 
     model_choice = Model_current_choice();
+    user_model_choice = model_choice;
+    is_model_chosen_for_file = false;
 
     on_select_file = callback;
     file_filter = filter;

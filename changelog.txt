@@ -10,6 +10,8 @@ Dialogs
   BadZX asks before going online for it.
 - If the game isn't found, isn't the right one or can be one of several, you can
   look for it by its name or by its ID of ZXDB, and choose it.
+- When the game of a tape is known, the model for auto load is one that is right
+  for it: a 128K for the games with a 128K version. You can choose another one.
 
 BadZX v0.7.0-alpha - changes since v0.6.1-alpha (29 December 2026)
 ===================================================================

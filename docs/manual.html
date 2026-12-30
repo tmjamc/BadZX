@@ -187,7 +187,7 @@ function toggleTheme()
     <li>Go to the folder of the game and double-click its file. Zip files work too.</li>
     <li>Wait while it loads. Tapes load much faster than on a real Spectrum.</li>
 </ol>
-<p>If the game asks for a 128K Spectrum, or has no music when it should, see <a href="#auto-load">Auto load</a> to load it on another model.</p>
+<p>If the game asks for a 128K Spectrum, or has no music when it should, see <a href="#auto-load">Auto load</a> to load it on another model. BadZX proposes the right one when it knows the game.</p>
 
 <h3 id="interface">Finding your way around</h3>
 <figure>
@@ -260,7 +260,13 @@ function toggleTheme()
 <h3 id="auto-load">Auto load</h3>
 <p>With <b>Auto load media</b> checked, at the bottom of the open window, BadZX restarts the Spectrum and loads the tape or disk for you. It's on by default.</p>
 <ul>
-    <li><b>Tapes</b> load on the model shown next to the check. It starts as the current model, and you can choose another one in its list. Choose a 128K model for games with 128K music or extra levels.</li>
+    <li><b>Tapes</b> load on the model shown next to the check. It starts as the current model, and you can choose another one in its list.
+        <ul>
+            <li>If the <a href="#game-info">game is known</a> and that model isn't right for it, BadZX proposes one that is. For the games that work on the 48K and the 128K it's a 128K, as many of them have better music or extra levels there.</li>
+            <li>The model that you choose stays for the selected file, whatever its game is.</li>
+            <li>If the panel is still looking for the game when you open the file, it loads on the model shown at that moment.</li>
+        </ul>
+    </li>
     <li><b>Disks</b> always use the machine they were made for: the Pentagon for <code>.trd</code> and <code>.scl</code>, and the +3 for <code>.dsk</code>. On a TR-DOS disk, BadZX runs the program called <code>boot</code>. If there is none, it runs the last BASIC program on the disk.</li>
 </ul>
 <p>Auto load discards whatever was running, because it restarts the machine.</p>

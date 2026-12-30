@@ -43,4 +43,10 @@ void Pokes_apply(const Pokes_Change* changes);
 // After a reset or a snapshot, which replace the memory: all the trainers are off
 void Pokes_forget_changes(void);
 
+// What each trainer has written, for going back to a saved memory. NULL if there are no trainers or no memory for it. To be freed with free()
+void* Pokes_get_state(void);
+
+// After the memory was replaced with the one of then. Does nothing with NULL, or if another file was loaded since then
+void Pokes_set_state(const void* saved);
+
 #endif

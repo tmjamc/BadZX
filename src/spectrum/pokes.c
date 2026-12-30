@@ -41,7 +41,15 @@ typedef struct
 Pokes_Trainer* Pokes_trainers = NULL;
 int Pokes_trainer_count = 0;
 
+typedef struct
+{
+    uint32_t load_number;
+    Poke pokes[];
+} SavedState;
+
 static Poke* pokes = NULL;
+static int poke_count = 0;
+static uint32_t load_number = 0; // Of the current file, to know the saved states of another one
 
 static void free_trainers(Pokes_Trainer* trainers, int count)
 {
@@ -266,6 +274,8 @@ bool Pokes_load(const char* file_name)
     Pokes_trainers = file.trainers;
     Pokes_trainer_count = file.trainer_count;
     pokes = file.pokes;
+    poke_count = file.poke_count;
+    load_number++;
     return true;
 }
 
@@ -276,6 +286,7 @@ void Pokes_clean_up(void)
     Pokes_trainers = NULL;
     Pokes_trainer_count = 0;
     pokes = NULL;
+    poke_count = 0;
 }
 
 // The RAM page of a poke, or -1 if the address is the one that the CPU sees
@@ -426,5 +437,33 @@ void Pokes_forget_changes(void)
         {
             pokes[j].is_written = false;
         }
+    }
+}
+
+void* Pokes_get_state(void)
+{
+    if (poke_count == 0)
+    {
+        return NULL;
+    }
+
+    const size_t size = (size_t)poke_count * sizeof(Poke);
+    SavedState* state = malloc(sizeof(SavedState) + size);
+    if (state == NULL)
+    {
+        return NULL;
+    }
+
+    state->load_number = load_number;
+    memcpy(state->pokes, pokes, size);
+    return state;
+}
+
+void Pokes_set_state(const void* saved)
+{
+    const SavedState* state = saved;
+    if (state != NULL && poke_count > 0 && state->load_number == load_number)
+    {
+        memcpy(pokes, state->pokes, (size_t)poke_count * sizeof(Poke));
     }
 }

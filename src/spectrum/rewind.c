@@ -10,6 +10,7 @@
 #include "u_pd_765_a.h"
 #include "rzx.h"
 #include "random.h"
+#include "pokes.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -24,6 +25,7 @@ typedef struct
     Tape_PlayerState tape;
     void* wd;
     void* upd;
+    void* pokes; // Which trainers were on
 } State;
 
 uint32_t Rewind_frame_number = 0;
@@ -46,6 +48,7 @@ static void free_state(State* state)
     Machine_state_free(state->machine);
     free(state->wd);
     free(state->upd);
+    free(state->pokes);
     *state = (State){ 0 };
 }
 
@@ -85,6 +88,7 @@ static bool capture(State* state)
     Tape_player_get_state(&state->tape);
     state->wd = WD_get_state();
     state->upd = UPD_get_state();
+    state->pokes = Pokes_get_state();
     return true;
 }
 
@@ -170,6 +174,7 @@ void Rewind_restore(int index)
     Tape_player_set_state(&state->tape);
     WD_set_state(state->wd);
     UPD_set_state(state->upd);
+    Pokes_set_state(state->pokes);
     Random_set_state(state->random);
     Rewind_frame_number = state->frame_number;
     restored_index = index < state_count ? index : -1;

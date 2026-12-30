@@ -1068,7 +1068,9 @@ void Main_play_rzx(const char* file_name)
 
 void Main_save_rzx(const char* file_name)
 {
-    if (Rzx_record_save(file_name) == RZX_OK)
+    // An unsaved recording can be saved while another one plays, which keeps its name
+    const bool other_plays = Rzx_record_unsaved && Rzx_playing;
+    if (Rzx_record_save(file_name) == RZX_OK && !other_plays)
     {
         set_rzx_name(file_name);
     }

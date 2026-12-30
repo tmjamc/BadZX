@@ -48,6 +48,8 @@ RZX
   little is lost if BadZX closes unexpectedly.
 - If the file of a recording can't be written, closing BadZX asks for another name.
   The recording was lost without a message.
+- RZX Recording manager: saving a recording that could not be written, while another
+  one plays, no longer changes the name shown for the one that plays.
 - The recordings keep the state of the Spectrum every 10 seconds, so any moment
   can be reached as soon as they're opened. The files are bigger. Other emulators
   see these states as normal snapshots of the recording.

@@ -219,6 +219,15 @@ THE SOFTWARE.
 
 
 ===============================================================================
+SQLite 3.55.0
+https://www.sqlite.org
+===============================================================================
+
+SQLite is in the public domain. Its authors have dedicated it to the public,
+without copyright or license: https://www.sqlite.org/copyright.html
+
+
+===============================================================================
 stb_image and stb_truetype (used under the MIT License)
 https://github.com/nothings/stb
 ===============================================================================

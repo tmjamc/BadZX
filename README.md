@@ -139,6 +139,7 @@ Third-party libraries currently used:
 - [HIDAPI](https://github.com/libusb/hidapi) (only on Windows)
 - [miniaudio](https://github.com/mackron/miniaudio)
 - [miniz](https://github.com/richgel999/miniz)
+- [SQLite](https://www.sqlite.org)
 - [stb](https://github.com/nothings/stb)
 
 Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).

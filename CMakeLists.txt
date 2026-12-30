@@ -135,8 +135,10 @@ WIN32
     src/screenshot.c
     src/basic_keys.c
     src/jobs.c
+    src/game_database.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
+    src/libs/sqlite/sqlite3.c
     src/libs/stb/stb_image.h
     src/libs/miniaudio/miniaudio.c
     ${badzx_resources}
@@ -197,6 +199,7 @@ set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/stb
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniaudio
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniz
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/sqlite
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
@@ -217,6 +220,9 @@ if(MSVC)
     # so it must run on any x64 CPU to show an error message instead of crashing.
     list(FILTER badzx_sources EXCLUDE REGEX "^src/entry\\.c$")
     set_property(SOURCE ${badzx_sources} APPEND PROPERTY COMPILE_OPTIONS "/arch:AVX2")
+
+    # SQLite: flexible array members without elements, on purpose
+    set_property(SOURCE src/libs/sqlite/sqlite3.c APPEND PROPERTY COMPILE_OPTIONS "/wd4815")
 endif()
 
 set(badzx_compile_definitions
@@ -227,6 +233,19 @@ set(badzx_compile_definitions
 )
 
 target_compile_definitions(BadZX PRIVATE ${badzx_compile_definitions})
+
+# The options that SQLite recommends, without what BadZX doesn't use. No temporary files, and each connection is only used by one thread at a time
+set_property(SOURCE src/libs/sqlite/sqlite3.c APPEND PROPERTY COMPILE_DEFINITIONS
+    SQLITE_THREADSAFE=2
+    SQLITE_TEMP_STORE=3
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_DQS=0
+    SQLITE_MAX_EXPR_DEPTH=0
+    SQLITE_LIKE_DOESNT_MATCH_BLOBS
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_LOAD_EXTENSION
+    SQLITE_OMIT_SHARED_CACHE
+)
 
 if(MSVC)
     target_compile_options(BadZX PRIVATE

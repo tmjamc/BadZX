@@ -178,18 +178,22 @@ static void render(UI_Window* window)
     UI_text_render_trim(Paths_get_file_name(Game_lookup_get_path()), x, y, UI_theme_current->CONTROLS_TEXT_COLOR, width);
 
     y += UI_text_line_height() + margin;
-    edit.width = width - BUTTON_WIDTH - margin;
+    edit.width = width - button_height - UI_theme_current->TOOL_BUTTON_MARGIN;
     edit.height = button_height;
     UI_edit_render(window, &edit, &x, &y);
 
-    x = left_x + edit.width + margin;
-    UI_button_render(window, &(UI_Button){ "Search", BUTTON_WIDTH, button_height, UI_BUTTON_TEXT_CENTER, search }, &x, &y);
+    // As a tool button, but as high as the text
+    x = left_x + width - button_height;
+    if (UI_button_render(window, &(UI_Button){ UI_TEXT_ICON_SEARCH, button_height, button_height, 0, search }, &x, &y))
+    {
+        UI_set_tooltip("Search");
+    }
 
     x = left_x;
-    y += button_height + margin;
+    y += button_height;
     UI_text_render(UI_TEXT_FONT_SMALL "A name, or an ID of ZXDB: the number at the end of the address of the game in zxinfo.dk", x, y, dim_color);
 
-    y += UI_text_line_height();
+    y += UI_text_line_height() + margin;
     table.width = width;
     table.height = buttons_y - margin - y;
     UI_table_render(window, &table, &x, &y);

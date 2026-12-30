@@ -48,7 +48,6 @@
 #define GAME_PANEL_HEIGHT   (UI_GAME_PICTURE_HEIGHT + GAME_PANEL_PADDING * 2.0f) // Also a normal line and four small ones
 #define GAME_CANDIDATES_MAX 4
 #define GAME_MODELS_MAX     4
-#define GAME_BUTTON_WIDTH   80.0f
 #define GAME_LINE_SIZE      512
 #define GAME_SEARCH_DELAY   (PLATFORM_TICKS_PER_SECOND / 4) // What is in the database comes sooner, and the message would blink
 
@@ -887,11 +886,11 @@ static void write_game_line(char line[GAME_LINE_SIZE], const char* text, int yea
 }
 
 // At the bottom, beside the last two lines
-static void render_game_button(const UI_Window* window, const char* text, float right_x, float panel_y)
+static void render_game_button(const UI_Window* window, const char* tooltip, float right_x, float panel_y)
 {
-    float x = right_x - GAME_BUTTON_WIDTH;
-    float y = panel_y + GAME_PANEL_HEIGHT - GAME_PANEL_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ text, GAME_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, UI_window_choose_game_open }, &x, &y);
+    float x = right_x - UI_theme_current->TOOL_BUTTON_SIZE;
+    float y = panel_y + GAME_PANEL_HEIGHT - GAME_PANEL_PADDING - UI_theme_current->TOOL_BUTTON_SIZE;
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_EDIT, .flags = UI_SMALL_BUTTON, .click = UI_window_choose_game_open }, tooltip, &x, &y);
 }
 
 static void render_candidates(const Game_Lookup* lookup, float x, float y, float width)
@@ -988,23 +987,23 @@ static void render_game(UI_Window* window, float x, float y, float width)
             render_game_line(game->authors, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             if (Game_lookup_online)
             {
-                render_game_button(window, "Change...", x + width, panel_y);
-                width -= GAME_BUTTON_WIDTH + UI_theme_current->CONTROLS_MARGIN;
+                render_game_button(window, "Change the game", x + width, panel_y);
+                width -= UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
             }
             render_game_line(game->genre, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             render_game_line(game->machine, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             break;
 
         case GAME_LOOKUP_SEVERAL:
-            render_game_button(window, "Choose...", x + width, panel_y);
-            render_candidates(lookup, x, y, width - GAME_BUTTON_WIDTH - UI_theme_current->CONTROLS_MARGIN);
+            render_game_button(window, "Choose the game", x + width, panel_y);
+            render_candidates(lookup, x, y, width - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->CONTROLS_MARGIN);
             break;
 
         case GAME_LOOKUP_NOT_FOUND:
             render_game_line("There is no game for this file.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
             if (Game_lookup_online)
             {
-                render_game_button(window, "Choose...", x + width, panel_y);
+                render_game_button(window, "Choose the game", x + width, panel_y);
             }
             break;
 

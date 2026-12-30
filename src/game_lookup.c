@@ -88,7 +88,7 @@ static Worker database_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Worker online_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Answer answer;
 static Request choice_request; // For the database worker, before the other one: it's never lost, not even when BadZX closes
-static Request search_request; // For the online worker, after the other one: it doesn't take its place
+static Request search_request; // For the online worker, before the other one: the user is waiting for it
 static Game_Search search_answer;
 static int search_answer_number;
 static bool stopping;
@@ -235,6 +235,24 @@ static Game_LookupState save_game_of_file(const uint8_t* md5, int game_id, Game_
     return GAME_LOOKUP_FOUND;
 }
 
+// Another file was selected meanwhile
+static bool is_replaced(void)
+{
+    Platform_lock(&lock);
+    const bool replaced = online_worker.request.step != STEP_NONE || stopping;
+    Platform_unlock(&lock);
+    return replaced;
+}
+
+// Nor does a search of the user wait for all the screens: they go on after it
+static bool are_screens_interrupted(void)
+{
+    Platform_lock(&lock);
+    const bool interrupted = online_worker.request.step != STEP_NONE || search_request.step != STEP_NONE || stopping;
+    Platform_unlock(&lock);
+    return interrupted;
+}
+
 // A server can answer with something else, as a page that says that the file isn't there
 static bool is_picture(const uint8_t* data, size_t length)
 {
@@ -299,7 +317,7 @@ static bool download_screen(const cJSON* entry, Game_Screen screen, Game_Picture
     }
 
     return download_picture(cJSON_GetObjectItemCaseSensitive(item, "scrUrl"), picture)
-        && (picture->data != NULL || download_picture(cJSON_GetObjectItemCaseSensitive(item, "url"), picture));
+        && (picture->data != NULL || (!are_screens_interrupted() && download_picture(cJSON_GetObjectItemCaseSensitive(item, "url"), picture)));
 }
 
 // Another file of the same game can have saved them. Returns false if one isn't there
@@ -455,15 +473,6 @@ static void search_games(const char* text, Game_Search* found)
     found->state = found->count > 0 ? GAME_LOOKUP_SEVERAL : (status == 200 ? GAME_LOOKUP_NOT_FOUND : GAME_LOOKUP_NO_ANSWER);
 }
 
-// Another file was selected meanwhile
-static bool is_replaced(void)
-{
-    Platform_lock(&lock);
-    const bool replaced = online_worker.request.step != STEP_NONE || stopping;
-    Platform_unlock(&lock);
-    return replaced;
-}
-
 static Game_LookupState look_online(const Request* request, Game_Lookup* found, cJSON** entry)
 {
     char address[ADDRESS_SIZE];
@@ -492,23 +501,35 @@ static Game_LookupState look_online(const Request* request, Game_Lookup* found, 
     return status == 404 ? search_by_name(request, found, entry) : GAME_LOOKUP_NO_ANSWER;
 }
 
-static void get_screens(const cJSON* entry, Game_Lookup* found)
+static void get_screens(const cJSON* entry, Answer* found)
 {
-    if (!read_screens(found))
+    Game_Lookup* lookup = &found->lookup;
+
+    if (!read_screens(lookup))
     {
-        for (int i = 0; i < GAME_SCREEN_COUNT && !is_replaced(); i++)
+        for (int i = 0; i < GAME_SCREEN_COUNT; i++)
         {
-            Game_Picture* picture = &found->screens[i];
-            if (picture->data == NULL && download_screen(entry, (Game_Screen)i, picture))
+            Game_Picture* picture = &lookup->screens[i];
+            if (picture->data != NULL)
+            {
+                continue;
+            }
+
+            if (!are_screens_interrupted() && download_screen(entry, (Game_Screen)i, picture))
             {
                 Platform_lock(&database_lock);
-                Game_database_save_screen(found->game.id, (Game_Screen)i, picture->data != NULL ? picture->data : (const uint8_t*)"", picture->length);
+                Game_database_save_screen(lookup->game.id, (Game_Screen)i, picture->data != NULL ? picture->data : (const uint8_t*)"", picture->length);
                 Platform_unlock(&database_lock);
+            }
+            else if (are_screens_interrupted())
+            {
+                found->next = NEXT_SCREENS;
+                break;
             }
         }
     }
 
-    remove_empty_screens(found);
+    remove_empty_screens(lookup);
 }
 
 // What the database has of the game that was found, or of the one that the user chose
@@ -593,13 +614,13 @@ static bool take_request(Worker* worker, Request* request)
         {
             break;
         }
-        else if (worker->request.step != STEP_NONE)
-        {
-            waiting = &worker->request;
-        }
         else if (worker == &online_worker && search_request.step != STEP_NONE)
         {
             waiting = &search_request;
+        }
+        else if (worker->request.step != STEP_NONE)
+        {
+            waiting = &worker->request;
         }
         else
         {
@@ -730,7 +751,7 @@ static void run_online(void* data)
             game.next = NEXT_ANSWER;
             give_answer(&request, &game);
 
-            get_screens(entry, &found.lookup);
+            get_screens(entry, &found);
             cJSON_Delete(entry);
         }
 

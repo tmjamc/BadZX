@@ -13,6 +13,8 @@
 
 #define CURLINFO_RESPONSE_CODE 0x200002
 
+#define CURLOPT_LOW_SPEED_LIMIT   19
+#define CURLOPT_LOW_SPEED_TIME    20
 #define CURLOPT_FOLLOWLOCATION    52
 #define CURLOPT_MAXREDIRS         68
 #define CURLOPT_NOSIGNAL          99
@@ -28,6 +30,7 @@
 
 #define CONNECT_TIMEOUT 5000L // Milliseconds
 #define TOTAL_TIMEOUT   20000L
+#define SILENCE_TIMEOUT 5L // Seconds without receiving anything, as on the other systems
 #define REDIRECTIONS    5L
 #define FIRST_CAPACITY  16384
 
@@ -124,6 +127,8 @@ bool Http_client_init(const char* user_agent)
     easy_setopt(curl, CURLOPT_NOSIGNAL, 1L); // Its signals aren't for programs with several threads
     easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, CONNECT_TIMEOUT);
     easy_setopt(curl, CURLOPT_TIMEOUT_MS, TOTAL_TIMEOUT);
+    easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, SILENCE_TIMEOUT);
     easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     easy_setopt(curl, CURLOPT_MAXREDIRS, REDIRECTIONS);
     easy_setopt(curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);

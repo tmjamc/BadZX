@@ -39,7 +39,7 @@ RZX
   frame at a time. The list of bookmarks is gone: they are lines in the bar.
 - At its end, a recording stays open and paused instead of closing.
 - Record from this point also works with the playback paused. It waits until you
-  press a key.
+  press a key or use the joystick.
 - While recording you can go back to any moment too, without deleting anything,
   and record again from there. Undo brings back what was after that point.
 - Stop saves the recording and leaves it open to review it. Stop again closes it.

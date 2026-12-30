@@ -436,6 +436,11 @@ void Main_record_rzx(const char* file_name)
     start_rzx_recording();
 }
 
+static bool is_player_pressing(void)
+{
+    return Keyboard_key_pressed || Joystick_kempston_data != 0x00 || Joystick_fuller_data != 0xff;
+}
+
 // Resuming also starts it, and going to another point cancels it
 static void update_rzx_key_wait(void)
 {
@@ -456,8 +461,9 @@ static void update_rzx_key_wait(void)
         UI_window_rzx_manager_show();
     }
 
-    rzx_key_released |= !Keyboard_key_pressed;
-    if (!Main_paused || (rzx_key_released && Keyboard_key_pressed))
+    const bool pressing = is_player_pressing();
+    rzx_key_released |= !pressing;
+    if (!Main_paused || (rzx_key_released && pressing))
     {
         Main_rzx_waiting_key = false;
         Main_set_paused(false);
@@ -548,11 +554,6 @@ static void start_rewind(void)
     {
         Main_rewind_index--;
     }
-}
-
-static bool is_player_pressing(void)
-{
-    return Keyboard_key_pressed || Joystick_kempston_data != 0x00 || Joystick_fuller_data != 0xff;
 }
 
 // Holding the key goes back. Then it waits, paused, until the player goes on from there with a key of the game

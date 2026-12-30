@@ -237,7 +237,6 @@ void Main_seek_rzx(uint32_t frame)
     rzx_seek_start = Rzx_frames_played;
 }
 
-// One that hasn't been reached yet starts from its snapshot, without running what is before it
 void Main_go_to_rzx_bookmark(int index)
 {
     if ((Rzx_recording && !Rzx_record_review()) || index >= Rzx_bookmark_count())
@@ -245,13 +244,7 @@ void Main_go_to_rzx_bookmark(int index)
         return;
     }
 
-    const uint32_t frame = Rzx_get_bookmark(index).frame;
-    if (Rzx_playing && !Rzx_take_over_pending && frame > Rzx_frames_played && !Rzx_is_second_ready(frame / FRAMES_PER_SECOND))
-    {
-        Rzx_playback_jump(index);
-    }
-
-    Main_seek_rzx(frame + RZX_SEEK_FIRST_FRAME);
+    Main_seek_rzx(Rzx_get_bookmark(index).frame + RZX_SEEK_FIRST_FRAME);
 }
 
 // It stays where it is, a few frames later to draw them

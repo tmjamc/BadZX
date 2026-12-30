@@ -1225,10 +1225,78 @@ void Rzx_playback_frame_end(void)
     }
 }
 
+// Goes on playing from the start of a block, with its snapshot. Without frames from there, the playback ends
+static void jump_to_block(int number)
+{
+    block_index = number;
+    Rzx_frames_played = current->blocks[block_index].start_frame;
+    Rzx_interrupt_after_instruction = false;
+    Rzx_playback_at_end = false;
+
+    start_block();
+    if (!find_frame())
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
+        return;
+    }
+
+    start_frame();
+
+    // As when the playback reaches the block: only the first one doesn't take an interrupt when it starts in the signal
+    if (block_index > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
+    {
+        take_interrupt();
+    }
+
+    save_state(true);
+    save_picture(Rzx_frames_played);
+}
+
+// The last block with frames and a snapshot that doesn't start after the frame, or -1
+static int find_snapshot_block(uint32_t frame)
+{
+    int number = current->block_count - 1;
+    while (number >= 0 && (current->blocks[number].start_frame > frame || current->blocks[number].snapshot == NULL || current->blocks[number].frame_count == 0))
+    {
+        number--;
+    }
+
+    return number;
+}
+
+// The frame from where a seek would run: the one of the saved state (or -1), or the current one if it's closer
+static uint32_t get_seek_start(int state_index, bool ahead)
+{
+    const uint32_t start = state_index >= 0 ? saved_states[state_index].frame : 0;
+    return ahead ? max(start, Rzx_frames_played) : start;
+}
+
 bool Rzx_playback_restore(uint32_t frame)
 {
-    const int index = find_saved_state(frame > RESTORED_FRAMES_MIN ? frame - RESTORED_FRAMES_MIN : 0);
+    const uint32_t last_start = frame > RESTORED_FRAMES_MIN ? frame - RESTORED_FRAMES_MIN : 0;
+    const uint32_t far_frames = far_state_frames + RESTORED_FRAMES_MIN;
     const bool ahead = Rzx_frames_played <= frame && !Rzx_playback_at_end;
+    int index = find_saved_state(last_start);
+
+    // The recordings of other emulators and the old ones have no states. Without one close, the snapshot of a block can be closer, or a
+    // state too close to have the whole picture. Better than running minutes
+    if (frame - get_seek_start(index, ahead) > far_frames)
+    {
+        index = find_saved_state(frame);
+
+        int number = find_snapshot_block(last_start);
+        if (number < 0 || frame - current->blocks[number].start_frame > far_frames)
+        {
+            number = find_snapshot_block(frame);
+        }
+
+        if (number >= 0 && current->blocks[number].start_frame > get_seek_start(index, ahead))
+        {
+            jump_to_block(number);
+            return true;
+        }
+    }
+
     if (index < 0 || (ahead && saved_states[index].frame <= Rzx_frames_played))
     {
         return ahead;
@@ -1276,28 +1344,7 @@ void Rzx_playback_jump(int index)
         return;
     }
 
-    block_index = find_bookmark_block(index);
-    Rzx_frames_played = current->blocks[block_index].start_frame;
-    Rzx_interrupt_after_instruction = false;
-    Rzx_playback_at_end = false;
-
-    start_block();
-    if (!find_frame())
-    {
-        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
-        return;
-    }
-
-    start_frame();
-
-    // As when the playback reaches the block: only the first one doesn't take an interrupt when it starts in the signal
-    if (block_index > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
-    {
-        take_interrupt();
-    }
-
-    save_state(true);
-    save_picture(Rzx_frames_played);
+    jump_to_block(find_bookmark_block(index));
 }
 #pragma endregion
 

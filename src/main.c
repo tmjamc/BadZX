@@ -104,6 +104,7 @@ static char rzx_record_path[PATHS_SIZE]; // The file of the recording that start
 static bool rzx_take_over_was_pending = false;
 static char rzx_message[128]; // The notification keeps the pointer
 static uint32_t rzx_seek_start;
+static bool rzx_wait_shown;           // It says that it waits for a key: the dialog of the file name can still be open
 static bool rzx_key_released;         // While it waits for a key: the one that accepted the file name can still be pressed
 static bool rzx_record_same_file;
 static bool rzx_autosave_due = false;    // Something has been recorded since the last one
@@ -438,6 +439,7 @@ void Main_record_rzx(const char* file_name)
     {
         Main_rzx_waiting_key = true;
         rzx_key_released = false;
+        rzx_wait_shown = false;
         return;
     }
 
@@ -456,6 +458,12 @@ static void update_rzx_key_wait(void)
     {
         Main_rzx_waiting_key = false;
         return;
+    }
+
+    if (!rzx_wait_shown && !UI_modal_count)
+    {
+        rzx_wait_shown = true;
+        UI_window_rzx_manager_show();
     }
 
     rzx_key_released |= !Keyboard_key_pressed;
@@ -523,11 +531,7 @@ static void start_rewind(void)
     if (Rzx_playing || Rzx_recording)
     {
         Main_set_paused(true);
-        if (!UI_modal_count)
-        {
-            UI_window_rzx_manager_show();
-            UI_window_open(&UI_window_rzx_manager); // Shown again if it was hidden, as the mouse was still
-        }
+        UI_window_rzx_manager_show();
         return;
     }
 

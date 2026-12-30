@@ -19,6 +19,7 @@
 #include "ui_pictures.h"
 #include "ui_collapsible.h"
 #include "ui_window_open_file.h"
+#include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -39,6 +40,7 @@
 #define CURSOR_HEAD_HEIGHT   5
 
 #define BUTTON_GROUP_MARGIN  12.0f
+#define MESSAGE_BOOKMARK     UI_TEXT_ICON_BOOKMARK " Bookmark added."
 #define RECORD_COLOR         (float[]){ 0.88f, 0.28f, 0.28f, 1.0f }
 
 static void render_info(const UI_Window* parent_window, float x, float y, float width);
@@ -422,17 +424,6 @@ static void button_next_frame_click(void)
     Main_seek_rzx(cursor_frame() + 1);
 }
 
-static void button_pause_click(void)
-{
-    if (Main_rzx_seeking)
-    {
-        Main_cancel_rzx_seek();
-        return;
-    }
-
-    UI_action_pause_resume();
-}
-
 // The height fits the contents, so only the width can be changed
 static void update_height(UI_Window* window)
 {
@@ -499,45 +490,117 @@ static void render_state(float x, float y, float width)
     }
 }
 
-static void render_button(const UI_Window* window, const char* icon, const char* tooltip, bool enabled, void(*click)(void), float* x, float y)
+// The condition of a button and of its shortcut
+static bool is_enabled(Shortcuts_Action action)
 {
-    UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = (uint16_t)(UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED)), .click = click }, tooltip, x, &y);
+    switch (action)
+    {
+        case SHORTCUTS_ACTION_RZX_PLAY:
+            return !Rzx_recording;
+
+        case SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK:
+            return can_move() && Rzx_bookmark_count() > 0;
+
+        case SHORTCUTS_ACTION_RZX_PREVIOUS_FRAME:
+            return can_move();
+
+        case SHORTCUTS_ACTION_RZX_NEXT_FRAME:
+            return can_move() && Rzx_playing && cursor_frame() + 1 < Rzx_frames_total;
+
+        case SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK:
+            return can_move() && Rzx_playing && next_bookmark() >= 0;
+
+        case SHORTCUTS_ACTION_RZX_RECORD:
+            return !Rzx_recording && !Rzx_take_over_pending && !Main_rzx_seeking && !Main_rzx_waiting_key && Rzx_can_record_model(Model_current);
+
+        case SHORTCUTS_ACTION_RZX_STOP:
+            return Rzx_playing || Rzx_recording;
+
+        case SHORTCUTS_ACTION_RZX_UNDO:
+            return Rzx_can_undo_cut();
+
+        case SHORTCUTS_ACTION_RZX_BOOKMARK:
+            return Rzx_recording && Rzx_bookmark_count() > 0 && !Rzx_record_bookmark_pending;
+
+        case SHORTCUTS_ACTION_RZX_FINISH:
+            return Rzx_playing && !Rzx_take_over_pending;
+
+        default:
+            return true;
+    }
+}
+
+static void(* const CLICKS[SHORTCUTS_ACTION_COUNT])(void) =
+{
+    [SHORTCUTS_ACTION_PAUSE]                 = UI_action_pause_resume,
+    [SHORTCUTS_ACTION_RZX_PLAY]              = button_open_click,
+    [SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK] = button_previous_bookmark_click,
+    [SHORTCUTS_ACTION_RZX_PREVIOUS_FRAME]    = button_previous_frame_click,
+    [SHORTCUTS_ACTION_RZX_NEXT_FRAME]        = button_next_frame_click,
+    [SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK]     = button_next_bookmark_click,
+    [SHORTCUTS_ACTION_RZX_RECORD]            = UI_action_record_rzx,
+    [SHORTCUTS_ACTION_RZX_STOP]              = UI_action_stop_rzx,
+    [SHORTCUTS_ACTION_RZX_UNDO]              = Main_undo_rzx_cut,
+    [SHORTCUTS_ACTION_RZX_BOOKMARK]          = Rzx_record_bookmark,
+    [SHORTCUTS_ACTION_RZX_FINISH]            = UI_action_finish_rzx,
+};
+
+void UI_window_rzx_manager_run(Shortcuts_Action action)
+{
+    // A menu has paused the emulation, and it goes on when it's closed
+    if (UI_modal_count || !is_enabled(action))
+    {
+        return;
+    }
+
+    CLICKS[action]();
+
+    if (action == SHORTCUTS_ACTION_RZX_BOOKMARK && Rzx_record_bookmark_pending)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_BOOKMARK);
+    }
+    else if (action == SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK || action == SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK || action == SHORTCUTS_ACTION_RZX_UNDO)
+    {
+        UI_window_rzx_manager_show(); // To see where it goes
+    }
+}
+
+static void render_button(const UI_Window* window, const char* icon, const char* tooltip, Shortcuts_Action action, float* x, float y)
+{
+    UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = (uint16_t)(UI_SMALL_BUTTON | (is_enabled(action) ? 0 : UI_BUTTON_DISABLED)), .click = CLICKS[action] }, tooltip, x, &y);
     *x += UI_theme_current->TOOL_BUTTON_MARGIN;
 }
 
 static void render_buttons(const UI_Window* window, float x, float y)
 {
     const float group_margin = BUTTON_GROUP_MARGIN - UI_theme_current->TOOL_BUTTON_MARGIN;
-    const bool enabled = can_move();
-    const bool can_record = Rzx_can_record_model(Model_current);
-    const bool has_bookmarks = Rzx_bookmark_count() > 0;
 
-    render_button(window, UI_TEXT_ICON_FOLDER_OPEN, "Play a recording", !Rzx_recording, button_open_click, &x, y);
+    render_button(window, UI_TEXT_ICON_FOLDER_OPEN, "Play a recording", SHORTCUTS_ACTION_RZX_PLAY, &x, y);
     x += group_margin;
 
-    render_button(window, UI_TEXT_ICON_REWIND, "Previous bookmark", enabled && has_bookmarks, button_previous_bookmark_click, &x, y);
-    render_button(window, UI_TEXT_ICON_PREVIOUS_FRAME, "Previous frame", enabled, button_previous_frame_click, &x, y);
-    render_button(window, Main_paused && !Main_rzx_seeking ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, "Pause / Resume", true, button_pause_click, &x, y);
-    render_button(window, UI_TEXT_ICON_NEXT_FRAME, "Next frame", enabled && Rzx_playing && cursor_frame() + 1 < Rzx_frames_total, button_next_frame_click, &x, y);
-    render_button(window, UI_TEXT_ICON_FORWARD, "Next bookmark", enabled && Rzx_playing && next_bookmark() >= 0, button_next_bookmark_click, &x, y);
+    render_button(window, UI_TEXT_ICON_REWIND, "Previous bookmark", SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK, &x, y);
+    render_button(window, UI_TEXT_ICON_PREVIOUS_FRAME, "Previous frame", SHORTCUTS_ACTION_RZX_PREVIOUS_FRAME, &x, y);
+    render_button(window, Main_paused && !Main_rzx_seeking ? UI_TEXT_ICON_PLAY : UI_TEXT_ICON_PAUSE, "Pause / Resume", SHORTCUTS_ACTION_PAUSE, &x, y);
+    render_button(window, UI_TEXT_ICON_NEXT_FRAME, "Next frame", SHORTCUTS_ACTION_RZX_NEXT_FRAME, &x, y);
+    render_button(window, UI_TEXT_ICON_FORWARD, "Next bookmark", SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK, &x, y);
     x += group_margin;
 
-    if (!can_record && UI_is_mouse_over(window, x, y, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE))
+    if (!Rzx_can_record_model(Model_current) && UI_is_mouse_over(window, x, y, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE))
     {
         UI_set_tooltip(Model_is_custom(Model_current) ? "The custom models can't be recorded" : "The Inves Spectrum+ can't be recorded");
     }
-    render_button(window, UI_TEXT_ICON_RECORD, Rzx_playing ? "Record from this point" : "Record", !Rzx_recording && !Rzx_take_over_pending && !Main_rzx_seeking && !Main_rzx_waiting_key && can_record, UI_action_record_rzx, &x, y);
-    render_button(window, UI_TEXT_ICON_STOP, Rzx_recording ? "Stop and save the recording" : Rzx_reviewing ? (Rzx_review_modified ? "Save the recording" : "Close the recording") : "Stop", Rzx_playing || Rzx_recording, UI_action_stop_rzx, &x, y);
-    render_button(window, UI_TEXT_ICON_UNDO, Rzx_cut_undone ? "Redo: go back to what you recorded last" : "Undo: bring back what was here before recording from the middle", Rzx_can_undo_cut(), Main_undo_rzx_cut, &x, y);
+    render_button(window, UI_TEXT_ICON_RECORD, Rzx_playing ? "Record from this point" : "Record", SHORTCUTS_ACTION_RZX_RECORD, &x, y);
+    render_button(window, UI_TEXT_ICON_STOP, Rzx_recording ? "Stop and save the recording" : Rzx_reviewing ? (Rzx_review_modified ? "Save the recording" : "Close the recording") : "Stop", SHORTCUTS_ACTION_RZX_STOP, &x, y);
+    render_button(window, UI_TEXT_ICON_UNDO, Rzx_cut_undone ? "Redo: go back to what you recorded last" : "Undo: bring back what was here before recording from the middle", SHORTCUTS_ACTION_RZX_UNDO, &x, y);
     x += group_margin;
 
-    render_button(window, UI_TEXT_ICON_BOOKMARK, "Insert a bookmark", Rzx_recording && has_bookmarks && !Rzx_record_bookmark_pending, Rzx_record_bookmark, &x, y);
-    render_button(window, UI_TEXT_ICON_SAVE, "Finish: save a small copy, without bookmarks, to share", Rzx_playing && !Rzx_take_over_pending, UI_action_finish_rzx, &x, y);
+    render_button(window, UI_TEXT_ICON_BOOKMARK, "Insert a bookmark", SHORTCUTS_ACTION_RZX_BOOKMARK, &x, y);
+    render_button(window, UI_TEXT_ICON_SAVE, "Finish: save a small copy, without bookmarks, to share", SHORTCUTS_ACTION_RZX_FINISH, &x, y);
 
     // Only while the last recording could not be written
     if (Rzx_record_unsaved)
     {
-        render_button(window, UI_TEXT_ICON_MEMORY, "Save the recording", true, UI_action_save_rzx, &x, y);
+        UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_MEMORY, .flags = UI_SMALL_BUTTON, .click = UI_action_save_rzx }, "Save the recording", &x, &y);
     }
 }
 
@@ -602,8 +665,17 @@ void UI_window_rzx_manager_clean_up(void)
 
 void UI_window_rzx_manager_show(void)
 {
-    if (!UI_modal_count && UI_window_find_index(&UI_window_rzx_manager) == -1)
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (UI_window_find_index(&UI_window_rzx_manager) == -1)
     {
         UI_window_rzx_manager_open();
+    }
+    else
+    {
+        UI_window_open(&UI_window_rzx_manager);
     }
 }

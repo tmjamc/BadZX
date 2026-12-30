@@ -779,10 +779,18 @@ void UI_action_screenshot(void)
 void UI_action_pause_resume(void)
 {
     // A modal window has its own pause
-    if (!UI_modal_count)
+    if (UI_modal_count)
     {
-        Main_set_paused(!Main_paused);
+        return;
     }
+
+    if (Main_rzx_seeking)
+    {
+        Main_cancel_rzx_seek();
+        return;
+    }
+
+    Main_set_paused(!Main_paused);
 }
 
 void UI_action_reset(void)
@@ -1226,7 +1234,11 @@ void UI_action_run(Shortcuts_Action action)
         [SHORTCUTS_ACTION_HELP]          = UI_action_help
     };
 
-    if (actions[action] != NULL)
+    if (action >= SHORTCUTS_ACTION_RZX_PLAY && action <= SHORTCUTS_ACTION_RZX_FINISH)
+    {
+        UI_window_rzx_manager_run(action);
+    }
+    else if (actions[action] != NULL)
     {
         actions[action]();
     }

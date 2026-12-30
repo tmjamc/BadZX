@@ -33,8 +33,10 @@ typedef struct
     uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
 } ULA_InternalState;
 
-extern uint32_t* ULA_frame;
-extern const uint32_t* ULA_unmixed_frame; // The same frame before GigaScreen mixes it: ULA_frame itself if it's off
+extern const uint32_t* ULA_frame;          // The last frame drawn
+extern const uint32_t* ULA_previous_frame; // And the one before, which GigaScreen mixes with it (display.c)
+extern int ULA_frame_number;               // ULA_current_frame at the end of each one
+extern int ULA_previous_frame_number;
 extern const uint8_t* ULA_bus_noise;
 extern int ULA_current_tact;
 extern int64_t ULA_tacts;

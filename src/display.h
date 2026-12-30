@@ -24,6 +24,8 @@ void Display_unlock(void);
 
 void Display_in_thread_init(void);
 void Display_in_thread_render(void);
+// GigaScreen: the part of the picture that is the frame before, 0 if it's off
+float Display_get_previous_frame_weight(void);
 // The picture just drawn, without the black bars: 3 bytes per pixel (RGB), from the bottom row. The caller frees it. NULL if there is none
 uint8_t* Display_read_screen(int* width, int* height);
 void Display_start_ui_window(const float* background_color);

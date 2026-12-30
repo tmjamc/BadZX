@@ -869,7 +869,7 @@ static void undo_cut(void)
 
 static uint32_t picture_checksum(void)
 {
-    return (uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t*)ULA_unmixed_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+    return (uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t*)ULA_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
 }
 
 // Field by field: the structure of a chip has bytes between its fields, with anything in them

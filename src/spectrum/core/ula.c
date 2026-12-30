@@ -55,10 +55,6 @@
 #define GATE_ARRAY_BUS_BIT              0x01    // The byte read by the CPU from the gate array's bus has bit 0 set
 #define FLOATING_BUS_GROUPS_PER_LINE    16
 
-// Low GigaScreen: the weights of the two frames, over 256, and the rounding
-#define MIX_LOW_CURRENT                 154
-#define MIX_LOW_PREVIOUS                102
-#define MIX_LOW_ROUND                   128
 
 // Narrower ink pixels: the ULA selects the ink of a pixel at once, but the paper 8 ns late, and a pixel lasts 143 ns. Over 256
 #define LATE_PAPER_WEIGHT               14
@@ -117,8 +113,6 @@ typedef struct
     uint8_t contended_tacts;
 } TactInfo;
 
-uint32_t* ULA_frame = NULL;
-const uint32_t* ULA_unmixed_frame = NULL;
 const uint8_t* ULA_bus_noise = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
@@ -129,9 +123,13 @@ uint8_t ULA_border_snow_data = 0x00;
 
 static int tacts_per_frame;
 static int first_byte_pixel_tact_index;
-static uint32_t screen_buffer[3][ULA_FRAME_SIZE];
+static uint32_t screen_buffer[3][ULA_FRAME_SIZE]; // The frame being drawn, and the last two
 static int screen_buffer_index = 0;
 static uint32_t* screen_buffer_ptr = screen_buffer[0];
+const uint32_t* ULA_frame = screen_buffer[2];
+const uint32_t* ULA_previous_frame = screen_buffer[1];
+int ULA_frame_number = 0;
+int ULA_previous_frame_number = 0;
 static TactInfo* tact_info;
 static int* draw_tacts;                 // The T-states of the frame that draw something, in order
 static int draw_tact_count;
@@ -166,42 +164,9 @@ static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
 static void render_up_to(int last_tact);
 static void skip_drawn_tacts(void);
 
-// Two versions of the three functions that work on many pixels at once: with AVX2, and in plain C for the processors without it (ARM).
+// Two versions of the functions that work on many pixels at once: with AVX2, and in plain C for the processors without it (ARM).
 // Both give the same pixels
 #ifdef __AVX2__
-
-// 60 % of the current frame and 40 % of the previous one
-static void mix_frames_low(uint32_t* result, const uint32_t* current, const uint32_t* previous)
-{
-    const __m256i w_cur  = _mm256_set1_epi16(MIX_LOW_CURRENT);
-    const __m256i w_prev = _mm256_set1_epi16(MIX_LOW_PREVIOUS);
-    const __m256i round  = _mm256_set1_epi16(MIX_LOW_ROUND);
-    const __m256i zero   = _mm256_setzero_si256();
-
-    for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
-    {
-        const __m256i cur  = _mm256_loadu_si256((const __m256i*)(current + i));
-        const __m256i prev = _mm256_loadu_si256((const __m256i*)(previous + i));
-
-        __m256i lo = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpacklo_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpacklo_epi8(prev, zero), w_prev));
-        __m256i hi = _mm256_add_epi16(_mm256_mullo_epi16(_mm256_unpackhi_epi8(cur, zero), w_cur), _mm256_mullo_epi16(_mm256_unpackhi_epi8(prev, zero), w_prev));
-        lo = _mm256_srli_epi16(_mm256_add_epi16(lo, round), 8);
-        hi = _mm256_srli_epi16(_mm256_add_epi16(hi, round), 8);
-
-        _mm256_storeu_si256((__m256i*)(result + i), _mm256_packus_epi16(lo, hi));
-    }
-}
-
-// The average of the two frames
-static void mix_frames_high(uint32_t* result, const uint32_t* current, const uint32_t* previous)
-{
-    for (int i = 0; i < ULA_FRAME_SIZE; i += 8)
-    {
-        const __m256i cur  = _mm256_loadu_si256((const __m256i*)(current + i));
-        const __m256i prev = _mm256_loadu_si256((const __m256i*)(previous + i));
-        _mm256_storeu_si256((__m256i*)(result + i), _mm256_avg_epu8(cur, prev));
-    }
-}
 
 static inline void draw_cell_pixels(uint32_t* ptr, uint8_t pixels, uint32_t ink, uint32_t paper)
 {
@@ -222,32 +187,6 @@ static inline void draw_cell_edges(uint32_t* ptr, uint8_t pixels, uint8_t mask, 
 }
 
 #else
-
-// 60 % of the current frame and 40 % of the previous one
-static void mix_frames_low(uint32_t* result, const uint32_t* current, const uint32_t* previous)
-{
-    uint8_t* result_bytes = (uint8_t*)result;
-    const uint8_t* cur = (const uint8_t*)current;
-    const uint8_t* prev = (const uint8_t*)previous;
-
-    for (int i = 0; i < ULA_FRAME_SIZE * (int)sizeof(uint32_t); i++)
-    {
-        result_bytes[i] = (uint8_t)((cur[i] * MIX_LOW_CURRENT + prev[i] * MIX_LOW_PREVIOUS + MIX_LOW_ROUND) >> 8);
-    }
-}
-
-// The average of the two frames
-static void mix_frames_high(uint32_t* result, const uint32_t* current, const uint32_t* previous)
-{
-    uint8_t* result_bytes = (uint8_t*)result;
-    const uint8_t* cur = (const uint8_t*)current;
-    const uint8_t* prev = (const uint8_t*)previous;
-
-    for (int i = 0; i < ULA_FRAME_SIZE * (int)sizeof(uint32_t); i++)
-    {
-        result_bytes[i] = (uint8_t)((cur[i] + prev[i] + 1) >> 1);
-    }
-}
 
 static inline void draw_cell_pixels(uint32_t* ptr, uint8_t pixels, uint32_t ink, uint32_t paper)
 {
@@ -270,22 +209,6 @@ static inline void draw_cell_edges(uint32_t* ptr, uint8_t pixels, uint8_t mask, 
 }
 
 #endif
-
-// GigaScreen: mixes the frame just drawn with the one before it in the third buffer
-static void blend_last_frames(void)
-{
-    const uint32_t* current = screen_buffer[screen_buffer_index];
-    const uint32_t* previous = screen_buffer[1 - screen_buffer_index];
-
-    if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_LOW)
-    {
-        mix_frames_low(screen_buffer[2], current, previous);
-    }
-    else
-    {
-        mix_frames_high(screen_buffer[2], current, previous);
-    }
-}
 
 static void rebuild_border_colors(void);
 
@@ -329,19 +252,17 @@ static inline void end_frame(void)
     update_quirks();
     update_plus_on(); // The setting may have changed
 
-    ULA_unmixed_frame = screen_buffer_ptr;
-    if (Settings_current.display.gigascreen == SETTINGS_GIGASCREEN_OFF)
+    // A frame that wasn't drawn isn't shown: the next one uses its buffer
+    if (!disable_render_counter)
     {
+        ULA_previous_frame = ULA_frame;
+        ULA_previous_frame_number = ULA_frame_number;
         ULA_frame = screen_buffer_ptr;
-    }
-    else
-    {
-        blend_last_frames();
-        ULA_frame = screen_buffer[2];
-    }
+        ULA_frame_number = ULA_current_frame;
 
-    screen_buffer_index = 1 - screen_buffer_index;
-    screen_buffer_ptr = screen_buffer[screen_buffer_index];
+        screen_buffer_index = (screen_buffer_index + 1) % 3;
+        screen_buffer_ptr = screen_buffer[screen_buffer_index];
+    }
 }
 
 static inline void attribute_colors(uint8_t attr, uint32_t* ink, uint32_t* paper)

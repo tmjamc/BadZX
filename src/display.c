@@ -31,6 +31,9 @@
 #define TEXTURE_HEIGHT      ((float)ULA_FRAME_HEIGHT)
 #define JAILBARS_VERTEX_COUNT   4
 #define BUS_NOISE_TEXTURE_UNIT  1
+#define PREVIOUS_FRAME_TEXTURE_UNIT 2
+#define GIGASCREEN_LOW_WEIGHT   (102.0f / 256.0f) // Of the previous frame: 40 %
+#define GIGASCREEN_HIGH_WEIGHT  0.5f
 #define SUBCARRIER_HZ               4433618.75  // Of the colour in PAL
 #define LOCKED_CYCLES_PER_TACT      1.25
 #define PIXELS_PER_TACT             2
@@ -47,6 +50,13 @@ enum
     VERTEX_COUNT
 };
 
+enum
+{
+    CURRENT_FRAME,
+    PREVIOUS_FRAME, // Only used with GigaScreen
+    FRAME_COUNT
+};
+
 typedef struct
 {
     float x;
@@ -58,15 +68,16 @@ typedef struct
 float Display_viewport_width;
 float Display_viewport_height;
 
-static GLuint texture;
-static GLuint jailbars_frame_texture;      // The frame with the jailbars applied, drawn by jailbars_shader_id
-static GLuint jailbars_framebuffer;
+static GLuint frame_textures[FRAME_COUNT];
+static GLuint prepared_textures[FRAME_COUNT]; // The frames with the mix of GigaScreen and the jailbars, drawn by jailbars_shader_id
+static GLuint prepared_framebuffers[FRAME_COUNT];
 static GLuint jailbars_shader_id;
 static GLint u_jailbars_level;
 static GLint u_bus_noise_level;
 static GLint u_power_ripple_level;
 static GLint u_noise_time;
 static GLint u_line_pixels;
+static GLint u_mix_weight;
 static GLuint bus_noise_texture;           // The noise of the CPU's bus (ULA_bus_noise), one texel per T-state
 static GLuint VAO;
 static GLuint VBO;
@@ -82,8 +93,9 @@ static int u_time = -1;
 static int u_scanlines = -1;
 static int u_pixels_per_cycle = -1;
 static int u_line_phase = -1;
-static int u_frame_phase = -1;
-static int u_first_v_sign = -1;
+static int u_frame_phases = -1;
+static int u_first_v_signs = -1;
+static int u_previous_weight = -1;
 
 static Vertex vertices[VERTEX_COUNT] =
 {
@@ -128,25 +140,36 @@ static void update_shader(void)
     u_scanlines = glGetUniformLocation(shader_id, "u_scanlines"); // -1, ignored, in the shaders without scanlines
     u_pixels_per_cycle = glGetUniformLocation(shader_id, "u_pixels_per_cycle");
     u_line_phase = glGetUniformLocation(shader_id, "u_line_phase");
-    u_frame_phase = glGetUniformLocation(shader_id, "u_frame_phase");
-    u_first_v_sign = glGetUniformLocation(shader_id, "u_first_v_sign");
+    u_frame_phases = glGetUniformLocation(shader_id, "u_frame_phases");
+    u_first_v_signs = glGetUniformLocation(shader_id, "u_first_v_signs");
+    u_previous_weight = glGetUniformLocation(shader_id, "u_previous_weight");
+    glUniform1i(glGetUniformLocation(shader_id, "u_previous_frame"), PREVIOUS_FRAME_TEXTURE_UNIT);
 
     Platform_atomic_store(&viewport_changed, true);
 }
 
-// The colour subcarrier in the frame to show, for the shader with a PAL signal
+// The colour subcarrier in the two last frames, for the shader with a PAL signal
 static void set_subcarrier(void)
 {
     const Model_Info* model = Model_current;
     const double cycles_per_tact = model->locked_subcarrier ? LOCKED_CYCLES_PER_TACT : SUBCARRIER_HZ / model->cpu_hz;
-    const double frame_cycles = model->locked_subcarrier ? 0.0 : ULA_current_frame * UNLOCKED_CYCLES_PER_FRAME;
     // V is inverted on every other line, so with an odd number of lines it starts each frame with the other sign
     const bool odd_lines = ((model->tacts_per_frame / model->tacts_per_line) & 1) != 0;
 
     glUniform1f(u_pixels_per_cycle, (float)(PIXELS_PER_TACT / cycles_per_tact));
     glUniform1f(u_line_phase, (float)fmod(cycles_per_tact * model->tacts_per_line, 1.0));
-    glUniform1f(u_frame_phase, (float)fmod(SUBCARRIER_START + frame_cycles, 1.0));
-    glUniform1f(u_first_v_sign, odd_lines && (ULA_current_frame & 1) != 0 ? -1.0f : 1.0f);
+
+    const int numbers[FRAME_COUNT] = { ULA_frame_number, ULA_previous_frame_number };
+    float phases[FRAME_COUNT];
+    float v_signs[FRAME_COUNT];
+    for (int i = 0; i < FRAME_COUNT; i++)
+    {
+        const double frame_cycles = model->locked_subcarrier ? 0.0 : numbers[i] * UNLOCKED_CYCLES_PER_FRAME;
+        phases[i] = (float)fmod(SUBCARRIER_START + frame_cycles, 1.0);
+        v_signs[i] = odd_lines && (numbers[i] & 1) != 0 ? -1.0f : 1.0f;
+    }
+    glUniform2f(u_frame_phases, phases[CURRENT_FRAME], phases[PREVIOUS_FRAME]);
+    glUniform2f(u_first_v_signs, v_signs[CURRENT_FRAME], v_signs[PREVIOUS_FRAME]);
 }
 
 static void update_screen_quad(void)
@@ -209,7 +232,14 @@ static GLuint create_texture(GLint filter)
     return id;
 }
 
-// The jailbars and the bus noise are drawn on the GPU into a copy of the frame that the display shader then reads
+static GLuint create_frame_texture(void)
+{
+    const GLuint id = create_texture(GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    return id;
+}
+
+// GigaScreen, the jailbars and the bus noise are drawn on the GPU into a copy of the frame that the display shader then reads
 static void init_jailbars(void)
 {
     bus_noise_texture = create_texture(GL_NEAREST);
@@ -217,18 +247,21 @@ static void init_jailbars(void)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
-    jailbars_frame_texture = create_texture(GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-
-    glGenFramebuffers(1, &jailbars_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, jailbars_framebuffer);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, jailbars_frame_texture, 0);
+    glGenFramebuffers(FRAME_COUNT, prepared_framebuffers);
+    for (int i = 0; i < FRAME_COUNT; i++)
+    {
+        prepared_textures[i] = create_frame_texture();
+        glBindFramebuffer(GL_FRAMEBUFFER, prepared_framebuffers[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, prepared_textures[i], 0);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     jailbars_shader_id = Shader_compile(IDR_SHADER_JAILBARS_VERT, IDR_SHADER_JAILBARS_FRAG);
     glUseProgram(jailbars_shader_id);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_frame"), 0);
     glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_bus_noise"), BUS_NOISE_TEXTURE_UNIT);
+    glUniform1i(glGetUniformLocation(jailbars_shader_id, "u_previous_frame"), PREVIOUS_FRAME_TEXTURE_UNIT);
+    u_mix_weight = glGetUniformLocation(jailbars_shader_id, "u_previous_weight");
     u_jailbars_level = glGetUniformLocation(jailbars_shader_id, "u_jailbars_level");
     u_bus_noise_level = glGetUniformLocation(jailbars_shader_id, "u_bus_noise_level");
     u_power_ripple_level = glGetUniformLocation(jailbars_shader_id, "u_power_ripple_level");
@@ -236,33 +269,92 @@ static void init_jailbars(void)
     u_line_pixels = glGetUniformLocation(jailbars_shader_id, "u_line_pixels");
 }
 
-// Returns the texture to show: the frame with the jailbars applied (the frame texture is bound to unit 0)
-static GLuint apply_jailbars(bool jailbars, bool bus_noise, bool power_ripple)
+static void bind_texture(int unit, GLuint id)
 {
-    if (bus_noise)
+    glActiveTexture(GL_TEXTURE0 + unit);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glActiveTexture(GL_TEXTURE0);
+}
+
+static void upload_frame(int frame, const uint32_t* pixels)
+{
+    glBindTexture(GL_TEXTURE_2D, frame_textures[frame]);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+}
+
+static void upload_bus_noise(void)
+{
+    glBindTexture(GL_TEXTURE_2D, bus_noise_texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, GL_RED, GL_UNSIGNED_BYTE, ULA_bus_noise);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+}
+
+float Display_get_previous_frame_weight(void)
+{
+    switch (Settings_current.display.gigascreen)
     {
-        glActiveTexture(GL_TEXTURE0 + BUS_NOISE_TEXTURE_UNIT);
-        glBindTexture(GL_TEXTURE_2D, bus_noise_texture);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, GL_RED, GL_UNSIGNED_BYTE, ULA_bus_noise);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glActiveTexture(GL_TEXTURE0);
+        case SETTINGS_GIGASCREEN_LOW:
+            return GIGASCREEN_LOW_WEIGHT;
+        case SETTINGS_GIGASCREEN_HIGH:
+            return GIGASCREEN_HIGH_WEIGHT;
+        default:
+            return 0.0f;
+    }
+}
+
+// Uploads the last frame, mixes it with the one before (GigaScreen), adds the jailbars and the other noises, and binds the result for the
+// display shader. If the shader mixes the frames itself (decodes_frames), each one is prepared apart. Returns the weight it has to use.
+static float prepare_frames(bool decodes_frames)
+{
+    const float previous_weight = Display_get_previous_frame_weight();
+    const bool jailbars = Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
+    const bool bus_noise = ULA_bus_noise != NULL;
+    const bool power_ripple = Settings_current.display.power_ripple > 0;
+    const bool noise = jailbars || bus_noise || power_ripple;
+    const bool two_frames = decodes_frames && previous_weight > 0.0f;
+
+    upload_frame(CURRENT_FRAME, ULA_frame);
+    if (previous_weight > 0.0f)
+    {
+        upload_frame(PREVIOUS_FRAME, ULA_previous_frame);
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, jailbars_framebuffer);
-    glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
-    glUseProgram(jailbars_shader_id);
-    glUniform1f(u_jailbars_level, jailbars ? (float)Settings_current.display.jailbars / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
-    glUniform1f(u_bus_noise_level, bus_noise ? (float)Settings_current.display.bus_noise / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
-    glUniform1f(u_power_ripple_level, power_ripple ? (float)Settings_current.display.power_ripple / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
-    glUniform1f(u_noise_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
-    glUniform1f(u_line_pixels, (float)(Model_current->tacts_per_line * 2));
-    glBindVertexArray(VAO);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
+    const GLuint* textures = frame_textures;
+    if (noise || (previous_weight > 0.0f && !two_frames))
+    {
+        if (bus_noise)
+        {
+            upload_bus_noise();
+        }
+        bind_texture(BUS_NOISE_TEXTURE_UNIT, bus_noise_texture);
+        bind_texture(PREVIOUS_FRAME_TEXTURE_UNIT, frame_textures[PREVIOUS_FRAME]);
 
-    return jailbars_frame_texture;
+        glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
+        glUseProgram(jailbars_shader_id);
+        glUniform1f(u_mix_weight, two_frames ? 0.0f : previous_weight);
+        glUniform1f(u_jailbars_level, jailbars ? (float)Settings_current.display.jailbars / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+        glUniform1f(u_bus_noise_level, bus_noise ? (float)Settings_current.display.bus_noise / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+        glUniform1f(u_power_ripple_level, power_ripple ? (float)Settings_current.display.power_ripple / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
+        glUniform1f(u_noise_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
+        glUniform1f(u_line_pixels, (float)(Model_current->tacts_per_line * 2));
+        glBindVertexArray(VAO);
+
+        for (int i = 0; i < (two_frames ? FRAME_COUNT : 1); i++)
+        {
+            glBindTexture(GL_TEXTURE_2D, frame_textures[i]);
+            glBindFramebuffer(GL_FRAMEBUFFER, prepared_framebuffers[i]);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
+        textures = prepared_textures;
+    }
+
+    bind_texture(PREVIOUS_FRAME_TEXTURE_UNIT, textures[PREVIOUS_FRAME]);
+    glBindTexture(GL_TEXTURE_2D, textures[CURRENT_FRAME]);
+    return two_frames ? previous_weight : 0.0f;
 }
 
 bool Display_init(void)
@@ -322,8 +414,10 @@ void Display_in_thread_init(void)
     glVertexAttribPointer(ATTRIB_UV, 2, GL_FLOAT, GL_FALSE, (int)sizeof(vertices[0]), (const void*)offsetof(Vertex, u));
     glEnableVertexAttribArray(ATTRIB_UV);
 
-    texture = create_texture(GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    for (int i = 0; i < FRAME_COUNT; i++)
+    {
+        frame_textures[i] = create_frame_texture();
+    }
 
     init_jailbars();
 
@@ -355,16 +449,8 @@ void Display_in_thread_render(void)
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, GL_BGRA, GL_UNSIGNED_BYTE, ULA_frame);
-
-    const bool jailbars = Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
-    const bool bus_noise = ULA_bus_noise != NULL;
-    const bool power_ripple = Settings_current.display.power_ripple > 0;
-    if (jailbars || bus_noise || power_ripple)
-    {
-        glBindTexture(GL_TEXTURE_2D, apply_jailbars(jailbars, bus_noise, power_ripple));
-    }
+    const bool composite = shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE;
+    const float previous_weight = prepare_frames(composite);
 
     glUseProgram(shader_id); // The uniforms are set in the current program
 
@@ -380,8 +466,9 @@ void Display_in_thread_render(void)
     {
         glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
     }
-    else if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE)
+    else if (composite)
     {
+        glUniform1f(u_previous_weight, previous_weight);
         set_subcarrier();
     }
 
@@ -472,10 +559,10 @@ void Display_in_thread_clean_up(void)
     // The framebuffer of the other context ends with its window
     glDeleteTextures(1, &ui_texture);
     glDeleteFramebuffers(1, &ui_framebuffer);
-    glDeleteTextures(1, &texture);
-    glDeleteTextures(1, &jailbars_frame_texture);
+    glDeleteTextures(FRAME_COUNT, frame_textures);
+    glDeleteTextures(FRAME_COUNT, prepared_textures);
     glDeleteTextures(1, &bus_noise_texture);
-    glDeleteFramebuffers(1, &jailbars_framebuffer);
+    glDeleteFramebuffers(FRAME_COUNT, prepared_framebuffers);
     glDeleteProgram(jailbars_shader_id);
     glDeleteBuffers(1, &EBO);
     glDeleteBuffers(1, &VBO);

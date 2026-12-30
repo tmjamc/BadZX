@@ -1,6 +1,8 @@
 #version 330 core
 
-// Draws the jailbars on the frame of the Spectrum before the display shader: faint vertical lines over the screen (not the
+// What is done to the frame of the Spectrum before the display shader. The first thing is the mix of GigaScreen with the frame before.
+//
+// Then the jailbars: faint vertical lines over the screen (not the
 // border), from the noise of the ULA's memory reads on the power rails, which leaks into the analog video. The ULA reads the
 // screen in groups of 8 T-states, 16 pixels, the same on every line, so the lines stay still. Photos of a 48K and a 128K show
 // two thin lines in each group, and some groups darker than others.
@@ -17,6 +19,8 @@
 out vec4 frag_color;
 
 uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform sampler2D u_previous_frame;
+uniform float u_previous_weight; // of the previous frame in the mix, 0 for none
 uniform sampler2D u_bus_noise;    // the accesses outside the ROM: one texel per T-state (2 pixels), their count
 uniform float u_jailbars_level;  // 0 (off) to 1, from the display settings
 uniform float u_bus_noise_level;
@@ -126,6 +130,10 @@ void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     vec4 color = texelFetch(u_frame, pixel, 0);
+    if (u_previous_weight > 0.0)
+    {
+        color = mix(color, texelFetch(u_previous_frame, pixel, 0), u_previous_weight);
+    }
 
     float darkening = 0.0;
     if (u_jailbars_level > 0.0)

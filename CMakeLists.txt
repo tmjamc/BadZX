@@ -173,6 +173,7 @@ WIN32
     src/ui/ui_window_optimal_refresh_rate.c
     src/ui/ui_window_edit_model.c
     src/ui/ui_window_error.c
+    src/ui/ui_window_choose_game.c
     src/ui/ui_window_confirm.c
     src/ui/ui_window_screenshot.c
     src/ui/ui_window_keyboard.c

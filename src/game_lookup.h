@@ -10,13 +10,14 @@
 
 #define GAME_LOOKUP_CANDIDATES_MAX 8
 #define GAME_LOOKUP_SCREEN_LENGTH  6912
+#define GAME_LOOKUP_SEARCH_MAX     30
 
 typedef enum
 {
     GAME_LOOKUP_NONE,       // No file, or one that can't be read
     GAME_LOOKUP_SEARCHING,
     GAME_LOOKUP_FOUND,
-    GAME_LOOKUP_SEVERAL,    // The user has to choose, with Game_lookup_choose
+    GAME_LOOKUP_SEVERAL,    // The user has to choose
     GAME_LOOKUP_NOT_FOUND,
     GAME_LOOKUP_NOT_ONLINE, // It isn't in the database, and Game_lookup_online is false
     GAME_LOOKUP_NO_ANSWER   // Without network, or the server failed. It's tried again when the file is selected again
@@ -39,6 +40,15 @@ typedef struct
     int candidate_count;
 } Game_Lookup;
 
+// What the user looks for, to choose the game of a file
+typedef struct
+{
+    Game_LookupState state;                  // None, searching, several (also with only one), not found or no answer
+    Game_Info games[GAME_LOOKUP_SEARCH_MAX]; // The most similar ones first
+    int count;
+    int version;                             // Another number each time that it changes
+} Game_Search;
+
 // The user has accepted it: the server gets the MD5 of the files, their names and the address of the computer
 extern bool Game_lookup_online;
 
@@ -48,8 +58,15 @@ void Game_lookup_select(const char* path);
 // To call it in each frame while its result is shown. It only goes online if the same file stays selected for half a second
 const Game_Lookup* Game_lookup_update(void);
 
-// One of the candidates, or -1 if it's none of them, and then the file isn't looked for again
-void Game_lookup_choose(int candidate);
+// Of the selected file, or an empty text
+const char* Game_lookup_get_path(void);
+
+// By name, or by the ID of ZXDB if it's a number. It goes online whether the user accepted it or not: it's only for what they ask for
+void Game_lookup_search(const char* text);
+const Game_Search* Game_lookup_update_search(void); // To call it in each frame while it's shown
+
+// The game of the selected file, instead of the one that it had, or NULL if none is the right one, and then the file isn't looked for again
+void Game_lookup_choose(const Game_Info* game);
 
 void Game_lookup_clean_up(void);
 

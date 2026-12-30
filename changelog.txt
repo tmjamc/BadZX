@@ -8,6 +8,8 @@ Dialogs
   running. The information comes from ZXInfo (zxinfo.dk), which has the data of
   ZXDB, and is kept in games.db, next to the settings.
   BadZX asks before going online for it.
+- If the game isn't found, isn't the right one or can be one of several, you can
+  look for it by its name or by its ID of ZXDB, and choose it.
 
 BadZX v0.7.0-alpha - changes since v0.6.1-alpha (29 December 2026)
 ===================================================================

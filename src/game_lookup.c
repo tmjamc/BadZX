@@ -33,6 +33,7 @@
 #define LOOK_AGAIN_SECONDS  (30 * 24 * 60 * 60) // The games that aren't there today can be there another day
 #define STOP_WAIT_MS        1000
 #define ADDRESS_SIZE        1024
+#define GAME_ID_DIGITS      7
 
 typedef enum
 {
@@ -40,14 +41,15 @@ typedef enum
     STEP_DATABASE,
     STEP_ONLINE,
     STEP_CHOICE,
+    STEP_SEARCH, // Of the user
     STEP_SCREENS // Of a game that is in the database without them
 } Step;
 
 typedef struct
 {
     Step step;
-    int file_number; // Of the file selected then, to ignore the answers about another one
-    char path[PATHS_SIZE];
+    int file_number; // Of the file selected then, to ignore the answers about another one. In STEP_SEARCH, of the search
+    char path[PATHS_SIZE]; // In STEP_SEARCH, the text
     uint8_t md5[MD5_LENGTH]; // But for the database, that calculates it
     Game_Info choice; // Its ID is 0 for none. In STEP_SCREENS, the game
 } Request;
@@ -85,6 +87,9 @@ static Platform_Lock lock = PLATFORM_LOCK_INIT;
 static Worker database_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Worker online_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Answer answer;
+static Request search_request; // For the online worker, after the other one: it doesn't take its place
+static Game_Search search_answer;
+static int search_answer_number;
 static bool stopping;
 
 // For the functions of game_database.h. Never taken while waiting for the server
@@ -97,6 +102,8 @@ static uint8_t selected_md5[MD5_LENGTH];
 static int selected_file_number;
 static int64_t selected_ticks;
 static Next next_step;
+static Game_Search shown_search;
+static int search_number;
 
 static void free_screens(Game_Lookup* lookup)
 {
@@ -351,20 +358,20 @@ static void write_search_address(const char* title, char address[ADDRESS_SIZE])
     snprintf(address + length, (size_t)(ADDRESS_SIZE - length), "?mode=tiny&contenttype=SOFTWARE&size=" SEARCH_SIZE);
 }
 
-static void add_candidates(const cJSON* hits, const char* title, Game_NamesLikeness likeness, Game_Lookup* found)
+static void add_games(const cJSON* hits, const char* title, Game_NamesLikeness likeness, Game_Info* games, int* count, int max_count)
 {
     const cJSON* hit;
     cJSON_ArrayForEach(hit, hits)
     {
-        if (found->candidate_count == GAME_LOOKUP_CANDIDATES_MAX)
+        if (*count == max_count)
         {
             break;
         }
 
-        Game_Info* game = &found->candidates[found->candidate_count];
+        Game_Info* game = &games[*count];
         if (read_game(hit, game) && !is_other_computer(game->machine) && Game_names_compare(title, game->title) == likeness)
         {
-            found->candidate_count++;
+            (*count)++;
         }
     }
 }
@@ -388,9 +395,9 @@ static Game_LookupState search_by_name(const Request* request, Game_Lookup* foun
 
         // The server sorts them by likeness, and always adds others that only have a word in common
         const cJSON* hits = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(json, "hits"), "hits");
-        add_candidates(hits, title, GAME_NAMES_SAME, found);
+        add_games(hits, title, GAME_NAMES_SAME, found->candidates, &found->candidate_count, GAME_LOOKUP_CANDIDATES_MAX);
         const int same_count = found->candidate_count;
-        add_candidates(hits, title, GAME_NAMES_SIMILAR, found);
+        add_games(hits, title, GAME_NAMES_SIMILAR, found->candidates, &found->candidate_count, GAME_LOOKUP_CANDIDATES_MAX);
         cJSON_Delete(json);
 
         if (same_count == 1)
@@ -406,6 +413,45 @@ static Game_LookupState search_by_name(const Request* request, Game_Lookup* foun
 
     save_no_game(request->md5, time(NULL) + LOOK_AGAIN_SECONDS);
     return GAME_LOOKUP_NOT_FOUND;
+}
+
+// A number can also be a name, as 1942, so the game with that ID goes first and the others after it
+static void search_games(const char* text, Game_Search* found)
+{
+    if (strspn(text, "0123456789") == strlen(text) && strlen(text) <= GAME_ID_DIGITS)
+    {
+        cJSON* entry = get_entry(atoi(text), &found->games[0]);
+        found->count = entry != NULL ? 1 : 0;
+        cJSON_Delete(entry);
+    }
+
+    char address[ADDRESS_SIZE];
+    write_search_address(text, address);
+
+    cJSON* json;
+    const int status = get_json(address, &json);
+    const cJSON* hits = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(json, "hits"), "hits");
+
+    const int first = found->count;
+    const Game_NamesLikeness LIKENESSES[] = { GAME_NAMES_SAME, GAME_NAMES_SIMILAR, GAME_NAMES_DIFFERENT };
+    for (int i = 0; i < 3; i++)
+    {
+        add_games(hits, text, LIKENESSES[i], found->games, &found->count, GAME_LOOKUP_SEARCH_MAX);
+    }
+    cJSON_Delete(json);
+
+    // The one of the ID can be again among the others
+    for (int i = first; first > 0 && i < found->count; i++)
+    {
+        if (found->games[i].id == found->games[0].id)
+        {
+            memmove(&found->games[i], &found->games[i + 1], (size_t)(found->count - i - 1) * sizeof(Game_Info));
+            found->count--;
+            break;
+        }
+    }
+
+    found->state = found->count > 0 ? GAME_LOOKUP_SEVERAL : (status == 200 ? GAME_LOOKUP_NOT_FOUND : GAME_LOOKUP_NO_ANSWER);
 }
 
 // Another file was selected meanwhile
@@ -522,13 +568,28 @@ static void look_in_database(const char* path, Answer* found)
 static bool take_request(Worker* worker, Request* request)
 {
     Platform_lock(&lock);
-    while (!stopping && worker->request.step == STEP_NONE)
+    Request* waiting = NULL;
+    while (!stopping && waiting == NULL)
     {
-        Platform_condition_wait(&worker->request_waiting, &lock);
+        if (worker->request.step != STEP_NONE)
+        {
+            waiting = &worker->request;
+        }
+        else if (worker == &online_worker && search_request.step != STEP_NONE)
+        {
+            waiting = &search_request;
+        }
+        else
+        {
+            Platform_condition_wait(&worker->request_waiting, &lock);
+        }
     }
 
-    *request = worker->request;
-    worker->request.step = STEP_NONE;
+    if (waiting != NULL)
+    {
+        *request = *waiting;
+        waiting->step = STEP_NONE;
+    }
 
     const bool taken = !stopping;
     Platform_unlock(&lock);
@@ -579,6 +640,21 @@ static void run_database(void* data)
     Platform_unlock(&database_lock);
 }
 
+static void answer_search(const Request* request, bool can_ask)
+{
+    static Game_Search found; // Only for this thread
+    found = (Game_Search){ .state = GAME_LOOKUP_NO_ANSWER };
+    if (can_ask)
+    {
+        search_games(request->path, &found);
+    }
+
+    Platform_lock(&lock);
+    search_answer = found;
+    search_answer_number = request->file_number;
+    Platform_unlock(&lock);
+}
+
 static void run_online(void* data)
 {
     (void)data;
@@ -588,6 +664,12 @@ static void run_online(void* data)
     Request request;
     while (take_request(&online_worker, &request))
     {
+        if (request.step == STEP_SEARCH)
+        {
+            answer_search(&request, can_ask);
+            continue;
+        }
+
         Answer found = { 0 };
         memcpy(found.md5, request.md5, MD5_LENGTH);
         cJSON* entry = NULL;
@@ -624,19 +706,23 @@ static void run_online(void* data)
     Http_client_clean_up();
 }
 
+static bool start_worker(Worker* worker)
+{
+    if (worker->thread == NULL)
+    {
+        worker->thread = Platform_thread_start(worker == &database_worker ? run_database : run_online, NULL);
+    }
+    return worker->thread != NULL;
+}
+
 // It takes the place of the one that is waiting, about the file selected before
 static void send_request(Step step, const Game_Info* choice)
 {
     Worker* worker = step == STEP_DATABASE ? &database_worker : &online_worker;
-
-    if (worker->thread == NULL)
+    if (!start_worker(worker))
     {
-        worker->thread = Platform_thread_start(step == STEP_DATABASE ? run_database : run_online, NULL);
-        if (worker->thread == NULL)
-        {
-            next_step = NEXT_NOTHING;
-            return;
-        }
+        next_step = NEXT_NOTHING;
+        return;
     }
 
     Platform_lock(&lock);
@@ -734,16 +820,71 @@ const Game_Lookup* Game_lookup_update(void)
     return &shown;
 }
 
-void Game_lookup_choose(int candidate)
+const char* Game_lookup_get_path(void)
 {
-    if (shown.state != GAME_LOOKUP_SEVERAL || candidate >= shown.candidate_count)
+    return selected_path;
+}
+
+void Game_lookup_search(const char* text)
+{
+    search_number++;
+    shown_search.count = 0;
+    shown_search.version++;
+    shown_search.state = GAME_LOOKUP_NONE;
+
+    if (text[0] == '\0')
+    {
+        return;
+    }
+
+    if (!start_worker(&online_worker))
+    {
+        shown_search.state = GAME_LOOKUP_NO_ANSWER;
+        return;
+    }
+
+    Platform_lock(&lock);
+    search_request.step = STEP_SEARCH;
+    search_request.file_number = search_number;
+    Code_page_copy_utf8(search_request.path, sizeof(search_request.path), text);
+    Platform_condition_signal(&online_worker.request_waiting);
+    Platform_unlock(&lock);
+
+    shown_search.state = GAME_LOOKUP_SEARCHING;
+}
+
+const Game_Search* Game_lookup_update_search(void)
+{
+    if (shown_search.state == GAME_LOOKUP_SEARCHING)
+    {
+        const int version = shown_search.version;
+
+        Platform_lock(&lock);
+        if (search_answer_number == search_number)
+        {
+            shown_search = search_answer;
+            shown_search.version = version + 1;
+        }
+        Platform_unlock(&lock);
+    }
+
+    return &shown_search;
+}
+
+void Game_lookup_choose(const Game_Info* game)
+{
+    // Only then the MD5 of the file is known
+    if (shown.state != GAME_LOOKUP_FOUND && shown.state != GAME_LOOKUP_SEVERAL && shown.state != GAME_LOOKUP_NOT_FOUND)
     {
         return;
     }
 
     static const Game_Info NO_GAME = { 0 };
-    send_request(STEP_CHOICE, candidate >= 0 ? &shown.candidates[candidate] : &NO_GAME);
-    shown.state = GAME_LOOKUP_SEARCHING;
+    selected_file_number++; // The screens of the game that it had can still be coming
+    send_request(STEP_CHOICE, game != NULL ? game : &NO_GAME);
+    shown.state = next_step == NEXT_ANSWER ? GAME_LOOKUP_SEARCHING : GAME_LOOKUP_NO_ANSWER;
+    free_screens(&shown);
+    shown.screens_version++;
 }
 
 void Game_lookup_clean_up(void)

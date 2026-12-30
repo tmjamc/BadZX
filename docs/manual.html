@@ -245,9 +245,17 @@ function toggleTheme()
 <ul>
     <li><b>What is sent:</b> a code calculated from the contents of the file (its MD5) and, if ZXInfo doesn't know it, the name of the file. As any website, ZXInfo also sees your IP address. Your files are never sent.</li>
     <li><b>When:</b> only if the same file stays selected for half a second, and it isn't known yet. What is found is kept in <code>games.db</code>, next to the <a href="#settings-file">settings</a>, so it's shown at once the next time, also without a connection.</li>
-    <li>If the name of the file fits several games, the panel lists the most similar ones.</li>
+    <li>If the name of the file fits several games, the panel lists the most similar ones, and <b>Choose</b> lets you choose yours.</li>
     <li>If ZXInfo can't be reached, use the refresh button, at the top of the window, to try again.</li>
 </ul>
+
+<h4>Choosing the game yourself</h4>
+<p>If the game isn't found, use <b>Choose</b>, in the panel. If it isn't the right one, use <b>Change</b>. The window that opens has the games with a name like the one of the file:</p>
+<ol>
+    <li>If yours isn't in the list, type its name, or its ID of ZXDB, and press <kbd>Enter</kbd>. The ID is the number at the end of the address of the game in <a href="https://zxinfo.dk">zxinfo.dk</a> or in <a href="https://spectrumcomputing.co.uk">spectrumcomputing.co.uk</a>.</li>
+    <li>Mark the game with <kbd>↑</kbd> and <kbd>↓</kbd> or with the mouse, and press <kbd>Enter</kbd> again, or double click it.</li>
+</ol>
+<p><b>None of these</b> leaves the file without a game, and BadZX doesn't look for it again. BadZX remembers your choice by the contents of the file, so you can rename it or move it.</p>
 
 <h3 id="auto-load">Auto load</h3>
 <p>With <b>Auto load media</b> checked, at the bottom of the open window, BadZX restarts the Spectrum and loads the tape or disk for you. It's on by default.</p>

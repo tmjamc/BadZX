@@ -26,6 +26,7 @@
 #include "ui_dropdown.h"
 #include "ui_game_pictures.h"
 #include "ui_rect.h"
+#include "ui_window_choose_game.h"
 #include "ui_window_confirm.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -45,6 +46,7 @@
 #define GAME_PANEL_PADDING  8.0f
 #define GAME_PANEL_HEIGHT   (UI_GAME_PICTURE_HEIGHT + GAME_PANEL_PADDING * 2.0f) // Also a normal line and four small ones
 #define GAME_CANDIDATES_MAX 4
+#define GAME_BUTTON_WIDTH   80.0f
 #define GAME_LINE_SIZE      512
 #define GAME_SEARCH_DELAY   (PLATFORM_TICKS_PER_SECOND / 4) // What is in the database comes sooner, and the message would blink
 
@@ -853,6 +855,14 @@ static void write_game_line(char line[GAME_LINE_SIZE], const char* text, int yea
     }
 }
 
+// At the bottom, beside the last two lines
+static void render_game_button(const UI_Window* window, const char* text, float right_x, float panel_y)
+{
+    float x = right_x - GAME_BUTTON_WIDTH;
+    float y = panel_y + GAME_PANEL_HEIGHT - GAME_PANEL_PADDING - UI_theme_current->BUTTON_HEIGHT;
+    UI_button_render(window, &(UI_Button){ text, GAME_BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, UI_window_choose_game_open }, &x, &y);
+}
+
 static void render_candidates(const Game_Lookup* lookup, float x, float y, float width)
 {
     char line[GAME_LINE_SIZE];
@@ -879,6 +889,7 @@ static void render_game(UI_Window* window, float x, float y, float width)
 
     UI_rect_render(x, y, width, GAME_PANEL_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
 
+    const float panel_y = y;
     x += GAME_PANEL_PADDING;
     y += GAME_PANEL_PADDING;
     width -= GAME_PANEL_PADDING * 2.0f;
@@ -902,16 +913,26 @@ static void render_game(UI_Window* window, float x, float y, float width)
             write_game_line(line, game->publisher, game->year);
             render_game_line(line, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             render_game_line(game->authors, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
+            if (Game_lookup_online)
+            {
+                render_game_button(window, "Change...", x + width, panel_y);
+                width -= GAME_BUTTON_WIDTH + UI_theme_current->CONTROLS_MARGIN;
+            }
             render_game_line(game->genre, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             render_game_line(game->machine, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
             break;
 
         case GAME_LOOKUP_SEVERAL:
-            render_candidates(lookup, x, y, width);
+            render_game_button(window, "Choose...", x + width, panel_y);
+            render_candidates(lookup, x, y, width - GAME_BUTTON_WIDTH - UI_theme_current->CONTROLS_MARGIN);
             break;
 
         case GAME_LOOKUP_NOT_FOUND:
-            render_game_line("ZXInfo doesn't know this game.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            render_game_line("There is no game for this file.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            if (Game_lookup_online)
+            {
+                render_game_button(window, "Choose...", x + width, panel_y);
+            }
             break;
 
         case GAME_LOOKUP_NOT_ONLINE:

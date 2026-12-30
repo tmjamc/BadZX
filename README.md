@@ -103,7 +103,7 @@ What a program saves with the routine of the ROM (`SAVE`) goes to the inserted t
 
 ### Rewind
 
-- Hold **F12** to go back in the last minute of the game, with a strip of pictures to choose the moment, and go on from there. No recording is needed. Tapes that are loading go back too. While an RZX is recorded or played, it pauses and opens the RZX Recording manager.
+- Hold **F6** to go back in the last minute of the game, with a strip of pictures to choose the moment, and go on from there. No recording is needed. Tapes that are loading go back too. While an RZX is recorded or played, it pauses and opens the RZX Recording manager.
 
 ### RZX recordings
 

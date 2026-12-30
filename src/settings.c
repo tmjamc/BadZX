@@ -233,6 +233,14 @@ static void read_shortcuts(const cJSON* object, int* shortcuts)
         }
     }
 
+    // The files of v0.6.1 and earlier: the default of fast forward was the one that the rewind has now. It moves to the new one if it's free
+    if (!is_read[SHORTCUTS_ACTION_REWIND] && read[SHORTCUTS_ACTION_FAST_FORWARD] == Shortcuts_get_default(SHORTCUTS_ACTION_REWIND) &&
+        !has_shortcut(read, SHORTCUTS_ACTION_COUNT, Shortcuts_get_default(SHORTCUTS_ACTION_FAST_FORWARD)))
+    {
+        is_read[SHORTCUTS_ACTION_FAST_FORWARD] = false;
+        read[SHORTCUTS_ACTION_FAST_FORWARD] = 0;
+    }
+
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
         if (!is_read[i] && !has_shortcut(read, SHORTCUTS_ACTION_COUNT, Shortcuts_get_default(i)))

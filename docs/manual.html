@@ -327,7 +327,7 @@ function toggleTheme()
 <ul>
     <li><b>Pause / Resume:</b> press <kbd>Esc</kbd>, or use its button in the top menu. A message tells you how to resume. If you <a href="#change-shortcuts">choose another key</a> for it, <kbd>Esc</kbd> no longer pauses.</li>
     <li><b>Reset</b> (<kbd>F5</kbd>, or <b>Reset</b> in the context menu) restarts the machine at once, without asking. It asks only while you are making an <a href="#rzx">RZX recording</a>.</li>
-    <li><b>Fast forward:</b> hold <kbd>F6</kbd> to run at full speed, and release it to go back to normal.</li>
+    <li><b>Fast forward:</b> hold <kbd>F7</kbd> to run at full speed, and release it to go back to normal.</li>
 </ul>
 
 <h2 id="saving">Saving your game</h2>
@@ -337,7 +337,7 @@ function toggleTheme()
     <li>Type a name and press <kbd>Enter</kbd>. If the file exists, BadZX asks before replacing it.</li>
 </ol>
 <p>To continue, open the file with <kbd>F3</kbd>.</p>
-<p>To undo a mistake of the last minute you don't need a snapshot: <a href="#rewind">go back</a> with <kbd>F12</kbd>.</p>
+<p>To undo a mistake of the last minute you don't need a snapshot: <a href="#rewind">go back</a> with <kbd>F6</kbd>.</p>
 <p>About the snapshots:</p>
 <ul>
     <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
@@ -348,7 +348,7 @@ function toggleTheme()
 <h2 id="rewind">Going back a few seconds</h2>
 <p>BadZX remembers the last minute of the game, so you can undo a mistake without having saved anything:</p>
 <ol>
-    <li>Hold <kbd>F12</kbd>. The game goes back half a second at a time.</li>
+    <li>Hold <kbd>F6</kbd>. The game goes back half a second at a time.</li>
     <li>Release it at the moment you want. The game stays paused, with a strip of pictures at the bottom. To choose another moment, press <kbd>←</kbd> or <kbd>→</kbd>, turn the mouse wheel or click a picture.</li>
     <li>Press any key of the game, or use your joystick, to go on from there. <kbd>Esc</kbd> returns to where you were, as if nothing had happened.</li>
 </ol>
@@ -362,7 +362,7 @@ function toggleTheme()
     <li><b>A reset</b> can be undone in this way.</li>
     <li><b>Loading something, changing the model or changing a disk</b> starts the minute again. So does writing to a disk, because the disk can't go back.</li>
     <li><b>A tape saved with <code>SAVE</code></b> keeps what was already written to it.</li>
-    <li><b>While you record or play an RZX</b>, <kbd>F12</kbd> doesn't go back: it pauses and opens the <b>RZX Recording manager</b>, where you can <a href="#rzx-bookmarks">go to any moment</a> of the recording.</li>
+    <li><b>While you record or play an RZX</b>, <kbd>F6</kbd> doesn't go back: it pauses and opens the <b>RZX Recording manager</b>, where you can <a href="#rzx-bookmarks">go to any moment</a> of the recording.</li>
 </ul>
 
 <h2 id="screenshots">Screenshots</h2>
@@ -479,7 +479,7 @@ function toggleTheme()
 <h3 id="rzx-bookmarks">Go back when you lose a life</h3>
 <p>You can go back to any moment and record again from there, as many times as you want:</p>
 <ol>
-    <li>While recording, click a picture or the bar of the manager, or <b>Previous bookmark</b>. The recording pauses, and nothing is deleted. <kbd>F12</kbd> pauses the recording and opens the manager.</li>
+    <li>While recording, click a picture or the bar of the manager, or <b>Previous bookmark</b>. The recording pauses, and nothing is deleted. <kbd>F6</kbd> pauses the recording and opens the manager.</li>
     <li>Move to the exact point, with <kbd>←</kbd> and <kbd>→</kbd>, the mouse wheel or the buttons for one frame.</li>
     <li>Choose <b>Record</b>, and press a key of the game, or use your joystick, when you are ready. The recording goes on from there.</li>
 </ol>
@@ -521,11 +521,11 @@ function toggleTheme()
     <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
     <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
     <tr><td><kbd>F5</kbd></td><td>Reset</td></tr>
-    <tr><td><kbd>F6</kbd> (hold)</td><td>Fast forward</td></tr>
+    <tr><td><kbd>F6</kbd> (hold)</td><td><a href="#rewind">Go back</a> in the last minute</td></tr>
+    <tr><td><kbd>F7</kbd> (hold)</td><td>Fast forward</td></tr>
     <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
     <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
     <tr><td><kbd>F10</kbd></td><td>Take screenshot</td></tr>
-    <tr><td><kbd>F12</kbd> (hold)</td><td><a href="#rewind">Go back</a> in the last minute</td></tr>
     <tr><td><kbd>Tab</kbd></td><td><a href="#basic-keys">Symbols and commands</a> of the Spectrum</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>Full screen or window</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Exit</td></tr>
@@ -656,7 +656,7 @@ function toggleTheme()
     <dt>A tape doesn't load</dt>
     <dd>Check that <b>Auto play</b> is on in the tape manager. Then try the Normal speed, and another model: many old games need the 48K.</dd>
     <dt>There is no sound</dt>
-    <dd>Look at the volumes in the sound manager. Tapes are silent while they load fast, unless you uncheck <b>Mute while loading fast</b>.</dd>
+    <dd>Look at the volumes in the sound manager. Tapes are silent while they load fast if <b>Mute while loading fast</b> is checked in the tape manager.</dd>
     <dt>The game ignores the keyboard</dt>
     <dd>Check that the emulator isn't paused, that no RZX recording is playing, and that the game isn't set to use a joystick.</dd>
     <dt>The game ignores the joystick</dt>

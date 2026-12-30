@@ -5,6 +5,8 @@ Tapes
 -----
 - Auto play follows the signal of the tape through the code of the loader, instead
   of looking for known instructions, so it recognises more loaders.
+- Mute while loading fast is off by default. If you already used BadZX, your choice
+  doesn't change.
 
 Files
 -----
@@ -20,6 +22,8 @@ Keyboard
 - Esc pauses and resumes, unless Pause / Resume has another shortcut in the settings.
   With a dialog or a menu open it still closes it.
 - A message says that the emulation is paused and which key resumes it.
+- Fast forward is now F7 instead of F6, which goes back in the game. If you had
+  chosen another key for it, it doesn't change.
 
 Dialogs
 -------
@@ -27,13 +31,13 @@ Dialogs
 
 Rewind
 ------
-- Hold F12 to go back in the last minute of the game. It stays paused, with
+- Hold F6 to go back in the last minute of the game. It stays paused, with
   pictures of each half second to choose another moment. A key of the game goes on
   from there, and Esc returns to where you were. Tapes that are loading go back
   too. It's also in the context menu, and the key can be changed.
-- While an RZX is recorded or played, F12 pauses and opens the RZX Recording manager
+- While an RZX is recorded or played, F6 pauses and opens the RZX Recording manager
   instead, where you can go to any moment.
-- Quick save and quick load are gone, and F7 and F4 are free. To keep a game for
+- Quick save and quick load are gone, and F4 is free. To keep a game for
   another day, save a snapshot with F2. The last quick save is still in the folder
   of the settings, as quick_save.z80, and F3 opens it.
 

@@ -199,7 +199,7 @@ function toggleTheme()
     <li><b>Hiding.</b> The menu and the windows disappear when the mouse has been still for about 3 seconds, and come back when you move it. To keep one always visible, click the pin at its top right.</li>
     <li><b>A separate window.</b> <b>Detach UI</b>, in the top menu, moves the menus and windows out of the Spectrum's screen, for example to a second monitor. The same button, now <b>Attach UI</b>, brings them back.</li>
 </ul>
-<p>Press <kbd>F1</kbd>, or choose <b>Help</b> in the context menu, to open this manual in your browser. The emulator is paused meanwhile: use <b>Pause / Resume</b>, in the top menu, to continue.</p>
+<p>Press <kbd>F1</kbd>, or choose <b>Help</b> in the context menu, to open this manual in your browser. The emulator is paused meanwhile: press <kbd>Esc</kbd>, or use <b>Pause / Resume</b> in the top menu, to continue.</p>
 <p>To exit, press <kbd>Alt</kbd> + <kbd>F4</kbd> (<kbd>Command</kbd> + <kbd>Q</kbd> on a Mac) or use <b>Exit emulator</b> in either menu.</p>
 
 <h2 id="files">Opening files</h2>
@@ -325,7 +325,7 @@ function toggleTheme()
 
 <h2 id="running">Pause, reset and speed</h2>
 <ul>
-    <li><b>Pause / Resume</b> is a button of the top menu.</li>
+    <li><b>Pause / Resume:</b> press <kbd>Esc</kbd>, or use its button in the top menu. A message tells you how to resume. If you <a href="#change-shortcuts">choose another key</a> for it, <kbd>Esc</kbd> no longer pauses.</li>
     <li><b>Reset</b> (<kbd>F5</kbd>, or <b>Reset</b> in the context menu) restarts the machine at once, without asking. It asks only while you are making an <a href="#rzx">RZX recording</a>.</li>
     <li><b>Fast forward:</b> hold <kbd>F6</kbd> to run at full speed, and release it to go back to normal.</li>
 </ul>
@@ -516,6 +516,7 @@ function toggleTheme()
 <div class="scroll">
 <table>
     <tr><th>Key</th><th>What it does</th></tr>
+    <tr><td><kbd>Esc</kbd></td><td><a href="#running">Pause or resume</a></td></tr>
     <tr><td><kbd>F1</kbd></td><td>Help: open this manual</td></tr>
     <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
     <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
@@ -534,10 +535,11 @@ function toggleTheme()
 <p><kbd>Tab</kbd> and <kbd>Shift</kbd> + <kbd>Tab</kbd> move a blue frame through the controls of these windows. <kbd>Space</kbd> or <kbd>Enter</kbd> press the framed button, and <kbd>Space</kbd> changes a check or opens a drop-down list. The arrow keys move in a list, and change a slider or the option of a drop-down list. In a text box you can type at once. A click hides the frame.</p>
 
 <h3 id="change-shortcuts">Changing the shortcuts</h3>
-<p>Open <b>Settings</b> in either menu and choose <b>Shortcuts</b>. The list also has actions without a shortcut, such as pausing, opening the other managers or the buttons of the <a href="#rzx">RZX Recording manager</a>, which also work with the manager closed.</p>
+<p>Open <b>Settings</b> in either menu and choose <b>Shortcuts</b>. The list also has actions without a shortcut, such as opening the other managers or the buttons of the <a href="#rzx">RZX Recording manager</a>, which also work with the manager closed.</p>
 <ul>
     <li><b>Change</b>, or a double click on the action, waits for you to press the new keys. If they were the shortcut of another action, that one is left without any.</li>
-    <li><b>Remove</b> leaves the action without a shortcut, and <b>Reset to defaults</b> brings back all the original ones.</li>
+    <li><b>Remove</b> leaves the action without a shortcut, except <b>Pause / Resume</b>, which goes back to <kbd>Esc</kbd>. No other action can use <kbd>Esc</kbd>.</li>
+    <li><b>Reset to defaults</b> brings back all the original ones.</li>
     <li>You can use the function keys, <kbd>Tab</kbd>, <kbd>Insert</kbd>, <kbd>Delete</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd>, alone or with <kbd>Ctrl</kbd>, <kbd>Shift</kbd> or <kbd>Alt</kbd>. Letters, numbers, arrows, <kbd>Enter</kbd> and <kbd>Backspace</kbd> are keys of the Spectrum, so they need <kbd>Alt</kbd>.</li>
 </ul>
 <p>The Spectrum doesn't receive the keys of a shortcut.</p>

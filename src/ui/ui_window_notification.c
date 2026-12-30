@@ -16,6 +16,9 @@
 #include "tape_player.h"
 #include "ui_window_tape_manager.h"
 #include "ui_window_rewind.h"
+#include "main.h"
+#include "settings.h"
+#include "shortcuts.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -43,6 +46,12 @@ static void update_visibility(UI_Window* window)
         notification_type = UI_NOTIFICATION_TYPE_RECORDING;
     }
     else if (notification_type == UI_NOTIFICATION_TYPE_RECORDING && !Rzx_recording)
+    {
+        hide_delay_ticks = 0;
+    }
+
+    // The rewind uses Esc
+    if (notification_type == UI_NOTIFICATION_TYPE_PAUSED && (!Main_paused || Main_rewinding))
     {
         hide_delay_ticks = 0;
     }
@@ -197,6 +206,19 @@ static void render_recording(const UI_Window* window)
     UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
 
+static void render_paused(const UI_Window* window)
+{
+    const float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float y = window->y + UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    char shortcut[SHORTCUTS_TEXT_SIZE];
+    Shortcuts_get_text(Shortcuts_get_effective(SHORTCUTS_ACTION_PAUSE, Settings_current.shortcuts[SHORTCUTS_ACTION_PAUSE]), shortcut, sizeof(shortcut));
+
+    char buffer[100];
+    snprintf(buffer, sizeof(buffer), UI_TEXT_ICON_PAUSE " Emulation paused." UI_TEXT_DETAIL "Press %s to resume.", shortcut);
+    UI_text_render(buffer, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+}
+
 static void render_message(const UI_Window* window)
 {
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
@@ -230,6 +252,10 @@ static void render(UI_Window* window)
 
             case UI_NOTIFICATION_TYPE_RECORDING:
                 render_recording(window);
+                break;
+
+            case UI_NOTIFICATION_TYPE_PAUSED:
+                render_paused(window);
                 break;
 
             case UI_NOTIFICATION_TYPE_MESSAGE:

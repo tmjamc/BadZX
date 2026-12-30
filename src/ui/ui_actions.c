@@ -778,6 +778,10 @@ void UI_action_pause_resume(void)
     }
 
     Main_set_paused(!Main_paused);
+    if (Main_paused)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_PAUSED, NULL);
+    }
 }
 
 void UI_action_reset(void)
@@ -1158,6 +1162,7 @@ static void help_done(void* data, bool completed)
     }
 
     Main_set_paused(true); // The browser is over the emulator now
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_PAUSED, NULL);
 }
 
 // In a job, because the system can take a while to start the browser

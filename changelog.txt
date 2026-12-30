@@ -15,6 +15,12 @@ Files
   of the new one. With the UI detached, what the Spectrum wrote to the disk while
   the name was typed was lost.
 
+Keyboard
+--------
+- Esc pauses and resumes, unless Pause / Resume has another shortcut in the settings.
+  With a dialog or a menu open it still closes it.
+- A message says that the emulation is paused and which key resumes it.
+
 Dialogs
 -------
 - F5 no longer resets the Spectrum while a dialog is open.

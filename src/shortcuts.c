@@ -81,7 +81,7 @@ static const KeyName KEY_NAMES[] =
     { KEYBOARD_KEY_TAB, "Tab" }, { KEYBOARD_KEY_INSERT, "Insert" }, { KEYBOARD_KEY_DELETE, "Delete" }, { KEYBOARD_KEY_HOME, "Home" }, { KEYBOARD_KEY_END, "End" },
     { KEYBOARD_KEY_PAGE_UP, "Page Up" }, { KEYBOARD_KEY_PAGE_DOWN, "Page Down" },
     { KEYBOARD_KEY_LEFT, "Left" }, { KEYBOARD_KEY_RIGHT, "Right" }, { KEYBOARD_KEY_UP, "Up" }, { KEYBOARD_KEY_DOWN, "Down" },
-    { KEYBOARD_KEY_RETURN, "Enter" }, { KEYBOARD_KEY_BACKSPACE, "Backspace" },
+    { KEYBOARD_KEY_RETURN, "Enter" }, { KEYBOARD_KEY_BACKSPACE, "Backspace" }, { KEYBOARD_KEY_ESCAPE, "Esc" },
 };
 
 #define MODIFIER_COUNT (sizeof(MODIFIERS) / sizeof(MODIFIERS[0]))
@@ -100,6 +100,11 @@ const char* Shortcuts_get_setting(Shortcuts_Action action)
 int Shortcuts_get_default(Shortcuts_Action action)
 {
     return ACTIONS[action].default_shortcut;
+}
+
+int Shortcuts_get_effective(Shortcuts_Action action, int shortcut)
+{
+    return action == SHORTCUTS_ACTION_PAUSE && shortcut == 0 ? KEYBOARD_KEY_ESCAPE : shortcut;
 }
 
 static Shortcuts_Action find_exact(int pressed)

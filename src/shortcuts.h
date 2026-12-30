@@ -54,6 +54,9 @@ const char* Shortcuts_get_name(Shortcuts_Action action);
 const char* Shortcuts_get_setting(Shortcuts_Action action); // Its key in the settings file
 int Shortcuts_get_default(Shortcuts_Action action);
 
+// What works with that shortcut in the settings: without one, Esc pauses and resumes. It can't be given to an action, as the windows use it
+int Shortcuts_get_effective(Shortcuts_Action action, int shortcut);
+
 // The action of some pressed keys, with the shortcuts of the settings
 Shortcuts_Action Shortcuts_find(int pressed);
 

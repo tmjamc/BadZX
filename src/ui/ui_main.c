@@ -244,9 +244,13 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         {
             UI_window_close(NULL, true);
         }
-        else
+        else if (Main_rewinding)
         {
             Main_cancel_rewind();
+        }
+        else if (!repeat && !ctrl && !alt && Shortcuts_get_effective(SHORTCUTS_ACTION_PAUSE, Settings_current.shortcuts[SHORTCUTS_ACTION_PAUSE]) == KEYBOARD_KEY_ESCAPE)
+        {
+            UI_action_pause_resume();
         }
         return;
     }

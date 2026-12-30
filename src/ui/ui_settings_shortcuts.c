@@ -54,7 +54,7 @@ static UI_Window key_window;
 static void set_shortcut(int action, int shortcut)
 {
     shortcuts[action] = shortcut;
-    Shortcuts_get_text(shortcut, shortcut_texts[action], SHORTCUTS_TEXT_SIZE);
+    Shortcuts_get_text(Shortcuts_get_effective(action, shortcut), shortcut_texts[action], SHORTCUTS_TEXT_SIZE);
 }
 
 #pragma region Window that waits for the keys

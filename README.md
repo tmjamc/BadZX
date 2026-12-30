@@ -80,6 +80,7 @@ The following features are implemented in the current version.
 - Detachable interface window. The emulation display and controls can be placed on separate monitors.
 - The interface is designed around ease of use while keeping emulation controls accessible.
 - **UI scale** for high-resolution monitors: it follows the scale of the system, or a fixed one from 100 to 200 %.
+- Information about the selected game in the open dialog (title, publisher, year, authors, machine and screens), looked for online in [ZXInfo](https://zxinfo.dk) if you allow it, and a model proposed for it. On Linux it needs `libcurl`, which most systems already have.
 - Keyboard control of dialogs: RETURN and ESC, list navigation with the cursor keys, and finding files by typing in the open dialog.
 - **Symbols and commands window** (Tab): finds a symbol or a BASIC command by its name, shows its Spectrum keys and types it.
 - **On-screen keyboard** with the Spectrum's keys, which can be clicked with the mouse; CAPS SHIFT and SYMBOL SHIFT stay pressed until they are clicked again, and clicking one while the other is pressed enters the extended mode.
@@ -146,6 +147,8 @@ Most of the UI icons are from [Fluent UI System Icons](https://github.com/micros
 The picture of the on-screen keyboard was drawn for BadZX from photos of the real one, with the letters of [TeX Gyre Heros](https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros) (GUST Font License).
 
 The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases.
+
+The information and the screens of the games come from [ZXDB](https://github.com/zxdb/ZXDB) (Open Database License 1.0), a database of Spectrum software, through the API of [ZXInfo](https://zxinfo.dk). BadZX doesn't include any of that data: it asks for it, only if the user allows it, and keeps it in their computer.
 
 ## References
 

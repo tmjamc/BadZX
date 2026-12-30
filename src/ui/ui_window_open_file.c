@@ -857,7 +857,8 @@ static void ask_game_lookup(void)
         "if it doesn't know it, the name of the file. As any website, it also\n"
         "sees your IP address. Your files are never sent.\n"
         "\n"
-        "Do you want BadZX to look for your games online?",
+        "Do you want BadZX to look for your games online? You can change it\n"
+        "later in the Online page of the settings.",
         "Look online", "No", accept_game_lookup);
 }
 

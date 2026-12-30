@@ -7,7 +7,8 @@ Dialogs
   of the game in the selected file, with its loading screen and one of the game
   running. The information comes from ZXInfo (zxinfo.dk), which has the data of
   ZXDB, and is kept in games.db, next to the settings.
-  BadZX asks before going online for it.
+  BadZX asks before going online for it, and the new Online page of the settings
+  turns it on or off.
 - If the game isn't found, isn't the right one or can be one of several, you can
   look for it by its name or by its ID of ZXDB, and choose it.
 - When the game of a tape is known, the model for auto load is one that is right

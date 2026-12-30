@@ -10,6 +10,9 @@
 plus3 | 401 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+A+Q+1+0+P+ENTER+SPACE 300:SHOT 318:Z+S+W+2+9+O+L+SS 320:SHOT 338:X+D+E+3+8+I+K+M 340:SHOT 358:C+F+R+4+7+U+J+N 360:SHOT 378:V+G+T+5+6+Y+H+B 380:SHOT 398:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
 inves | 401 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+A+Q+1+0+P+ENTER+SPACE 300:SHOT 318:Z+S+W+2+9+O+L+SS 320:SHOT 338:X+D+E+3+8+I+K+M 340:SHOT 358:C+F+R+4+7+U+J+N 360:SHOT 378:V+G+T+5+6+Y+H+B 380:SHOT 398:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
 
+# The ghost keys: CS+Z+A also gives S. Three keys that aren't in a rectangle give no other. Then a chain (1+2+W+E+D gives four more), and a whole row with a whole column, which gives all of them
+48k | 381 | ZX Spectrum Keyboard Tester v1.0 (2020)(Tsiombikas, John)[!].tap | 298:CS+Z+A 300:SHOT 318:CS+Z+D 320:SHOT 338:1+2+W+E+D 340:SHOT 358:CS+Z+X+C+V+A+Q+1+0+P+ENTER+SPACE 360:SHOT
+
 # Bobrowski's: a picture of the keyboard. The left half, the right one, and all the keys
 48k | 341 | Keyboard (2022-12-05)(Bobrowski, Jan)[!].tap | 298:1+2+3+4+5+Q+W+E+R+T+A+S+D+F+G+CS+Z+X+C+V 300:SHOT 318:0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B 320:SHOT 338:CS+Z+X+C+V+A+S+D+F+G+Q+W+E+R+T+1+2+3+4+5+0+9+8+7+6+P+O+I+U+Y+ENTER+L+K+J+H+SPACE+SS+M+N+B
 

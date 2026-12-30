@@ -6,12 +6,11 @@
 #include "memory.h"
 #include "ui_main.h"
 #include "joystick.h"
+#include "key_matrix.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
-
-#define KEYBOARD_ROWS 8
 
 #define STROKES_MAX       64
 #define HOLD_FRAMES       3
@@ -80,7 +79,8 @@ static void press_stroke(uint8_t* rows, const Keyboard_Stroke* stroke)
 
 void Keyboard_update(void)
 {
-    uint8_t rows[KEYBOARD_ROWS] = { 0 };
+    uint8_t rows[KEY_MATRIX_ROWS] = { 0 };
+    uint8_t joystick_rows[KEY_MATRIX_ROWS] = { 0 };
     const bool blocked = UI_modal_count > 0; // The keys are for the modal window, not for the Spectrum
 
     if (stroke_count > 0)
@@ -96,16 +96,25 @@ void Keyboard_update(void)
     for (size_t i = 0; i < sizeof(KEY_MAPPINGS) / sizeof(KEY_MAPPINGS[0]); i++)
     {
         const uint8_t key = KEY_MAPPINGS[i].key;
+        const uint8_t bit = (uint8_t)(1 << KEY_MAPPINGS[i].bit);
 
-        if ((UI_key_pressed[key] && !blocked) || Joystick_key_pressed[key] || Keyboard_virtual_key_pressed[key])
+        if ((UI_key_pressed[key] && !blocked) || Keyboard_virtual_key_pressed[key])
         {
-            rows[KEY_MAPPINGS[i].row] |= (uint8_t)(1 << KEY_MAPPINGS[i].bit);
+            rows[KEY_MAPPINGS[i].row] |= bit;
+        }
+        if (Joystick_key_pressed[key])
+        {
+            joystick_rows[KEY_MAPPINGS[i].row] |= bit;
         }
     }
 
+    // The interface of a joystick answers to the port by itself, so its keys aren't in the matrix
+    Key_matrix_add_ghosts(rows);
+
     Keyboard_key_pressed = false;
-    for (int i = 0; i < KEYBOARD_ROWS; i++)
+    for (int i = 0; i < KEY_MATRIX_ROWS; i++)
     {
+        rows[i] |= joystick_rows[i];
         Keyboard_key_pressed |= rows[i] != 0;
     }
 

@@ -47,6 +47,7 @@
 #include "settings.h"
 #include "game_controller.h"
 #include "keyboard.h"
+#include "key_matrix.h"
 #include "audio.h"
 #include "spectrum.h"
 #include "models.h"
@@ -77,7 +78,7 @@
 #define PATH_SIZE        1024
 #define MAX_EVENTS       128
 #define KEY_HOLD_FRAMES  5
-#define KEYBOARD_ROWS    8
+#define KEYBOARD_ROWS    KEY_MATRIX_ROWS
 #define SAMPLE_TACT_MASK 0x0f
 #define STORED_BLOCK_MAX 65535
 #define SAVED_TAPE_MAX   0x1000000
@@ -196,7 +197,10 @@ static DiskActivity disk_activity;
 
 void Keyboard_update(void)
 {
-    ULA_set_keyboard_rows(keyboard_rows);
+    uint8_t rows[KEY_MATRIX_ROWS];
+    memcpy(rows, keyboard_rows, sizeof(rows));
+    Key_matrix_add_ghosts(rows);
+    ULA_set_keyboard_rows(rows);
 }
 
 void Keyboard_stop_typing(void)
@@ -1513,7 +1517,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true };
+    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;

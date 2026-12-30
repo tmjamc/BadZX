@@ -66,6 +66,7 @@ set(badzx_core_sources
     src/spectrum/devices/tape_pzx.c
     src/spectrum/devices/tape_wav.c
     src/spectrum/devices/joystick.c
+    src/spectrum/devices/key_matrix.c
 )
 
 if(WIN32)

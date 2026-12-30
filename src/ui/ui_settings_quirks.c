@@ -42,6 +42,7 @@ static void set_defaults(void)
     quirks.snow = SETTINGS_DEFAULT_QUIRKS_SNOW;
     quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
     quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
+    quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
 }
 
 static void apply(void)
@@ -73,6 +74,11 @@ static void inves_border_snow_click(void)
     quirks.inves_border_snow = !quirks.inves_border_snow;
 }
 
+static void ghost_keys_click(void)
+{
+    quirks.ghost_keys = !quirks.ghost_keys;
+}
+
 static void render_check(const UI_Window* window, const char* text, bool checked, void(*click)(void), float x, float* y)
 {
     *y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
@@ -93,9 +99,10 @@ static void render(const UI_Window* window, float x, float y)
     render_check(window, "ULA snow effect", quirks.snow, snow_click, x, &y);
     render_check(window, "ULA Flash bug", quirks.flash_bug, flash_bug_click, x, &y);
     render_check(window, "Inves Spectrum+ border snow", quirks.inves_border_snow, inves_border_snow_click, x, &y);
+    render_check(window, "Keyboard ghost keys", quirks.ghost_keys, ghost_keys_click, x, &y);
 }
 
 UI_SettingsPage UI_settings_quirks =
 {
-    UI_TEXT_ICON_PULSE " Quirks", 488.0f, 216.0f, load, NULL, render, NULL, set_defaults, apply
+    UI_TEXT_ICON_PULSE " Quirks", 488.0f, 248.0f, load, NULL, render, NULL, set_defaults, apply
 };

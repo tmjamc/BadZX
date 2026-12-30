@@ -21,15 +21,12 @@ void Main_quick_load(void);
 // Goes back in the last minute, one step each time and also while its key is held. It stays paused there until a key of the game is pressed.
 // The index is the one of rewind.h, where Rewind_count() is the moment before going back
 void Main_rewind(void);
-void Main_rewind_to(int index);
+void Main_rewind_to(int index);     // Without an RZX
+void Main_rewind_step(int direction); // -1 back, 1 forward
 void Main_cancel_rewind(void); // Back to where it was
 extern bool Main_rewinding;
 extern bool Main_rewind_held;
 extern int Main_rewind_index;
-// The moments it can go to, the oldest one first. The one with this number is where it was
-int Main_rewind_count(void);
-float Main_rewind_seconds(int index); // How long before it is
-const uint8_t* Main_get_rewind_screen(int index);
 bool Main_rewind_records(void); // It's going back in the recording in progress
 bool Main_rewind_plays(void);   // In the one that plays
 // Reads an RZX recording in a job and plays it

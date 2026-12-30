@@ -456,6 +456,20 @@ static void button_open_click(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_RZX, Main_play_rzx);
 }
 
+// The name of the file or, while F12 goes back in the recording, what the keys do
+static void render_name(float x, float y, float width)
+{
+    if (Main_rewind_records() || Main_rewind_plays())
+    {
+        UI_text_render_trim(Main_rewind_held ? UI_TEXT_ICON_REWIND " Release the key to choose the moment" :
+            Main_rewind_records() ? "Left, Right: move    A key of the game: record from here    Esc: return" :
+            "Left, Right: move    A key of the game: play    Esc: return", x, y, UI_theme_current->CONTROLS_HOVER_TEXT_COLOR, width);
+        return;
+    }
+
+    UI_text_render_trim(Main_rzx_name[0] ? Main_rzx_name : "(No recording)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, width);
+}
+
 static void render_state(float x, float y, float width)
 {
     char state[96] = "Stopped";
@@ -541,10 +555,8 @@ static void render_buttons(const UI_Window* window, float x, float y)
     }
 }
 
-static void render(UI_Window* window)
+static void render_window(UI_Window* window)
 {
-    update_height(window);
-
     if (!UI_window_render(window))
     {
         return;
@@ -554,7 +566,7 @@ static void render(UI_Window* window)
     float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
-    UI_text_render_trim(Main_rzx_name[0] ? Main_rzx_name : "(No recording)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR, width);
+    render_name(x, y, width);
     y += UI_text_line_height();
 
     render_state(x, y, width);
@@ -571,6 +583,21 @@ static void render(UI_Window* window)
 
     info.width = width;
     UI_collapsible_render(window, &info, &x, &y);
+}
+
+static void render(UI_Window* window)
+{
+    update_height(window);
+
+    // The keys of the rewind are here, so it's shown whether or not the mouse has moved
+    const float ui_visibility_factor = UI_visibility_factor;
+    if (Main_rewind_records() || Main_rewind_plays())
+    {
+        UI_set_visibility_factor(1.0f);
+    }
+
+    render_window(window);
+    UI_set_visibility_factor(ui_visibility_factor);
 }
 
 UI_Window UI_window_rzx_manager =

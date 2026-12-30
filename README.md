@@ -6,7 +6,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 *BadZX — Emulates the bad to make it good.*
 
-> **Platforms:** BadZX runs on **Windows 10 and 11**, **Linux** and **macOS**. The Linux and macOS versions are **experimental**: the macOS one works well on a MacBook Air M1, the only real Mac it has been tried on so far, so [more reports](https://github.com/tmjamc/BadZX/issues/3) are very welcome.
+> **Platforms:** BadZX runs on **Windows 10 and 11**, **Linux** and **macOS**. The Linux and macOS versions are **experimental**: the macOS one works well on the two real Macs it has been tried on so far, a MacBook Air M1 and a MacBook Pro 14" M1. [More reports](https://github.com/tmjamc/BadZX/issues/3), especially from other Macs, are very welcome.
 >
 > | System | Needs |
 > | --- | --- |
@@ -152,7 +152,7 @@ The following projects and references were consulted for ideas and compatibility
 
 - [ESPectrum](https://github.com/EremusOne/ESPectrum) — WD1793 emulation.
 - [Unreal Speccy Portable](https://github.com/djdron/unrealspeccyp) — Pentagon 128k timings and demos testing.
-- [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load, RZX playback and automatic bookmarks.
+- [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load and RZX playback.
 - [RZX format specification](https://worldofspectrum.net/RZXformat.html), by Ramsoft — RZX playback and recording.
 - [El Inves Spectrum+, a fondo](http://www.zxprojects.com/inves/) — Inves Spectrum+ hardware description and measurements.
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.

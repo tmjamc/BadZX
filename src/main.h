@@ -25,8 +25,8 @@ extern bool Main_rewind_held;
 extern int Main_rewind_index;
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
-// Starts an RZX recording, written to the file when it stops. While a recording plays, goes on recording from that point
-// While a recording plays, it goes on from there. If it's paused, when a key is pressed. NULL: in the file of the one that is being reviewed
+// Starts an RZX recording, written to the file when it stops. While a recording plays, it goes on from there. If it's paused, when a key
+// is pressed. NULL: in the file of the one that is being reviewed
 void Main_record_rzx(const char* file_name);
 extern bool Main_rzx_waiting_key;
 // Writes the recording, which stays open to review it, or closes it if it has nothing to write

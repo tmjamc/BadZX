@@ -281,6 +281,7 @@ bool Audio_is_queue_full(void)
 void Audio_start_frame(void)
 {
     in_buffer_index = 0;
+    Floppy_sound_start_frame();
 
     // Optional while a tape loads fast: without the sound the emulation runs about 50 % faster. The fast forward key alone keeps it
     muted = Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading();

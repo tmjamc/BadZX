@@ -31,6 +31,11 @@ Display
 - GigaScreen is mixed by the graphics card. Changing it while the emulation is paused
   is seen at once.
 
+Fixes
+-----
+- The floppy drive could make a loud click after using the rewind, or after moving
+  through a recording that uses a disk.
+
 Linux
 -----
 - The program of the package is optimized with a profile (PGO), as the one of Windows:

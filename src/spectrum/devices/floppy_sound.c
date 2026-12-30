@@ -311,6 +311,13 @@ void Floppy_sound_init(void)
     }
 }
 
+// The steps of the frames that aren't heard, as the pictures of the rewind, are forgotten here
+void Floppy_sound_start_frame(void)
+{
+    frame_start_tact = ULA_tacts;
+    step_count = 0;
+}
+
 // Called by the disk controllers every time the head moves to another track
 void Floppy_sound_step(void)
 {
@@ -327,9 +334,6 @@ void Floppy_sound_mix(int16_t* output, int frame_count)
     const int64_t start_tact = frame_start_tact;
     const int64_t frame_tacts = ULA_tacts - start_tact;
     const int steps = step_count;
-
-    frame_start_tact = ULA_tacts;
-    step_count = 0;
 
     // The emulation runs too fast to play the sounds of the drive
     if (Spectrum_throttle)

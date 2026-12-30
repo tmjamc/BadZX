@@ -1105,7 +1105,9 @@ void Main_finish_rzx(const char* file_name)
 {
     if (!Rzx_playing)
     {
-        return; // It ended while the name was typed
+        // It ended while the name was typed
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The playback ended before.");
+        return;
     }
 
     Rzx_Save* save = Rzx_finish_prepare(file_name);

@@ -79,6 +79,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_expand_blocks = SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS;
     Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
+    Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
         Settings_current.devices.joysticks[i].type = JOYSTICK_TYPE_NONE;
@@ -479,6 +480,12 @@ void Settings_init(void)
             read_bool(quirks, "invesBorderSnow", &q->inves_border_snow);
         }
 
+        const cJSON* game_lookup = cJSON_GetObjectItemCaseSensitive(root, "gameLookup");
+        if (cJSON_IsBool(game_lookup))
+        {
+            Settings_current.game_lookup = cJSON_IsTrue(game_lookup) ? SETTINGS_GAME_LOOKUP_ON : SETTINGS_GAME_LOOKUP_OFF;
+        }
+
         const cJSON* shortcuts = cJSON_GetObjectItemCaseSensitive(root, "shortcuts");
         if (shortcuts)
         {
@@ -578,6 +585,11 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(quirks, "snow", Settings_current.quirks.snow);
     cJSON_AddBoolToObject(quirks, "flashBug", Settings_current.quirks.flash_bug);
     cJSON_AddBoolToObject(quirks, "invesBorderSnow", Settings_current.quirks.inves_border_snow);
+
+    if (Settings_current.game_lookup != SETTINGS_GAME_LOOKUP_ASK)
+    {
+        cJSON_AddBoolToObject(root, "gameLookup", Settings_current.game_lookup == SETTINGS_GAME_LOOKUP_ON);
+    }
 
     cJSON* shortcuts = cJSON_AddObjectToObject(root, "shortcuts");
     write_shortcuts(shortcuts, Settings_current.shortcuts);

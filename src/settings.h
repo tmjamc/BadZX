@@ -190,6 +190,14 @@ typedef struct
     Settings_Speaker speaker;
 } Settings_Sound;
 
+// Whether the information of the games can be looked for online
+typedef enum
+{
+    SETTINGS_GAME_LOOKUP_ASK, // The user hasn't been asked yet. It isn't saved
+    SETTINGS_GAME_LOOKUP_OFF,
+    SETTINGS_GAME_LOOKUP_ON
+} Settings_GameLookup;
+
 // Behaviour of the real machines that can be turned off. Each one only does something on the models that have it (Model_Info)
 typedef struct
 {
@@ -207,6 +215,7 @@ typedef struct
     Settings_Devices devices;
     Settings_Sound sound;
     Settings_Quirks quirks;
+    Settings_GameLookup game_lookup;
     int shortcuts[SHORTCUTS_ACTION_COUNT]; // See shortcuts.h
 } Settings;
 

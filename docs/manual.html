@@ -97,6 +97,7 @@ function toggleTheme()
         <ul>
             <li><a href="#formats">Supported files</a></li>
             <li><a href="#open-dialog">The open window</a></li>
+            <li><a href="#game-info">Information about the games</a></li>
             <li><a href="#auto-load">Auto load</a></li>
             <li><a href="#wav">Recordings of tapes (.wav)</a></li>
             <li><a href="#second-tape">Games with a second tape</a></li>
@@ -237,6 +238,16 @@ function toggleTheme()
     <tr><td><kbd>Esc</kbd></td><td>Close the window.</td></tr>
 </table>
 </div>
+
+<h3 id="game-info">Information about the games</h3>
+<p>The panel under the files shows the title, the publisher, the year, the authors, the type and the machine of the game in the selected file. If a zip has only one file that BadZX can use, it shows the game of that file.</p>
+<p>The information comes from <a href="https://zxinfo.dk">ZXInfo</a>, a website with the data of ZXDB, a database of Spectrum software. The first time you open this window, BadZX asks whether it can go online for it. If you say no, it doesn't, and <b>Look online</b>, in the panel, asks you again.</p>
+<ul>
+    <li><b>What is sent:</b> a code calculated from the contents of the file (its MD5) and, if ZXInfo doesn't know it, the name of the file. As any website, ZXInfo also sees your IP address. Your files are never sent.</li>
+    <li><b>When:</b> only if the same file stays selected for half a second, and it isn't known yet. What is found is kept in <code>games.db</code>, next to the <a href="#settings-file">settings</a>, so it's shown at once the next time, also without a connection.</li>
+    <li>If the name of the file fits several games, the panel lists the most similar ones.</li>
+    <li>If ZXInfo can't be reached, use the refresh button, at the top of the window, to try again.</li>
+</ul>
 
 <h3 id="auto-load">Auto load</h3>
 <p>With <b>Auto load media</b> checked, at the bottom of the open window, BadZX restarts the Spectrum and loads the tape or disk for you. It's on by default.</p>

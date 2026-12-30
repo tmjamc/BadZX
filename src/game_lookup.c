@@ -389,7 +389,10 @@ static void give_answer(const Request* request, Answer* new_answer)
 {
     Platform_lock(&lock);
     new_answer->file_number = request->file_number;
-    answer = *new_answer;
+    if (request->file_number >= answer.file_number) // A late one doesn't replace what is known of the file selected now
+    {
+        answer = *new_answer;
+    }
     Platform_unlock(&lock);
 }
 

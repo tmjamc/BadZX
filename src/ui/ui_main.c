@@ -33,6 +33,7 @@
 #include "ui_scrollbar.h"
 #include "settings.h"
 #include "jobs.h"
+#include "game_lookup.h"
 #include "tape_wav.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -828,6 +829,7 @@ void UI_clean_up(void)
 
     Tape_wav_cancel();
     Jobs_clean_up();
+    Game_lookup_clean_up();
 
     UI_rect_clean_up();
     UI_text_clean_up();

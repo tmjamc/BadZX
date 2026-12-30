@@ -13,6 +13,7 @@
 #include "str.h"
 #include "jobs.h"
 #include "archive.h"
+#include "game_lookup.h"
 #include "ui_text.h"
 #include "ui_edit.h"
 #include "ui_list.h"
@@ -23,6 +24,8 @@
 #include "ui_focus.h"
 #include "ui_check.h"
 #include "ui_dropdown.h"
+#include "ui_rect.h"
+#include "ui_window_confirm.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -38,6 +41,11 @@
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
 #define ICON_LENGTH         4 // Icon and space before the file name
+#define GAME_PANEL_HEIGHT   116.0f // A normal line and four small ones
+#define GAME_PANEL_PADDING  8.0f
+#define GAME_CANDIDATES_MAX 4
+#define GAME_LINE_SIZE      512
+#define GAME_SEARCH_DELAY   (PLATFORM_TICKS_PER_SECOND / 4) // What is in the database comes sooner, and the message would blink
 
 #define SIZE_UNIT_COUNT     5
 #define SIZE_UNIT_SIZE      1024.0
@@ -161,6 +169,11 @@ static UI_Edit edit_file_name =
 {
     UI_window_open_file_name, 0.0f, 0.0f, 0, -1
 };
+
+static char game_row_path[PATHS_SIZE] = ""; // Of the selected row, or empty if it can't have a game
+static bool game_zip_pending = false;       // The row is a zip, and its files aren't known yet
+static bool game_zip_listing = false;
+static int64_t game_ticks = 0;
 
 static void(*on_select_file)(const char*);
 static bool keep_open = false;
@@ -501,11 +514,17 @@ static void update_column_widths(const UI_TableRow* rows, int count)
     min_column_date_width = column_width(rows, count, COLUMN_DATE, DATE_COLUMN_PADDING);
 }
 
+// Then the zip is opened as if it was that file, without showing what it has
+static bool has_single_file(const Listing* listing)
+{
+    return (listing->zip_file_count == 1 || (listing->zip_file_count == 0 && listing->zip_pokes_count == 1)) && listing->zip_file != NULL;
+}
+
 static void listing_done(void* data, bool completed)
 {
     Listing* listing = data;
 
-    if (completed && listing->id == listing_id && open_single_file && (listing->zip_file_count == 1 || (listing->zip_file_count == 0 && listing->zip_pokes_count == 1)) && listing->zip_file != NULL)
+    if (completed && listing->id == listing_id && open_single_file && has_single_file(listing))
     {
         // Stay in the folder of the zip, whose files are still in the table
         open_single_file = false;
@@ -731,6 +750,183 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_open_file, true);
 }
 
+// The dialog has the panel with the information of the game
+static bool shows_game(void)
+{
+    return mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && file_filter != UI_FILE_FILTER_POKES;
+}
+
+static void game_zip_done(void* data, bool completed)
+{
+    Listing* listing = data;
+
+    game_zip_listing = false;
+    if (completed && game_zip_pending && strcmp(listing->path, game_row_path) == 0)
+    {
+        game_zip_pending = false;
+        char* file_name = has_single_file(listing) ? Paths_join(listing->path, listing->zip_file) : NULL;
+        Game_lookup_select(file_name);
+        free(file_name);
+    }
+
+    free_rows(listing->rows, listing->count);
+    free(listing->zip_file);
+    free(listing);
+}
+
+// Follows the selected row. A zip has a game if it has only one file
+static void update_game(void)
+{
+    const int row = files_table.selected_row_id;
+    const char* name = !listing_pending && row >= 0 && row < files_table.row_count ? files_table.rows[row].column_values[COLUMN_NAME] : NULL;
+    const bool is_zip = name != NULL && name[1] == UI_TEXT_ICON_FOLDER_ZIP[1];
+
+    char* path = name != NULL && (is_zip || !is_folder(name)) ? Paths_join(current_path, name + ICON_LENGTH) : NULL;
+    if (strcmp(path != NULL ? path : "", game_row_path) != 0)
+    {
+        snprintf(game_row_path, sizeof(game_row_path), "%s", path != NULL ? path : "");
+        game_zip_pending = is_zip;
+        game_ticks = Platform_get_ticks();
+        Game_lookup_select(is_zip ? NULL : path);
+    }
+    free(path);
+
+    // One at a time: with an arrow key held, the zips that are passed over aren't read
+    if (game_zip_pending && !game_zip_listing)
+    {
+        Listing* listing = calloc(1, sizeof(Listing));
+        if (listing != NULL)
+        {
+            strcpy(listing->path, game_row_path);
+            listing->filter = file_filter;
+            game_zip_listing = true;
+            Jobs_run(listing_work, game_zip_done, listing);
+        }
+    }
+}
+
+static void accept_game_lookup(void)
+{
+    Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ON;
+}
+
+// Closing the question is also an answer: it isn't asked again
+static void ask_game_lookup(void)
+{
+    Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_OFF;
+
+    UI_window_confirm_show("Information about your games",
+        "BadZX can show the title, the year and the authors of the game that\n"
+        "you select in this window. They come from ZXInfo (zxinfo.dk), a free\n"
+        "website with the data of ZXDB, and are kept on this computer.\n"
+        "\n"
+        "ZXInfo receives a code calculated from the contents of the file and,\n"
+        "if it doesn't know it, the name of the file. As any website, it also\n"
+        "sees your IP address. Your files are never sent.\n"
+        "\n"
+        "Do you want BadZX to look for your games online?",
+        "Look online", "No", accept_game_lookup);
+}
+
+static void render_game_line(const char* text, const char* font, float x, float* y, float width, const float* color)
+{
+    if (text[0])
+    {
+        UI_text_set_font(font); // Rendering a text restores the normal one
+        const float line_height = UI_text_line_height();
+        UI_text_render_trim(text, x, *y, color, width);
+        UI_text_set_font(UI_TEXT_FONT_NORMAL);
+        *y += line_height;
+    }
+}
+
+static void write_game_line(char line[GAME_LINE_SIZE], const char* text, int year)
+{
+    if (year > 0)
+    {
+        snprintf(line, GAME_LINE_SIZE, "%s%s%d", text, text[0] ? ", " : "", year);
+    }
+    else
+    {
+        snprintf(line, GAME_LINE_SIZE, "%s", text);
+    }
+}
+
+static void render_candidates(const Game_Lookup* lookup, float x, float y, float width)
+{
+    char line[GAME_LINE_SIZE];
+    const int count = min(lookup->candidate_count, GAME_CANDIDATES_MAX);
+
+    snprintf(line, sizeof(line), "It can be one of %d games:", lookup->candidate_count);
+    render_game_line(lookup->candidate_count == 1 ? "It can be this game:" : line, UI_TEXT_FONT_NORMAL, x, &y, width, UI_theme_current->CONTROLS_TEXT_COLOR);
+
+    for (int i = 0; i < count; i++)
+    {
+        char publisher[GAME_LINE_SIZE];
+        const Game_Info* game = &lookup->candidates[i];
+        write_game_line(publisher, game->publisher, game->year);
+        snprintf(line, sizeof(line), "%s%s%s%s", game->title, publisher[0] ? " (" : "", publisher, publisher[0] ? ")" : "");
+        render_game_line(line, UI_TEXT_FONT_SMALL, x, &y, width, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    }
+}
+
+static void render_game(UI_Window* window, float x, float y, float width)
+{
+    update_game();
+    Game_lookup_online = Settings_current.game_lookup == SETTINGS_GAME_LOOKUP_ON;
+    const Game_Lookup* lookup = Game_lookup_update();
+
+    UI_rect_render(x, y, width, GAME_PANEL_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_theme_current->LIST_BACKGROUND_COLOR, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+
+    x += GAME_PANEL_PADDING;
+    y += GAME_PANEL_PADDING;
+    width -= GAME_PANEL_PADDING * 2.0f;
+
+    const float* dim_color = UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
+    const Game_Info* game = &lookup->game;
+    char line[GAME_LINE_SIZE];
+
+    switch (lookup->state)
+    {
+        case GAME_LOOKUP_SEARCHING:
+            if (Platform_get_ticks() - game_ticks >= GAME_SEARCH_DELAY)
+            {
+                render_game_line("Looking for the game...", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            }
+            break;
+
+        case GAME_LOOKUP_FOUND:
+            render_game_line(game->title, UI_TEXT_FONT_NORMAL, x, &y, width, UI_theme_current->CONTROLS_TEXT_COLOR);
+            write_game_line(line, game->publisher, game->year);
+            render_game_line(line, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
+            render_game_line(game->authors, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
+            render_game_line(game->genre, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
+            render_game_line(game->machine, UI_TEXT_FONT_SMALL, x, &y, width, dim_color);
+            break;
+
+        case GAME_LOOKUP_SEVERAL:
+            render_candidates(lookup, x, y, width);
+            break;
+
+        case GAME_LOOKUP_NOT_FOUND:
+            render_game_line("ZXInfo doesn't know this game.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            break;
+
+        case GAME_LOOKUP_NOT_ONLINE:
+            render_game_line("There is no information about this file on your computer.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            y += GAME_PANEL_PADDING;
+            UI_button_render(window, &(UI_Button){ "Look online...", 120.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, ask_game_lookup }, &x, &y);
+            break;
+
+        case GAME_LOOKUP_NO_ANSWER:
+            render_game_line("ZXInfo can't be reached now. Refresh the folder to try again.", UI_TEXT_FONT_NORMAL, x, &y, width, dim_color);
+            break;
+
+        default:
+            break;
+    }
+}
+
 static void select_model(int choice)
 {
     model_choice = choice;
@@ -809,6 +1005,11 @@ static void render(UI_Window* window)
     x = left_x;
     y = top_y + UI_theme_current->CONTROLS_MARGIN + UI_theme_current->TOOL_BUTTON_SIZE;
     files_table.height = window->height - UI_theme_current->WINDOW_TITLE_BAR_HEIGHT - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f - UI_theme_current->CONTROLS_MARGIN * 2.0f - UI_theme_current->TOOL_BUTTON_SIZE - UI_theme_current->BUTTON_HEIGHT;
+    const float table_bottom = y + files_table.height;
+    if (shows_game())
+    {
+        files_table.height -= GAME_PANEL_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
+    }
     files_table.columns[COLUMN_SIZE].width = min_column_size_width > SIZE_COLUMN_WIDTH ? min_column_size_width : SIZE_COLUMN_WIDTH;
     files_table.columns[COLUMN_DATE].width = min_column_date_width > DATE_COLUMN_WIDTH ? min_column_date_width : DATE_COLUMN_WIDTH;
     files_table.columns[COLUMN_NAME].width = files_table.width - UI_theme_current->LIST_ROW_LEFT_PADDING * 2.0f - 2.0f - files_table.columns[COLUMN_SIZE].width - files_table.columns[COLUMN_DATE].width;
@@ -819,14 +1020,19 @@ static void render(UI_Window* window)
     files_table.loading = listing_pending;
     UI_table_render(window, &files_table, &x, &y);
 
+    if (shows_game())
+    {
+        render_game(window, left_x, table_bottom - GAME_PANEL_HEIGHT, files_table.width);
+    }
+
     x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    y = top_y + UI_theme_current->CONTROLS_MARGIN * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE + files_table.height + 2.0f;
+    y = table_bottom + UI_theme_current->CONTROLS_MARGIN + 2.0f;
     UI_check_render(window, &(UI_Check){ "Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click }, &x, &y);
 
     const float button_width = min((window->width - (left_x - window->x) - AUTO_LOAD_WIDTH - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 2.0f) / 2.0f, 100.0f);
     const float buttons_x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - button_width * 2.0f;
 
-    if (mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && file_filter != UI_FILE_FILTER_POKES)
+    if (shows_game())
     {
         x = left_x;
         const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
@@ -882,7 +1088,7 @@ static void on_key(uint8_t key)
     }
 
     // The model for the auto load, without opening its list
-    if (mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && file_filter != UI_FILE_FILTER_POKES && Settings_current.devices.auto_load_media)
+    if (shows_game() && Settings_current.devices.auto_load_media)
     {
         if (key == KEYBOARD_KEY_LEFT)
         {
@@ -976,6 +1182,9 @@ static void on_char(uint32_t c)
 static void on_close(void)
 {
     open_single_file = false;
+    game_row_path[0] = '\0';
+    game_zip_pending = false;
+    Game_lookup_select(NULL);
     UI_window_save_layout(&UI_window_open_file, &Settings_current.windows.open_file);
     strcpy(Settings_current.windows.open_file_path, current_path);
 }
@@ -1102,6 +1311,11 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     user_folders_list.click = home_folders_list_click;
 
     UI_window_open(&UI_window_open_file);
+
+    if (shows_game() && Settings_current.game_lookup == SETTINGS_GAME_LOOKUP_ASK)
+    {
+        ask_game_lookup();
+    }
 }
 
 void UI_window_open_file_clean_up(void)

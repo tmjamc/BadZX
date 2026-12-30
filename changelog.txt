@@ -1,3 +1,13 @@
+BadZX v0.8.0-alpha - changes since v0.7.0-alpha (30 December 2026)
+===================================================================
+
+Dialogs
+-------
+- Open window: a panel shows the title, publisher, year, authors, type and machine
+  of the game in the selected file. The information comes from ZXInfo (zxinfo.dk),
+  which has the data of ZXDB, and is kept in games.db, next to the settings.
+  BadZX asks before going online for it.
+
 BadZX v0.7.0-alpha - changes since v0.6.1-alpha (29 December 2026)
 ===================================================================
 

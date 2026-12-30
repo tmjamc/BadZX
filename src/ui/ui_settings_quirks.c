@@ -43,6 +43,7 @@ static void set_defaults(void)
     quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
     quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
     quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
+    quirks.narrow_ink = SETTINGS_DEFAULT_QUIRKS_NARROW_INK;
 }
 
 static void apply(void)
@@ -67,6 +68,11 @@ static void snow_click(void)
 static void flash_bug_click(void)
 {
     quirks.flash_bug = !quirks.flash_bug;
+}
+
+static void narrow_ink_click(void)
+{
+    quirks.narrow_ink = !quirks.narrow_ink;
 }
 
 static void inves_border_snow_click(void)
@@ -98,11 +104,12 @@ static void render(const UI_Window* window, float x, float y)
     render_check(window, "Floating-bus", quirks.floating_bus, floating_bus_click, x, &y);
     render_check(window, "ULA snow effect", quirks.snow, snow_click, x, &y);
     render_check(window, "ULA Flash bug", quirks.flash_bug, flash_bug_click, x, &y);
+    render_check(window, "ULA narrower ink pixels", quirks.narrow_ink, narrow_ink_click, x, &y);
     render_check(window, "Inves Spectrum+ border snow", quirks.inves_border_snow, inves_border_snow_click, x, &y);
     render_check(window, "Keyboard ghost keys", quirks.ghost_keys, ghost_keys_click, x, &y);
 }
 
 UI_SettingsPage UI_settings_quirks =
 {
-    UI_TEXT_ICON_PULSE " Quirks", 488.0f, 248.0f, load, NULL, render, NULL, set_defaults, apply
+    UI_TEXT_ICON_PULSE " Quirks", 488.0f, 280.0f, load, NULL, render, NULL, set_defaults, apply
 };

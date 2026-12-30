@@ -60,6 +60,11 @@
 #define MIX_LOW_PREVIOUS                102
 #define MIX_LOW_ROUND                   128
 
+// Narrower ink pixels: the ULA selects the ink of a pixel at once, but the paper 8 ns late, and a pixel lasts 143 ns. Over 256
+#define LATE_PAPER_WEIGHT               14
+
+#define ATTR_COLORS_MASK                0x3f    // The ink and the paper of an attribute. 0 if both are black
+
 #define ULAPLUS_WIDEN(x) ((((x) << 5) | ((x) << 2) | ((x) >> 1)) & 0xffu)
 
 enum
@@ -134,6 +139,9 @@ static int next_draw;                   // Index in draw_tacts of the first one 
 static uint32_t attr_ink[0x100];
 static uint32_t attr_paper[0x100];
 static uint32_t border_color[0x100][0x08];
+static uint32_t attr_ink_edge[0x100];   // The colours of a pixel set after one that isn't, and the opposite, with the narrower ink pixels
+static uint32_t attr_paper_edge[0x100];
+static uint32_t border_edge[0x08];
 static int disable_render_counter = 0;
 static bool non_mreq_contention;
 static int snow_pixel_addr;
@@ -148,10 +156,9 @@ static bool plus_mode;                  // The program has turned the palette of
 static bool plus_on;                    // It's shown: plus_mode, if ULAplus is enabled in the settings
 static uint8_t flash_mask;              // 0xff on the frames where flash inverts the cells, 0x7f on the others. Set once per frame
 static bool flash_bug;                  // The model has it and it isn't turned off. Set once per frame
-static uint32_t last_cell_ink;          // The last screen cell drawn, for the flash bug: its colours as drawn (with its own flash),
-static uint32_t last_cell_paper;
-static uint8_t last_cell_flash;         // whether it was inverted by flash (0x80)
-static uint8_t last_cell_last_bit;      // and the bit of its last pixel
+static bool narrow_ink;                 // The same for the narrower ink pixels
+static uint8_t last_cell_attr;          // The last screen cell drawn: its attribute (without the flash bit if flash didn't invert it)
+static uint8_t last_cell_ink_pixels;    // and its pixels drawn with the ink, after the flash. 0 after a border cell, which is all paper
 static uint8_t plus_register;
 static uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
@@ -204,6 +211,16 @@ static inline void draw_cell_pixels(uint32_t* ptr, uint8_t pixels, uint32_t ink,
     _mm256_storeu_si256((__m256i*)ptr, colors);
 }
 
+// Draws again only the pixels of the mask
+static inline void draw_cell_edges(uint32_t* ptr, uint8_t pixels, uint8_t mask, uint32_t ink, uint32_t paper)
+{
+    const __m256i bits = _mm256_setr_epi32(0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01);
+    const __m256i is_ink = _mm256_cmpeq_epi32(_mm256_and_si256(_mm256_set1_epi32(pixels), bits), bits);
+    const __m256i is_edge = _mm256_cmpeq_epi32(_mm256_and_si256(_mm256_set1_epi32(mask), bits), bits);
+    const __m256i colors = _mm256_blendv_epi8(_mm256_set1_epi32((int)paper), _mm256_set1_epi32((int)ink), is_ink);
+    _mm256_maskstore_epi32((int*)ptr, is_edge, colors);
+}
+
 #else
 
 // 60 % of the current frame and 40 % of the previous one
@@ -237,6 +254,18 @@ static inline void draw_cell_pixels(uint32_t* ptr, uint8_t pixels, uint32_t ink,
     for (int i = 0; i < 8; i++)
     {
         ptr[i] = (pixels & (0x80 >> i)) ? ink : paper;
+    }
+}
+
+// Draws again only the pixels of the mask
+static inline void draw_cell_edges(uint32_t* ptr, uint8_t pixels, uint8_t mask, uint32_t ink, uint32_t paper)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        if (mask & (0x80 >> i))
+        {
+            ptr[i] = (pixels & (0x80 >> i)) ? ink : paper;
+        }
     }
 }
 
@@ -276,6 +305,12 @@ static inline void set_flash_mask(void)
     flash_mask = (ULA_current_frame & FLASH_FRAME_BIT) ? 0xff : 0x7f;
 }
 
+static void update_quirks(void)
+{
+    flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
+    narrow_ink = Model_current->has_narrow_ink && Settings_current.quirks.narrow_ink;
+}
+
 static inline void end_frame(void)
 {
     render_up_to(tacts_per_frame - 1);
@@ -291,7 +326,7 @@ static inline void end_frame(void)
         memset(bus_noise_buffer[bus_noise_buffer_index], 0, ULA_BUS_NOISE_SIZE);
     }
     set_flash_mask();
-    flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
+    update_quirks();
     update_plus_on(); // The setting may have changed
 
     ULA_unmixed_frame = screen_buffer_ptr;
@@ -325,14 +360,26 @@ static inline void attribute_colors(uint8_t attr, uint32_t* ink, uint32_t* paper
     }
 }
 
+// Narrower ink pixels: where the pixels change between ink and paper, for 8 ns the ULA has both or none selected, and its output is
+// the paper (from paper to ink) or 1 in the three colours (from ink to paper), whatever the colours are. So a bright paper is wider and a
+// dark ink narrower, and a bright ink on a dark paper is only moved. The frame has one dot for each pixel, so the first one after each
+// change takes that part of the other colour. Explained by Chris Smith in
+// https://worldofspectrum.org/forums/discussion/22690/interlace-demo/p2 (his tables, which match real machines; his formula doesn't).
+// Returns the pixels that follow a change
+static inline uint8_t ink_edges(uint8_t ink_pixels)
+{
+    return ink_pixels ^ (uint8_t)((ink_pixels >> 1) | (last_cell_ink_pixels << 7));
+}
+
 // cell_addr is the pixel address of the cell in the frame (its column), pixel_addr and attr_addr what the ULA reads (snow changes them)
 static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_t pixel_addr, uint16_t attr_addr)
 {
     const uint8_t* screen = Memory_screen;
     const uint8_t pixels = screen[pixel_addr];
-    const uint8_t attr = screen[attr_addr];
+    const uint8_t attr = screen[attr_addr] & flash_mask;
+    const uint8_t ink_pixels = (attr & 0x80) ? (uint8_t)~pixels : pixels; // Flash inverts the pixels, not the colours
     uint32_t ink, paper;
-    attribute_colors(attr, &ink, &paper);
+    attribute_colors(screen[attr_addr], &ink, &paper);
 
     draw_cell_pixels(ptr, pixels, ink, paper);
 
@@ -343,18 +390,30 @@ static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_
     // column 31 comes the border, which never flashes. Only on the frames where flash inverts the cells
     if ((flash_mask & 0x80) && flash_bug && !plus_on)
     {
-        const uint8_t flash = attr & flash_mask & 0x80;
-
-        if ((cell_addr & 0x1f) && flash != last_cell_flash && (pixels >> 7) != last_cell_last_bit)
+        // The bit of the last pixel differs from the one of the first pixel of this cell, and so does the flash: after the flash they are equal
+        if ((cell_addr & 0x1f) && ((attr ^ last_cell_attr) & 0x80) && ((ink_pixels >> 7) & 0x01) == (last_cell_ink_pixels & 0x01))
         {
-            ptr[-1] = (ptr[-1] == last_cell_ink) ? last_cell_paper : last_cell_ink;
-        }
+            last_cell_ink_pixels ^= 0x01;
 
-        last_cell_ink = ink;
-        last_cell_paper = paper;
-        last_cell_flash = flash;
-        last_cell_last_bit = pixels & 0x01;
+            const bool is_edge = narrow_ink && ((last_cell_ink_pixels ^ (last_cell_ink_pixels >> 1)) & 0x01);
+            const uint32_t* inks = is_edge ? attr_ink_edge : attr_ink;
+            const uint32_t* papers = is_edge ? attr_paper_edge : attr_paper;
+            const bool is_set = ((last_cell_ink_pixels ^ (last_cell_attr >> 7)) & 0x01) != 0;
+            ptr[-1] = is_set ? inks[last_cell_attr] : papers[last_cell_attr];
+        }
     }
+
+    if (narrow_ink && !plus_on)
+    {
+        const uint8_t edges = ink_edges(ink_pixels);
+        if (edges)
+        {
+            draw_cell_edges(ptr, pixels, edges, attr_ink_edge[attr], attr_paper_edge[attr]);
+        }
+    }
+
+    last_cell_attr = attr;
+    last_cell_ink_pixels = ink_pixels;
 }
 
 // Draws the cell (or the 2 pixels of a hires border) of a T-state, with the state of the ULA and the memory at the moment the drawing
@@ -384,6 +443,13 @@ static inline void render_draw_tact(int tact, int64_t frame_start_tacts)
     {
         const uint32_t* border = border_color[ULA_port_data];
         memcpy(ptr, border, t->kind == TACT_KIND_BORDER ? 32 : 8);
+
+        // The border on the right of a cell that ends with ink
+        if (narrow_ink && !plus_on && (last_cell_ink_pixels & 0x01) && (last_cell_attr & ATTR_COLORS_MASK))
+        {
+            ptr[0] = border_edge[ULA_port_data & 0x07];
+        }
+        last_cell_ink_pixels = 0x00;
 
         // Inves border snow: the data written to the port is visible for a moment, before it's combined with the RAM.
         // Only in the cell that follows the write, so the writes outside the visible border don't leave any dot
@@ -653,6 +719,21 @@ static void ulaplus_reset(void)
     }
 }
 
+// A pixel whose first 8 ns have another colour
+static uint32_t mix_late_color(uint32_t color, uint32_t late_color)
+{
+    uint32_t mixed = 0xff000000u;
+
+    for (int shift = 0; shift < 24; shift += 8)
+    {
+        const uint32_t channel = (color >> shift) & 0xff;
+        const uint32_t late_channel = (late_color >> shift) & 0xff;
+        mixed |= ((channel * (256 - LATE_PAPER_WEIGHT) + late_channel * LATE_PAPER_WEIGHT + 128) >> 8) << shift;
+    }
+
+    return mixed;
+}
+
 static void build_color_tables(void)
 {
     for (int byte_attr = 0; byte_attr < 0x100; byte_attr++)
@@ -662,11 +743,18 @@ static void build_color_tables(void)
         const bool flash = (byte_attr & 0x80) != 0;
         attr_ink[byte_attr] = flash ? paper : ink;
         attr_paper[byte_attr] = flash ? ink : paper;
+
+        const uint32_t ink_edge = mix_late_color(ink, paper);
+        // Not with both black: on a real machine it can hardly be seen, but here it would show what a program hides that way
+        const uint32_t paper_edge = (byte_attr & ATTR_COLORS_MASK) ? mix_late_color(paper, PALETTE[(byte_attr & 0x40) ? 15 : 7]) : paper;
+        attr_ink_edge[byte_attr] = flash ? paper_edge : ink_edge;
+        attr_paper_edge[byte_attr] = flash ? ink_edge : paper_edge;
     }
 
     for (int color = 0; color < 8; color++)
     {
         update_border_color(color);
+        border_edge[color] = mix_late_color(PALETTE[color], PALETTE[7]);
     }
 }
 
@@ -712,7 +800,9 @@ void ULA_init(void)
 {
     tacts_per_frame = Model_current->tacts_per_frame;
     first_byte_pixel_tact_index = Model_current->tacts_to_first_screen_byte % 4;
-    flash_bug = Model_current->has_flash_bug && Settings_current.quirks.flash_bug;
+    update_quirks();
+    last_cell_attr = 0x00;
+    last_cell_ink_pixels = 0x00;
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
     ulaplus_reset();

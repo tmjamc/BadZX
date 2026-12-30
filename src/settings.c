@@ -101,6 +101,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
     Settings_current.quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
     Settings_current.quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
+    Settings_current.quirks.narrow_ink = SETTINGS_DEFAULT_QUIRKS_NARROW_INK;
 
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
@@ -480,6 +481,7 @@ void Settings_init(void)
             read_bool(quirks, "flashBug", &q->flash_bug);
             read_bool(quirks, "invesBorderSnow", &q->inves_border_snow);
             read_bool(quirks, "ghostKeys", &q->ghost_keys);
+            read_bool(quirks, "narrowInk", &q->narrow_ink);
         }
 
         const cJSON* game_lookup = cJSON_GetObjectItemCaseSensitive(root, "gameLookup");
@@ -588,6 +590,7 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(quirks, "flashBug", Settings_current.quirks.flash_bug);
     cJSON_AddBoolToObject(quirks, "invesBorderSnow", Settings_current.quirks.inves_border_snow);
     cJSON_AddBoolToObject(quirks, "ghostKeys", Settings_current.quirks.ghost_keys);
+    cJSON_AddBoolToObject(quirks, "narrowInk", Settings_current.quirks.narrow_ink);
 
     if (Settings_current.game_lookup != SETTINGS_GAME_LOOKUP_ASK)
     {

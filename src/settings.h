@@ -42,6 +42,7 @@
 #define SETTINGS_DEFAULT_QUIRKS_FLASH_BUG               true
 #define SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW       true
 #define SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS              true
+#define SETTINGS_DEFAULT_QUIRKS_NARROW_INK              true
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
 #define SETTINGS_DEVICE_PATH_SIZE                       1024
@@ -207,6 +208,7 @@ typedef struct
     bool flash_bug;
     bool inves_border_snow;
     bool ghost_keys;
+    bool narrow_ink;
 } Settings_Quirks;
 
 typedef struct

@@ -10,6 +10,7 @@
 //           are pressed together, e.g. 100:CS+SPACE), "frame:SHOT" saves an extra screenshot. A screenshot is
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
+//           NARROWINK turns the narrower ink pixels of the ULA on (off by default, so the pictures have only the colours of the palette).
 //           ULAPLUS enables ULAplus (without it, its ports are ordinary ones).
 //           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
 //           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer;
@@ -182,6 +183,7 @@ static char (*transcript)[SCREEN_COLUMNS + 1];
 static int transcript_count;
 static bool no_scroll;
 static bool kempston;
+static bool narrow_ink;
 static bool ulaplus;
 static bool no_instant;
 static bool resave;
@@ -284,6 +286,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "NOSCROLL") == 0)
         {
             no_scroll = true;
+            continue;
+        }
+
+        if (_stricmp(token, "NARROWINK") == 0)
+        {
+            narrow_ink = true;
             continue;
         }
 
@@ -1517,7 +1525,7 @@ static void run_test(int index, const ModelName* model, int frames, const char* 
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true };
+    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;
@@ -1772,6 +1780,7 @@ int main(int argc, char** argv)
         Event events[MAX_EVENTS];
         no_scroll = false;
         kempston = false;
+        narrow_ink = false;
         ulaplus = false;
         no_instant = false;
         resave = false;

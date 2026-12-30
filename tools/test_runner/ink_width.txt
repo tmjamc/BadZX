@@ -1,0 +1,6 @@
+# The narrower ink pixels of the ULA. Run with: test_runner ink_width.txt <tests folder> <output folder>
+# The figure of Bright Miner is only seen in the first two: the +3 doesn't have them, and in the last one they are off
+48k | 1500 | Bright Miner (2008-11-14)(Woodmass, Mark)[!].tap | NARROWINK
+plus2 | 1500 | Bright Miner (2008-11-14)(Woodmass, Mark)[!].tap | NARROWINK
+plus3 | 1500 | Bright Miner (2008-11-14)(Woodmass, Mark)[!].tap | NARROWINK
+48k | 1500 | Bright Miner (2008-11-14)(Woodmass, Mark)[!].tap

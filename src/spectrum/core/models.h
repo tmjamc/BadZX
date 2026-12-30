@@ -55,6 +55,7 @@ typedef struct
     bool has_jailbars;           // Vertical bands on the screen from the noise of the ULA's memory reads (jailbars.frag)
     bool has_snow;
     bool has_flash_bug;          // The flash signal of the ULA is one pixel late (see render_screen_cell in ula.c)
+    bool has_narrow_ink;         // The ULA selects the paper later than the ink (see ink_edges in ula.c)
     bool ay_3_8912;
     bool beta_disk;
 } Model_Info;

@@ -51,6 +51,8 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
   - `NOSCROLL` keeps SCR-CT (23692) at 255, so the ROM never stops at `scroll?`.
   - `KEMPSTON` connects a Kempston joystick to joystick 1. Without it there is no joystick interface, and its port returns
     the floating bus, as on a Spectrum without one.
+  - `NARROWINK` turns the narrower ink pixels of the ULA on. They are off by default, so the pictures have only the colours of
+    the palette.
   - `ULAPLUS` enables ULAplus. Without it its ports are ordinary ones, as on a Spectrum without it.
   - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
   - `RESAVE` saves the state as `.z80` right after loading the test (into the output folder) and loads it again, to
@@ -93,6 +95,7 @@ For every test the output folder gets:
 - `contention.txt`: the contention and ULA timing tests.
 - `floating_bus.txt`: the floating bus tests.
 - `snow.txt`: the snow tests.
+- `ink_width.txt`: the narrower ink pixels.
 - `memory_paging.txt`: the +2A and +3 memory paging tests.
 - `keyboard.txt`: the keyboard testers. They have no verdict: their screens show the keys that the list presses.
 - `sound.txt`: the AY and sound tests.

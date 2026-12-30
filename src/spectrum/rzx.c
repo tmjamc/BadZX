@@ -477,6 +477,15 @@ static Rzx_Result join_state_block(Rzx_Recording* recording, const uint8_t* pack
 {
     Rzx_Block* block = &recording->blocks[recording->block_count - 1];
     Rzx_Block* previous = block - 1;
+
+    // Only in a damaged file: the state would be after the last frame
+    if (block->frame_count == 0)
+    {
+        free_block(block);
+        recording->block_count--;
+        return RZX_OK;
+    }
+
     if (block->data_length > UINT32_MAX - previous->data_length)
     {
         return RZX_ERR_TOO_BIG;

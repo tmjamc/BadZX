@@ -40,9 +40,9 @@ typedef enum
     STEP_NONE,
     STEP_DATABASE,
     STEP_ONLINE,
-    STEP_CHOICE,
-    STEP_SEARCH, // Of the user
-    STEP_SCREENS // Of a game that is in the database without them
+    STEP_CHOICE, // Of the user
+    STEP_SEARCH, // Also of the user
+    STEP_SCREENS // Of a game that is in the database without them. The rest of the game can also be incomplete
 } Step;
 
 typedef struct
@@ -87,6 +87,7 @@ static Platform_Lock lock = PLATFORM_LOCK_INIT;
 static Worker database_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Worker online_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
 static Answer answer;
+static Request choice_request; // For the database worker, before the other one: it's never lost, not even when BadZX closes
 static Request search_request; // For the online worker, after the other one: it doesn't take its place
 static Game_Search search_answer;
 static int search_answer_number;
@@ -491,23 +492,6 @@ static Game_LookupState look_online(const Request* request, Game_Lookup* found, 
     return status == 404 ? search_by_name(request, found, entry) : GAME_LOOKUP_NO_ANSWER;
 }
 
-static Game_LookupState save_choice(const Request* request, Game_Lookup* found, cJSON** entry)
-{
-    if (request->choice.id == 0)
-    {
-        save_no_game(request->md5, 0);
-        return GAME_LOOKUP_NOT_FOUND;
-    }
-
-    if (save_game_of_file(request->md5, request->choice.id, &found->game, entry) == GAME_LOOKUP_NO_ANSWER)
-    {
-        // What is known of it, without the authors
-        found->game = request->choice;
-        save_file(request->md5, &found->game);
-    }
-    return GAME_LOOKUP_FOUND;
-}
-
 static void get_screens(const cJSON* entry, Game_Lookup* found)
 {
     if (!read_screens(found))
@@ -525,6 +509,38 @@ static void get_screens(const cJSON* entry, Game_Lookup* found)
     }
 
     remove_empty_screens(found);
+}
+
+// What the database has of the game that was found, or of the one that the user chose
+static void complete_from_database(Answer* found)
+{
+    found->lookup.state = GAME_LOOKUP_FOUND;
+    found->next = read_screens(&found->lookup) ? NEXT_NOTHING : NEXT_SCREENS;
+    remove_empty_screens(&found->lookup);
+}
+
+// Without waiting for the server. What the list of games doesn't have, as the authors, comes with the screens
+static void save_choice(const Request* request, Answer* found)
+{
+    memcpy(found->md5, request->md5, MD5_LENGTH);
+    found->next = NEXT_NOTHING;
+
+    if (request->choice.id == 0)
+    {
+        save_no_game(request->md5, 0);
+        found->lookup.state = GAME_LOOKUP_NOT_FOUND;
+        return;
+    }
+
+    Platform_lock(&database_lock);
+    Game_database_save_choice(request->md5, &request->choice);
+    if (Game_database_find_file(request->md5, time(NULL), &found->lookup.game) != GAME_DATABASE_FOUND)
+    {
+        found->lookup.game = request->choice; // It couldn't be saved
+    }
+    Platform_unlock(&database_lock);
+
+    complete_from_database(found);
 }
 
 static void look_in_database(const char* path, Answer* found)
@@ -548,9 +564,7 @@ static void look_in_database(const char* path, Answer* found)
     switch (database_result)
     {
         case GAME_DATABASE_FOUND:
-            found->lookup.state = GAME_LOOKUP_FOUND;
-            found->next = read_screens(&found->lookup) ? NEXT_NOTHING : NEXT_SCREENS;
-            remove_empty_screens(&found->lookup);
+            complete_from_database(found);
             break;
 
         case GAME_DATABASE_NO_GAME:
@@ -569,9 +583,17 @@ static bool take_request(Worker* worker, Request* request)
 {
     Platform_lock(&lock);
     Request* waiting = NULL;
-    while (!stopping && waiting == NULL)
+    while (waiting == NULL)
     {
-        if (worker->request.step != STEP_NONE)
+        if (worker == &database_worker && choice_request.step != STEP_NONE)
+        {
+            waiting = &choice_request;
+        }
+        else if (stopping)
+        {
+            break;
+        }
+        else if (worker->request.step != STEP_NONE)
         {
             waiting = &worker->request;
         }
@@ -591,9 +613,8 @@ static bool take_request(Worker* worker, Request* request)
         waiting->step = STEP_NONE;
     }
 
-    const bool taken = !stopping;
     Platform_unlock(&lock);
-    return taken;
+    return waiting != NULL;
 }
 
 // The screens are no longer of who gives it
@@ -630,7 +651,14 @@ static void run_database(void* data)
     while (take_request(&database_worker, &request))
     {
         Answer found = { 0 };
-        look_in_database(request.path, &found);
+        if (request.step == STEP_CHOICE)
+        {
+            save_choice(&request, &found);
+        }
+        else
+        {
+            look_in_database(request.path, &found);
+        }
         give_answer(&request, &found);
     }
 
@@ -674,14 +702,20 @@ static void run_online(void* data)
         memcpy(found.md5, request.md5, MD5_LENGTH);
         cJSON* entry = NULL;
 
-        if (request.step == STEP_CHOICE)
-        {
-            found.lookup.state = save_choice(&request, &found.lookup, &entry);
-        }
-        else if (request.step == STEP_SCREENS)
+        if (request.step == STEP_SCREENS)
         {
             entry = can_ask ? get_entry(request.choice.id, &found.lookup.game) : NULL;
-            found.lookup.game = request.choice;
+            if (entry != NULL)
+            {
+                // Only the game: the user can have chosen another one for the file meanwhile
+                Platform_lock(&database_lock);
+                Game_database_save_game(&found.lookup.game);
+                Platform_unlock(&database_lock);
+            }
+            else
+            {
+                found.lookup.game = request.choice;
+            }
             found.lookup.state = GAME_LOOKUP_FOUND;
         }
         else
@@ -718,7 +752,8 @@ static bool start_worker(Worker* worker)
 // It takes the place of the one that is waiting, about the file selected before
 static void send_request(Step step, const Game_Info* choice)
 {
-    Worker* worker = step == STEP_DATABASE ? &database_worker : &online_worker;
+    Worker* worker = step == STEP_DATABASE || step == STEP_CHOICE ? &database_worker : &online_worker;
+    Request* request = step == STEP_CHOICE ? &choice_request : &worker->request;
     if (!start_worker(worker))
     {
         next_step = NEXT_NOTHING;
@@ -726,13 +761,13 @@ static void send_request(Step step, const Game_Info* choice)
     }
 
     Platform_lock(&lock);
-    worker->request.step = step;
-    worker->request.file_number = selected_file_number;
-    memcpy(worker->request.path, selected_path, sizeof(selected_path));
-    memcpy(worker->request.md5, selected_md5, MD5_LENGTH);
+    request->step = step;
+    request->file_number = selected_file_number;
+    memcpy(request->path, selected_path, sizeof(selected_path));
+    memcpy(request->md5, selected_md5, MD5_LENGTH);
     if (choice != NULL)
     {
-        worker->request.choice = *choice;
+        request->choice = *choice;
     }
     answer.file_number = 0;
     Platform_condition_signal(&worker->request_waiting);

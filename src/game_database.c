@@ -205,9 +205,11 @@ Game_DatabaseResult Game_database_find_file(const uint8_t md5[GAME_DATABASE_MD5_
     return result;
 }
 
-static bool save_game(const Game_Info* game)
+static bool save_game(const Game_Info* game, bool replace)
 {
-    sqlite3_stmt* statement = prepare("INSERT OR REPLACE INTO games (id, year, title, publisher, authors, genre, machine) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    sqlite3_stmt* statement = prepare(replace
+        ? "INSERT OR REPLACE INTO games (id, year, title, publisher, authors, genre, machine) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        : "INSERT OR IGNORE INTO games (id, year, title, publisher, authors, genre, machine) VALUES (?, ?, ?, ?, ?, ?, ?)");
     const bool bound = check(sqlite3_bind_int(statement, 1, game->id))
         && check(sqlite3_bind_int(statement, 2, game->year))
         && bind_text(statement, 3, game->title)
@@ -230,20 +232,35 @@ static bool save_file(const uint8_t* md5, int game_id, time_t look_again)
     return run(statement) && bound;
 }
 
-bool Game_database_save_file(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game)
+static bool save_file_and_game(const uint8_t* md5, const Game_Info* game, bool replace)
 {
     if (!execute("BEGIN IMMEDIATE"))
     {
         return false;
     }
 
-    if (save_game(game) && save_file(md5, game->id, 0) && execute("COMMIT"))
+    if (save_game(game, replace) && save_file(md5, game->id, 0) && execute("COMMIT"))
     {
         return true;
     }
 
     execute("ROLLBACK");
     return false;
+}
+
+bool Game_database_save_file(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game)
+{
+    return save_file_and_game(md5, game, true);
+}
+
+bool Game_database_save_choice(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game)
+{
+    return save_file_and_game(md5, game, false);
+}
+
+bool Game_database_save_game(const Game_Info* game)
+{
+    return save_game(game, true);
 }
 
 bool Game_database_save_no_game(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], time_t look_again)

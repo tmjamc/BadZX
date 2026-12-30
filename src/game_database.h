@@ -47,9 +47,13 @@ void Game_database_close(void);
 // The game is only filled if it's found. After the time given to Game_database_save_no_game, the file is unknown again
 Game_DatabaseResult Game_database_find_file(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], time_t now, Game_Info* game);
 
-// Both replace what was known about the file, and the first one also the information of the game, which other files can share
+// They replace what was known about the file, and the first one also the information of the game, which other files can share
 bool Game_database_save_file(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game);
+bool Game_database_save_choice(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], const Game_Info* game); // The game is only saved if it isn't there: it can lack its authors
 bool Game_database_save_no_game(const uint8_t md5[GAME_DATABASE_MD5_LENGTH], time_t look_again); // 0: never, as the user decided it
+
+// Only the information of the game
+bool Game_database_save_game(const Game_Info* game);
 
 // A picture as it was downloaded: a screen of the Spectrum (6912 bytes) or a file of an image. Without data (length 0, data isn't NULL), the game
 // is known to have none

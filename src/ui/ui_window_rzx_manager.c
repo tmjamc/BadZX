@@ -149,18 +149,26 @@ static void picture_click(void)
     Main_seek_rzx(*(const uint32_t*)UI_hover_sender * FRAMES_PER_SECOND);
 }
 
+static void move_one_picture(bool forward)
+{
+    const uint32_t frame = cursor_frame();
+    if (forward)
+    {
+        Main_seek_rzx(frame + FRAMES_PER_SECOND);
+    }
+    else
+    {
+        Main_seek_rzx(frame > FRAMES_PER_SECOND ? frame - FRAMES_PER_SECOND : 0);
+    }
+}
+
 static void pictures_wheel(int16_t delta_x, int16_t delta_y)
 {
     (void)delta_x;
 
-    const uint32_t frame = cursor_frame();
-    if (delta_y > 0)
+    if (delta_y != 0)
     {
-        Main_seek_rzx(frame > FRAMES_PER_SECOND ? frame - FRAMES_PER_SECOND : 0);
-    }
-    else if (delta_y < 0)
-    {
-        Main_seek_rzx(frame + FRAMES_PER_SECOND);
+        move_one_picture(delta_y < 0);
     }
 }
 
@@ -656,6 +664,23 @@ void UI_window_rzx_manager_open(void)
     }
 
     UI_window_open(&UI_window_rzx_manager);
+}
+
+bool UI_window_rzx_manager_arrow_key(bool forward)
+{
+    // While it waits for a key to record, they are keys of the game
+    if (!Main_paused || Main_rzx_waiting_key || !can_move() || UI_window_find_index(&UI_window_rzx_manager) == -1)
+    {
+        return false;
+    }
+
+    // There's nothing after the end of a recording in progress
+    if (Rzx_playing || !forward)
+    {
+        move_one_picture(forward);
+        UI_window_rzx_manager_show();
+    }
+    return true;
 }
 
 void UI_window_rzx_manager_clean_up(void)

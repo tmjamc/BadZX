@@ -261,6 +261,11 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         return;
     }
 
+    if (pressed && !UI_modal_count && (key == KEYBOARD_KEY_LEFT || key == KEYBOARD_KEY_RIGHT) && UI_window_rzx_manager_arrow_key(key == KEYBOARD_KEY_RIGHT))
+    {
+        return;
+    }
+
     if (pressed && key == KEYBOARD_KEY_F11)
     {
         show_debug = !show_debug;

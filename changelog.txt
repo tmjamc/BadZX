@@ -42,7 +42,8 @@ RZX
 - The RZX Recording manager is a timeline: a strip with a picture of each second
   and a bar with the whole recording. While one plays, click them, drag along the
   bar or turn the mouse wheel to go to any moment, back or forward, or move one
-  frame at a time. The list of bookmarks is gone: they are lines in the bar.
+  frame at a time. While it's paused, the left and right arrow keys move one second.
+  The list of bookmarks is gone: they are lines in the bar.
 - At its end, a recording stays open and paused instead of closing.
 - Record from this point also works with the playback paused. It waits until you
   press a key or use the joystick.

@@ -8,9 +8,9 @@ Tapes
 
 Files
 -----
-- Snapshots, quick saves, recordings, disks and the settings are written to a new
-  file that takes the place of the old one once it's complete. The old one was
-  lost if the disk was full or BadZX closed unexpectedly while saving.
+- Snapshots, recordings, disks and the settings are written to a new file that
+  takes the place of the old one once it's complete. The old one was lost if the
+  disk was full or BadZX closed unexpectedly while saving.
 - Disk manager: New asks about the changes of the disk in the drive after the name
   of the new one. With the UI detached, what the Spectrum wrote to the disk while
   the name was typed was lost.
@@ -23,6 +23,9 @@ Rewind
   too. It's also in the context menu, and the key can be changed.
 - While an RZX is recorded or played, F12 pauses and opens the RZX Recording manager
   instead, where you can go to any moment.
+- Quick save and quick load are gone, and F7 and F4 are free. To keep a game for
+  another day, save a snapshot with F2. The last quick save is still in the folder
+  of the settings, as quick_save.z80, and F3 opens it.
 
 RZX
 ---

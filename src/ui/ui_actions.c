@@ -46,7 +46,6 @@
 #include <crtdbg.h>
 #endif
 
-#define MESSAGE_NO_QUICK_SAVE          UI_TEXT_ICON_WARNING " There is no quick save yet."
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_FINISH_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Small copy not saved." UI_TEXT_DETAIL "The path of the file is too long."
@@ -738,34 +737,6 @@ void UI_action_rewind(void)
     }
 }
 
-void UI_action_quick_save(void)
-{
-    close_context();
-
-    if (!UI_modal_count)
-    {
-        Main_quick_save();
-    }
-}
-
-void UI_action_quick_load(void)
-{
-    close_context();
-
-    if (UI_modal_count)
-    {
-        return;
-    }
-
-    if (!Paths_file_exists(Paths_quick_save))
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NO_QUICK_SAVE);
-        return;
-    }
-
-    UI_action_ask_recording("Quick load", NULL, Main_quick_load);
-}
-
 void UI_action_screenshot(void)
 {
     close_context();
@@ -1212,8 +1183,6 @@ void UI_action_run(Shortcuts_Action action)
     {
         [SHORTCUTS_ACTION_OPEN_MEDIA]    = UI_action_open_media,
         [SHORTCUTS_ACTION_SAVE_SNAPSHOT] = UI_action_save_media,
-        [SHORTCUTS_ACTION_QUICK_SAVE]    = UI_action_quick_save,
-        [SHORTCUTS_ACTION_QUICK_LOAD]    = UI_action_quick_load,
         [SHORTCUTS_ACTION_REWIND]        = UI_action_rewind, // main.c looks at whether it's still held
         [SHORTCUTS_ACTION_SCREENSHOT]    = UI_action_screenshot,
         [SHORTCUTS_ACTION_RESET]         = UI_action_reset,

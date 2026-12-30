@@ -46,8 +46,6 @@
 
 #define MESSAGE_SNAPSHOT_NOT_LOADED   UI_TEXT_ICON_WARNING " Snapshot not loaded."
 #define MESSAGE_SNAPSHOT_NOT_SAVED    UI_TEXT_ICON_WARNING " Snapshot not saved."
-#define MESSAGE_QUICK_SAVED           UI_TEXT_ICON_MEMORY " Quick save done."
-#define MESSAGE_QUICK_LOADED          UI_TEXT_ICON_MEMORY " Quick loaded."
 #define MESSAGE_CONVERTING_TAPE       UI_TEXT_ICON_TAPE " Converting the tape." UI_TEXT_DETAIL "The recording is turned into blocks."
 #define MESSAGE_RZX_NOT_LOADED        UI_TEXT_ICON_WARNING " Recording not loaded."
 #define MESSAGE_RZX_NOT_FINISHED      UI_TEXT_ICON_WARNING " Small copy not saved."
@@ -67,7 +65,6 @@ typedef struct
     char* file_name;
     Snapshot_Z80* snapshot;
     Snapshot_Z80Result result;
-    const char* done_message; // A literal, or NULL to tell only the errors
 } SnapshotJob;
 
 typedef struct
@@ -706,7 +703,7 @@ static void free_snapshot_job(SnapshotJob* job)
     free(job);
 }
 
-static SnapshotJob* new_snapshot_job(const char* file_name, const char* done_message)
+static SnapshotJob* new_snapshot_job(const char* file_name)
 {
     SnapshotJob* job = calloc(1, sizeof(SnapshotJob));
     if (job == NULL)
@@ -721,7 +718,6 @@ static SnapshotJob* new_snapshot_job(const char* file_name, const char* done_mes
         return NULL;
     }
 
-    job->done_message = done_message;
     return job;
 }
 
@@ -741,11 +737,6 @@ static void snapshot_load_done(void* data, bool completed)
         Snapshot_z80_free(snapshot_ready);
         snapshot_ready = job->snapshot;
         job->snapshot = NULL;
-
-        if (job->done_message != NULL)
-        {
-            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, job->done_message);
-        }
     }
     else if (completed)
     {
@@ -775,10 +766,6 @@ static void snapshot_save_done(void* data, bool completed)
     if (completed && job->result != SNAPSHOT_Z80_OK)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->result));
-    }
-    else if (completed && job->done_message != NULL)
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, job->done_message);
     }
 
     free_snapshot_job(job);
@@ -1039,9 +1026,9 @@ void Main_reset(void)
     reset_request = true;
 }
 
-static void load_snapshot(const char* file_name, const char* done_message)
+void Main_load_snapshot(const char* file_name)
 {
-    SnapshotJob* job = new_snapshot_job(file_name, done_message);
+    SnapshotJob* job = new_snapshot_job(file_name);
     if (job == NULL)
     {
         return;
@@ -1050,9 +1037,9 @@ static void load_snapshot(const char* file_name, const char* done_message)
     Jobs_run(snapshot_load_work, snapshot_load_done, job);
 }
 
-static void save_snapshot(const char* file_name, const char* done_message)
+void Main_save_snapshot(const char* file_name)
 {
-    SnapshotJob* job = new_snapshot_job(file_name, done_message);
+    SnapshotJob* job = new_snapshot_job(file_name);
     if (job == NULL)
     {
         return;
@@ -1066,27 +1053,6 @@ static void save_snapshot(const char* file_name, const char* done_message)
     }
 
     Jobs_run_save(snapshot_save_work, snapshot_save_done, job);
-}
-
-void Main_load_snapshot(const char* file_name)
-{
-    load_snapshot(file_name, NULL);
-}
-
-void Main_save_snapshot(const char* file_name)
-{
-    save_snapshot(file_name, NULL);
-}
-
-void Main_quick_save(void)
-{
-    Paths_create_folders(Paths_quick_save); // The settings create it on exit
-    save_snapshot(Paths_quick_save, MESSAGE_QUICK_SAVED);
-}
-
-void Main_quick_load(void)
-{
-    load_snapshot(Paths_quick_save, MESSAGE_QUICK_LOADED);
 }
 
 void Main_play_rzx(const char* file_name)

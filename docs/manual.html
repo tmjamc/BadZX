@@ -337,8 +337,8 @@ function toggleTheme()
     <li>Type a name and press <kbd>Enter</kbd>. If the file exists, BadZX asks before replacing it.</li>
 </ol>
 <p>To continue, open the file with <kbd>F3</kbd>.</p>
-<p><b>Quick save:</b> press <kbd>F7</kbd> to save without choosing a name, and <kbd>F4</kbd> to go back to that point. Both are also in the context menu. There is only one quick save: each one replaces the last. It's kept when you close BadZX, so you can go on another day.</p>
-<p>These notes are for both ways of saving:</p>
+<p>To undo a mistake of the last minute you don't need a snapshot: <a href="#rewind">go back</a> with <kbd>F12</kbd>.</p>
+<p>About the snapshots:</p>
 <ul>
     <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
     <li>Snapshots of the Inves are saved as 48K ones, because the formats have no code for it. If the Inves is the current model when you open one, it stays on the Inves.</li>
@@ -519,10 +519,8 @@ function toggleTheme()
     <tr><td><kbd>F1</kbd></td><td>Help: open this manual</td></tr>
     <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
     <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
-    <tr><td><kbd>F4</kbd></td><td>Quick load: go back to the quick save</td></tr>
     <tr><td><kbd>F5</kbd></td><td>Reset</td></tr>
     <tr><td><kbd>F6</kbd> (hold)</td><td>Fast forward</td></tr>
-    <tr><td><kbd>F7</kbd></td><td>Quick save</td></tr>
     <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
     <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
     <tr><td><kbd>F10</kbd></td><td>Take screenshot</td></tr>
@@ -688,7 +686,6 @@ function toggleTheme()
 </div>
 <p>On a Mac that folder is hidden: in the Finder, choose <b>Go</b> and <b>Go to Folder</b>, and paste the path without the name of the file.</p>
 <p>To go back to the original settings, close BadZX, delete that file and start it again. Your games and snapshots aren't touched.</p>
-<p>The quick save is <code>quick_save.z80</code>, in the same folder.</p>
 
 <h2 id="philosophy">The philosophy behind BadZX</h2>
 <p>The ZX Spectrum was born from engineering compromises. Designed to make home computing affordable, it relied on clever hardware integration and shared resources, resulting in some unusual limitations: no hardware sprites or scrolling, a simple one-bit sound output, and a video system that competed with the CPU for memory access.</p>

@@ -15,9 +15,6 @@ void Main_clean_up(void);
 void Main_reset(void);
 void Main_load_snapshot(const char* file_name);
 void Main_save_snapshot(const char* file_name);
-// A snapshot in the only file of the quick save, which it replaces, and back to it. They tell it
-void Main_quick_save(void);
-void Main_quick_load(void);
 // Goes back in the last minute, one step each time and also while its key is held. It stays paused there until a key of the game is pressed.
 // The index is the one of rewind.h, where Rewind_count() is the moment before going back
 void Main_rewind(void);

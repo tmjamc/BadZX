@@ -38,8 +38,6 @@ static const ActionInfo ACTIONS[SHORTCUTS_ACTION_COUNT] =
 {
     [SHORTCUTS_ACTION_OPEN_MEDIA]            = { "Open media", "openMedia", KEYBOARD_KEY_F3 },
     [SHORTCUTS_ACTION_SAVE_SNAPSHOT]         = { "Save snapshot", "saveSnapshot", KEYBOARD_KEY_F2 },
-    [SHORTCUTS_ACTION_QUICK_SAVE]            = { "Quick save", "quickSave", KEYBOARD_KEY_F7 }, // Far from Reset, which would lose what it was going to save
-    [SHORTCUTS_ACTION_QUICK_LOAD]            = { "Quick load", "quickLoad", KEYBOARD_KEY_F4 },
     [SHORTCUTS_ACTION_REWIND]                = { "Rewind (hold)", "rewind", KEYBOARD_KEY_F12 },
     [SHORTCUTS_ACTION_SCREENSHOT]            = { "Take screenshot", "screenshot", KEYBOARD_KEY_F10 },
     [SHORTCUTS_ACTION_RESET]                 = { "Reset", "reset", KEYBOARD_KEY_F5 },

@@ -6,7 +6,13 @@ out vec4 frag_color;
 
 uniform vec2 u_viewport_size;     // size of the viewport, in screen pixels
 uniform vec2 u_frame_size;        // size of the frame texture, in Spectrum pixels
-uniform sampler2D u_frame;        // the frame of the Spectrum
+uniform sampler2D u_frame;        // the frame of the Spectrum, already mixed with the one before (GigaScreen)
+uniform sampler2D u_previous_frame; // the one before
+uniform float u_previous_weight;  // its part in u_frame, 0 for none
+uniform float u_pixels_per_cycle; // Spectrum pixels per cycle of the colour subcarrier
+uniform float u_line_phase;       // cycles that the subcarrier advances from the start of a line to the start of the next one
+uniform vec2 u_frame_phases;      // cycles at the start of the first line of the frame, and of the previous one
+uniform vec2 u_first_v_signs;     // of V in the first line of each one: 1.0 or -1.0
 uniform bool u_scanlines;         // draw the dark gaps between the lines
 uniform float u_time;            // seconds, drives the RF noise animation
 
@@ -29,9 +35,11 @@ uniform float u_time;            // seconds, drives the RF noise animation
 #define rfGhostDelay      4.0    // a reflected copy of the signal (aerial cable, multipath) ...
 #define rfGhostLevel      0.12   // ... this much weaker, drawn to the right of the picture
 #define rfSaturation      0.85   // chroma level after the tuner
+#define rfCrossColour     1.0    // false colours of the fine patterns of the luma, which the TV takes for chroma (0 = off, 1.0 = real)
 
 #define LUMA_TAPS         2      // taps on each side of the centre
 #define CHROMA_TAPS       4
+#define CROSS_COLOUR_TAPS 6      // whole pixels: 3 times rfChromaSigma
 
 // ---------------------------------------------------------------------------
 // RF noise (weak / badly tuned antenna signal)
@@ -44,6 +52,9 @@ uniform float u_time;            // seconds, drives the RF noise animation
 #define rfSnowGrain       1.0    // luma speck width, in source pixels   (was 1.5)
 #define rfSnowChromaGrain 2.0    // chroma speck width, in source pixels (was 6.0)
 #define rfSnowRows        2.0    // noise rows per source line, 2.0 = half-height specks (was 1.0)
+
+const float TAU  = 6.2831853;
+const vec3  LUMA = vec3(0.299, 0.587, 0.114);
 
 // PAL (BT.601) YUV
 const mat3 RGB_TO_YUV = mat3(0.299, -0.14713,  0.615,
@@ -83,6 +94,63 @@ float evenLine(float y)
     return base + (d < 0.5 ? s : 1.0 - s) - 0.5;
 }
 
+// The false colours (U and V): what the luma has at the frequency of the colour subcarrier, decoded as if it was chroma. The lines are the
+// position of evenLine, in source lines. x is the centre of the chroma filter.
+vec2 crossColour(float x, float line)
+{
+    // The two lines to blend, and the one above them for the delay line. Each vec3 has a value of each line.
+    float y     = line - 0.5;
+    vec3  lines = floor(y) + vec3(-1.0, 0.0, 1.0);
+    vec3  rows  = (clamp(lines, 0.0, u_frame_size.y - 1.0) + 0.5) / u_frame_size.y;
+    float blend = y - lines.y;
+
+    // Of each frame: the sines and cosines of the luma at the subcarrier, before the phase of each line
+    vec3  sin0 = vec3(0.0), cos0 = vec3(0.0);
+    vec3  sin1 = vec3(0.0), cos1 = vec3(0.0);
+    float total = 0.0;
+    float base  = floor(x);
+
+    for (int k = -CROSS_COLOUR_TAPS; k <= CROSS_COLOUR_TAPS; k++)
+    {
+        float centre = base + float(k) + 0.5;
+        float u = clamp(centre, 0.5, u_frame_size.x - 0.5) / u_frame_size.x;
+        float d = centre - x;
+        float w = exp(-0.5 * d * d / (rfChromaSigma * rfChromaSigma));
+        float p = TAU * centre / u_pixels_per_cycle;
+        vec2  carrier = w * vec2(sin(p), cos(p));
+        total += w;
+
+        vec3 luma = LUMA * mat3(textureLod(u_frame, vec2(u, rows.x), 0.0).rgb,
+                                textureLod(u_frame, vec2(u, rows.y), 0.0).rgb,
+                                textureLod(u_frame, vec2(u, rows.z), 0.0).rgb);
+        if (u_previous_weight > 0.0)
+        {
+            // Each frame has its own phase, so the previous one is taken out of the mix
+            vec3 previous = u_previous_weight * (LUMA * mat3(textureLod(u_previous_frame, vec2(u, rows.x), 0.0).rgb,
+                                                             textureLod(u_previous_frame, vec2(u, rows.y), 0.0).rgb,
+                                                             textureLod(u_previous_frame, vec2(u, rows.z), 0.0).rgb));
+            luma -= previous;
+            sin1 += previous * carrier.x;
+            cos1 += previous * carrier.y;
+        }
+        sin0 += luma * carrier.x;
+        cos0 += luma * carrier.y;
+    }
+
+    vec3 phases0 = TAU * fract(lines * u_line_phase + u_frame_phases.x);
+    vec3 phases1 = TAU * fract(lines * u_line_phase + u_frame_phases.y);
+    vec3 vSigns  = 1.0 - 2.0 * mod(lines, 2.0);
+    vec3 us = sin0 * cos(phases0) + cos0 * sin(phases0) + sin1 * cos(phases1) + cos1 * sin(phases1);
+    vec3 vs = vSigns * (u_first_v_signs.x * (cos0 * cos(phases0) - sin0 * sin(phases0)) + u_first_v_signs.y * (cos1 * cos(phases1) - sin1 * sin(phases1)));
+
+    // A pixel has one colour and the subcarrier keeps running inside it: the average of the carrier in the pixel is the one of its centre by this
+    float half_angle = 0.5 * TAU / u_pixels_per_cycle;
+    float level = 2.0 * sin(half_angle) / half_angle / total;
+
+    vec3 weights = vec3((1.0 - blend) * rfPalAverage, mix(1.0 - rfPalAverage, rfPalAverage, blend), blend * (1.0 - rfPalAverage));
+    return level * vec2(dot(us, weights), dot(vs, weights));
+}
+
 // The picture as the TV decodes it from the RF signal, before the noise
 vec3 rfPicture(vec2 uv)
 {
@@ -94,7 +162,8 @@ vec3 rfPicture(vec2 uv)
     // chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
     vec3 wide    = RGB_TO_YUV * lowPass(x - rfChromaDelay, v,   rfChromaSigma, CHROMA_TAPS);
     vec2 uvAbove = (RGB_TO_YUV * lowPass(x - rfChromaDelay, vUp, rfChromaSigma, CHROMA_TAPS)).yz;
-    vec2 chroma  = mix(wide.yz, uvAbove, rfPalAverage) * rfSaturation;   // the PAL delay line averages two lines
+    vec2 chroma  = mix(wide.yz, uvAbove, rfPalAverage);                  // the PAL delay line averages two lines
+    chroma = (chroma + rfCrossColour * crossColour(x - rfChromaDelay, line)) * rfSaturation;
 
     // luma: soft, sharpened again by the TV, plus the ghost (only its edges: the AGC keeps the flat areas)
     float y      = (RGB_TO_YUV * lowPass(x, v, rfLumaSigma, LUMA_TAPS)).x;

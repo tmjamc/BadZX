@@ -148,7 +148,7 @@ static void update_shader(void)
     Platform_atomic_store(&viewport_changed, true);
 }
 
-// The colour subcarrier in the two last frames, for the shader with a PAL signal
+// The colour subcarrier in the two last frames, for the shaders with a PAL signal
 static void set_subcarrier(void)
 {
     const Model_Info* model = Model_current;
@@ -304,15 +304,18 @@ float Display_get_previous_frame_weight(void)
 }
 
 // Uploads the last frame, mixes it with the one before (GigaScreen), adds the jailbars and the other noises, and binds the result for the
-// display shader. If the shader mixes the frames itself (decodes_frames), each one is prepared apart. Returns the weight it has to use.
-static float prepare_frames(bool decodes_frames)
+// display shader. The shaders with a PAL signal also need the previous frame, and the composite one mixes them itself, so its last one isn't
+// mixed. Returns the weight that the shader has to use.
+static float prepare_frames(void)
 {
     const float previous_weight = Display_get_previous_frame_weight();
+    const bool composite = shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE;
+    const bool two_frames = (composite || shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_RF) && previous_weight > 0.0f;
+    const float mix_weight = composite ? 0.0f : previous_weight;
     const bool jailbars = Settings_current.display.jailbars > 0 && Model_current->has_jailbars;
     const bool bus_noise = ULA_bus_noise != NULL;
     const bool power_ripple = Settings_current.display.power_ripple > 0;
     const bool noise = jailbars || bus_noise || power_ripple;
-    const bool two_frames = decodes_frames && previous_weight > 0.0f;
 
     upload_frame(CURRENT_FRAME, ULA_frame);
     if (previous_weight > 0.0f)
@@ -321,7 +324,7 @@ static float prepare_frames(bool decodes_frames)
     }
 
     const GLuint* textures = frame_textures;
-    if (noise || (previous_weight > 0.0f && !two_frames))
+    if (noise || mix_weight > 0.0f)
     {
         if (bus_noise)
         {
@@ -332,7 +335,6 @@ static float prepare_frames(bool decodes_frames)
 
         glViewport(0, 0, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT);
         glUseProgram(jailbars_shader_id);
-        glUniform1f(u_mix_weight, two_frames ? 0.0f : previous_weight);
         glUniform1f(u_jailbars_level, jailbars ? (float)Settings_current.display.jailbars / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
         glUniform1f(u_bus_noise_level, bus_noise ? (float)Settings_current.display.bus_noise / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
         glUniform1f(u_power_ripple_level, power_ripple ? (float)Settings_current.display.power_ripple / SETTINGS_DISPLAY_NOISE_LEVELS : 0.0f);
@@ -342,6 +344,7 @@ static float prepare_frames(bool decodes_frames)
 
         for (int i = 0; i < (two_frames ? FRAME_COUNT : 1); i++)
         {
+            glUniform1f(u_mix_weight, i == CURRENT_FRAME ? mix_weight : 0.0f);
             glBindTexture(GL_TEXTURE_2D, frame_textures[i]);
             glBindFramebuffer(GL_FRAMEBUFFER, prepared_framebuffers[i]);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, JAILBARS_VERTEX_COUNT);
@@ -449,8 +452,7 @@ void Display_in_thread_render(void)
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    const bool composite = shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE;
-    const float previous_weight = prepare_frames(composite);
+    const float previous_weight = prepare_frames();
 
     glUseProgram(shader_id); // The uniforms are set in the current program
 
@@ -462,15 +464,10 @@ void Display_in_thread_render(void)
 
     glUniform1i(u_scanlines, Settings_current.display.scanlines);
 
-    if (Settings_current.display.shader_id == DISPLAY_SHADER_ID_CRT_TV_RF)
-    {
-        glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
-    }
-    else if (composite)
-    {
-        glUniform1f(u_previous_weight, previous_weight);
-        set_subcarrier();
-    }
+    // Ignored by the shaders that don't have them
+    glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
+    glUniform1f(u_previous_weight, previous_weight);
+    set_subcarrier();
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);

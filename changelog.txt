@@ -25,9 +25,9 @@ Emulation
 
 Display
 -------
-- CRT TV (Composite) filter: it now decodes the picture as a PAL television, so the
-  fine patterns of pixels get the false colours of the real one. Chromatrons Attack,
-  for the 128K, is drawn with them.
+- CRT TV filters (RF and Composite): they now decode the colour as a PAL television,
+  so the fine patterns of pixels get the false colours of the real one. Chromatrons
+  Attack, for the 128K, is drawn with them.
 - GigaScreen is mixed by the graphics card. Changing it while the emulation is paused
   is seen at once.
 

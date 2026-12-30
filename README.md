@@ -58,9 +58,10 @@ The following features are implemented in the current version.
 
 - Display shaders that reproduce several ways of connecting a Spectrum to a television, including:
   - RF (the default)
-  - Composite, with a real PAL signal: fine patterns of pixels get false colours, which programs such as *Chromatrons Attack* use to draw
+  - Composite
   - S-Video
   - RGB
+- **False colours of PAL** in the RF and composite shaders: fine patterns of pixels get colours, which programs such as *Chromatrons Attack* use to draw.
 - A crisp scaling shader designed to avoid uneven pixel sizes when scaling by non-integer factors.
 - **GigaScreen anti-flicker.** Optional blending of alternating frames, with two selectable blending strengths.
 - **ULAplus support**, including its 64-colour palette extension. It can be turned off in the display settings.

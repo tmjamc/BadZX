@@ -23,7 +23,7 @@
 // its ID and a length that includes these 5 bytes.
 
 #define RZX_MAX_FILE_SIZE           (128 * 1024 * 1024)
-#define RZX_MAX_INPUT_SIZE          (64 * 1024 * 1024) // Unpacked frames of one input block
+#define RZX_MAX_INPUT_SIZE          (256 * 1024 * 1024) // Unpacked frames of one input block
 
 #define RZX_SIGNATURE               "RZX!"
 #define RZX_HEADER_SIZE             10
@@ -370,6 +370,12 @@ static Rzx_Result read_snapshot(const uint8_t* block, uint32_t block_length, Sna
 
 static Rzx_Result read_frames(Rzx_Block* input, size_t length)
 {
+    // Before asking for memory, as a damaged file can have any count
+    if (input->frame_count > length / FRAME_HEADER_SIZE)
+    {
+        return RZX_ERR_BAD_DATA;
+    }
+
     input->frames = malloc(input->frame_count * sizeof(Rzx_Frame));
     if (input->frames == NULL)
     {
@@ -434,12 +440,6 @@ static Rzx_Result read_input(const uint8_t* block, uint32_t block_length, Rzx_Bl
 
     const uint8_t* data = block + INPUT_FRAMES_OFFSET;
     size_t length = block_length - INPUT_FRAMES_OFFSET;
-
-    // Each frame takes at least its 4 bytes
-    if (input->frame_count > RZX_MAX_INPUT_SIZE / FRAME_HEADER_SIZE)
-    {
-        return RZX_ERR_TOO_BIG;
-    }
 
     if (flags & INPUT_FLAG_COMPRESSED)
     {
@@ -2000,7 +2000,7 @@ struct Rzx_Save
     void** copies;          // Of what the recording goes on changing
     int copy_count;
     char* file_name;
-    int generation;         // Or NO_GENERATION: it's always written
+    int generation;         // Or NO_GENERATION: a small copy, always written
     size_t length;          // Of the file
     Rzx_Result result;
 };
@@ -2008,8 +2008,8 @@ struct Rzx_Save
 static Platform_Lock write_lock = PLATFORM_LOCK_INIT;
 static int write_generation = 0; // It changes when the recording is written or closed: an older save must not replace it
 
-// The frames as the file keeps them: a frame with the same INs as the previous one only has its header
-static void output_input(Output* output, const SavePart* part)
+// The frames as the file keeps them: a frame with the same INs as the previous one only has its header. Returns their size before packing them
+static size_t output_input(Output* output, const SavePart* part)
 {
     Output frames = { 0 };
     for (uint32_t i = 0; i < part->frame_count; i++)
@@ -2041,6 +2041,7 @@ static void output_input(Output* output, const SavePart* part)
     }
 
     free(frames.data);
+    return frames.length;
 }
 
 static void output_creator(Output* output, const Rzx_Save* save)
@@ -2173,13 +2174,14 @@ static void write_save(Rzx_Save* save)
     output32(&output, 0);
     output_creator(&output, save);
 
+    bool too_big = false;
     for (int i = 0; i < save->part_count; i++)
     {
         if (save->parts[i].snapshot != NULL)
         {
             output_bytes(&output, save->parts[i].snapshot->data, save->parts[i].snapshot->length);
         }
-        output_input(&output, &save->parts[i]);
+        too_big |= output_input(&output, &save->parts[i]) > RZX_MAX_INPUT_SIZE;
     }
 
     save->length = output.length;
@@ -2187,6 +2189,11 @@ static void write_save(Rzx_Save* save)
     if (output.failed)
     {
         save->result = RZX_ERR_NO_MEMORY;
+    }
+    else if (save->generation == NO_GENERATION && (too_big || output.length > RZX_MAX_FILE_SIZE))
+    {
+        // It couldn't be opened. A recording is written anyway, as there's nothing else of it
+        save->result = RZX_ERR_TOO_BIG;
     }
     else
     {

@@ -1095,7 +1095,7 @@ void Rzx_playback_start(Rzx_Recording* recording)
     save_picture(0);
 }
 
-static void cancel_take_over(void)
+void Rzx_cancel_take_over(void)
 {
     free(take_over_file_name);
     take_over_file_name = NULL;
@@ -1105,7 +1105,7 @@ static void cancel_take_over(void)
 // The recording stays open
 static void end_playback(Rzx_PlaybackEnd end)
 {
-    cancel_take_over();
+    Rzx_cancel_take_over();
     Rzx_playing = false;
     Rzx_reviewing = false;
     Rzx_playback_at_end = false;
@@ -1176,7 +1176,7 @@ static void end_playback_frame(void)
 
     if (Rzx_playback_stays_open && Rzx_frames_played + 1 >= Rzx_frames_total)
     {
-        cancel_take_over();
+        Rzx_cancel_take_over();
         Rzx_playback_at_end = true;
         return;
     }

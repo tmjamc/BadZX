@@ -482,6 +482,14 @@ void Main_stop_rzx(void)
 
     if (Rzx_reviewing && Rzx_review_modified)
     {
+        // It was about to go on recording from here: it stays paused, as if it had started
+        if (Rzx_take_over_pending)
+        {
+            Rzx_cancel_take_over();
+            rzx_take_over_was_pending = false;
+            Main_set_paused(true);
+        }
+
         (void)Rzx_review_save();
         return;
     }

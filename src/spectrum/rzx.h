@@ -207,6 +207,8 @@ Rzx_Save* Rzx_autosave_prepare(void);
 Rzx_Save* Rzx_finish_prepare(const char* file_name);
 // While a take over is pending, outside the interrupt signal: returns true if the playback became a recording (or ended without memory)
 bool Rzx_take_over(void);
+// The playback goes on
+void Rzx_cancel_take_over(void);
 void Rzx_record_in(uint8_t value);
 // At each instruction during the interrupt signal: returns true at the first one, where it ends the frame and takes the interrupt
 bool Rzx_record_interrupt_signal(void);

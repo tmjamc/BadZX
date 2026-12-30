@@ -1,0 +1,46 @@
+#ifndef GAME_LOOKUP_H
+#define GAME_LOOKUP_H
+
+#include <stdbool.h>
+#include "game_database.h"
+
+// Tells which game is in a file, for the open dialog: first in the database of BadZX (games.db, in the folder of the settings) and then online, in
+// ZXInfo (https://zxinfo.dk), by the MD5 of the file and by its name. What it finds goes to the database. It works on threads of its own, and
+// its functions are only for the emulation thread
+
+#define GAME_LOOKUP_CANDIDATES_MAX 8
+
+typedef enum
+{
+    GAME_LOOKUP_NONE,       // No file, or one that can't be read
+    GAME_LOOKUP_SEARCHING,
+    GAME_LOOKUP_FOUND,
+    GAME_LOOKUP_SEVERAL,    // The user has to choose, with Game_lookup_choose
+    GAME_LOOKUP_NOT_FOUND,
+    GAME_LOOKUP_NOT_ONLINE, // It isn't in the database, and Game_lookup_online is false
+    GAME_LOOKUP_NO_ANSWER   // Without network, or the server failed. It's tried again when the file is selected again
+} Game_LookupState;
+
+typedef struct
+{
+    Game_LookupState state;
+    Game_Info game;                                    // Found
+    Game_Info candidates[GAME_LOOKUP_CANDIDATES_MAX];  // Several, the most similar ones first. Without their authors
+    int candidate_count;
+} Game_Lookup;
+
+// The user has accepted it: the server gets the MD5 of the files, their names and the address of the computer
+extern bool Game_lookup_online;
+
+// The file can be inside a zip. NULL for none. Nothing happens if it's the one already selected
+void Game_lookup_select(const char* path);
+
+// To call it in each frame while its result is shown. It only goes online if the same file stays selected for half a second
+const Game_Lookup* Game_lookup_update(void);
+
+// One of the candidates, or -1 if it's none of them, and then the file isn't looked for again
+void Game_lookup_choose(int candidate);
+
+void Game_lookup_clean_up(void);
+
+#endif

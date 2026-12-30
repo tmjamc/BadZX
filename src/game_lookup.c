@@ -1,0 +1,566 @@
+#include "game_lookup.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cJSON.h"
+#include "code_page.h"
+#include "file.h"
+#include "game_names.h"
+#include "http_client.h"
+#include "md5.h"
+#include "paths.h"
+#include "platform.h"
+#include "str.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+// The checks use a server of their own
+#ifndef GAME_LOOKUP_SERVER
+#define GAME_LOOKUP_SERVER "https://api.zxinfo.dk/v5"
+#endif
+
+#define USER_AGENT          "BadZX/0.8" // The server asks the programs for their name. Also to change in each version
+#define DATABASE_FILE_NAME  "games.db"
+#define FILE_MAX_LENGTH     (64 * 1024 * 1024)
+#define ANSWER_MAX_LENGTH   (2 * 1024 * 1024)
+#define SEARCH_SIZE         "30"
+#define ONLINE_DELAY        (PLATFORM_TICKS_PER_SECOND / 2)
+#define LOOK_AGAIN_SECONDS  (30 * 24 * 60 * 60) // The games that aren't there today can be there another day
+#define STOP_WAIT_MS        1000
+#define ADDRESS_SIZE        1024
+
+typedef enum
+{
+    STEP_NONE,
+    STEP_DATABASE,
+    STEP_ONLINE,
+    STEP_CHOICE
+} Step;
+
+typedef struct
+{
+    Step step;
+    int file_number; // Of the file selected then, to ignore the answers about another one
+    char path[PATHS_SIZE];
+    uint8_t md5[MD5_LENGTH]; // But for the database, that calculates it
+    Game_Info choice; // Its ID is 0 for none
+} Request;
+
+typedef struct
+{
+    Game_Lookup lookup;
+    int file_number;
+    uint8_t md5[MD5_LENGTH];
+    bool needs_online; // The database doesn't have it
+} Answer;
+
+// Two, so a server that doesn't answer never delays what is in the database
+typedef struct
+{
+    Platform_Thread* thread;
+    Platform_Condition request_waiting;
+    Request request;
+} Worker;
+
+bool Game_lookup_online;
+
+// Between the threads, with the lock
+static Platform_Lock lock = PLATFORM_LOCK_INIT;
+static Worker database_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
+static Worker online_worker = { .request_waiting = PLATFORM_CONDITION_INIT };
+static Answer answer;
+static bool stopping;
+
+// For the functions of game_database.h. Never taken while waiting for the server
+static Platform_Lock database_lock = PLATFORM_LOCK_INIT;
+
+// Of the emulation thread
+static Game_Lookup shown;
+static char selected_path[PATHS_SIZE];
+static uint8_t selected_md5[MD5_LENGTH];
+static int selected_file_number;
+static int64_t selected_ticks;
+static bool asked_online;
+
+static void copy_json_text(char* buffer, size_t size, const cJSON* text)
+{
+    Code_page_copy_utf8(buffer, size, cJSON_IsString(text) ? text->valuestring : "");
+}
+
+// The names of a list, separated by commas. As many as fit
+static void copy_json_names(char* buffer, size_t size, const cJSON* list, const char* type)
+{
+    size_t length = 0;
+    buffer[0] = '\0';
+
+    const cJSON* item;
+    cJSON_ArrayForEach(item, list)
+    {
+        const cJSON* name = cJSON_GetObjectItemCaseSensitive(item, "name");
+        const cJSON* item_type = cJSON_GetObjectItemCaseSensitive(item, "type");
+        if (!cJSON_IsString(name) || (type != NULL && cJSON_IsString(item_type) && strcmp(item_type->valuestring, type) != 0))
+        {
+            continue;
+        }
+
+        const int written = snprintf(buffer + length, size - length, "%s%s", length > 0 ? ", " : "", name->valuestring);
+        if (written < 0 || (size_t)written >= size - length)
+        {
+            if (length > 0)
+            {
+                buffer[length] = '\0';
+            }
+            else
+            {
+                Code_page_copy_utf8(buffer, size, name->valuestring);
+            }
+            break;
+        }
+        length += (size_t)written;
+    }
+}
+
+// An entry of ZXDB as all the answers have it. Returns false if it isn't one
+static bool read_game(const cJSON* entry, Game_Info* game)
+{
+    const cJSON* id = cJSON_GetObjectItemCaseSensitive(entry, "_id");
+    const cJSON* source = cJSON_GetObjectItemCaseSensitive(entry, "_source");
+    const cJSON* title = cJSON_GetObjectItemCaseSensitive(source, "title");
+    const cJSON* year = cJSON_GetObjectItemCaseSensitive(source, "originalYearOfRelease");
+
+    game->id = cJSON_IsString(id) ? atoi(id->valuestring) : 0;
+    game->year = cJSON_IsNumber(year) ? year->valueint : 0;
+    copy_json_text(game->title, sizeof(game->title), title);
+    copy_json_text(game->genre, sizeof(game->genre), cJSON_GetObjectItemCaseSensitive(source, "genre"));
+    copy_json_text(game->machine, sizeof(game->machine), cJSON_GetObjectItemCaseSensitive(source, "machineType"));
+    copy_json_names(game->publisher, sizeof(game->publisher), cJSON_GetObjectItemCaseSensitive(source, "publishers"), NULL);
+    copy_json_names(game->authors, sizeof(game->authors), cJSON_GetObjectItemCaseSensitive(source, "authors"), "Creator");
+
+    return game->id > 0 && game->title[0] != '\0';
+}
+
+// Returns the status of HTTP, and 0 also if what it receives isn't JSON
+static int get_json(const char* address, cJSON** json)
+{
+    uint8_t* data;
+    size_t length;
+    int status = Http_client_get(address, ANSWER_MAX_LENGTH, &data, &length);
+
+    *json = NULL;
+    if (status == 200)
+    {
+        *json = data != NULL ? cJSON_ParseWithLength((const char*)data, length) : NULL;
+        if (*json == NULL)
+        {
+            status = 0;
+        }
+    }
+
+    free(data);
+    return status;
+}
+
+static void save_file(const uint8_t* md5, const Game_Info* game)
+{
+    Platform_lock(&database_lock);
+    Game_database_save_file(md5, game);
+    Platform_unlock(&database_lock);
+}
+
+static void save_no_game(const uint8_t* md5, time_t look_again)
+{
+    Platform_lock(&database_lock);
+    Game_database_save_no_game(md5, look_again);
+    Platform_unlock(&database_lock);
+}
+
+static Game_LookupState save_game_of_file(const uint8_t* md5, int game_id, Game_Info* game)
+{
+    char address[ADDRESS_SIZE];
+    snprintf(address, sizeof(address), "%s/entries/%07d?mode=compact", GAME_LOOKUP_SERVER, game_id);
+
+    cJSON* json;
+    const bool read = get_json(address, &json) == 200 && read_game(json, game);
+    cJSON_Delete(json);
+
+    if (!read)
+    {
+        return GAME_LOOKUP_NO_ANSWER;
+    }
+
+    save_file(md5, game);
+    return GAME_LOOKUP_FOUND;
+}
+
+// The other computers of ZXDB, that BadZX doesn't emulate. An unknown one can be a Spectrum
+static bool is_other_computer(const char* machine)
+{
+    static const char* OTHERS[] = { "ZX8", "ZX-Spectrum Next", "SAM", "Sinclair QL", "Jupiter", "Lambda", "Cambridge", "ZX-Evolution", "ATM", "AT Computer", "Baltic" };
+
+    for (size_t i = 0; i < sizeof(OTHERS) / sizeof(OTHERS[0]); i++)
+    {
+        if (strncmp(machine, OTHERS[i], strlen(OTHERS[i])) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void write_search_address(const char* title, char address[ADDRESS_SIZE])
+{
+    int length = snprintf(address, ADDRESS_SIZE, "%s/search/", GAME_LOOKUP_SERVER);
+
+    // It accepts 200 characters
+    for (int i = 0; title[i] != '\0' && i < 200; i++)
+    {
+        length += snprintf(address + length, (size_t)(ADDRESS_SIZE - length), "%%%02X", (uint8_t)title[i]);
+    }
+
+    snprintf(address + length, (size_t)(ADDRESS_SIZE - length), "?mode=tiny&contenttype=SOFTWARE&size=" SEARCH_SIZE);
+}
+
+static void add_candidates(const cJSON* hits, const char* title, Game_NamesLikeness likeness, Game_Lookup* found)
+{
+    const cJSON* hit;
+    cJSON_ArrayForEach(hit, hits)
+    {
+        if (found->candidate_count == GAME_LOOKUP_CANDIDATES_MAX)
+        {
+            break;
+        }
+
+        Game_Info* game = &found->candidates[found->candidate_count];
+        if (read_game(hit, game) && !is_other_computer(game->machine) && Game_names_compare(title, game->title) == likeness)
+        {
+            found->candidate_count++;
+        }
+    }
+}
+
+static Game_LookupState search_by_name(const Request* request, Game_Lookup* found)
+{
+    char title[GAME_NAMES_SIZE];
+    Game_names_get_title(request->path, title);
+
+    if (title[0] != '\0')
+    {
+        char address[ADDRESS_SIZE];
+        write_search_address(title, address);
+
+        cJSON* json;
+        if (get_json(address, &json) != 200)
+        {
+            cJSON_Delete(json);
+            return GAME_LOOKUP_NO_ANSWER;
+        }
+
+        // The server sorts them by likeness, and always adds others that only have a word in common
+        const cJSON* hits = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(json, "hits"), "hits");
+        add_candidates(hits, title, GAME_NAMES_SAME, found);
+        const int same_count = found->candidate_count;
+        add_candidates(hits, title, GAME_NAMES_SIMILAR, found);
+        cJSON_Delete(json);
+
+        if (same_count == 1)
+        {
+            return save_game_of_file(request->md5, found->candidates[0].id, &found->game);
+        }
+
+        if (found->candidate_count > 0)
+        {
+            return GAME_LOOKUP_SEVERAL;
+        }
+    }
+
+    save_no_game(request->md5, time(NULL) + LOOK_AGAIN_SECONDS);
+    return GAME_LOOKUP_NOT_FOUND;
+}
+
+// Another file was selected meanwhile
+static bool is_replaced(void)
+{
+    Platform_lock(&lock);
+    const bool replaced = online_worker.request.step != STEP_NONE || stopping;
+    Platform_unlock(&lock);
+    return replaced;
+}
+
+static Game_LookupState look_online(const Request* request, Game_Lookup* found)
+{
+    char address[ADDRESS_SIZE];
+    int length = snprintf(address, sizeof(address), "%s/filecheck/", GAME_LOOKUP_SERVER);
+    for (int i = 0; i < MD5_LENGTH; i++)
+    {
+        length += snprintf(address + length, sizeof(address) - (size_t)length, "%02x", request->md5[i]);
+    }
+
+    cJSON* json;
+    const int status = get_json(address, &json);
+    const cJSON* id = cJSON_GetObjectItemCaseSensitive(json, "entry_id");
+    const int game_id = cJSON_IsString(id) ? atoi(id->valuestring) : 0;
+    cJSON_Delete(json);
+
+    if (is_replaced())
+    {
+        return GAME_LOOKUP_NO_ANSWER;
+    }
+
+    if (status == 200 && game_id > 0)
+    {
+        return save_game_of_file(request->md5, game_id, &found->game);
+    }
+
+    return status == 404 ? search_by_name(request, found) : GAME_LOOKUP_NO_ANSWER;
+}
+
+static Game_LookupState save_choice(const Request* request, Game_Lookup* found)
+{
+    if (request->choice.id == 0)
+    {
+        save_no_game(request->md5, 0);
+        return GAME_LOOKUP_NOT_FOUND;
+    }
+
+    if (save_game_of_file(request->md5, request->choice.id, &found->game) == GAME_LOOKUP_NO_ANSWER)
+    {
+        // What is known of it, without the authors
+        found->game = request->choice;
+        save_file(request->md5, &found->game);
+    }
+    return GAME_LOOKUP_FOUND;
+}
+
+static void look_in_database(const char* path, Answer* found)
+{
+    uint8_t* data;
+    size_t length;
+    if (File_read(path, FILE_MAX_LENGTH, &data, &length) != FILE_READ_OK)
+    {
+        found->lookup.state = GAME_LOOKUP_NONE;
+        return;
+    }
+
+    Md5_calculate(data, length, found->md5);
+    free(data);
+
+    Platform_lock(&database_lock);
+    const Game_DatabaseResult database_result = Game_database_find_file(found->md5, time(NULL), &found->lookup.game);
+    Platform_unlock(&database_lock);
+
+    switch (database_result)
+    {
+        case GAME_DATABASE_FOUND:
+            found->lookup.state = GAME_LOOKUP_FOUND;
+            break;
+
+        case GAME_DATABASE_NO_GAME:
+            found->lookup.state = GAME_LOOKUP_NOT_FOUND;
+            break;
+
+        default:
+            found->lookup.state = GAME_LOOKUP_SEARCHING;
+            found->needs_online = true;
+            break;
+    }
+}
+
+// Waits for a request. Returns false when BadZX closes
+static bool take_request(Worker* worker, Request* request)
+{
+    Platform_lock(&lock);
+    while (!stopping && worker->request.step == STEP_NONE)
+    {
+        Platform_condition_wait(&worker->request_waiting, &lock);
+    }
+
+    *request = worker->request;
+    worker->request.step = STEP_NONE;
+
+    const bool taken = !stopping;
+    Platform_unlock(&lock);
+    return taken;
+}
+
+static void give_answer(const Request* request, Answer* new_answer)
+{
+    Platform_lock(&lock);
+    new_answer->file_number = request->file_number;
+    answer = *new_answer;
+    Platform_unlock(&lock);
+}
+
+static void run_database(void* data)
+{
+    (void)data;
+
+    char* file_name = Paths_join(Paths_roaming_app_data, DATABASE_FILE_NAME);
+    if (file_name != NULL)
+    {
+        Platform_lock(&database_lock);
+        Game_database_open(file_name);
+        Platform_unlock(&database_lock);
+        free(file_name);
+    }
+
+    Request request;
+    while (take_request(&database_worker, &request))
+    {
+        Answer found = { 0 };
+        look_in_database(request.path, &found);
+        give_answer(&request, &found);
+    }
+
+    // The other thread can still be waiting for the server: without a database, it doesn't save anything
+    Platform_lock(&database_lock);
+    Game_database_close();
+    Platform_unlock(&database_lock);
+}
+
+static void run_online(void* data)
+{
+    (void)data;
+
+    const bool can_ask = Http_client_init(USER_AGENT);
+
+    Request request;
+    while (take_request(&online_worker, &request))
+    {
+        Answer found = { 0 };
+        memcpy(found.md5, request.md5, MD5_LENGTH);
+
+        if (request.step == STEP_CHOICE)
+        {
+            found.lookup.state = save_choice(&request, &found.lookup);
+        }
+        else
+        {
+            found.lookup.state = can_ask ? look_online(&request, &found.lookup) : GAME_LOOKUP_NO_ANSWER;
+        }
+
+        give_answer(&request, &found);
+    }
+
+    Http_client_clean_up();
+}
+
+// It takes the place of the one that is waiting, about the file selected before
+static void send_request(Step step, const Game_Info* choice)
+{
+    Worker* worker = step == STEP_DATABASE ? &database_worker : &online_worker;
+
+    if (worker->thread == NULL)
+    {
+        worker->thread = Platform_thread_start(step == STEP_DATABASE ? run_database : run_online, NULL);
+        if (worker->thread == NULL)
+        {
+            shown.state = GAME_LOOKUP_NONE;
+            return;
+        }
+    }
+
+    Platform_lock(&lock);
+    worker->request.step = step;
+    worker->request.file_number = selected_file_number;
+    memcpy(worker->request.path, selected_path, sizeof(selected_path));
+    memcpy(worker->request.md5, selected_md5, MD5_LENGTH);
+    if (choice != NULL)
+    {
+        worker->request.choice = *choice;
+    }
+    answer.file_number = 0;
+    Platform_condition_signal(&worker->request_waiting);
+    Platform_unlock(&lock);
+
+    shown.state = GAME_LOOKUP_SEARCHING;
+}
+
+void Game_lookup_select(const char* path)
+{
+    if (path == NULL || strlen(path) >= sizeof(selected_path))
+    {
+        path = "";
+    }
+
+    if (strcmp(path, selected_path) == 0)
+    {
+        return;
+    }
+
+    strcpy(selected_path, path);
+    selected_file_number++;
+    selected_ticks = Platform_get_ticks();
+    asked_online = false;
+    shown.state = GAME_LOOKUP_NONE;
+
+    if (path[0] != '\0')
+    {
+        send_request(STEP_DATABASE, NULL);
+    }
+}
+
+const Game_Lookup* Game_lookup_update(void)
+{
+    if (shown.state != GAME_LOOKUP_SEARCHING && shown.state != GAME_LOOKUP_NOT_ONLINE)
+    {
+        return &shown;
+    }
+
+    bool unknown = false;
+
+    Platform_lock(&lock);
+    if (answer.file_number == selected_file_number)
+    {
+        shown = answer.lookup;
+        memcpy(selected_md5, answer.md5, MD5_LENGTH);
+        unknown = answer.needs_online;
+    }
+    Platform_unlock(&lock);
+
+    if (unknown && !Game_lookup_online)
+    {
+        shown.state = GAME_LOOKUP_NOT_ONLINE;
+    }
+    else if (unknown && !asked_online && Platform_get_ticks() - selected_ticks >= ONLINE_DELAY)
+    {
+        asked_online = true;
+        send_request(STEP_ONLINE, NULL);
+    }
+
+    return &shown;
+}
+
+void Game_lookup_choose(int candidate)
+{
+    if (shown.state != GAME_LOOKUP_SEVERAL || candidate >= shown.candidate_count)
+    {
+        return;
+    }
+
+    static const Game_Info NO_GAME = { 0 };
+    send_request(STEP_CHOICE, candidate >= 0 ? &shown.candidates[candidate] : &NO_GAME);
+}
+
+void Game_lookup_clean_up(void)
+{
+    Platform_lock(&lock);
+    stopping = true;
+    Platform_condition_signal(&database_worker.request_waiting);
+    Platform_condition_signal(&online_worker.request_waiting);
+    Platform_unlock(&lock);
+
+    // If it's waiting for the server it's left alone. The database goes last, for what it was saving
+    if (online_worker.thread != NULL)
+    {
+        Platform_thread_wait(online_worker.thread, STOP_WAIT_MS);
+        online_worker.thread = NULL;
+    }
+    if (database_worker.thread != NULL)
+    {
+        Platform_thread_wait(database_worker.thread, STOP_WAIT_MS);
+        database_worker.thread = NULL;
+    }
+}

@@ -136,6 +136,9 @@ WIN32
     src/basic_keys.c
     src/jobs.c
     src/game_database.c
+    src/game_lookup.c
+    src/game_names.c
+    src/md5.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
     src/libs/sqlite/sqlite3.c

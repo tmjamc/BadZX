@@ -26,7 +26,8 @@ Emulation
 Tapes
 -----
 - The CSW recordings (block 0x18) and the generalized data (block 0x19) of .tzx tapes
-  are played. They were skipped, so tapes as Mother of Charlotte (Twister) didn't load.
+  are played. They were skipped, so tapes such as Mother of Charlotte (Twister)
+  didn't load.
 
 Display
 -------

@@ -163,6 +163,8 @@ The following projects and references were consulted for ideas and compatibility
 - [RZX format specification](https://worldofspectrum.net/RZXformat.html), by Ramsoft — RZX playback and recording.
 - [El Inves Spectrum+, a fondo](http://www.zxprojects.com/inves/) — Inves Spectrum+ hardware description and measurements.
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
+- [Clock Signal (CLK)](https://github.com/TomHarte/CLK) — False colours of the PAL signal.
+- [World of Spectrum forums](https://worldofspectrum.org/forums/discussion/22690/interlace-demo/p2) — Cause of the narrower ink pixels.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
 ## License

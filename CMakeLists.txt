@@ -148,51 +148,51 @@ WIN32
     src/libs/miniaudio/miniaudio.c
     ${badzx_resources}
     src/ui/ui_main.c
-    src/ui/ui_window.c
-    src/ui/ui_rect.c
-    src/ui/ui_text.c
-    src/ui/ui_dropdown.c
-    src/ui/ui_edit.c
-    src/ui/ui_focus.c
-    src/ui/ui_game_pictures.c
+    src/ui/widgets/ui_window.c
+    src/ui/widgets/ui_rect.c
+    src/ui/widgets/ui_text.c
+    src/ui/widgets/ui_dropdown.c
+    src/ui/widgets/ui_edit.c
+    src/ui/widgets/ui_focus.c
+    src/ui/widgets/ui_game_pictures.c
     src/ui/ui_theme.c
-    src/ui/ui_button.c
-    src/ui/ui_check.c
-    src/ui/ui_collapsible.c
-    src/ui/ui_scrollbar.c
-    src/ui/ui_table.c
-    src/ui/ui_list.c
-    src/ui/ui_line.c
+    src/ui/widgets/ui_button.c
+    src/ui/widgets/ui_check.c
+    src/ui/widgets/ui_collapsible.c
+    src/ui/widgets/ui_scrollbar.c
+    src/ui/widgets/ui_table.c
+    src/ui/widgets/ui_list.c
+    src/ui/widgets/ui_line.c
     src/ui/ui_actions.c
-    src/ui/ui_slider.c
-    src/ui/ui_window_top_menu.c
-    src/ui/ui_window_settings.c
-    src/ui/ui_settings_model.c
-    src/ui/ui_settings_display.c
-    src/ui/ui_settings_online.c
-    src/ui/ui_settings_quirks.c
-    src/ui/ui_settings_joystick.c
-    src/ui/ui_settings_shortcuts.c
-    src/ui/ui_window_optimal_refresh_rate.c
-    src/ui/ui_window_edit_model.c
-    src/ui/ui_window_error.c
-    src/ui/ui_window_choose_game.c
-    src/ui/ui_window_confirm.c
-    src/ui/ui_window_screenshot.c
-    src/ui/ui_window_keyboard.c
-    src/ui/ui_window_basic_keys.c
-    src/ui/ui_window_open_file.c
-    src/ui/ui_window_tape_manager.c
-    src/ui/ui_tape_options.c
-    src/ui/ui_window_notification.c
-    src/ui/ui_window_context_menu.c
-    src/ui/ui_window_disk_manager.c
-    src/ui/ui_window_sound_manager.c
-    src/ui/ui_sound_options.c
-    src/ui/ui_window_rzx_manager.c
-    src/ui/ui_window_rewind.c
-    src/ui/ui_pictures.c
-    src/ui/ui_window_pokes.c
+    src/ui/widgets/ui_slider.c
+    src/ui/windows/ui_window_top_menu.c
+    src/ui/windows/ui_window_settings.c
+    src/ui/settings/ui_settings_model.c
+    src/ui/settings/ui_settings_display.c
+    src/ui/settings/ui_settings_online.c
+    src/ui/settings/ui_settings_quirks.c
+    src/ui/settings/ui_settings_joystick.c
+    src/ui/settings/ui_settings_shortcuts.c
+    src/ui/windows/ui_window_optimal_refresh_rate.c
+    src/ui/windows/ui_window_edit_model.c
+    src/ui/windows/ui_window_error.c
+    src/ui/windows/ui_window_choose_game.c
+    src/ui/windows/ui_window_confirm.c
+    src/ui/windows/ui_window_screenshot.c
+    src/ui/windows/ui_window_keyboard.c
+    src/ui/windows/ui_window_basic_keys.c
+    src/ui/windows/ui_window_open_file.c
+    src/ui/windows/ui_window_tape_manager.c
+    src/ui/settings/ui_tape_options.c
+    src/ui/windows/ui_window_notification.c
+    src/ui/windows/ui_window_context_menu.c
+    src/ui/windows/ui_window_disk_manager.c
+    src/ui/windows/ui_window_sound_manager.c
+    src/ui/settings/ui_sound_options.c
+    src/ui/windows/ui_window_rzx_manager.c
+    src/ui/windows/ui_window_rewind.c
+    src/ui/widgets/ui_pictures.c
+    src/ui/windows/ui_window_pokes.c
     ${badzx_core_sources}
 )
 
@@ -205,6 +205,9 @@ set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src/input
     ${CMAKE_CURRENT_SOURCE_DIR}/src/games
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/widgets
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/windows
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/settings
     ${CMAKE_CURRENT_SOURCE_DIR}/src/resources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/hidapi
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/hidapi/windows

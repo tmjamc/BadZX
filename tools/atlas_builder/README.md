@@ -34,8 +34,8 @@ To add an icon:
 1. Save it as `atlas/icons/<name>.png` (most of them are 20 x 20, white on a transparent background).
 2. Save it also at 40 x 40 as `atlas_2x/icons/<name>.png`.
 3. Build the `texture_atlas` target.
-4. Add its `UI_TEXT_ICON_<NAME>` to `src/ui/ui_text.h`, with a free code.
-5. Put `{ ATLAS_ICON_<NAME>, -2, 2, 20 }` in the line of that code of `glyphs_icons`, in `src/ui/ui_text.c`. The last three
+4. Add its `UI_TEXT_ICON_<NAME>` to `src/ui/widgets/ui_text.h`, with a free code.
+5. Put `{ ATLAS_ICON_<NAME>, -2, 2, 20 }` in the line of that code of `glyphs_icons`, in `src/ui/widgets/ui_text.c`. The last three
    numbers are the x offset, the y offset and the advance.
 
 The glyph tables of the fonts in `ui_text.c` have the coordinates inside `font_normal.png` and `font_small.png`, as

@@ -31,54 +31,54 @@ set(BADZX_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pgo" CACHE PATH "Folder for the p
 
 # The emulated machine and the file reading, shared by BadZX and the test runner
 set(badzx_core_sources
-    src/code_page.c
-    src/paths.c
-    src/random.c
-    src/file.c
-    src/archive.c
+    src/base/code_page.c
+    src/base/paths.c
+    src/base/random.c
+    src/base/file.c
+    src/base/archive.c
     src/libs/miniz/miniz.c
     src/spectrum/spectrum.c
-    src/spectrum/rzx.c
+    src/spectrum/history/rzx.c
     src/spectrum/pokes.c
-    src/spectrum/snapshot.c
-    src/spectrum/machine_state.c
-    src/spectrum/rewind.c
-    src/spectrum/snapshot_sna.c
-    src/spectrum/snapshot_sem.c
-    src/spectrum/snapshot_sp.c
-    src/spectrum/snapshot_szx.c
-    src/spectrum/snapshot_z80.c
+    src/spectrum/snapshots/snapshot.c
+    src/spectrum/history/machine_state.c
+    src/spectrum/history/rewind.c
+    src/spectrum/snapshots/snapshot_sna.c
+    src/spectrum/snapshots/snapshot_sem.c
+    src/spectrum/snapshots/snapshot_sp.c
+    src/spectrum/snapshots/snapshot_szx.c
+    src/spectrum/snapshots/snapshot_z80.c
     src/spectrum/core/models.c
     src/spectrum/core/ula.c
     src/spectrum/core/memory.c
     src/spectrum/core/io.c
     src/spectrum/core/z80.c
     src/spectrum/core/beeper.c
-    src/spectrum/devices/ay_3_8912.c
-    src/spectrum/devices/dac.c
-    src/spectrum/devices/wd_1793.c
-    src/spectrum/devices/u_pd_765_a.c
-    src/spectrum/devices/floppy_sound.c
-    src/spectrum/devices/tape.c
-    src/spectrum/devices/tape_player.c
-    src/spectrum/devices/tape_saver.c
-    src/spectrum/devices/tape_ear_tracker.c
-    src/spectrum/devices/tape_pulses.c
-    src/spectrum/devices/tape_pzx.c
-    src/spectrum/devices/tape_wav.c
-    src/spectrum/devices/joystick.c
-    src/spectrum/devices/key_matrix.c
+    src/spectrum/devices/sound/ay_3_8912.c
+    src/spectrum/devices/sound/dac.c
+    src/spectrum/devices/disk/wd_1793.c
+    src/spectrum/devices/disk/u_pd_765_a.c
+    src/spectrum/devices/disk/floppy_sound.c
+    src/spectrum/devices/tape/tape.c
+    src/spectrum/devices/tape/tape_player.c
+    src/spectrum/devices/tape/tape_saver.c
+    src/spectrum/devices/tape/tape_ear_tracker.c
+    src/spectrum/devices/tape/tape_pulses.c
+    src/spectrum/devices/tape/tape_pzx.c
+    src/spectrum/devices/tape/tape_wav.c
+    src/spectrum/devices/input/joystick.c
+    src/spectrum/devices/input/key_matrix.c
 )
 
 if(WIN32)
-    list(APPEND badzx_core_sources src/platform_windows.c)
+    list(APPEND badzx_core_sources src/platform/platform_windows.c)
     set(badzx_resources src/resources/resources.rc)
 
     # The resource compiler doesn't notice a change in these files by itself: the textures must match texture_atlas.h and texture_fonts_2x.h, and the shaders and snapshots the code
     file(GLOB badzx_shaders_and_snapshots CONFIGURE_DEPENDS src/resources/shaders/* src/resources/snapshots/*)
     set_property(SOURCE src/resources/resources.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/texture_2x.png;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.ico;${CMAKE_CURRENT_SOURCE_DIR}/src/resources/images/icon/badzx.png;${badzx_shaders_and_snapshots}")
 else()
-    list(APPEND badzx_core_sources src/platform_posix.c)
+    list(APPEND badzx_core_sources src/platform/platform_posix.c)
 
     if(APPLE)
         # Dates, names of files, message box and sleep in platform_posix.c
@@ -116,31 +116,31 @@ endif()
 add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 
 if(WIN32)
-    set(badzx_system_sources src/entry.c src/game_controller.c src/window_windows.c src/http_client_windows.c src/libs/hidapi/windows/hid.c)
+    set(badzx_system_sources src/app/entry.c src/input/game_controller.c src/platform/window_windows.c src/platform/http_client_windows.c src/libs/hidapi/windows/hid.c)
 else()
-    set(badzx_system_sources src/entry_posix.c src/game_controller_glfw.c)
+    set(badzx_system_sources src/app/entry_posix.c src/input/game_controller_glfw.c)
 endif()
 
 add_executable(BadZX
 WIN32
     ${badzx_system_sources}
-    src/main.c
-    src/settings.c
-    src/app.c
-    src/pgo_train.c
-    src/measure.c
-    src/shaders.c
-    src/display.c
-    src/audio.c
-    src/keyboard.c
-    src/shortcuts.c
-    src/screenshot.c
-    src/basic_keys.c
-    src/jobs.c
-    src/game_database.c
-    src/game_lookup.c
-    src/game_names.c
-    src/md5.c
+    src/app/main.c
+    src/app/settings.c
+    src/app/app.c
+    src/app/pgo_train.c
+    src/app/measure.c
+    src/video/shaders.c
+    src/video/display.c
+    src/audio/audio.c
+    src/input/keyboard.c
+    src/app/shortcuts.c
+    src/video/screenshot.c
+    src/input/basic_keys.c
+    src/app/jobs.c
+    src/games/game_database.c
+    src/games/game_lookup.c
+    src/games/game_names.c
+    src/base/md5.c
     src/libs/cJSON/cJSON.c
     src/libs/glad/src/gl.c
     src/libs/sqlite/sqlite3.c
@@ -197,7 +197,13 @@ WIN32
 )
 
 set(badzx_include_directories
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/app
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/base
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/video
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/audio
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/input
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/games
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
     ${CMAKE_CURRENT_SOURCE_DIR}/src/resources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/hidapi
@@ -209,8 +215,13 @@ set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/miniz
     ${CMAKE_CURRENT_SOURCE_DIR}/src/libs/sqlite
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/snapshots
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/history
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/tape
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/disk
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/sound
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/input
 )
 
 target_include_directories(BadZX PRIVATE ${badzx_include_directories})
@@ -226,7 +237,7 @@ if(MSVC)
 
     # AVX2 is the minimum CPU for every file except entry.c: it holds main and checks the CPU at startup,
     # so it must run on any x64 CPU to show an error message instead of crashing.
-    list(FILTER badzx_sources EXCLUDE REGEX "^src/entry\\.c$")
+    list(FILTER badzx_sources EXCLUDE REGEX "^src/app/entry\\.c$")
     set_property(SOURCE ${badzx_sources} APPEND PROPERTY COMPILE_OPTIONS "/arch:AVX2")
 
     # SQLite: flexible array members without elements, on purpose
@@ -306,12 +317,12 @@ else()
     target_link_libraries(BadZX PRIVATE glfw Threads::Threads ${CMAKE_DL_LIBS} m ${badzx_core_libraries})
 
     if(APPLE)
-        target_sources(BadZX PRIVATE src/window_macos.m src/http_client_macos.m)
-        set_source_files_properties(src/window_macos.m src/http_client_macos.m PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+        target_sources(BadZX PRIVATE src/platform/window_macos.m src/platform/http_client_macos.m)
+        set_source_files_properties(src/platform/window_macos.m src/platform/http_client_macos.m PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
         target_link_libraries(BadZX PRIVATE "-framework Cocoa" "-framework OpenGL")
     else()
         find_package(X11 REQUIRED)
-        target_sources(BadZX PRIVATE src/window_x11.c src/http_client_linux.c)
+        target_sources(BadZX PRIVATE src/platform/window_x11.c src/platform/http_client_linux.c)
         target_link_libraries(BadZX PRIVATE X11::X11)
     endif()
 
@@ -331,7 +342,7 @@ else()
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
         get_target_property(badzx_avx2_sources BadZX SOURCES)
         list(FILTER badzx_avx2_sources INCLUDE REGEX "\\.c$")
-        list(FILTER badzx_avx2_sources EXCLUDE REGEX "^src/entry_posix\\.c$")
+        list(FILTER badzx_avx2_sources EXCLUDE REGEX "^src/app/entry_posix\\.c$")
         set_property(SOURCE ${badzx_avx2_sources} APPEND PROPERTY COMPILE_OPTIONS "-mavx2")
     endif()
 endif()

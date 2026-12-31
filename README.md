@@ -288,7 +288,7 @@ tools/package.sh build/linux-release package
 
 ### CPU requirements
 
-On Windows and Linux, BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/entry.c`, which holds `main` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing. On Linux, `src/entry_posix.c` does the same. On the Apple chips it uses plain C code instead of AVX2.
+On Windows and Linux, BadZX needs a 64-bit CPU with **AVX2** (Intel Core 4th generation "Haswell" or later, AMD Ryzen or later). Every source file is compiled with `/arch:AVX2` except `src/app/entry.c`, which holds `main` and checks the CPU at startup: on a processor without AVX2, BadZX shows an error message and exits instead of crashing. On Linux, `src/app/entry_posix.c` does the same. On the Apple chips it uses plain C code instead of AVX2.
 
 ### Optional: profile-guided optimization (PGO)
 

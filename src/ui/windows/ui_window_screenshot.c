@@ -99,12 +99,11 @@ static void render(UI_Window* window)
     const uint16_t gigascreen_flags = raw && Screenshot_has_gigascreen ? 0 : UI_CHECK_DISABLED;
     UI_check_render(window, &(UI_Check){ "Disable GigaScreen", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, gigascreen_flags, disable_gigascreen, disable_gigascreen_click }, &x, &y);
 
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - BUTTON_WIDTH * 2.0f;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ "OK", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = "OK", .width = BUTTON_WIDTH, .click = button_ok_click },
+        { .text = "Cancel", .width = BUTTON_WIDTH, .click = button_cancel_click }
+    }, 2);
 }
 
 UI_Window UI_window_screenshot =

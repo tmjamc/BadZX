@@ -272,13 +272,12 @@ static void render(UI_Window* window)
         y += get_row_height();
     }
 
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - BUTTON_WIDTH * 2.0f;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    const uint16_t save_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (has_name() ? 0 : UI_BUTTON_DISABLED));
-    UI_button_render(window, &(UI_Button){ "Save", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, save_flags, button_save_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    const uint16_t save_flags = has_name() ? 0 : UI_BUTTON_DISABLED;
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = "Save", .width = BUTTON_WIDTH, .flags = save_flags, .click = button_save_click },
+        { .text = "Cancel", .width = BUTTON_WIDTH, .click = button_cancel_click }
+    }, 2);
 }
 
 UI_Window UI_window_edit_model =

@@ -107,9 +107,10 @@ static void key_window_render(UI_Window* window)
     y += UI_theme_current->LIST_ROW_HEIGHT;
     UI_text_render(is_key_wrong ? UI_TEXT_ICON_WARNING " Not allowed. The keys of the Spectrum need Alt." : "Esc: cancel.", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - CANCEL_WIDTH;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ "Cancel", CANCEL_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, key_window_cancel_click }, &x, &y);
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = "Cancel", .width = CANCEL_WIDTH, .click = key_window_cancel_click }
+    }, 1);
 }
 
 static UI_Window key_window =
@@ -174,11 +175,12 @@ static void render(const UI_Window* window, float x, float y)
 
 static void render_buttons(const UI_Window* window, float x, float y)
 {
-    const uint16_t remove_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (shortcuts[table.selected_row_id] != 0 ? 0 : UI_BUTTON_DISABLED));
-    UI_button_render(window, &(UI_Button){ "Change", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_change_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Remove", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, remove_flags, button_remove_click }, &x, &y);
+    const uint16_t remove_flags = shortcuts[table.selected_row_id] != 0 ? 0 : UI_BUTTON_DISABLED;
+    UI_button_row_render(window, (UI_Button[])
+    {
+        { .text = "Change", .width = BUTTON_WIDTH, .click = button_change_click },
+        { .text = "Remove", .width = BUTTON_WIDTH, .flags = remove_flags, .click = button_remove_click }
+    }, 2, x, y);
 }
 
 UI_SettingsPage UI_settings_shortcuts =

@@ -63,6 +63,8 @@ void UI_set_hover_action(void(*action)(void));
 int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows);
 void UI_set_tooltip(const char* tooltip);
 void UI_set_visibility_factor(float visibility_factor);
+// Moves the factor of a fade, from 0 to 1 (delta 1) or back (delta -1), and sets delta to 0 at the end
+void UI_update_fade(float* factor, float* delta, int64_t ticks, float fade_ticks);
 void UI_editor_click(void);
 
 // From units to the nearest whole pixel, so the edges are sharp. At 100 % the value doesn't change

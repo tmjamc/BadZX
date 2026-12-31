@@ -1120,12 +1120,11 @@ static void render(UI_Window* window)
         y += 2.0f;
     }
 
-    x = buttons_x;
-    y -= 2.0f;
-    UI_button_render(window, &(UI_Button){ mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    UI_button_row_render(window, (UI_Button[])
+    {
+        { .text = mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", .width = button_width, .click = button_ok_click },
+        { .text = "Cancel", .width = button_width, .click = button_cancel_click }
+    }, 2, buttons_x, y - 2.0f);
 
     if (mode == UI_OPEN_FILE_MODE_SAVE && files_table.row_clicked_count == 1)
     {

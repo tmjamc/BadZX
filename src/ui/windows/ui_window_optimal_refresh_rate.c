@@ -112,12 +112,11 @@ static void render(UI_Window* window)
     y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->TOOL_BUTTON_SIZE;
     UI_check_render(window, &(UI_Check){ "Don't show again", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, dont_show_again, check_dont_show_again }, &x, &y);
 
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - 200.0f;
-    y -= 4.0f;
-    UI_button_render(window, &(UI_Button){ "OK", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", 100.0f, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = "OK", .width = 100.0f, .click = button_ok_click },
+        { .text = "Cancel", .width = 100.0f, .click = button_cancel_click }
+    }, 2);
 }
 
 UI_Window UI_window_optimal_refresh_rate =

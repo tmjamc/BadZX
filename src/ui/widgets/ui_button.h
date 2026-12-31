@@ -23,6 +23,10 @@ typedef struct
 } UI_Button;
 
 bool UI_button_render(const UI_Window* parent_window, UI_Button* button, float* x, float* y);
+// Buttons from left to right, with the usual height and margin between them, and their texts centered
+void UI_button_row_render(const UI_Window* parent_window, UI_Button* buttons, int count, float x, float y);
+// The same at the bottom right corner of the window, for OK, Cancel...
+void UI_button_row_render_right(const UI_Window* parent_window, UI_Button* buttons, int count);
 bool UI_tool_button_render(const UI_Window* parent_window, UI_Button* button, const char* tooltip, float* x, float* y);
 
 #endif

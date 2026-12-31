@@ -211,12 +211,12 @@ static void render(UI_Window* window)
     y = buttons_y;
     UI_button_render(window, &(UI_Button){ "None of these", BUTTON_WIDTH + 20.0f, button_height, UI_BUTTON_TEXT_CENTER, button_none_click }, &x, &y);
 
-    x = left_x + width - BUTTON_WIDTH * 2.0f - margin;
-    const uint16_t choose_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (table.selected_row_id >= 0 ? 0 : UI_BUTTON_DISABLED));
-    UI_button_render(window, &(UI_Button){ "Choose", BUTTON_WIDTH, button_height, choose_flags, button_choose_click }, &x, &y);
-
-    x = left_x + width - BUTTON_WIDTH;
-    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, button_height, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    const uint16_t choose_flags = table.selected_row_id >= 0 ? 0 : UI_BUTTON_DISABLED;
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = "Choose", .width = BUTTON_WIDTH, .flags = choose_flags, .click = button_choose_click },
+        { .text = "Cancel", .width = BUTTON_WIDTH, .click = button_cancel_click }
+    }, 2);
 
     if (double_click)
     {

@@ -712,20 +712,7 @@ static void update_visibility(int64_t delta_ticks)
         }
     }
 
-    if (visibility_factor_delta != 0.0f)
-    {
-        UI_visibility_factor += visibility_factor_delta * ((float)delta_ticks) / FADE_TICKS;
-        if (UI_visibility_factor > 1.0f)
-        {
-            UI_visibility_factor = 1.0f;
-            visibility_factor_delta = 0.0f;
-        }
-        if (UI_visibility_factor < 0.0f)
-        {
-            UI_visibility_factor = 0.0f;
-            visibility_factor_delta = 0.0f;
-        }
-    }
+    UI_update_fade(&UI_visibility_factor, &visibility_factor_delta, delta_ticks, FADE_TICKS);
 }
 
 // The frame time and the frame count
@@ -1273,6 +1260,26 @@ void UI_set_tooltip(const char* tooltip)
 {
     UI_tooltip = tooltip;
     tooltip_action = UI_hover_action;
+}
+
+void UI_update_fade(float* factor, float* delta, int64_t ticks, float fade_ticks)
+{
+    if (*delta == 0.0f)
+    {
+        return;
+    }
+
+    *factor += *delta * (float)ticks / fade_ticks;
+    if (*factor > 1.0f)
+    {
+        *factor = 1.0f;
+        *delta = 0.0f;
+    }
+    if (*factor < 0.0f)
+    {
+        *factor = 0.0f;
+        *delta = 0.0f;
+    }
 }
 
 void UI_set_visibility_factor(float visibility_factor)

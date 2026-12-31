@@ -150,15 +150,14 @@ static void render(const UI_Window* window, float x, float y)
 
 static void render_buttons(const UI_Window* window, float x, float y)
 {
-    const uint16_t new_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (Settings_current.hardware.custom_model_count < SETTINGS_CUSTOM_MODELS_MAX ? 0 : UI_BUTTON_DISABLED));
-    const uint16_t custom_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (Model_choice_is_custom(table.selected_row_id) ? 0 : UI_BUTTON_DISABLED));
-    UI_button_render(window, &(UI_Button){ "New", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, new_flags, button_new_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Edit", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, custom_flags, button_edit_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Delete", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, custom_flags, button_delete_click }, &x, &y);
+    const uint16_t new_flags = Settings_current.hardware.custom_model_count < SETTINGS_CUSTOM_MODELS_MAX ? 0 : UI_BUTTON_DISABLED;
+    const uint16_t custom_flags = Model_choice_is_custom(table.selected_row_id) ? 0 : UI_BUTTON_DISABLED;
+    UI_button_row_render(window, (UI_Button[])
+    {
+        { .text = "New", .width = BUTTON_WIDTH, .flags = new_flags, .click = button_new_click },
+        { .text = "Edit", .width = BUTTON_WIDTH, .flags = custom_flags, .click = button_edit_click },
+        { .text = "Delete", .width = BUTTON_WIDTH, .flags = custom_flags, .click = button_delete_click }
+    }, 3, x, y);
 }
 
 UI_SettingsPage UI_settings_model =

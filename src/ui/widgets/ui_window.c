@@ -6,10 +6,15 @@
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "ui_button.h"
+#include "str.h"
+#include "compiler.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define MESSAGE_MIN_WIDTH         360.0f
+#define MESSAGE_VIEWPORT_MARGIN   20.0f
 
 static void close_icon_click(void)
 {
@@ -136,4 +141,15 @@ void UI_window_save_layout(const UI_Window* window, Settings_WindowLayout* layou
     layout->top = (int)window->y;
     layout->width = (int)window->width;
     layout->height = (int)window->height;
+}
+
+void UI_window_fit_message(UI_Window* window, const char* message, float buttons_width)
+{
+    const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float line_count = (float)(1 + string_count_char_occurrences(message, '\n'));
+    const float text_width = UI_text_width(message);
+    const float width = max(text_width, buttons_width) + padding * 2.0f;
+
+    window->width = max(min(width, UI_viewport_width - MESSAGE_VIEWPORT_MARGIN * 2.0f), MESSAGE_MIN_WIDTH);
+    window->height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * line_count + padding + UI_theme_current->BUTTON_HEIGHT + padding;
 }

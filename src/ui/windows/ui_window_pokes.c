@@ -255,19 +255,14 @@ static void render(UI_Window* window)
         UI_edit_render(window, &edit_value, &x, &y);
     }
 
-    const uint16_t turn_flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (can_turn(trainer) ? 0 : UI_BUTTON_DISABLED));
-    x = window->x + window->width - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 3.0f - BUTTON_WIDTH * 4.0f;
-    y = window->y + window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ is_on ? "Turn off" : "Turn on", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, turn_flags, turn_trainer }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Open", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, UI_action_open_pokes }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "OK", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_ok_click }, &x, &y);
-
-    x += UI_theme_current->CONTROLS_MARGIN;
-    UI_button_render(window, &(UI_Button){ "Cancel", BUTTON_WIDTH, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    const uint16_t turn_flags = can_turn(trainer) ? 0 : UI_BUTTON_DISABLED;
+    UI_button_row_render_right(window, (UI_Button[])
+    {
+        { .text = is_on ? "Turn off" : "Turn on", .width = BUTTON_WIDTH, .flags = turn_flags, .click = turn_trainer },
+        { .text = "Open", .width = BUTTON_WIDTH, .click = UI_action_open_pokes },
+        { .text = "OK", .width = BUTTON_WIDTH, .click = button_ok_click },
+        { .text = "Cancel", .width = BUTTON_WIDTH, .click = button_cancel_click }
+    }, 4);
 }
 
 static void free_rows(void)

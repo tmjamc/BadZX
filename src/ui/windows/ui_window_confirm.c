@@ -6,7 +6,6 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_button.h"
-#include "str.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -15,8 +14,6 @@
 #define TITLE_SIZE        64
 #define MESSAGE_SIZE      1024
 #define BUTTON_TEXT_SIZE  32
-#define MIN_WIDTH         360.0f
-#define VIEWPORT_MARGIN   20.0f
 #define MIN_BUTTON_WIDTH  100.0f
 
 static char title[TITLE_SIZE];
@@ -53,21 +50,9 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_confirm, true);
 }
 
-static int button_count(void)
-{
-    return other_text[0] ? 3 : 2;
-}
-
-// With the margins between them
-static float buttons_total_width(void)
-{
-    return button_width * (float)button_count() + UI_theme_current->CONTROLS_MARGIN * (float)(button_count() - 1);
-}
-
-// The window fits the text and the buttons, up to the size of the viewport. All the buttons have the width of the longest text.
+// All the buttons have the width of the longest text.
 static void update_size(void)
 {
-    const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
     const float button_padding = UI_theme_current->BUTTON_LEFT_PADDING * 2.0f;
 
     button_width = MIN_BUTTON_WIDTH;
@@ -75,14 +60,9 @@ static void update_size(void)
     button_width = max(button_width, UI_text_width(other_text) + button_padding);
     button_width = max(button_width, UI_text_width(cancel_text) + button_padding);
 
-    const float text_width = UI_text_width(message) + padding * 2.0f;
-    const float buttons_width = buttons_total_width() + padding * 2.0f;
-    const float width = text_width > buttons_width ? text_width : buttons_width;
-    const float max_width = UI_viewport_width - VIEWPORT_MARGIN * 2.0f;
-
-    UI_window_confirm.width = width < MIN_WIDTH ? MIN_WIDTH : (width > max_width ? max_width : width);
-    UI_window_confirm.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding + UI_text_line_height() * (float)(1 + string_count_char_occurrences(message, '\n')) +
-        padding + UI_theme_current->BUTTON_HEIGHT + padding;
+    const int button_count = other_text[0] ? 3 : 2;
+    const float buttons_width = button_width * (float)button_count + UI_theme_current->CONTROLS_MARGIN * (float)(button_count - 1);
+    UI_window_fit_message(&UI_window_confirm, message, buttons_width);
 }
 
 static void render(UI_Window* window)
@@ -93,21 +73,20 @@ static void render(UI_Window* window)
     }
 
     const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
-    float x = window->x + padding;
-    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding;
+    const float x = window->x + padding;
+    const float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding;
 
     UI_text_render(message, x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
 
-    x = window->x + window->width - padding - buttons_total_width();
-    y = window->y + window->height - padding - UI_theme_current->BUTTON_HEIGHT;
-    UI_button_render(window, &(UI_Button){ accept_text, button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_accept_click }, &x, &y);
-    x += UI_theme_current->CONTROLS_MARGIN;
+    UI_Button buttons[3];
+    int count = 0;
+    buttons[count++] = (UI_Button){ .text = accept_text, .width = button_width, .click = button_accept_click };
     if (other_text[0])
     {
-        UI_button_render(window, &(UI_Button){ other_text, button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_other_click }, &x, &y);
-        x += UI_theme_current->CONTROLS_MARGIN;
+        buttons[count++] = (UI_Button){ .text = other_text, .width = button_width, .click = button_other_click };
     }
-    UI_button_render(window, &(UI_Button){ cancel_text, button_width, UI_theme_current->BUTTON_HEIGHT, UI_BUTTON_TEXT_CENTER, button_cancel_click }, &x, &y);
+    buttons[count++] = (UI_Button){ .text = cancel_text, .width = button_width, .click = button_cancel_click };
+    UI_button_row_render_right(window, buttons, count);
 }
 
 UI_Window UI_window_confirm =

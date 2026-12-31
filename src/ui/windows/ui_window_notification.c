@@ -72,20 +72,7 @@ static void update_visibility(UI_Window* window)
         visibility_factor_delta = -1.0f;
     }
 
-    if (visibility_factor_delta != 0.0f)
-    {
-        visibility_factor += visibility_factor_delta * ((float)delta_ticks) / FADE_TICKS;
-        if (visibility_factor > 1.0f)
-        {
-            visibility_factor = 1.0f;
-            visibility_factor_delta = 0.0f;
-        }
-        if (visibility_factor < 0.0f)
-        {
-            visibility_factor = 0.0f;
-            visibility_factor_delta = 0.0f;
-        }
-    }
+    UI_update_fade(&visibility_factor, &visibility_factor_delta, delta_ticks, FADE_TICKS);
 }
 
 static void render_tape(const UI_Window* window)

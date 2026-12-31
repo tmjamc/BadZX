@@ -82,3 +82,27 @@ bool UI_tool_button_render(const UI_Window* parent_window, UI_Button* button, co
 
     return hover;
 }
+
+void UI_button_row_render(const UI_Window* parent_window, UI_Button* buttons, int count, float x, float y)
+{
+    for (int i = 0; i < count; i++)
+    {
+        buttons[i].height = UI_theme_current->BUTTON_HEIGHT;
+        buttons[i].flags |= UI_BUTTON_TEXT_CENTER;
+        UI_button_render(parent_window, &buttons[i], &x, &y);
+        x += UI_theme_current->CONTROLS_MARGIN;
+    }
+}
+
+void UI_button_row_render_right(const UI_Window* parent_window, UI_Button* buttons, int count)
+{
+    float width = UI_theme_current->CONTROLS_MARGIN * (float)(count - 1);
+    for (int i = 0; i < count; i++)
+    {
+        width += buttons[i].width;
+    }
+
+    const float x = parent_window->x + parent_window->width - UI_theme_current->WINDOW_CLIENT_PADDING - width;
+    const float y = parent_window->y + parent_window->height - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->BUTTON_HEIGHT;
+    UI_button_row_render(parent_window, buttons, count, x, y);
+}

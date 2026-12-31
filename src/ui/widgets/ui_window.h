@@ -43,6 +43,8 @@ typedef struct UI_Window
     bool focus_visible;
 } UI_Window;
 
+// The size of a window with a message and a row of buttons, which fits both up to the width of the viewport
+void UI_window_fit_message(UI_Window* window, const char* message, float buttons_width);
 bool UI_window_render(UI_Window* window);
 
 // Sets the saved position, size and pin of a window, keeping the size within its limits. Returns false if nothing was saved

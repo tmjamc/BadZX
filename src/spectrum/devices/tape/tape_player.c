@@ -708,6 +708,7 @@ bool Tape_player_instant_load(void)
 
 done:
     Tape_player_stop();
+    tape_signal = false; // As its pause would leave it. If the level of an earlier load stayed, the next block could lose its first edge
     Tape_player_block_index++;
 
     return true;
@@ -826,6 +827,7 @@ Tape_PlayerListResult Tape_player_build_block_list(void)
     Tape_player_blocks = list.blocks;
     Tape_player_block_count = list.count;
     Tape_player_block_index = 0;
+    tape_signal = false;
 
     for (int i = 0; i < Tape_player_progress_stop_points_count; i++)
     {
@@ -837,6 +839,8 @@ Tape_PlayerListResult Tape_player_build_block_list(void)
 
 void Tape_player_set_index(int block_index)
 {
+    tape_signal = false;
+
     for (int i = 0; i < Tape_player_block_count; i++)
     {
         if (Tape_player_blocks[i].block_index < block_index)

@@ -23,6 +23,11 @@ Emulation
   than the ink, so a chessboard of black ink on white paper is lighter than one of
   white ink on black paper. It can be turned off in the Quirks page too.
 
+Tapes
+-----
+- The CSW recordings (block 0x18) and the generalized data (block 0x19) of .tzx tapes
+  are played. They were skipped, so tapes as Mother of Charlotte (Twister) didn't load.
+
 Display
 -------
 - CRT TV filters (RF and Composite): they now decode the colour as a PAL television,

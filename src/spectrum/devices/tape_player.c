@@ -6,6 +6,7 @@
 #include "models.h"
 #include "bytes.h"
 #include "settings.h"
+#include "tape_pulses.h"
 #include "tape_ear_tracker.h"
 #include "memory.h"
 #include "z80.h"
@@ -50,6 +51,7 @@ typedef enum
     STEP_PURE_TONE,
     STEP_PULSE_SEQUENCE,
     STEP_RECORDING,
+    STEP_PULSE_LIST,
     STEP_STOP
 } Step;
 
@@ -116,6 +118,13 @@ static inline float get_recording_progress(const Tape_Block* block, uint32_t len
     return (float)(((int64_t)length * 8 * block->value) >> RECORDING_TACTS_SHIFT);
 }
 
+// The same for the first pulses of a list, whose value is its time in ms
+static inline float get_pulse_list_progress(const Tape_Block* block, uint32_t count)
+{
+    const float total = (float)(((int64_t)block->value * (TAPE_HZ / 1000)) >> RECORDING_TACTS_SHIFT);
+    return block->pulse_count > 0 ? total * (float)count / (float)block->pulse_count : 0.0f;
+}
+
 static inline float get_block_progress_value(const Tape_Block* block)
 {
     switch (block->type)
@@ -131,6 +140,10 @@ static inline float get_block_progress_value(const Tape_Block* block)
 
         case TAPE_BLOCK_DIRECT_RECORDING:
             return get_recording_progress(block, block->data_length);
+
+        case TAPE_BLOCK_CSW_RECORDING:
+        case TAPE_BLOCK_GENERALIZED_DATA:
+            return get_pulse_list_progress(block, block->pulse_count);
     }
 
     return 0.0f;
@@ -245,6 +258,37 @@ static bool recording_must_stop(void)
     return Settings_current.devices.tape_auto_start_stop && ULA_tacts - recording_read_tact > (int64_t)Model_current->cpu_hz * RECORDING_IDLE_SECONDS;
 }
 
+// Goes on from the place where the recording stopped by itself, or from its start
+static void start_recording(void)
+{
+    if (recording_block_index != Tape_player_block_index)
+    {
+        recording_data_index = 0;
+        recording_bits_mask = 0x80;
+    }
+    recording_block_index = -1;
+    recording_read_tact = ULA_tacts;
+    data_index = recording_data_index;
+    data_bits_mask = recording_bits_mask;
+}
+
+static bool is_playing_recording(void)
+{
+    return current_step == STEP_RECORDING || (current_step == STEP_PULSE_LIST && Tape_player_blocks[Tape_player_block_index].block->type == TAPE_BLOCK_CSW_RECORDING);
+}
+
+static inline void add_listed_pulse(uint32_t pulse)
+{
+    switch (pulse >> TAPE_PULSE_LEVEL_SHIFT)
+    {
+        case TAPE_PULSE_EDGE: tape_signal = !tape_signal; break;
+        case TAPE_PULSE_LOW:  tape_signal = false;        break;
+        case TAPE_PULSE_HIGH: tape_signal = true;         break;
+        default:                                          break;
+    }
+    add_tacts(pulse & TAPE_PULSE_TACTS_MASK);
+}
+
 static void read_pulses(const Tape_Block* block)
 {
     for (int i = 0; i < block->value; i++)
@@ -281,18 +325,18 @@ static Step prepare_block(const Tape_Block* block)
         case TAPE_BLOCK_DIRECT_RECORDING:
             if (block->data_length > 0)
             {
-                if (recording_block_index != Tape_player_block_index)
-                {
-                    recording_data_index = 0;
-                    recording_bits_mask = 0x80;
-                }
-                recording_block_index = -1;
-                recording_read_tact = ULA_tacts;
-                data_index = recording_data_index;
-                data_bits_mask = recording_bits_mask;
+                start_recording();
                 return STEP_RECORDING;
             }
             break;
+
+        case TAPE_BLOCK_CSW_RECORDING:
+            start_recording();
+            return STEP_PULSE_LIST;
+
+        case TAPE_BLOCK_GENERALIZED_DATA:
+            data_index = 0;
+            return STEP_PULSE_LIST;
 
         case TAPE_BLOCK_PAUSE:
         case TAPE_BLOCK_STOP_48K:
@@ -470,6 +514,26 @@ static NO_INLINE bool process_edges(void)
                     add_tacts((int64_t)take_recorded_samples(block) * block->value);
                 }
                 break;
+
+            case STEP_PULSE_LIST:
+            {
+                const bool is_recording = block->type == TAPE_BLOCK_CSW_RECORDING;
+                Tape_player_is_loading = !is_recording;
+                if (data_index == block->pulse_count)
+                {
+                    current_step = STEP_PAUSE_START;
+                }
+                else if (is_recording && recording_must_stop())
+                {
+                    recording_block_index = Tape_player_block_index;
+                    stop_by_itself();
+                }
+                else
+                {
+                    add_listed_pulse(block->pulses[data_index++]);
+                }
+                break;
+            }
 
             case STEP_STOP:
                 tape_signal = !tape_signal;
@@ -869,7 +933,7 @@ void Tape_player_detect_loader(void)
         last_ear_bit_checked_tact = ULA_tacts;
         auto_stop_counter = 0;
     }
-    else if (++auto_stop_counter >= 2 && (current_step == STEP_RECORDING || next_block_is_stop_or_end(Tape_player_block_index)))
+    else if (++auto_stop_counter >= 2 && (is_playing_recording() || next_block_is_stop_or_end(Tape_player_block_index)))
     {
         auto_stop_counter = 0;
         port_read_count = 0;
@@ -933,6 +997,18 @@ float Tape_player_get_progress(void)
             else if (recording_block_index == Tape_player_block_index)
             {
                 progress += get_recording_progress(block, recording_data_index);
+            }
+            break;
+
+        case TAPE_BLOCK_CSW_RECORDING:
+        case TAPE_BLOCK_GENERALIZED_DATA:
+            if (current_step == STEP_PULSE_LIST)
+            {
+                progress += get_pulse_list_progress(block, data_index);
+            }
+            else if (recording_block_index == Tape_player_block_index)
+            {
+                progress += get_pulse_list_progress(block, recording_data_index);
             }
             break;
     }

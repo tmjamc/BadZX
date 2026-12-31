@@ -53,6 +53,8 @@ typedef struct
     int value;
     const uint8_t* data;
     uint32_t data_length;
+    uint32_t* pulses; // Only of the CSW recordings and the generalized data (tape_pulses.h)
+    uint32_t pulse_count;
     char description[TAPE_DESCRIPTION_SIZE];
 } Tape_Block;
 

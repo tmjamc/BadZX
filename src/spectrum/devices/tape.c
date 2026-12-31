@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "str.h"
 #include "tape_player.h"
+#include "tape_pulses.h"
 #include "tape_pzx.h"
 #include "tape_wav.h"
 #include "paths.h"
@@ -24,6 +25,7 @@
 #define TZX_MAJOR_VERSION           1
 
 #define TAPE_HZ                     3500000
+#define MAX_PULSES                  (16 * 1024 * 1024) // Of the CSW recordings and the generalized data of a tape
 
 #define ROM_PILOT_PULSE             2168
 #define ROM_PILOT_COUNT_HEADER      8063
@@ -151,6 +153,15 @@ static Tape_Block* add_block(BlockList* list)
     Tape_Block* block = &list->blocks[list->count++];
     memset(block, 0, sizeof(Tape_Block));
     return block;
+}
+
+static void free_blocks(Tape_Block* blocks, int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        free(blocks[i].pulses);
+    }
+    free(blocks);
 }
 
 static Tape_LoadResult read_file(const char* file_name, uint8_t** buffer, size_t* length)
@@ -339,7 +350,7 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
             block->pause_ms = variable >= 2 ? bytes_read16(v) : 0;
             block->data = v;
             block->data_length = variable;
-            describe(block, indentation, id == TAPE_BLOCK_CSW_RECORDING ? "CSW recording" : "Generalized data");
+            describe(block, indentation, "Generalized data");
             break;
 
         case TAPE_BLOCK_PAUSE:
@@ -413,6 +424,33 @@ static void fill_tzx_block(Tape_Block* block, uint8_t id, const uint8_t* p, cons
     }
 }
 
+// The pulses of a CSW recording or of generalized data, taken from the ones that the tape can still have
+static Tape_LoadResult read_pulses(Tape_Block* block, int indentation, uint32_t* pulses_left)
+{
+    const bool is_csw = block->type == TAPE_BLOCK_CSW_RECORDING;
+
+    Tape_Pulses pulses;
+    switch (is_csw ? Tape_pulses_read_csw(block->data, block->data_length, *pulses_left, &pulses)
+                   : Tape_pulses_read_generalized(block->data, block->data_length, *pulses_left, &pulses))
+    {
+        case TAPE_PULSES_OK:            break;
+        case TAPE_PULSES_ERR_TOO_MANY:  return TAPE_LOAD_ERR_TOO_BIG;
+        case TAPE_PULSES_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
+        default:                        return TAPE_LOAD_ERR_TRUNCATED;
+    }
+
+    block->pulses = pulses.items;
+    block->pulse_count = pulses.count;
+    block->value = (int)(pulses.tacts / (TAPE_HZ / 1000));
+    *pulses_left -= pulses.count;
+
+    if (is_csw)
+    {
+        describe(block, indentation, "CSW recording: %d s", block->value / 1000);
+    }
+    return TAPE_LOAD_OK;
+}
+
 static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList* list)
 {
     if (length < TZX_HEADER_SIZE || buffer[TZX_SIGNATURE_SIZE] != TZX_MAJOR_VERSION)
@@ -421,6 +459,7 @@ static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList
     }
 
     int indentation = 0;
+    uint32_t pulses_left = MAX_PULSES;
     size_t index = TZX_HEADER_SIZE;
     while (index < length)
     {
@@ -447,6 +486,15 @@ static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList
         }
 
         fill_tzx_block(block, id, p, p + fixed, (uint32_t)variable, indentation);
+
+        if (id == TAPE_BLOCK_CSW_RECORDING || id == TAPE_BLOCK_GENERALIZED_DATA)
+        {
+            const Tape_LoadResult result = read_pulses(block, indentation, &pulses_left);
+            if (result != TAPE_LOAD_OK)
+            {
+                return result;
+            }
+        }
 
         if (id == TAPE_BLOCK_GROUP_START || id == TAPE_BLOCK_LOOP_START)
         {
@@ -552,7 +600,7 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
     if (*result != TAPE_LOAD_OK)
     {
         free(image);
-        free(list.blocks);
+        free_blocks(list.blocks, list.count);
         free(buffer);
         return NULL;
     }
@@ -568,7 +616,7 @@ void Tape_free_image(Tape_Image* image)
 {
     if (image != NULL)
     {
-        free(image->blocks);
+        free_blocks(image->blocks, image->block_count);
         free(image->data);
         free(image->file_name);
         free(image);
@@ -590,7 +638,7 @@ void Tape_insert(Tape_Image* image)
 
 void Tape_eject(void)
 {
-    free(Tape_blocks);
+    free_blocks(Tape_blocks, Tape_block_count);
     free(Tape_data);
     free(Tape_file_name);
     Tape_blocks = NULL;

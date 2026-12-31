@@ -25,7 +25,9 @@
 #define VERTS_PER_GLYPH           6
 #define SCRATCH_GLYPHS            2048
 #define RING_VERTS                (64 * 1024)
-#define KERNED_FONT_COUNT         2 // All but the icons
+#define TEXT_FONT_COUNT           3 // All but the icons
+#define MONO_ADVANCE              8.0f
+#define MONO_BASELINE             15.0f
 #define TEXTURE_2X_PIXELS         2.0f // Pixels of texture_2x.png per unit
 #define IMAGE_SIZE_MAX            2048 // Of an image that doesn't come with BadZX
 
@@ -33,7 +35,8 @@ typedef enum
 {
     FONT_NORMAL = 0,
     FONT_SMALL  = 1,
-    FONT_ICONS  = 2,
+    FONT_MONO   = 2,
+    FONT_ICONS  = 3,
     FONT_COUNT
 } Font;
 
@@ -76,8 +79,8 @@ static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLsizei ring_head          = 0;
 static GlyphVertex scratch[SCRATCH_GLYPHS * VERTS_PER_GLYPH];
 static GlyphUV glyph_uv[FONT_COUNT][256];
-static GlyphUV glyph_uv_2x[KERNED_FONT_COUNT][256];
-static int8_t kerning_table[KERNED_FONT_COUNT][256][256];
+static GlyphUV glyph_uv_2x[TEXT_FONT_COUNT][256];
+static int8_t kerning_table[TEXT_FONT_COUNT][256][256];
 
 static GLuint texture             = 0;
 static GLuint texture_2x          = 0; // For the scales other than 100 %, loaded the first time it's needed
@@ -89,11 +92,11 @@ static float texture_height;
 static GLint u_text_rgba          = -1;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
 
-static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, 0.0f };
-static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f };
+static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, MONO_ADVANCE, 0.0f };
+static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f, 20.0f };
 
 // From the top of the line to the baseline
-static const float font_baseline[KERNED_FONT_COUNT] = { 18.0f, 17.0f };
+static const float font_baseline[TEXT_FONT_COUNT] = { 18.0f, 17.0f, MONO_BASELINE };
 
 static Font current_font = FONT_NORMAL;
 
@@ -877,18 +880,22 @@ static const Glyph glyphs_icons[] =
     /* ff */ { 0 }
 };
 
+static Glyph glyphs_mono[256]; // From the table of the atlas builder
+
 static const Glyph* const glyphs[FONT_COUNT] =
 {
     glyphs_large,
     glyphs_small,
+    glyphs_mono,
     glyphs_icons
 };
 
-// The position of each font in the atlas, added to the one of its glyphs. The icons have the position of each one
+// The position of each font in the atlas, added to the one of its glyphs. The fixed width font and the icons have the position of each one
 static const struct { float x, y; } font_origins[FONT_COUNT] =
 {
     { ATLAS_FONT_NORMAL_X, ATLAS_FONT_NORMAL_Y },
     { ATLAS_FONT_SMALL_X, ATLAS_FONT_SMALL_Y },
+    { 0, 0 },
     { 0, 0 }
 };
 
@@ -904,21 +911,23 @@ static const Kerning kernings_small[] =
     { 0, 0, 0 }
 };
 
-static const Kerning* const kernings[KERNED_FONT_COUNT] =
+static const Kerning* const kernings[TEXT_FONT_COUNT] =
 {
     kernings_large,
-    kernings_small
+    kernings_small,
+    NULL
 };
 
-static const int kerning_counts[KERNED_FONT_COUNT] =
+static const int kerning_counts[TEXT_FONT_COUNT] =
 {
     (int)(sizeof(kernings_large) / sizeof(kernings_large[0])),
-    (int)(sizeof(kernings_small) / sizeof(kernings_small[0]))
+    (int)(sizeof(kernings_small) / sizeof(kernings_small[0])),
+    0
 };
 
 static void build_kerning_table(void)
 {
-    for (int i = 0; i < KERNED_FONT_COUNT; i++)
+    for (int i = 0; i < TEXT_FONT_COUNT; i++)
     {
         for (int j = 0; j < kerning_counts[i]; j++)
         {
@@ -939,6 +948,12 @@ static bool select_font(uint8_t c)
     if (c == UI_TEXT_FONT_SMALL[0])
     {
         current_font = FONT_SMALL;
+        return true;
+    }
+
+    if (c == UI_TEXT_FONT_MONO[0])
+    {
+        current_font = FONT_MONO;
         return true;
     }
 
@@ -993,11 +1008,11 @@ static void load_texture_2x(void)
     float height;
     texture_2x = load_texture(IDR_TEXTURE_2X, GL_LINEAR, &width, &height);
 
-    for (int i = 0; i < KERNED_FONT_COUNT; i++)
+    for (int i = 0; i < TEXT_FONT_COUNT; i++)
     {
         for (int j = 0; j < 256; j++)
         {
-            const Texture_Glyph2x* g = &texture_glyphs_2x[i][j];
+            const Texture_Glyph* g = &texture_glyphs_2x[i][j];
             glyph_uv_2x[i][j] = (GlyphUV){ g->x / width, g->y / height, (g->x + g->width) / width, (g->y + g->height) / height };
         }
     }
@@ -1036,8 +1051,22 @@ static void flush_glyphs(size_t glyph_count)
     ring_head += vertex_count;
 }
 
+static void build_mono_glyphs(void)
+{
+    for (int i = 0; i < 256; i++)
+    {
+        const Texture_Glyph* g = &texture_glyphs_mono[i];
+        if (g->width > 0)
+        {
+            glyphs_mono[i] = (Glyph){ g->x, g->y, g->width, g->height, g->x_offset, MONO_BASELINE + g->y_offset, MONO_ADVANCE };
+        }
+    }
+}
+
 void UI_text_init(void)
 {
+    build_mono_glyphs();
+
     texture = load_texture(IDR_TEXTURE, GL_NEAREST, &texture_width, &texture_height);
 
     for (int i = 0; i < FONT_COUNT; i++)
@@ -1159,7 +1188,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
             // The glyph is drawn if there is still room for the ellipsis after it, otherwise the ellipsis follows the last glyph
             const float ellipsis_advance = glyphs[current_font][0x85].x_advance;
-            if (text_trim_width > 0.0f && x + (current_font < KERNED_FONT_COUNT ? kerning_table[current_font][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
+            if (text_trim_width > 0.0f && x + (current_font < TEXT_FONT_COUNT ? kerning_table[current_font][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
             {
                 c = 0x85;
                 g = &glyphs[current_font][c];
@@ -1167,7 +1196,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 trimmed = true;
             }
 
-            if (current_font < KERNED_FONT_COUNT)
+            if (current_font < TEXT_FONT_COUNT)
             {
                 x += kerning_table[current_font][prev_c][c];
             }
@@ -1178,10 +1207,10 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
             float height = g->height;
             const GlyphUV* uv = &glyph_uv[current_font][c];
 
-            if (UI_scale != 1.0f && current_font < KERNED_FONT_COUNT)
+            if (UI_scale != 1.0f && current_font < TEXT_FONT_COUNT)
             {
                 // Only the baseline goes to a whole pixel: rounding the x of each glyph would make uneven gaps between them
-                const Texture_Glyph2x* g_2x = &texture_glyphs_2x[current_font][c];
+                const Texture_Glyph* g_2x = &texture_glyphs_2x[current_font][c];
                 x0 = x + g_2x->x_offset / TEXTURE_2X_PIXELS;
                 y0 = UI_to_pixels(y + font_baseline[current_font]) / UI_scale + g_2x->y_offset / TEXTURE_2X_PIXELS;
                 width = g_2x->width / TEXTURE_2X_PIXELS;
@@ -1339,7 +1368,7 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
             continue;
         }
 
-        if (current_font < KERNED_FONT_COUNT)
+        if (current_font < TEXT_FONT_COUNT)
         {
             text_length += kerning_table[current_font][prev_c][c];
         }

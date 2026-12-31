@@ -1,5 +1,6 @@
 // Atlas builder: puts the pictures of src/resources/images/atlas together in texture.png and writes their coordinates in texture_atlas.h.
-// It also makes texture_2x.png, the same atlas with the pictures of images/atlas_2x and the fonts drawn at double size from selawk.ttf, and texture_fonts_2x.h.
+// It also makes texture_2x.png, the same atlas with the pictures of images/atlas_2x and the fonts drawn at double size, and texture_fonts_2x.h.
+// The fonts come from the .ttf files of resources/fonts. The fixed width one is drawn in both textures.
 // See README.md in this folder.
 
 #include <limits.h>
@@ -29,7 +30,8 @@
 #define PNG_LEVEL       10   // The best compression of miniz
 #define ATLAS_2X_WIDTH  (ATLAS_WIDTH * 2)
 #define ATLAS_2X_HEIGHT (ATLAS_HEIGHT * 2)
-#define FONT_COUNT      2
+#define FONT_COUNT      3
+#define FONT_MONO       2    // Its index
 #define CODE_PAGE       1252 // The one of the texts of BadZX
 #define CHARACTER_COUNT 256
 #define ORDINAL_SIZE    0.62f // Of the letters of the ordinals, relative to the font
@@ -57,7 +59,8 @@ typedef struct
 
 typedef struct
 {
-    const char* picture_name;   // The one of its picture at 100 %, in upper case
+    const char* picture_name;   // The one of its picture at 100 %, in upper case. The fixed width one has no picture
+    const char* file_name;
     float size;                 // Pixels per em at 100 %
 } Font;
 
@@ -73,11 +76,13 @@ typedef struct
 
 static const Font fonts[FONT_COUNT] =
 {
-    { "FONT_NORMAL", 16.0f },
-    { "FONT_SMALL", 13.0f }
+    { "FONT_NORMAL", "selawk.ttf", 16.0f },
+    { "FONT_SMALL", "selawk.ttf", 13.0f },
+    { "FONT_MONO", "CascadiaMono-Regular.ttf", 13.6533f } // 8 pixels per character
 };
 
 static Glyph glyphs[FONT_COUNT][CHARACTER_COUNT];
+static Glyph glyphs_mono[CHARACTER_COUNT]; // At 100 %
 static Picture pictures[PICTURES_MAX];
 static int picture_count = 0;
 static Row rows[PICTURES_MAX];
@@ -390,112 +395,136 @@ static void get_glyph_box(const stbtt_vertex* vertices, int vertex_count, float 
     *bottom = (int)ceilf(-y_min * scale);
 }
 
-// Draws the fonts at double size under the pictures. A glyph has a transparent pixel on each side for the filter of OpenGL
-static bool draw_fonts_2x(const char* font_name)
+// Draws a font from a position of a texture, which goes on after it. A glyph has a transparent pixel on each side for the filter of OpenGL
+static bool draw_font(const char* fonts_folder, const Font* font, int scale_factor, uint8_t* target_pixels, int target_width, int target_height, int* x, int* y, int* row_height, Glyph* font_glyphs)
 {
-    uint8_t* data = read_file(font_name);
+    char name[MAX_PATH];
+    snprintf(name, sizeof(name), "%s\\%s", fonts_folder, font->file_name);
+
+    uint8_t* data = read_file(name);
     stbtt_fontinfo info;
     if (data == NULL || !stbtt_InitFont(&info, data, 0))
     {
-        printf("%s can't be read\n", font_name);
+        printf("%s can't be read\n", name);
         free(data);
         return false;
     }
 
-    int x = 0;
-    int y = (rows[row_count - 1].y + rows[row_count - 1].height + PICTURE_GAP) * 2;
-    int row_height = 0;
+    const float size = font->size * scale_factor;
+    const float font_scale = stbtt_ScaleForMappingEmToPixels(&info, size);
     bool result = true;
 
-    for (int i = 0; result && i < FONT_COUNT; i++)
+    for (int c = ' ' + 1; c < CHARACTER_COUNT; c++)
     {
-        const float font_scale = stbtt_ScaleForMappingEmToPixels(&info, fonts[i].size * 2.0f);
-
-        for (int c = ' ' + 1; c < CHARACTER_COUNT; c++)
+        const char character = (char)c;
+        wchar_t unicode;
+        if (MultiByteToWideChar(CODE_PAGE, MB_ERR_INVALID_CHARS, &character, 1, &unicode, 1) != 1)
         {
-            const char character = (char)c;
-            wchar_t unicode;
-            if (MultiByteToWideChar(CODE_PAGE, MB_ERR_INVALID_CHARS, &character, 1, &unicode, 1) != 1)
-            {
-                continue;
-            }
-
-            // Selawik doesn't have the ordinals: they are a small raised letter
-            const bool is_ordinal = unicode == 0xaa || unicode == 0xba;
-            const float scale = is_ordinal ? font_scale * ORDINAL_SIZE : font_scale;
-            const int raise = is_ordinal ? (int)(fonts[i].size * 2.0f * ORDINAL_RAISE + 0.5f) : 0;
-            if (is_ordinal)
-            {
-                unicode = unicode == 0xaa ? 'a' : 'o';
-            }
-
-            const int index = stbtt_FindGlyphIndex(&info, unicode);
-            stbtt_vertex* vertices = NULL;
-            const int vertex_count = index != 0 ? stbtt_GetGlyphShape(&info, index, &vertices) : 0;
-            if (vertex_count == 0)
-            {
-                continue;
-            }
-
-            int left, top, right, bottom;
-            get_glyph_box(vertices, vertex_count, scale, &left, &top, &right, &bottom);
-
-            Glyph* glyph = &glyphs[i][c];
-            *glyph = (Glyph){ 0, 0, right - left + 2, bottom - top + 2, left - 1, top - 1 - raise };
-
-            if (x + glyph->width > ATLAS_2X_WIDTH)
-            {
-                x = 0;
-                y += row_height + PICTURE_GAP;
-                row_height = 0;
-            }
-
-            if (y + glyph->height > ATLAS_2X_HEIGHT)
-            {
-                printf("The fonts don't fit in the 2x atlas\n");
-                stbtt_FreeShape(&info, vertices);
-                result = false;
-                break;
-            }
-
-            glyph->x = x;
-            glyph->y = y;
-            x += glyph->width + PICTURE_GAP;
-            row_height = max(row_height, glyph->height);
-
-            const int width = right - left;
-            const int height = bottom - top;
-            uint8_t* bitmap = calloc((size_t)width * height, 1);
-            if (bitmap == NULL)
-            {
-                stbtt_FreeShape(&info, vertices);
-                printf("Not enough memory\n");
-                result = false;
-                break;
-            }
-
-            stbtt__bitmap target_bitmap = { width, height, width, bitmap };
-            stbtt_Rasterize(&target_bitmap, GLYPH_FLATNESS, vertices, vertex_count, scale, scale, 0.0f, 0.0f, left, top, 1, NULL);
-            stbtt_FreeShape(&info, vertices);
-
-            // White, also where it's transparent, so the edges aren't darker when it's filtered
-            for (int j = 0; j < glyph->height; j++)
-            {
-                for (int k = 0; k < glyph->width; k++)
-                {
-                    const bool is_inside = j > 0 && j <= height && k > 0 && k <= width;
-                    uint8_t* target = &atlas_2x[((glyph->y + j) * ATLAS_2X_WIDTH + glyph->x + k) * BYTES_PER_PIXEL];
-                    memset(target, 0xff, BYTES_PER_PIXEL - 1);
-                    target[BYTES_PER_PIXEL - 1] = is_inside ? bitmap[(j - 1) * width + k - 1] : 0;
-                }
-            }
-
-            free(bitmap);
+            continue;
         }
+
+        // Selawik doesn't have the ordinals: they are a small raised letter
+        const bool is_ordinal = (unicode == 0xaa || unicode == 0xba) && stbtt_FindGlyphIndex(&info, unicode) == 0;
+        const float scale = is_ordinal ? font_scale * ORDINAL_SIZE : font_scale;
+        const int raise = is_ordinal ? (int)(size * ORDINAL_RAISE + 0.5f) : 0;
+        if (is_ordinal)
+        {
+            unicode = unicode == 0xaa ? 'a' : 'o';
+        }
+
+        const int index = stbtt_FindGlyphIndex(&info, unicode);
+        stbtt_vertex* vertices = NULL;
+        const int vertex_count = index != 0 ? stbtt_GetGlyphShape(&info, index, &vertices) : 0;
+        if (vertex_count == 0)
+        {
+            continue;
+        }
+
+        int left, top, right, bottom;
+        get_glyph_box(vertices, vertex_count, scale, &left, &top, &right, &bottom);
+
+        Glyph* glyph = &font_glyphs[c];
+        *glyph = (Glyph){ 0, 0, right - left + 2, bottom - top + 2, left - 1, top - 1 - raise };
+
+        if (*x + glyph->width > target_width)
+        {
+            *x = 0;
+            *y += *row_height + PICTURE_GAP;
+            *row_height = 0;
+        }
+
+        if (*y + glyph->height > target_height)
+        {
+            printf("The fonts don't fit in the texture\n");
+            stbtt_FreeShape(&info, vertices);
+            result = false;
+            break;
+        }
+
+        glyph->x = *x;
+        glyph->y = *y;
+        *x += glyph->width + PICTURE_GAP;
+        *row_height = max(*row_height, glyph->height);
+
+        const int width = right - left;
+        const int height = bottom - top;
+        uint8_t* bitmap = calloc((size_t)width * height, 1);
+        if (bitmap == NULL)
+        {
+            stbtt_FreeShape(&info, vertices);
+            printf("Not enough memory\n");
+            result = false;
+            break;
+        }
+
+        stbtt__bitmap target_bitmap = { width, height, width, bitmap };
+        stbtt_Rasterize(&target_bitmap, GLYPH_FLATNESS, vertices, vertex_count, scale, scale, 0.0f, 0.0f, left, top, 1, NULL);
+        stbtt_FreeShape(&info, vertices);
+
+        // White, also where it's transparent, so the edges aren't darker when it's filtered
+        for (int j = 0; j < glyph->height; j++)
+        {
+            for (int k = 0; k < glyph->width; k++)
+            {
+                const bool is_inside = j > 0 && j <= height && k > 0 && k <= width;
+                uint8_t* target = &target_pixels[((glyph->y + j) * target_width + glyph->x + k) * BYTES_PER_PIXEL];
+                memset(target, 0xff, BYTES_PER_PIXEL - 1);
+                target[BYTES_PER_PIXEL - 1] = is_inside ? bitmap[(j - 1) * width + k - 1] : 0;
+            }
+        }
+
+        free(bitmap);
     }
 
     free(data);
     return result;
+}
+
+// Under the pictures: all the fonts at double size, and at 100 % the fixed width one, as the others are pictures
+static bool draw_fonts(const char* fonts_folder)
+{
+    const int pictures_end = rows[row_count - 1].y + rows[row_count - 1].height + PICTURE_GAP;
+
+    int x = 0;
+    int y = pictures_end;
+    int row_height = 0;
+    if (!draw_font(fonts_folder, &fonts[FONT_MONO], 1, atlas, ATLAS_WIDTH, ATLAS_HEIGHT, &x, &y, &row_height, glyphs_mono))
+    {
+        return false;
+    }
+
+    x = 0;
+    y = pictures_end * 2;
+    row_height = 0;
+    for (int i = 0; i < FONT_COUNT; i++)
+    {
+        if (!draw_font(fonts_folder, &fonts[i], 2, atlas_2x, ATLAS_2X_WIDTH, ATLAS_2X_HEIGHT, &x, &y, &row_height, glyphs[i]))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 static bool write_file(const char* file_name, const void* buffer, size_t length)
@@ -575,20 +604,36 @@ static bool write_header(const char* file_name)
     return write_file(file_name, text, (size_t)length);
 }
 
+static int write_glyphs(char* text, size_t size, const Glyph* font_glyphs, const char* indent)
+{
+    int length = 0;
+    for (int c = 0; c < CHARACTER_COUNT; c++)
+    {
+        const Glyph* glyph = &font_glyphs[c];
+        if (glyph->width > 0)
+        {
+            length += snprintf(text + length, size - length, "%s[0x%02x] = { %d, %d, %d, %d, %d, %d },\r\n",
+                indent, c, glyph->x, glyph->y, glyph->width, glyph->height, glyph->x_offset, glyph->y_offset);
+        }
+    }
+
+    return length;
+}
+
 static bool write_fonts_header(const char* file_name)
 {
-    static char text[FONT_COUNT * CHARACTER_COUNT * 64 + 1024];
+    static char text[(FONT_COUNT + 1) * CHARACTER_COUNT * 64 + 1024];
     const size_t size = sizeof(text);
 
     int length = snprintf(text, size,
-        "// Made by tools/atlas_builder from fonts/selawk.ttf: don't edit it by hand\r\n"
+        "// Made by tools/atlas_builder from the .ttf files of fonts: don't edit it by hand\r\n"
         "\r\n"
         "#ifndef TEXTURE_FONTS_2X_H\r\n"
         "#define TEXTURE_FONTS_2X_H\r\n"
         "\r\n"
         "#include <stdint.h>\r\n"
         "\r\n"
-        "// In pixels of texture_2x.png. The offsets are from the position of the text and from the baseline\r\n"
+        "// In pixels of its texture. The offsets are from the position of the text and from the baseline\r\n"
         "typedef struct\r\n"
         "{\r\n"
         "    int16_t x;\r\n"
@@ -597,26 +642,26 @@ static bool write_fonts_header(const char* file_name)
         "    int16_t height;\r\n"
         "    int16_t x_offset;\r\n"
         "    int16_t y_offset;\r\n"
-        "} Texture_Glyph2x;\r\n"
+        "} Texture_Glyph;\r\n"
         "\r\n"
-        "static const Texture_Glyph2x texture_glyphs_2x[%d][%d] =\r\n"
+        "// Of texture_2x.png\r\n"
+        "static const Texture_Glyph texture_glyphs_2x[%d][%d] =\r\n"
         "{\r\n", FONT_COUNT, CHARACTER_COUNT);
 
     for (int i = 0; i < FONT_COUNT; i++)
     {
         length += snprintf(text + length, size - length, "    // %s\r\n    {\r\n", fonts[i].picture_name);
-        for (int c = 0; c < CHARACTER_COUNT; c++)
-        {
-            const Glyph* glyph = &glyphs[i][c];
-            if (glyph->width > 0)
-            {
-                length += snprintf(text + length, size - length, "        [0x%02x] = { %d, %d, %d, %d, %d, %d },\r\n",
-                    c, glyph->x, glyph->y, glyph->width, glyph->height, glyph->x_offset, glyph->y_offset);
-            }
-        }
+        length += write_glyphs(text + length, size - length, glyphs[i], "        ");
         length += snprintf(text + length, size - length, "    }%s\r\n", i + 1 < FONT_COUNT ? "," : "");
     }
 
+    length += snprintf(text + length, size - length,
+        "};\r\n"
+        "\r\n"
+        "// FONT_MONO in texture.png. The other fonts are pictures there\r\n"
+        "static const Texture_Glyph texture_glyphs_mono[%d] =\r\n"
+        "{\r\n", CHARACTER_COUNT);
+    length += write_glyphs(text + length, size - length, glyphs_mono, "    ");
     length += snprintf(text + length, size - length, "};\r\n\r\n#endif\r\n");
 
     return write_file(file_name, text, (size_t)length);
@@ -638,7 +683,7 @@ int main(int argc, char** argv)
     char header_name[MAX_PATH];
     char texture_2x_name[MAX_PATH];
     char fonts_header_name[MAX_PATH];
-    char font_name[MAX_PATH];
+    char fonts_folder[MAX_PATH];
     snprintf(pictures_folder, MAX_PATH, "%s\\images\\atlas", argv[1]);
     snprintf(icons_folder, MAX_PATH, "%s\\images\\atlas\\icons", argv[1]);
     snprintf(pictures_2x_folder, MAX_PATH, "%s\\images\\atlas_2x", argv[1]);
@@ -647,7 +692,7 @@ int main(int argc, char** argv)
     snprintf(header_name, MAX_PATH, "%s\\texture_atlas.h", argv[1]);
     snprintf(texture_2x_name, MAX_PATH, "%s\\images\\texture_2x.png", argv[1]);
     snprintf(fonts_header_name, MAX_PATH, "%s\\texture_fonts_2x.h", argv[1]);
-    snprintf(font_name, MAX_PATH, "%s\\fonts\\selawk.ttf", argv[1]);
+    snprintf(fonts_folder, MAX_PATH, "%s\\fonts", argv[1]);
 
     if (!load_folder(pictures_folder, pictures_2x_folder, false) || !load_folder(icons_folder, icons_2x_folder, true) || !place_pictures())
     {
@@ -657,7 +702,7 @@ int main(int argc, char** argv)
     draw_pictures();
     draw_pictures_2x();
 
-    if (!draw_fonts_2x(font_name))
+    if (!draw_fonts(fonts_folder))
     {
         return 1;
     }

@@ -149,7 +149,7 @@ Third-party libraries currently used:
 Most of the UI icons are from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT License).
 The picture of the on-screen keyboard was drawn for BadZX from photos of the real one, with the letters of [TeX Gyre Heros](https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros) (GUST Font License).
 
-The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases.
+The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font License 1.1), drawn into the texture atlases. The fixed width one is [Cascadia Mono](https://github.com/microsoft/cascadia-code) (SIL Open Font License 1.1).
 
 The information and the screens of the games come from [ZXDB](https://github.com/zxdb/ZXDB) (Open Database License 1.0), a database of Spectrum software, through the API of [ZXInfo](https://zxinfo.dk). BadZX doesn't include any of that data: it asks for it, only if the user allows it, and keeps it in their computer.
 

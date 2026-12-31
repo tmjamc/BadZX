@@ -1,14 +1,15 @@
 # Atlas builder
 
 A console program that puts the pictures of the user interface together in one texture, and makes the same texture at double size for
-the UI scales other than 100 %. It reads the `.png` files of `src/resources/images/atlas` and the font of `src/resources/fonts`, and writes four
+the UI scales other than 100 %. It reads the `.png` files of `src/resources/images/atlas` and the fonts of `src/resources/fonts`, and writes four
 files, which are committed with them. Don't edit them, the next build of the atlas replaces them:
 
 - `src/resources/images/texture.png`: the texture.
 - `src/resources/texture_atlas.h`: the position of each picture in the texture.
 - `src/resources/images/texture_2x.png`: the texture at double size. It has the pictures of
-  `src/resources/images/atlas_2x`, with twice their coordinates. The two fonts are drawn from `selawk.ttf`, under them.
-- `src/resources/texture_fonts_2x.h`: the position and the offsets of each glyph in the texture at double size.
+  `src/resources/images/atlas_2x`, with twice their coordinates. The fonts are drawn from the `.ttf` files, under them. The fixed width one,
+  `CascadiaMono-Regular.ttf`, is also drawn under the pictures of `texture.png`.
+- `src/resources/texture_fonts_2x.h`: the position and the offsets of each glyph in the texture at double size, and of the fixed width font in both.
 
 ## Use
 

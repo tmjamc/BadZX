@@ -1,6 +1,7 @@
 #include "spectrum.h"
 
 #include <stdbool.h>
+#include "compiler.h"
 #include "settings.h"
 #include "models.h"
 #include "memory.h"
@@ -137,7 +138,8 @@ static bool step_tape_routines(void)
     return true;
 }
 
-static inline void step(void)
+// Inlined by force in the loop of the frames, as it has several callers. The RZX ones are kept out of that loop
+static FORCE_INLINE void step(void)
 {
     if (Settings_current.devices.beta_disk)
     {
@@ -159,7 +161,7 @@ static inline void step(void)
 }
 
 // RZX playback: the interrupts come from the recording, at the end of each frame's count of fetches
-static inline void step_rzx(void)
+static NO_INLINE void step_rzx(void)
 {
     if (Z80_fetch_count >= Rzx_frame_fetches)
     {
@@ -183,7 +185,7 @@ static inline void step_rzx(void)
 
 // RZX recording: a frame ends at the first instruction of each interrupt signal, where the interrupt is taken even right after an EI,
 // as the playback does. The recording (or its new block) starts outside the signal.
-static inline void step_record(void)
+static NO_INLINE void step_record(void)
 {
     if (is_interrupt_signal_active())
     {

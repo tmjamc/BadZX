@@ -22,6 +22,8 @@ typedef struct
     bool is_loading;
     int step;
     int64_t next_edge_distance;
+    bool is_held;
+    int64_t held_edge_distance;
     bool signal;
     int pulses_count;
     uint32_t data_index;
@@ -60,6 +62,8 @@ Tape_PlayerListResult Tape_player_build_block_list(void);
 void Tape_player_set_index(int block_index);
 void Tape_player_play(bool delayed);
 void Tape_player_stop(void);
+void Tape_player_hold(void); // The tape waits, at this point of its signal, until the release
+void Tape_player_release(void);
 bool Tape_player_get_signal(bool from_ula);
 void Tape_player_clean_up(void);
 void Tape_player_detect_loader(void);

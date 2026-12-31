@@ -25,6 +25,7 @@
 #define RECORDING_MAX_SAMPLES  4096
 #define NO_FLAG_BYTE           0x40
 #define LAST_EAR_LEVEL         0x20
+#define NO_EDGE_TACT           (INT64_MAX / 2)
 
 typedef struct
 {
@@ -67,6 +68,8 @@ int Tape_player_progress_stop_points_count = 0;
 
 static Step current_step;
 static int64_t next_edge_tact;
+static bool is_held = false;
+static int64_t held_edge_distance;
 static bool tape_signal = false;
 static uint16_t pulses[0x100];
 static int pulses_count = 0;
@@ -565,6 +568,7 @@ static bool play_rest_of_block(int index)
     data_bits_mask = 0x80;
     pulses_count = 0;
     next_edge_tact = ULA_tacts;
+    is_held = false;
     tape_signal = !(Z80_registers.bc.b.l & LAST_EAR_LEVEL);
     Tape_player_loader_active = true;
     Tape_player_is_playing = true;
@@ -857,6 +861,7 @@ void Tape_player_play(bool delayed)
 {
     current_step = STEP_PREPARE_BLOCK;
     next_edge_tact = ULA_tacts + (delayed ? (Model_current->tacts_per_frame - ULA_current_tact) : 1);
+    is_held = false;
     Tape_player_is_playing = true;
 }
 
@@ -865,6 +870,7 @@ void Tape_player_stop(void)
     Tape_player_is_playing = false;
     Tape_player_loader_active = false;
     Tape_player_is_loading = false;
+    is_held = false;
 
     current_step = STEP_PREPARE_BLOCK;
     data_index = 0;
@@ -874,6 +880,31 @@ void Tape_player_stop(void)
     Tape_ear_tracker_stop();
     port_read_count = 0;
     ear_bit_checked = false;
+}
+
+void Tape_player_hold(void)
+{
+    if (!Tape_player_loader_active || is_held)
+    {
+        return;
+    }
+
+    Tape_player_get_signal(true);
+    if (Tape_player_is_playing)
+    {
+        is_held = true;
+        held_edge_distance = next_edge_tact - ULA_tacts;
+        next_edge_tact = NO_EDGE_TACT;
+    }
+}
+
+void Tape_player_release(void)
+{
+    if (is_held)
+    {
+        is_held = false;
+        next_edge_tact = ULA_tacts + held_edge_distance;
+    }
 }
 
 bool Tape_player_get_signal(bool from_ula)
@@ -952,6 +983,10 @@ void Tape_player_detect_loader(void)
 void Tape_player_track_ear_bit(void)
 {
     ear_bit_checked = Tape_ear_tracker_step();
+    if (ear_bit_checked)
+    {
+        Tape_player_release(); // In case the interrupt routine didn't get to its end
+    }
 }
 
 float Tape_player_get_progress(void)
@@ -1032,6 +1067,8 @@ void Tape_player_get_state(Tape_PlayerState* state)
         .is_loading = Tape_player_is_loading,
         .step = current_step,
         .next_edge_distance = next_edge_tact - ULA_tacts,
+        .is_held = is_held,
+        .held_edge_distance = held_edge_distance,
         .signal = tape_signal,
         .pulses_count = pulses_count,
         .data_index = data_index,
@@ -1062,6 +1099,8 @@ void Tape_player_set_state(const Tape_PlayerState* state)
     Tape_player_is_loading = state->is_loading;
     current_step = (Step)state->step;
     next_edge_tact = ULA_tacts + state->next_edge_distance;
+    is_held = state->is_held;
+    held_edge_distance = state->held_edge_distance;
     tape_signal = state->signal;
     pulses_count = state->pulses_count;
     data_index = state->data_index;

@@ -38,6 +38,8 @@
 #define FLAG_CARRY                          0x01
 
 #define TAPE_LD_BYTES_TRAP_ADDRESS          0x056c
+#define INTERRUPT_ROUTINE_ADDRESS           0x0038
+#define INTERRUPT_ROUTINE_RET_ADDRESS       0x0052
 #define LD_BYTES_ADDRESS                    0x0556
 #define LD_BYTES_END_ADDRESS                0x0604
 
@@ -81,12 +83,25 @@ static inline bool is_instant_tape_enabled(void)
     return Settings_current.devices.tape_instant_loading && !Rzx_playing && !Rzx_recording;
 }
 
-// LD-BYTES and SA-BYTES only live at these addresses in the 48K BASIC ROM, so nothing must happen with any other ROM paged in, nor with a
-// ROM of the user that has other routines there. Returns false if the CPU must wait
-static bool step_tape_routines(void)
+// LD-BYTES, SA-BYTES and the interrupt routine only live at these addresses in the 48K BASIC ROM, so nothing must happen with any other
+// ROM paged in, nor with a ROM of the user that has other routines there. Returns false if the CPU must wait
+static NO_INLINE bool step_tape_routines(void)
 {
     switch (Z80_registers.pc.w)
     {
+        // Some loaders turn the interrupts on between two blocks without a pause (47loader): if one comes there, the scan of the keyboard
+        // makes them miss the start of the next block. With the instant load the tape waits for it, more or less as in Fuse
+        case INTERRUPT_ROUTINE_ADDRESS:
+            if (Tape_player_is_playing && is_instant_tape_enabled() && Memory_is_ld_bytes_paged())
+            {
+                Tape_player_hold();
+            }
+            break;
+
+        case INTERRUPT_ROUTINE_RET_ADDRESS:
+            Tape_player_release();
+            break;
+
         case TAPE_LD_BYTES_TRAP_ADDRESS:
             if (is_instant_tape_enabled() && !Tape_player_is_loading && Memory_is_ld_bytes_paged())
             {
@@ -152,7 +167,7 @@ static FORCE_INLINE void step(void)
     }
 
     // Most of the instructions only need this comparison
-    if ((uint16_t)(Z80_registers.pc.w - TAPE_SAVER_START_ADDRESS) <= TAPE_LD_BYTES_TRAP_ADDRESS - TAPE_SAVER_START_ADDRESS && !step_tape_routines())
+    if ((uint16_t)(Z80_registers.pc.w - INTERRUPT_ROUTINE_ADDRESS) <= TAPE_LD_BYTES_TRAP_ADDRESS - INTERRUPT_ROUTINE_ADDRESS && !step_tape_routines())
     {
         return;
     }

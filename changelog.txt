@@ -39,6 +39,8 @@ Display
 Fixes
 -----
 - A tape could fail to load at Fastest if another load had been stopped halfway.
+- At Fastest, the tape waits while the ROM reads the keyboard. countdown-demo, with
+  the 47loader, could fail when that happened between two of its blocks.
 - The floppy drive could make a loud click after using the rewind, or after moving
   through a recording that uses a disk.
 - If a snapshot, a screenshot or a small copy of a recording can't be saved while

@@ -164,10 +164,10 @@ static const struct
     char* name;
 } SAVE_DIALOGS[] =
 {
-    { UI_FILE_FILTER_RZX, "Save recording", recording_name },
-    { UI_FILE_FILTER_TAP, "New tape", tape_name },
-    { UI_FILE_FILTER_TRD, "Save disk", beta_disk_name },
-    { UI_FILE_FILTER_FLOPPY_P3DOS, "Save disk", p3dos_disk_name },
+    { FILE_TYPE_RZX, "Save recording", recording_name },
+    { FILE_TYPE_TAP, "New tape", tape_name },
+    { FILE_TYPE_TRD, "Save disk", beta_disk_name },
+    { FILE_TYPE_DSK, "Save disk", p3dos_disk_name },
     { 0, "Save snapshot", UI_window_open_file_name }
 };
 
@@ -220,59 +220,34 @@ static void free_rows(UI_TableRow* rows, int count)
     free(rows);
 }
 
+// Returns NULL if the filter doesn't have the type of the file
 static char* file_icon(const char* name, uint16_t filter)
 {
-    if ((filter & UI_FILE_FILTER_TAPE) && (Paths_has_file_extension(name, "tzx") || Paths_has_file_extension(name, "tap") || Paths_has_file_extension(name, "pzx") || Paths_has_file_extension(name, "wav")))
+    const uint16_t type = File_type_get(name) & filter;
+
+    if (type & FILE_TYPE_TAPES)
     {
         return UI_TEXT_ICON_TAPE;
     }
-    if ((filter & UI_FILE_FILTER_TAP) && Paths_has_file_extension(name, "tap"))
-    {
-        return UI_TEXT_ICON_TAPE;
-    }
-    if ((filter & UI_FILE_FILTER_TRD) && Paths_has_file_extension(name, "trd"))
+    if (type & FILE_TYPE_BETA_DISKS)
     {
         return UI_TEXT_ICON_FLOPPY;
     }
-    if ((filter & UI_FILE_FILTER_FLOPPY_BETA) && (Paths_has_file_extension(name, "trd") || Paths_has_file_extension(name, "scl")))
-    {
-        return UI_TEXT_ICON_FLOPPY;
-    }
-    if ((filter & UI_FILE_FILTER_FLOPPY_P3DOS) && Paths_has_file_extension(name, "dsk"))
+    if (type & FILE_TYPE_DSK)
     {
         return UI_TEXT_ICON_FLOPPY_3_INCH;
     }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_Z80) && Paths_has_file_extension(name, "z80"))
+    if (type & (FILE_TYPE_SNAPSHOTS | FILE_TYPE_ROM))
     {
         return UI_TEXT_ICON_MEMORY;
     }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_SNA) && Paths_has_file_extension(name, "sna"))
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_SZX) && Paths_has_file_extension(name, "szx"))
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_SP) && Paths_has_file_extension(name, "sp"))
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    if ((filter & UI_FILE_FILTER_SNAPSHOT_SEM) && Paths_has_file_extension(name, "sem"))
-    {
-        return UI_TEXT_ICON_MEMORY;
-    }
-    if ((filter & UI_FILE_FILTER_RZX) && Paths_has_file_extension(name, "rzx"))
+    if (type & FILE_TYPE_RZX)
     {
         return UI_TEXT_ICON_PLAY;
     }
-    if ((filter & UI_FILE_FILTER_POKES) && Paths_has_file_extension(name, "pok"))
+    if (type & FILE_TYPE_POK)
     {
         return UI_TEXT_ICON_FLASH;
-    }
-    if ((filter & UI_FILE_FILTER_ROM) && (Paths_has_file_extension(name, "rom") || Paths_has_file_extension(name, "bin")))
-    {
-        return UI_TEXT_ICON_MEMORY;
     }
     return NULL;
 }
@@ -779,7 +754,7 @@ static void button_cancel_click(void)
 // The dialog has the panel with the information of the game
 static bool shows_game(void)
 {
-    return mode == UI_OPEN_FILE_MODE_OPEN && file_filter != UI_FILE_FILTER_ROM && file_filter != UI_FILE_FILTER_POKES;
+    return mode == UI_OPEN_FILE_MODE_OPEN && file_filter != FILE_TYPE_ROM && file_filter != FILE_TYPE_POK;
 }
 
 static void game_zip_done(void* data, bool completed)
@@ -916,8 +891,7 @@ static void render_candidates(const Game_Lookup* lookup, float x, float y, float
 static int get_model_for_game(const Game_Lookup* lookup)
 {
     const char* path = Game_lookup_get_path();
-    const bool is_tape = Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx") || Paths_has_file_extension(path, "pzx") || Paths_has_file_extension(path, "wav");
-    if (!is_tape || lookup->state != GAME_LOOKUP_FOUND)
+    if (!(File_type_get(path) & FILE_TYPE_TAPES) || lookup->state != GAME_LOOKUP_FOUND)
     {
         return user_model_choice;
     }
@@ -1127,7 +1101,7 @@ static void render(UI_Window* window)
     if (shows_game())
     {
         x = left_x;
-        const uint16_t auto_load_flags = (file_filter & (UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS)) ? 0 : UI_CHECK_DISABLED;
+        const uint16_t auto_load_flags = (file_filter & (FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK)) ? 0 : UI_CHECK_DISABLED;
         UI_check_render(window, &(UI_Check){ "Auto load media", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, auto_load_flags, Settings_current.devices.auto_load_media, auto_load_media_click }, &x, &y);
 
         x += 120.0f;
@@ -1319,14 +1293,14 @@ void UI_window_open_file_suggest_name(const char* title, const char* name)
 
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
 {
-    if (UI_modal_count && filter != UI_FILE_FILTER_ROM && filter != UI_FILE_FILTER_POKES)
+    if (UI_modal_count && filter != FILE_TYPE_ROM && filter != FILE_TYPE_POK)
     {
         return;
     }
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == UI_FILE_FILTER_TAPE ? "Open tape file" : (filter == UI_FILE_FILTER_RZX ? "Open recording" : (filter == UI_FILE_FILTER_ROM ? "Open ROM file" : (filter == UI_FILE_FILTER_POKES ? "Open pokes" : "Open media")));
+        UI_window_open_file.title = filter == FILE_TYPE_TAPES ? "Open tape file" : (filter == FILE_TYPE_RZX ? "Open recording" : (filter == FILE_TYPE_ROM ? "Open ROM file" : (filter == FILE_TYPE_POK ? "Open pokes" : "Open media")));
     }
     else
     {

@@ -452,7 +452,7 @@ static void on_close(void)
 
 static void button_open_click(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_RZX, Main_play_rzx);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_RZX, Main_play_rzx);
 }
 
 static void render_state(float x, float y, float width)

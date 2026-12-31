@@ -150,36 +150,36 @@ static void on_select_file(const char* file_name)
         return;
     }
 
-    if (Paths_has_file_extension(file_name, "tzx") || Paths_has_file_extension(file_name, "tap") || Paths_has_file_extension(file_name, "pzx") || Paths_has_file_extension(file_name, "wav"))
+    const uint16_t type = File_type_get(file_name);
+
+    if (type & FILE_TYPE_TAPES)
     {
         UI_window_tape_manager_open_file(file_name);
     }
 
-    if (Paths_has_file_extension(file_name, "dsk"))
+    if (type & FILE_TYPE_DSK)
     {
         UI_window_disk_manager_p3dos_insert(0, file_name);
     }
 
-    if (Paths_has_file_extension(file_name, "trd") || Paths_has_file_extension(file_name, "scl"))
+    if (type & FILE_TYPE_BETA_DISKS)
     {
         UI_window_disk_manager_beta_insert(0, file_name);
     }
 
-    if (Paths_has_file_extension(file_name, "z80") || Paths_has_file_extension(file_name, "sna") ||
-        Paths_has_file_extension(file_name, "szx") || Paths_has_file_extension(file_name, "sp") ||
-        Paths_has_file_extension(file_name, "sem"))
+    if (type & FILE_TYPE_SNAPSHOTS)
     {
         snprintf(selected_file, sizeof(selected_file), "%s", file_name);
         UI_action_ask_recording("Load snapshot", NULL, load_selected_snapshot);
     }
 
-    if (Paths_has_file_extension(file_name, "rzx"))
+    if (type & FILE_TYPE_RZX)
     {
         snprintf(selected_file, sizeof(selected_file), "%s", file_name);
         UI_action_ask_recording("Play recording", "A recording can't be played while recording.", play_selected_rzx);
     }
 
-    if (Paths_has_file_extension(file_name, "pok"))
+    if (type & FILE_TYPE_POK)
     {
         on_select_pokes(file_name);
     }
@@ -416,7 +416,7 @@ static void on_disk_file(const char* file_name)
 static void ask_disk_file(void(*action)(const char*))
 {
     disk_file_action = action;
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, saves_beta_disk ? UI_FILE_FILTER_TRD : UI_FILE_FILTER_FLOPPY_P3DOS, on_disk_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, saves_beta_disk ? FILE_TYPE_TRD : FILE_TYPE_DSK, on_disk_file);
 }
 
 static void ask_file_to_save_disk(void)
@@ -663,13 +663,12 @@ static inline void close_context(void)
 void UI_action_open_media(void)
 {
     close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_TAPE | UI_FILE_FILTER_FLOPPY_BETA | UI_FILE_FILTER_FLOPPY_P3DOS | UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA | UI_FILE_FILTER_SNAPSHOT_SZX |
-        UI_FILE_FILTER_SNAPSHOT_SP | UI_FILE_FILTER_SNAPSHOT_SEM | UI_FILE_FILTER_RZX | UI_FILE_FILTER_POKES, on_select_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK | FILE_TYPE_SNAPSHOTS | FILE_TYPE_RZX | FILE_TYPE_POK, on_select_file);
 }
 
 void UI_action_open_pokes(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_POKES, on_select_pokes);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_POK, on_select_pokes);
 }
 
 void UI_action_pokes(void)
@@ -686,7 +685,7 @@ void UI_action_pokes(void)
 
 static void open_record_dialog(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_record_rzx_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_record_rzx_file);
 }
 
 // Asks for the file first: the recording starts when it's accepted. A recording that goes on keeps its file, unless it's already written
@@ -712,7 +711,7 @@ void UI_action_record_rzx(void)
 void UI_action_save_rzx(void)
 {
     close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_save_rzx_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_save_rzx_file);
 }
 
 void UI_action_finish_rzx(void)
@@ -730,7 +729,7 @@ void UI_action_finish_rzx(void)
     const int length = (int)strlen(Main_rzx_name) - (extension != NULL ? (int)strlen(extension) + 1 : 0);
     snprintf(name, sizeof(name), "%.*s%s", max(min(length, UI_EDIT_MAX_LENGTH - (int)sizeof(ADDED)), 0), Main_rzx_name, ADDED);
 
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_finish_rzx_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_finish_rzx_file);
     UI_window_open_file_suggest_name("Save small copy", name);
 }
 
@@ -743,7 +742,7 @@ void UI_action_stop_rzx(void)
 void UI_action_save_media(void)
 {
     close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_SNAPSHOT_Z80 | UI_FILE_FILTER_SNAPSHOT_SNA, on_save_snapshot_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_Z80 | FILE_TYPE_SNA, on_save_snapshot_file);
 }
 
 void UI_action_rewind(void)
@@ -845,7 +844,7 @@ void UI_action_select_model(void)
 
 void UI_action_new_tape(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_TAP, on_new_tape_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_TAP, on_new_tape_file);
 }
 
 // The window that asks about what the Spectrum is saving. If it closes without a tape to write, the user doesn't want to save it
@@ -1243,7 +1242,7 @@ static void on_save_last_rzx_file(const char* file_name)
 
 static void ask_last_rzx_file(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, UI_FILE_FILTER_RZX, on_save_last_rzx_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_save_last_rzx_file);
 }
 
 // The recording is written here and not when the emulator ends, as then it's too late to ask for another file

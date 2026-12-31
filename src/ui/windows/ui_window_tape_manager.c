@@ -318,7 +318,7 @@ static void select_playing_row(void)
 
 static void button_beta_open_click(void)
 {
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_TAPE, UI_window_tape_manager_open_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_TAPES, UI_window_tape_manager_open_file);
 }
 
 static void auto_start_stop_click(void)
@@ -698,7 +698,7 @@ void UI_window_tape_manager_clean_up(void)
 
 void UI_window_tape_manager_open_file(const char* file_name)
 {
-    if (file_name == NULL || (!Paths_has_file_extension(file_name, "tzx") && !Paths_has_file_extension(file_name, "tap") && !Paths_has_file_extension(file_name, "pzx") && !Paths_has_file_extension(file_name, "wav")))
+    if (file_name == NULL || !(File_type_get(file_name) & FILE_TYPE_TAPES))
     {
         return;
     }

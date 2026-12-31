@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "compiler.h"
+#include "file_type.h"
 #include "platform.h"
 #include "snapshot.h"
 #include "tape.h"
@@ -127,7 +128,7 @@ bool Test_list_read(Test_List* list, Test_ListEntry* entry)
 
 bool Test_list_load_file(const Test_ListModel* model, const char* path)
 {
-    if (!Paths_has_file_extension(path, "tap") && !Paths_has_file_extension(path, "tzx") && !Paths_has_file_extension(path, "pzx") && !Paths_has_file_extension(path, "wav"))
+    if (!(File_type_get(path) & FILE_TYPE_TAPES))
     {
         return Test_list_load_snapshot(path);
     }

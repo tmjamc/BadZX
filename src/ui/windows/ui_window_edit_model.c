@@ -111,7 +111,7 @@ static void on_select_rom(const char* file_name)
 static void open_rom(int page)
 {
     selected_page = page;
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, UI_FILE_FILTER_ROM, on_select_rom);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_ROM, on_select_rom);
 }
 
 static void open_rom_0_click(void)

@@ -35,6 +35,7 @@ set(badzx_core_sources
     src/base/paths.c
     src/base/random.c
     src/base/file.c
+    src/base/file_type.c
     src/base/archive.c
     src/app/test_list.c
     src/libs/miniz/miniz.c

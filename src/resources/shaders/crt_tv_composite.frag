@@ -24,6 +24,7 @@ uniform float u_line_phase;       // cycles that the subcarrier advances from th
 uniform vec2 u_frame_phases;      // cycles at the start of the first line of the frame, and of the previous one
 uniform vec2 u_first_v_signs;     // of V in the first line of each one: 1.0 or -1.0
 
+#define compositeStrength   0.5   // of the decoded picture over the clean one: 0.0 = off, 1.0 = the whole signal, too soft and wavy
 #define lumaWidth           1.0   // luma filter half-width, in subcarrier cycles
 #define chromaWidth         2.0   // chroma filter half-width, in cycles (more = more colour bleed)
                                   //   keep both whole so the carrier is cancelled and flat areas stay clean
@@ -148,9 +149,20 @@ vec3 compositePicture(vec2 uv)
     return picture;
 }
 
+// Without the signal, mixed with the frame before (GigaScreen)
+vec3 cleanPicture(vec2 uv)
+{
+    vec3 picture = textureLod(u_frame, uv, 0.0).rgb;
+    if (u_previous_weight > 0.0)
+    {
+        picture = mix(picture, textureLod(u_previous_frame, uv, 0.0).rgb, u_previous_weight);
+    }
+    return picture;
+}
+
 void main()
 {
-    vec4 final = vec4(compositePicture(tex_coord), 1.0);
+    vec4 final = vec4(mix(cleanPicture(tex_coord), compositePicture(tex_coord), compositeStrength), 1.0);
 
     if (u_scanlines)
     {

@@ -38,6 +38,9 @@ Fixes
 - If a snapshot, a screenshot or a small copy of a recording can't be saved while
   BadZX is closing, it stays open and says so. If the settings can't be saved, it
   shows an error.
+- Windows: shutting down, restarting or signing out no longer closes BadZX without
+  asking when a disk, a tape or a recording isn't saved. Windows says so, and you can
+  cancel to save it.
 
 Linux
 -----

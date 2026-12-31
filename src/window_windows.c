@@ -8,7 +8,11 @@
 #include <crtdbg.h>
 #endif
 
+#define SHUTDOWN_REASON L"A disk, a tape, a recording or another file isn't saved yet."
+
 static WNDPROC glfw_window_proc; // The same for all the windows of GLFW
+static HWND shutdown_window; // The one that answers when Windows is going to close the session
+static bool (*is_unsaved)(void);
 
 static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l_param)
 {
@@ -23,6 +27,19 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, L
         return 0;
     }
 
+    // Windows shuts down, restarts or signs out. It shows the reason, and the user can go back or continue anyway
+    if (message == WM_QUERYENDSESSION && window == shutdown_window && is_unsaved())
+    {
+        ShutdownBlockReasonCreate(window, SHUTDOWN_REASON);
+        return FALSE;
+    }
+
+    // The user went back
+    if (message == WM_ENDSESSION && window == shutdown_window && !w_param)
+    {
+        ShutdownBlockReasonDestroy(window);
+    }
+
     return CallWindowProcW(glfw_window_proc, window, message, w_param, l_param);
 }
 
@@ -31,6 +48,12 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, L
 void Window_windows_limit_menu(GLFWwindow* window)
 {
     glfw_window_proc = (WNDPROC)SetWindowLongPtrW(glfwGetWin32Window(window), GWLP_WNDPROC, (LONG_PTR)window_proc);
+}
+
+void Window_windows_ask_before_shutdown(GLFWwindow* window, bool (*unsaved)(void))
+{
+    is_unsaved = unsaved;
+    shutdown_window = glfwGetWin32Window(window);
 }
 
 bool Window_windows_restores_maximized(GLFWwindow* window)

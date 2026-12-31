@@ -1057,6 +1057,13 @@ static void place_windows(void)
     }
 }
 
+#ifdef _WIN32
+static bool is_asked_before_close(void)
+{
+    return Platform_atomic_load(&ask_before_close) != 0;
+}
+#endif
+
 static bool create_windows(void)
 {
     if (!glfwInit())
@@ -1094,6 +1101,7 @@ static bool create_windows(void)
 #ifdef _WIN32
     Window_windows_limit_menu(App_main_window);
     Window_windows_limit_menu(App_ui_window);
+    Window_windows_ask_before_shutdown(App_main_window, is_asked_before_close);
 #endif
 
 #ifdef __linux__

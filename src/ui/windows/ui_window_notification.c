@@ -250,6 +250,10 @@ static void render(UI_Window* window)
                 break;
         }
     }
+    else
+    {
+        window->y = UI_viewport_height; // It isn't under the mouse either
+    }
 
     UI_set_visibility_factor(ui_visibility_factor);
 }

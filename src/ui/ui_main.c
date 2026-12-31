@@ -175,6 +175,7 @@ static int find_latest_dialog(void)
     return index;
 }
 
+// The one drawn over the others: the latest of the last pass that has any
 static void update_window_under_mouse(void)
 {
     UI_window_under_mouse = NULL;
@@ -183,7 +184,8 @@ static void update_window_under_mouse(void)
     for (int i = UI_modal_count ? window_count - 1 : 0; i < window_count; i++)
     {
         UI_Window* window = window_list[i];
-        if (UI_mouse_x > window->x && UI_mouse_x < window->x + window->width && UI_mouse_y > window->y && UI_mouse_y < window->y + window->height)
+        if (UI_mouse_x > window->x && UI_mouse_x < window->x + window->width && UI_mouse_y > window->y && UI_mouse_y < window->y + window->height &&
+            (UI_window_under_mouse == NULL || get_render_pass(window) >= get_render_pass(UI_window_under_mouse)))
         {
             UI_window_under_mouse = window;
         }

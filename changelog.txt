@@ -49,6 +49,8 @@ Fixes
 - Windows: shutting down, restarting or signing out no longer closes BadZX without
   asking when a disk, a tape or a recording isn't saved. Windows says so, and you can
   cancel to save it.
+- With a window behind the top menu, the clicks on the menu went to that window. The
+  same happened with the pictures of the rewind.
 
 Linux
 -----

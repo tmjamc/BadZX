@@ -55,7 +55,6 @@
 #define GATE_ARRAY_BUS_BIT              0x01    // The byte read by the CPU from the gate array's bus has bit 0 set
 #define FLOATING_BUS_GROUPS_PER_LINE    16
 
-
 // Narrower ink pixels: the ULA selects the ink of a pixel at once, but the paper 8 ns late, and a pixel lasts 143 ns. Over 256
 #define LATE_PAPER_WEIGHT               14
 

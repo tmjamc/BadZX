@@ -3,7 +3,7 @@
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <string.h>
-#include "compiler.h"
+#include "array.h"
 
 // libcurl is opened when it's needed, so BadZX also starts on a system without it. These are the values of its curl.h, which never change
 #define CURL_GLOBAL_DEFAULT 3
@@ -32,7 +32,6 @@
 #define TOTAL_TIMEOUT   20000L
 #define SILENCE_TIMEOUT 5L // Seconds without receiving anything, as on the other systems
 #define REDIRECTIONS    5L
-#define FIRST_CAPACITY  16384
 
 typedef struct
 {
@@ -64,23 +63,20 @@ static size_t write_answer(const char* data, size_t size, size_t count, void* us
         return length + 1;
     }
 
-    if (length > answer->capacity - answer->length)
+    if (length == 0)
     {
-        const size_t capacity = max(max(answer->capacity * 2, answer->length + length), FIRST_CAPACITY);
-        uint8_t* new_data = realloc(answer->data, capacity);
-        if (new_data == NULL)
-        {
-            return length + 1;
-        }
-        answer->data = new_data;
-        answer->capacity = capacity;
+        return 0;
     }
 
-    if (length > 0)
+    uint8_t* new_data = array_reserve(answer->data, &answer->capacity, answer->length + length, 1);
+    if (new_data == NULL)
     {
-        memcpy(answer->data + answer->length, data, length);
-        answer->length += length;
+        return length + 1;
     }
+    answer->data = new_data;
+
+    memcpy(answer->data + answer->length, data, length);
+    answer->length += length;
     return length;
 }
 

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include "array.h"
 #include "str.h"
 #include "tape_player.h"
 #include "tape_pulses.h"
@@ -42,8 +43,6 @@
 #define ROM_HEADER_NAME_OFFSET      2
 #define ROM_HEADER_NAME_SIZE        10
 
-#define FIRST_BLOCK_CAPACITY        64
-
 #define INDENTATION                 4
 
 #define ARCHIVE_TEXT_COMMENT        0xff
@@ -55,7 +54,7 @@ typedef struct
 {
     Tape_Block* blocks;
     int count;
-    int capacity;
+    size_t capacity;
 } BlockList;
 
 Tape_Block* Tape_blocks = NULL;
@@ -138,17 +137,12 @@ static void set_rom_timings(Tape_Block* block)
 
 static Tape_Block* add_block(BlockList* list)
 {
-    if (list->count == list->capacity)
+    Tape_Block* blocks = array_reserve(list->blocks, &list->capacity, list->count + 1, sizeof(Tape_Block));
+    if (blocks == NULL)
     {
-        const int capacity = list->capacity ? list->capacity * 2 : FIRST_BLOCK_CAPACITY;
-        Tape_Block* blocks = realloc(list->blocks, capacity * sizeof(Tape_Block));
-        if (blocks == NULL)
-        {
-            return NULL;
-        }
-        list->blocks = blocks;
-        list->capacity = capacity;
+        return NULL;
     }
+    list->blocks = blocks;
 
     Tape_Block* block = &list->blocks[list->count++];
     memset(block, 0, sizeof(Tape_Block));

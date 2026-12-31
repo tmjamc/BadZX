@@ -1,6 +1,7 @@
 #include "tape_player.h"
 
 #include <stdlib.h>
+#include "array.h"
 #include "compiler.h"
 #include "ula.h"
 #include "models.h"
@@ -15,7 +16,6 @@
 #include <crtdbg.h>
 #endif
 
-#define FIRST_BLOCK_CAPACITY   64
 #define MAX_STEPS              (256 * 1024)
 #define MAX_LOOP_DEPTH         8
 #define TAPE_HZ                3500000
@@ -31,7 +31,7 @@ typedef struct
 {
     Tape_PlayerBlock* blocks;
     int count;
-    int capacity;
+    size_t capacity;
 } BlockList;
 
 typedef struct
@@ -154,17 +154,12 @@ static inline float get_block_progress_value(const Tape_Block* block)
 
 static bool add_block(BlockList* list, const Tape_Block* block, int block_index)
 {
-    if (list->count == list->capacity)
+    Tape_PlayerBlock* blocks = array_reserve(list->blocks, &list->capacity, list->count + 1, sizeof(Tape_PlayerBlock));
+    if (blocks == NULL)
     {
-        const int capacity = list->capacity ? list->capacity * 2 : FIRST_BLOCK_CAPACITY;
-        Tape_PlayerBlock* blocks = realloc(list->blocks, capacity * sizeof(Tape_PlayerBlock));
-        if (blocks == NULL)
-        {
-            return false;
-        }
-        list->blocks = blocks;
-        list->capacity = capacity;
+        return false;
     }
+    list->blocks = blocks;
 
     Tape_PlayerBlock* entry = &list->blocks[list->count++];
     entry->block = block;

@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include "file.h"
+#include "array.h"
 #include "bytes.h"
 #include "miniz.h"
 #include "z80.h"
@@ -79,7 +80,6 @@
 #define BLOCK_UNKNOWN               'U' // A bookmark that may not go on from the block before it: from a file without marks
 #define BLOCK_STATE                 'T' // It isn't a bookmark, only a state of the block before it
 #define NO_GENERATION               (-1)
-#define RECORD_MIN_CAPACITY         4096
 #define FRAMES_PER_SECOND           50
 #define NEAR_STATE_FRAMES           (1 * FRAMES_PER_SECOND)     // Between the states saved less than a minute away from the playback
 #define NEAR_STATES_DISTANCE        (60 * FRAMES_PER_SECOND)
@@ -218,28 +218,26 @@ static void free_block(Rzx_Block* block)
     free(block->data);
 }
 
-// Makes room for count items. Returns false without memory.
-static bool reserve(void** buffer, size_t* capacity, size_t count, size_t item_size)
+// Make room for more frames and INs in a block. They return false without memory
+static bool reserve_frames(Rzx_Block* block, uint32_t count)
 {
-    if (count <= *capacity)
-    {
-        return true;
-    }
-
-    size_t new_capacity = *capacity < RECORD_MIN_CAPACITY ? RECORD_MIN_CAPACITY : *capacity;
-    while (new_capacity < count)
-    {
-        new_capacity *= 2;
-    }
-
-    void* new_buffer = realloc(*buffer, new_capacity * item_size);
-    if (new_buffer == NULL)
+    Rzx_Frame* frames = array_reserve(block->frames, &block->frame_capacity, (size_t)block->frame_count + count, sizeof(Rzx_Frame));
+    if (frames == NULL)
     {
         return false;
     }
+    block->frames = frames;
+    return true;
+}
 
-    *buffer = new_buffer;
-    *capacity = new_capacity;
+static bool reserve_data(Rzx_Block* block, uint32_t length)
+{
+    uint8_t* data = array_reserve(block->data, &block->data_capacity, (size_t)block->data_length + length, 1);
+    if (data == NULL)
+    {
+        return false;
+    }
+    block->data = data;
     return true;
 }
 
@@ -491,8 +489,7 @@ static Rzx_Result join_state_block(Rzx_Recording* recording, const uint8_t* pack
         return RZX_ERR_TOO_BIG;
     }
 
-    if (!reserve((void**)&previous->frames, &previous->frame_capacity, (size_t)previous->frame_count + block->frame_count, sizeof(Rzx_Frame)) ||
-        !reserve((void**)&previous->data, &previous->data_capacity, (size_t)previous->data_length + block->data_length, 1))
+    if (!reserve_frames(previous, block->frame_count) || !reserve_data(previous, block->data_length))
     {
         return RZX_ERR_NO_MEMORY;
     }
@@ -1493,7 +1490,7 @@ static void stop_recording_by_core(Rzx_Result reason)
 static bool end_record_frame(void)
 {
     Rzx_Block* block = current_record_block();
-    if (!reserve((void**)&block->frames, &block->frame_capacity, block->frame_count + 1, sizeof(Rzx_Frame)))
+    if (!reserve_frames(block, 1))
     {
         return false;
     }
@@ -1740,7 +1737,7 @@ void Rzx_record_in(uint8_t value)
     }
 
     Rzx_Block* block = current_record_block();
-    if (!reserve((void**)&block->data, &block->data_capacity, block->data_length + 1, 1))
+    if (!reserve_data(block, 1))
     {
         stop_recording_by_core(RZX_ERR_NO_MEMORY);
         return;
@@ -1955,11 +1952,13 @@ typedef struct
 
 static uint8_t* output_reserve(Output* output, size_t length)
 {
-    if (output->failed || !reserve((void**)&output->data, &output->capacity, output->length + length, 1))
+    uint8_t* data = output->failed ? NULL : array_reserve(output->data, &output->capacity, output->length + length, 1);
+    if (data == NULL)
     {
         output->failed = true;
         return NULL;
     }
+    output->data = data;
 
     uint8_t* p = output->data + output->length;
     output->length += length;

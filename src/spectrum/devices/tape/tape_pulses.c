@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <stdbool.h>
+#include "array.h"
 #include "bytes.h"
 #include "miniz.h"
 
@@ -10,7 +11,6 @@
 #endif
 
 #define TAPE_HZ                 3500000
-#define FIRST_CAPACITY          4096
 #define PART_TACTS              0x40000 // A longer pulse is taken in parts, so the player can stop in a silence
 
 #define CSW_HEADER_SIZE         10
@@ -26,7 +26,7 @@
 typedef struct
 {
     Tape_Pulses* pulses;
-    uint32_t capacity;
+    size_t capacity;
     uint32_t max_count;
     Tape_PulsesResult result;
 } PulseList;
@@ -65,18 +65,13 @@ static bool add_item(PulseList* list, Tape_PulseLevel level, uint32_t tacts)
         return false;
     }
 
-    if (pulses->count == list->capacity)
+    uint32_t* items = array_reserve(pulses->items, &list->capacity, (size_t)pulses->count + 1, sizeof(uint32_t));
+    if (items == NULL)
     {
-        const uint32_t capacity = list->capacity ? list->capacity * 2 : FIRST_CAPACITY;
-        uint32_t* items = realloc(pulses->items, capacity * sizeof(uint32_t));
-        if (items == NULL)
-        {
-            list->result = TAPE_PULSES_ERR_NO_MEMORY;
-            return false;
-        }
-        pulses->items = items;
-        list->capacity = capacity;
+        list->result = TAPE_PULSES_ERR_NO_MEMORY;
+        return false;
     }
+    pulses->items = items;
 
     pulses->items[pulses->count++] = ((uint32_t)level << TAPE_PULSE_LEVEL_SHIFT) | tacts;
     pulses->tacts += tacts;

@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "array.h"
 #include "bytes.h"
 #include "compiler.h"
 
@@ -93,7 +94,7 @@ typedef struct
     // The signal still not written. Its pulses are never empty: the ones of the same level are joined
     Run* runs;
     uint32_t run_count;
-    uint32_t run_capacity;
+    size_t run_capacity;
     bool first_level;
     bool last_level;
     uint32_t pulse_count;   // The ones read from the file
@@ -128,18 +129,13 @@ static uint8_t* add_bytes(Converter* converter, size_t length)
         return NULL;
     }
 
-    if (converter->capacity - converter->length < length)
+    uint8_t* data = array_reserve(converter->data, &converter->capacity, converter->length + length, 1);
+    if (data == NULL)
     {
-        const size_t capacity = max(converter->capacity * 2, converter->length + length);
-        uint8_t* data = realloc(converter->data, capacity);
-        if (data == NULL)
-        {
-            set_error(converter, TAPE_PZX_ERR_NO_MEMORY);
-            return NULL;
-        }
-        converter->data = data;
-        converter->capacity = capacity;
+        set_error(converter, TAPE_PZX_ERR_NO_MEMORY);
+        return NULL;
     }
+    converter->data = data;
 
     uint8_t* p = converter->data + converter->length;
     converter->length += length;
@@ -149,18 +145,19 @@ static uint8_t* add_bytes(Converter* converter, size_t length)
 #pragma region Signal
 static void add_run(Converter* converter, uint32_t duration, uint32_t count)
 {
-    if (converter->run_count == converter->run_capacity)
+    if (converter->run_count == MAX_RUNS)
     {
-        const uint32_t capacity = converter->run_capacity ? converter->run_capacity * 2 : 1024;
-        Run* runs = capacity <= MAX_RUNS ? realloc(converter->runs, capacity * sizeof(Run)) : NULL;
-        if (runs == NULL)
-        {
-            set_error(converter, capacity <= MAX_RUNS ? TAPE_PZX_ERR_NO_MEMORY : TAPE_PZX_ERR_TOO_BIG);
-            return;
-        }
-        converter->runs = runs;
-        converter->run_capacity = capacity;
+        set_error(converter, TAPE_PZX_ERR_TOO_BIG);
+        return;
     }
+
+    Run* runs = array_reserve(converter->runs, &converter->run_capacity, (size_t)converter->run_count + 1, sizeof(Run));
+    if (runs == NULL)
+    {
+        set_error(converter, TAPE_PZX_ERR_NO_MEMORY);
+        return;
+    }
+    converter->runs = runs;
 
     converter->runs[converter->run_count++] = (Run){ duration, count };
 }

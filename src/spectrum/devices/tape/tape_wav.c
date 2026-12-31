@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include "array.h"
 #include "bytes.h"
 #include "compiler.h"
 #include "platform.h"
@@ -78,7 +79,7 @@ typedef struct
 {
     uint32_t* edges;
     uint32_t count;
-    uint32_t capacity;
+    size_t capacity;
 } Signal;
 
 typedef struct
@@ -162,17 +163,12 @@ static Tape_WavResult read_header(const uint8_t* file, size_t length, Samples* s
 
 static bool add_edge(Signal* signal, uint32_t sample)
 {
-    if (signal->count == signal->capacity)
+    uint32_t* edges = array_reserve(signal->edges, &signal->capacity, (size_t)signal->count + 1, sizeof(uint32_t));
+    if (edges == NULL)
     {
-        const uint32_t capacity = signal->capacity ? signal->capacity * 2 : 0x10000;
-        uint32_t* edges = realloc(signal->edges, capacity * sizeof(uint32_t));
-        if (edges == NULL)
-        {
-            return false;
-        }
-        signal->edges = edges;
-        signal->capacity = capacity;
+        return false;
     }
+    signal->edges = edges;
 
     signal->edges[signal->count++] = sample;
     return true;
@@ -369,19 +365,12 @@ static bool find_whole_pilot(const Samples* samples, const Signal* signal, uint3
 
 static bool reserve(Output* output, size_t length)
 {
-    if (output->capacity - output->length >= length)
-    {
-        return true;
-    }
-
-    const size_t capacity = max(output->capacity * 2, output->length + length);
-    uint8_t* data = realloc(output->data, capacity);
+    uint8_t* data = array_reserve(output->data, &output->capacity, output->length + length, 1);
     if (data == NULL)
     {
         return false;
     }
     output->data = data;
-    output->capacity = capacity;
     return true;
 }
 

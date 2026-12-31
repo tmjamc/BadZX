@@ -43,6 +43,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.rzx_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.keyboard = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.debugger = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file_path[0] = '\0';
     for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
@@ -206,11 +207,12 @@ static void write_layout(cJSON* object, const char* name, const Settings_WindowL
     }
 }
 
-static bool has_shortcut(const int* shortcuts, int count, int shortcut)
+// Whether one of the first actions has the shortcut, and the action can't share it
+static bool is_shortcut_taken(const int* shortcuts, int count, Shortcuts_Action action, int shortcut)
 {
     for (int i = 0; i < count; i++)
     {
-        if (shortcuts[i] == shortcut)
+        if (shortcuts[i] == shortcut && !Shortcuts_can_share(i, action))
         {
             return true;
         }
@@ -232,13 +234,13 @@ static void read_shortcuts(const cJSON* object, int* shortcuts)
         if (shortcut != -1)
         {
             is_read[i] = true;
-            read[i] = has_shortcut(read, i, shortcut) ? 0 : shortcut;
+            read[i] = is_shortcut_taken(read, i, i, shortcut) ? 0 : shortcut;
         }
     }
 
     // The files of v0.6.1 and earlier: the default of fast forward was the one that the rewind has now. It moves to the new one if it's free
     if (!is_read[SHORTCUTS_ACTION_REWIND] && read[SHORTCUTS_ACTION_FAST_FORWARD] == Shortcuts_get_default(SHORTCUTS_ACTION_REWIND) &&
-        !has_shortcut(read, SHORTCUTS_ACTION_COUNT, Shortcuts_get_default(SHORTCUTS_ACTION_FAST_FORWARD)))
+        !is_shortcut_taken(read, SHORTCUTS_ACTION_COUNT, SHORTCUTS_ACTION_FAST_FORWARD, Shortcuts_get_default(SHORTCUTS_ACTION_FAST_FORWARD)))
     {
         is_read[SHORTCUTS_ACTION_FAST_FORWARD] = false;
         read[SHORTCUTS_ACTION_FAST_FORWARD] = 0;
@@ -246,7 +248,7 @@ static void read_shortcuts(const cJSON* object, int* shortcuts)
 
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
-        if (!is_read[i] && !has_shortcut(read, SHORTCUTS_ACTION_COUNT, Shortcuts_get_default(i)))
+        if (!is_read[i] && !is_shortcut_taken(read, SHORTCUTS_ACTION_COUNT, i, Shortcuts_get_default(i)))
         {
             read[i] = Shortcuts_get_default(i);
         }
@@ -394,6 +396,7 @@ void Settings_init(void)
             read_layout(windows, "soundManager", &w->sound_manager, LAYOUT_STATE);
             read_layout(windows, "rzxManager", &w->rzx_manager, LAYOUT_STATE);
             read_layout(windows, "keyboard", &w->keyboard, LAYOUT_STATE);
+            read_layout(windows, "debugger", &w->debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
             read_layout(windows, "openFile", &w->open_file, LAYOUT_HEIGHT);
             read_string(cJSON_GetObjectItemCaseSensitive(windows, "openFilePath"), w->open_file_path, sizeof(w->open_file_path));
 
@@ -528,6 +531,7 @@ bool Settings_save(void)
     write_layout(windows, "soundManager", &Settings_current.windows.sound_manager, LAYOUT_STATE);
     write_layout(windows, "rzxManager", &Settings_current.windows.rzx_manager, LAYOUT_STATE);
     write_layout(windows, "keyboard", &Settings_current.windows.keyboard, LAYOUT_STATE);
+    write_layout(windows, "debugger", &Settings_current.windows.debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
     write_layout(windows, "openFile", &Settings_current.windows.open_file, LAYOUT_HEIGHT);
     cJSON_AddStringToObject(windows, "openFilePath", Settings_current.windows.open_file_path);
 

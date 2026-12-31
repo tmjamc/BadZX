@@ -1,0 +1,626 @@
+#include "ui_window_debugger.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "compiler.h"
+#include "settings.h"
+#include "main.h"
+#include "models.h"
+#include "memory.h"
+#include "z80.h"
+#include "ula.h"
+#include "debugger.h"
+#include "disassembler.h"
+#include "shortcuts.h"
+#include "ui_main.h"
+#include "ui_theme.h"
+#include "ui_text.h"
+#include "ui_button.h"
+#include "ui_rect.h"
+#include "ui_scrollbar.h"
+
+#ifdef _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
+
+#define CHARACTER_WIDTH      8.0f
+#define ROW_HEIGHT           18.0f
+#define GROUP_MARGIN         8.0f
+#define BUTTON_GROUP_MARGIN  12.0f
+
+#define CODE_PADDING         4.0f
+#define CODE_CHARACTERS      38
+#define CODE_WIDTH           (CODE_CHARACTERS * CHARACTER_WIDTH + CODE_PADDING * 2.0f)
+#define CODE_MARGIN          20.0f // With the scroll bar
+#define BYTES_TEXT_SIZE      (DISASSEMBLER_BYTES_MAX * 3)
+
+#define STATE_CHARACTERS     24
+#define STATE_WIDTH          (STATE_CHARACTERS * CHARACTER_WIDTH)
+#define STATE_COLUMN_WIDTH   (13.0f * CHARACTER_WIDTH)
+#define STATE_ROWS           17
+#define STATE_GROUPS         4
+#define STATE_HEIGHT         (STATE_ROWS * ROW_HEIGHT + (STATE_GROUPS - 1) * GROUP_MARGIN)
+
+#define STACK_WORDS          6
+#define BANK_COUNT           4
+#define BANK_SIZE            0x4000
+
+// The theme: title bar, margins and buttons
+#define FRAME_HEIGHT         (29.0f + 16.0f + 24.0f + 8.0f + 16.0f)
+#define WINDOW_WIDTH         (16.0f + CODE_WIDTH + CODE_MARGIN + STATE_WIDTH + 16.0f)
+#define WINDOW_MIN_HEIGHT    (FRAME_HEIGHT + STATE_HEIGHT)
+#define WINDOW_HEIGHT        (FRAME_HEIGHT + 24.0f * ROW_HEIGHT)
+#define WINDOW_MAX_HEIGHT    2000.0f
+
+#define BACK_BYTES           16 // To find the instruction before an address
+#define WHEEL_LINE           40 // Three lines in each step of the wheel
+#define NO_ADDRESS           -1
+#define TOOLTIP_SIZE         96
+
+static bool is_open = false; // Also read by the thread of the window
+
+static uint16_t top_address = 0;
+static int selected_address = NO_ADDRESS;
+static int hover_address = NO_ADDRESS;
+static UI_Scrollbar scrollbar = { .orientation = 1, .client_size = 0x10000 };
+
+// The machine in this stop and in the one before, to show what changed
+static Z80_Registers registers;
+static Z80_Registers previous_registers;
+static int64_t stop_tacts;
+static int64_t elapsed_tacts;
+static bool has_stop = false;
+
+#pragma region Code
+// Returns the length
+static int read_instruction(uint16_t address, uint8_t bytes[DISASSEMBLER_BYTES_MAX], char text[DISASSEMBLER_TEXT_SIZE])
+{
+    for (int i = 0; i < DISASSEMBLER_BYTES_MAX; i++)
+    {
+        bytes[i] = Memory_read((uint16_t)(address + i));
+    }
+
+    return Disassembler_get_text(bytes, address, text);
+}
+
+static uint16_t get_next_address(uint16_t address)
+{
+    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
+    char text[DISASSEMBLER_TEXT_SIZE];
+    return (uint16_t)(address + read_instruction(address, bytes, text));
+}
+
+// The instructions can only be read forward: it starts some bytes before, until one of them ends just at the address
+static uint16_t get_previous_address(uint16_t address)
+{
+    for (int back = BACK_BYTES; back > 0; back--)
+    {
+        uint16_t start = (uint16_t)(address - back);
+        int left = back;
+        while (left > 0)
+        {
+            const uint16_t next = get_next_address(start);
+            left -= (uint16_t)(next - start);
+            if (left == 0)
+            {
+                return start;
+            }
+            start = next;
+        }
+    }
+
+    return (uint16_t)(address - 1);
+}
+
+static int get_code_rows(void)
+{
+    return (int)((UI_window_debugger.height - FRAME_HEIGHT) / ROW_HEIGHT);
+}
+
+static void scroll_code(int lines)
+{
+    for (; lines > 0; lines--)
+    {
+        top_address = get_next_address(top_address);
+    }
+
+    for (; lines < 0; lines++)
+    {
+        top_address = get_previous_address(top_address);
+    }
+}
+
+// The code only moves if the instruction isn't in view
+static void show_address(uint16_t address)
+{
+    const int rows = get_code_rows();
+    uint16_t line_address = top_address;
+    for (int i = 0; i < rows; i++)
+    {
+        if (line_address == address)
+        {
+            return;
+        }
+        line_address = get_next_address(line_address);
+    }
+
+    top_address = address;
+    scroll_code(-rows / 3);
+}
+
+static void code_wheel(int16_t delta_x, int16_t delta_y)
+{
+    (void)delta_x;
+
+    scroll_code(-delta_y / WHEEL_LINE);
+}
+
+static void code_click(void)
+{
+    selected_address = selected_address == hover_address ? NO_ADDRESS : hover_address;
+}
+
+// The bytes are dimmed but in the next instruction, where they would hardly be seen
+static void render_instruction(uint16_t address, bool is_next, float x, float y, const float* color, int* length)
+{
+    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
+    char instruction[DISASSEMBLER_TEXT_SIZE];
+    *length = read_instruction(address, bytes, instruction);
+
+    char bytes_text[BYTES_TEXT_SIZE + 1] = "";
+    for (int i = 0; i < *length; i++)
+    {
+        snprintf(bytes_text + i * 3, sizeof(bytes_text) - (size_t)i * 3, "%02X ", bytes[i]);
+    }
+
+    char line[80];
+    snprintf(line, sizeof(line), UI_TEXT_FONT_MONO "%04X  %s%-*s%s %s", address, is_next ? "" : UI_TEXT_DIM, BYTES_TEXT_SIZE, bytes_text, is_next ? "" : UI_TEXT_DIM, instruction);
+    UI_text_render(line, x, y, color);
+}
+
+static void render_scrollbar(const UI_Window* window, float x, float y, float height)
+{
+    scrollbar.x = x;
+    scrollbar.y = y;
+    scrollbar.parent_size = height;
+    (void)UI_scrollbar_update(&scrollbar);
+
+    if (UI_dragging_scrollbar == &scrollbar)
+    {
+        top_address = (uint16_t)roundf(scrollbar.client_position / (scrollbar.client_size - scrollbar.parent_size) * 0xffff);
+    }
+    else
+    {
+        scrollbar.thumb_position = (float)top_address / 0xffff * (scrollbar.track_size - scrollbar.thumb_size);
+    }
+
+    UI_scrollbar_render(window, &scrollbar);
+}
+
+static void render_code(const UI_Window* window, float x, float y)
+{
+    const int rows = get_code_rows();
+    const float height = (float)rows * ROW_HEIGHT;
+    const bool hover = UI_is_mouse_over(window, x, y, CODE_WIDTH, height) && UI_dragging_scrollbar == NULL;
+
+    render_scrollbar(window, x + CODE_WIDTH + 2.0f, y, height);
+
+    hover_address = NO_ADDRESS;
+    uint16_t address = top_address;
+    for (int i = 0; i < rows; i++)
+    {
+        const float row_y = y + (float)i * ROW_HEIGHT;
+        const bool is_next = Main_paused && address == Z80_registers.pc.w;
+        const float* color = UI_theme_current->CONTROLS_TEXT_COLOR;
+
+        if (is_next)
+        {
+            UI_rect_fill(x, row_y, CODE_WIDTH, ROW_HEIGHT, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
+            color = UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR;
+        }
+
+        if (address == selected_address)
+        {
+            UI_rect_fill(x, row_y, 2.0f, ROW_HEIGHT, 0.0f, UI_theme_current->LIST_SELECTED_MARK_COLOR);
+        }
+
+        if (hover && UI_mouse_y >= row_y && UI_mouse_y < row_y + ROW_HEIGHT)
+        {
+            hover_address = address;
+            if (!is_next)
+            {
+                UI_rect_fill(x, row_y, CODE_WIDTH, ROW_HEIGHT, 0.0f, UI_theme_current->LIST_ROW_HOVER_BACKGROUND_COLOR);
+            }
+        }
+
+        int length;
+        render_instruction(address, is_next, x + CODE_PADDING, row_y, color, &length);
+        address = (uint16_t)(address + length);
+    }
+
+    if (hover)
+    {
+        UI_set_hover_wheel(NULL, code_wheel);
+        if (hover_address != NO_ADDRESS)
+        {
+            UI_set_hover_action(code_click);
+        }
+    }
+}
+#pragma endregion
+
+#pragma region State
+// The emulation has stopped at another point since the last time
+static void update_stop(void)
+{
+    if (!Main_paused || (has_stop && stop_tacts == ULA_tacts && registers.pc.w == Z80_registers.pc.w))
+    {
+        return;
+    }
+
+    previous_registers = has_stop ? registers : Z80_registers;
+    elapsed_tacts = has_stop ? ULA_tacts - stop_tacts : 0;
+    registers = Z80_registers;
+    stop_tacts = ULA_tacts;
+    has_stop = true;
+
+    show_address(Z80_registers.pc.w);
+}
+
+static void render_text(const char* text, float x, float y, const float* color)
+{
+    char line[64];
+    snprintf(line, sizeof(line), UI_TEXT_FONT_MONO "%s", text);
+    UI_text_render(line, x, y, color);
+}
+
+static const float* get_value_color(bool changed)
+{
+    return !Main_paused ? UI_theme_current->CONTROLS_TEXT_COLOR : changed ? UI_theme_current->LIST_SELECTED_MARK_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR;
+}
+
+static void render_word(const char* name, uint16_t value, uint16_t previous, float x, float y)
+{
+    char text[8];
+    snprintf(text, sizeof(text), "%04X", value);
+    render_text(name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    render_text(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(value != previous));
+}
+
+static void render_registers(float x, float* y)
+{
+    const Z80_Registers* r = &Z80_registers;
+    const Z80_Registers* p = &previous_registers;
+    const struct
+    {
+        const char* name;
+        uint16_t value;
+        uint16_t previous;
+    } words[][2] =
+    {
+        { { "AF", r->af.w, p->af.w }, { "AF'", r->af_.w, p->af_.w } },
+        { { "BC", r->bc.w, p->bc.w }, { "BC'", r->bc_.w, p->bc_.w } },
+        { { "DE", r->de.w, p->de.w }, { "DE'", r->de_.w, p->de_.w } },
+        { { "HL", r->hl.w, p->hl.w }, { "HL'", r->hl_.w, p->hl_.w } },
+        { { "IX", r->ix.w, p->ix.w }, { "IY", r->iy.w, p->iy.w } },
+        { { "PC", r->pc.w, p->pc.w }, { "SP", r->sp.w, p->sp.w } },
+    };
+
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            render_word(words[i][j].name, words[i][j].value, words[i][j].previous, x + (float)j * STATE_COLUMN_WIDTH, *y);
+        }
+        *y += ROW_HEIGHT;
+    }
+
+    // R changes in each instruction
+    const uint8_t refresh = (uint8_t)((r->r & 0x7f) | (r->r7 & 0x80));
+    char text[24];
+    snprintf(text, sizeof(text), "%02X%02X", r->i, refresh);
+    render_text("IR", x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    render_text(text, x + 4.0f * CHARACTER_WIDTH, *y, get_value_color(r->i != p->i));
+    snprintf(text, sizeof(text), "IM %d %s", r->im, Z80_get_internal_state().halted ? "HALT" : r->iff1 ? "EI" : "DI");
+    render_text(text, x + STATE_COLUMN_WIDTH, *y, get_value_color(r->im != p->im || r->iff1 != p->iff1));
+    *y += ROW_HEIGHT + GROUP_MARGIN;
+}
+
+static void render_flags(float x, float* y)
+{
+    static const char NAMES[8][2] = { "S", "Z", "5", "H", "3", "P", "N", "C" };
+
+    render_text("F", x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    for (int i = 0; i < 8; i++)
+    {
+        const uint8_t mask = (uint8_t)(0x80 >> i);
+        const bool changed = ((Z80_registers.af.b.l ^ previous_registers.af.b.l) & mask) != 0;
+        const float* color = Z80_registers.af.b.l & mask ? get_value_color(changed) : UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
+        render_text(NAMES[i], x + (float)(4 + i * 2) * CHARACTER_WIDTH, *y, color);
+    }
+    *y += ROW_HEIGHT + GROUP_MARGIN;
+}
+
+static void render_stack(float x, float y)
+{
+    render_text("Stack", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    for (int i = 0; i < STACK_WORDS; i++)
+    {
+        const uint16_t address = (uint16_t)(Z80_registers.sp.w + i * 2);
+        const uint16_t value = (uint16_t)(Memory_read(address) | (Memory_read((uint16_t)(address + 1)) << 8));
+        char text[16];
+        y += ROW_HEIGHT;
+        snprintf(text, sizeof(text), "%04X", address);
+        render_text(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        snprintf(text, sizeof(text), "%04X", value);
+        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    }
+}
+
+// Without paging, the numbers of the pages are only of BadZX
+static void get_page_text(int bank, char* text, size_t size)
+{
+    const Memory_Page page = Memory_get_page(bank);
+    const char* format = Model_current->paging_enabled ? "%s %d" : "%s";
+    switch (page.type)
+    {
+        case MEMORY_PAGE_ROM:       snprintf(text, size, format, "ROM", page.number); break;
+        case MEMORY_PAGE_RAM:       snprintf(text, size, format, "RAM", page.number); break;
+        case MEMORY_PAGE_BETA_DISK: snprintf(text, size, "TR-DOS"); break;
+        default:                    snprintf(text, size, "-"); break;
+    }
+}
+
+// With the last values of the paging ports, in the models that have them
+static void render_pages(float x, float y)
+{
+    render_text("Memory", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    char text[16];
+    for (int bank = 0; bank < BANK_COUNT; bank++)
+    {
+        y += ROW_HEIGHT;
+        snprintf(text, sizeof(text), "%04X", bank * BANK_SIZE);
+        render_text(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        get_page_text(bank, text, sizeof(text));
+        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    }
+
+    if (Model_current->paging_enabled)
+    {
+        y += ROW_HEIGHT;
+        snprintf(text, sizeof(text), "%02X%s", Memory_get_paging_7ffd(), Memory_is_paging_locked() ? " lock" : "");
+        render_text("7FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    }
+
+    if (Model_current->has_port_1ffd)
+    {
+        y += ROW_HEIGHT;
+        snprintf(text, sizeof(text), "%02X", Memory_get_paging_1ffd());
+        render_text("1FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    }
+}
+
+// From the interrupt, and what the last step took
+static void render_time(float x, float y)
+{
+    const int frame_tacts = Model_current->tacts_per_frame;
+    char text[32];
+
+    render_text("T", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    snprintf(text, sizeof(text), "%d / %d", (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts, frame_tacts);
+    render_text(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(false));
+
+    // It's less than zero if the machine was replaced
+    if (Main_paused && elapsed_tacts > 0)
+    {
+        snprintf(text, sizeof(text), "+%lld", (long long)elapsed_tacts);
+        render_text(text, x + 4.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
+    }
+}
+
+static void render_state(float x, float y)
+{
+    render_registers(x, &y);
+    render_flags(x, &y);
+    render_stack(x, y);
+    render_pages(x + STATE_COLUMN_WIDTH, y);
+    render_time(x, y + (float)(STACK_WORDS + 1) * ROW_HEIGHT + GROUP_MARGIN);
+}
+#pragma endregion
+
+#pragma region Buttons
+static bool can_step(void)
+{
+    return Main_paused && !Main_rzx_seeking;
+}
+
+static void step_into(void)
+{
+    Debugger_step_into();
+    Main_run_debugger();
+}
+
+static void step_over(void)
+{
+    Debugger_step_over();
+    Main_run_debugger();
+}
+
+static void step_out(void)
+{
+    Debugger_step_out();
+    Main_run_debugger();
+}
+
+// Also while a step takes long: it's forgotten
+static void go_on(void)
+{
+    Debugger_continue();
+    Main_set_paused(false);
+}
+
+static void run_to_click(void)
+{
+    Debugger_run_to((uint16_t)selected_address);
+    Main_run_debugger();
+}
+
+static void show_pc_click(void)
+{
+    show_address(Z80_registers.pc.w);
+}
+
+void UI_window_debugger_run(Shortcuts_Action action)
+{
+    if (UI_modal_count || !is_open || Main_rzx_seeking)
+    {
+        return;
+    }
+
+    if (action == SHORTCUTS_ACTION_DEBUGGER_CONTINUE)
+    {
+        go_on();
+        return;
+    }
+
+    if (!can_step())
+    {
+        return;
+    }
+
+    switch (action)
+    {
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_INTO: step_into(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_OVER: step_over(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_OUT:  step_out(); break;
+        default: break;
+    }
+}
+
+static void render_button(const UI_Window* window, const char* icon, const char* name, Shortcuts_Action action, bool enabled, void(*click)(void), float* x, float y)
+{
+    static char tooltip[TOOLTIP_SIZE];
+
+    char text[TOOLTIP_SIZE];
+    char shortcut[SHORTCUTS_TEXT_SIZE] = "";
+    if (action != SHORTCUTS_ACTION_NONE)
+    {
+        Shortcuts_get_text(Settings_current.shortcuts[action], shortcut, sizeof(shortcut));
+    }
+    snprintf(text, sizeof(text), shortcut[0] ? "%s (%s)" : "%s", name, shortcut);
+
+    // Kept until the end of the frame, and only for the one under the mouse
+    if (UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = (uint16_t)(UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED)), .click = click }, tooltip, x, &y))
+    {
+        memcpy(tooltip, text, sizeof(tooltip));
+    }
+    *x += UI_theme_current->TOOL_BUTTON_MARGIN;
+}
+
+static void render_buttons(const UI_Window* window, float x, float y, float width)
+{
+    const float group_margin = BUTTON_GROUP_MARGIN - UI_theme_current->TOOL_BUTTON_MARGIN;
+    const char* state = Main_paused ? "Stopped" : "Running";
+    UI_text_render(state, x + width - UI_text_width(state), y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    if (Main_paused)
+    {
+        render_button(window, UI_TEXT_ICON_PLAY, "Continue", SHORTCUTS_ACTION_DEBUGGER_CONTINUE, can_step(), go_on, &x, y);
+    }
+    else
+    {
+        render_button(window, UI_TEXT_ICON_PAUSE, "Stop", SHORTCUTS_ACTION_DEBUGGER, true, Main_stop_in_debugger, &x, y);
+    }
+    x += group_margin;
+
+    render_button(window, UI_TEXT_ICON_DOWN_ARROW, "Step into: one instruction", SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, can_step(), step_into, &x, y);
+    render_button(window, UI_TEXT_ICON_NEXT_FRAME, "Step over: a CALL with its whole routine", SHORTCUTS_ACTION_DEBUGGER_STEP_OVER, can_step(), step_over, &x, y);
+    render_button(window, UI_TEXT_ICON_UP_ARROW, "Step out: until the routine returns", SHORTCUTS_ACTION_DEBUGGER_STEP_OUT, can_step(), step_out, &x, y);
+    render_button(window, UI_TEXT_ICON_FORWARD, "Run to the marked line. Click a line to mark it", SHORTCUTS_ACTION_NONE, can_step() && selected_address != NO_ADDRESS, run_to_click, &x, y);
+    x += group_margin;
+
+    render_button(window, UI_TEXT_ICON_SEARCH, "Show the next instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
+}
+#pragma endregion
+
+static void render(UI_Window* window)
+{
+    update_stop();
+
+    if (!UI_window_render(window))
+    {
+        return;
+    }
+
+    const float padding = UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float x = window->x + padding;
+    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + padding;
+
+    render_buttons(window, x, y, window->width - padding * 2.0f);
+    y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
+
+    render_code(window, x, y);
+    render_state(x + CODE_WIDTH + CODE_MARGIN, y);
+}
+
+// What it had stopped goes on
+static void on_close(void)
+{
+    is_open = false;
+    UI_window_save_layout(&UI_window_debugger, &Settings_current.windows.debugger);
+
+    const bool stopped = Debugger_stopped;
+    Debugger_continue();
+    if (stopped)
+    {
+        Main_set_paused(false);
+    }
+}
+
+UI_Window UI_window_debugger =
+{
+    "Debugger", 0.0f, 0.0f, WINDOW_WIDTH, WINDOW_HEIGHT,
+    0,
+    render, on_close,
+    WINDOW_WIDTH, WINDOW_MIN_HEIGHT, WINDOW_WIDTH, WINDOW_MAX_HEIGHT
+};
+
+void UI_window_debugger_open(void)
+{
+    has_stop = false;
+    selected_address = NO_ADDRESS;
+
+    if (!UI_window_restore_layout(&UI_window_debugger, &Settings_current.windows.debugger))
+    {
+        UI_window_debugger.height = max(WINDOW_MIN_HEIGHT, min(WINDOW_HEIGHT, UI_viewport_height));
+        UI_window_debugger.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
+    }
+
+    show_address(Z80_registers.pc.w);
+    UI_window_open(&UI_window_debugger);
+    is_open = true;
+}
+
+void UI_window_debugger_show(void)
+{
+    if (is_open && !UI_modal_count)
+    {
+        UI_window_open(&UI_window_debugger);
+    }
+}
+
+bool UI_window_debugger_is_stopped(void)
+{
+    return is_open && Main_paused;
+}
+
+bool UI_window_debugger_has_keys(void)
+{
+    // A step runs without the pause for a moment
+    return is_open && !UI_modal_count && (Main_paused || Debugger_active);
+}

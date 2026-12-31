@@ -191,6 +191,7 @@ WIN32
     src/ui/settings/ui_tape_options.c
     src/ui/windows/ui_window_notification.c
     src/ui/windows/ui_window_context_menu.c
+    src/ui/windows/ui_window_debugger.c
     src/ui/windows/ui_window_disk_manager.c
     src/ui/windows/ui_window_sound_manager.c
     src/ui/settings/ui_sound_options.c

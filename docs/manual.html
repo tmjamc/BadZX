@@ -119,6 +119,7 @@ function toggleTheme()
             <li><a href="#disk-manager">Floppy disk manager</a></li>
             <li><a href="#sound-manager">Sound manager</a></li>
         </ul></li>
+    <li><a href="#debugger">Debugger</a></li>
     <li><a href="#rzx">Recording your games (RZX)</a>
         <ul>
             <li><a href="#rzx-record">Record</a></li>
@@ -490,6 +491,27 @@ function toggleTheme()
     <li><b>Waves</b> of the beeper, the three AY channels and the DAC, if there is one, drawn live.</li>
 </ul>
 
+<h2 id="debugger">Debugger</h2>
+<p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>
+<div class="scroll">
+<table>
+    <tr><th>Key</th><th>While it's stopped</th></tr>
+    <tr><td><kbd>F7</kbd></td><td><b>Step into:</b> run one instruction. Hold it to go on stepping</td></tr>
+    <tr><td><kbd>F8</kbd></td><td><b>Step over:</b> the same, but a <code>CALL</code> runs with its whole routine, and an <code>LDIR</code> or a <code>HALT</code> until it ends</td></tr>
+    <tr><td><kbd>F9</kbd></td><td><b>Continue</b></td></tr>
+    <tr><td><kbd>F12</kbd></td><td>Close the debugger. While the emulation runs, it stops it again</td></tr>
+</table>
+</div>
+<ul>
+    <li><b>Step out</b>, without a key of its own, runs until the current routine returns. You can <a href="#change-shortcuts">give it one</a>.</li>
+    <li><b>Run to a line:</b> click the line to mark it, and then the button with the arrows. If the program never gets there, press <kbd>F12</kbd> to stop.</li>
+    <li><b>Move through the code</b> with the mouse wheel or the bar next to it. The button with the magnifying glass goes back to the next instruction.</li>
+    <li><b>On the right:</b> the registers and flags, with what changed in the last step in blue; the top of the stack; the memory pages, with the last values of their ports; and the T-states since the interrupt, with the ones of the last step under them.</li>
+    <li>The picture of the Spectrum changes when a frame ends, not in each step.</li>
+    <li>While it's stopped, <kbd>F7</kbd>, <kbd>F8</kbd> and <kbd>F9</kbd> are only for the debugger. When the emulation runs, they do what they always do.</li>
+</ul>
+<p>If the window covers the game, <b>detach the UI</b> to have it apart, even on another monitor.</p>
+
 <h2 id="rzx">Recording your games (RZX)</h2>
 <p>An RZX recording keeps everything you do in a game, not a video, so it takes little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
 
@@ -552,6 +574,7 @@ function toggleTheme()
     <tr><td><kbd>F8</kbd></td><td>Tape manager</td></tr>
     <tr><td><kbd>F9</kbd></td><td>Select model</td></tr>
     <tr><td><kbd>F10</kbd></td><td>Take screenshot</td></tr>
+    <tr><td><kbd>F12</kbd></td><td><a href="#debugger">Debugger</a></td></tr>
     <tr><td><kbd>Tab</kbd></td><td><a href="#basic-keys">Symbols and commands</a> of the Spectrum</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>Full screen or window</td></tr>
     <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Exit</td></tr>
@@ -563,7 +586,7 @@ function toggleTheme()
 <h3 id="change-shortcuts">Changing the shortcuts</h3>
 <p>Open <b>Settings</b> in either menu and choose <b>Shortcuts</b>. The list also has actions without a shortcut, such as opening the other managers or the buttons of the <a href="#rzx">RZX Recording manager</a>, which also work with the manager closed.</p>
 <ul>
-    <li><b>Change</b>, or a double click on the action, waits for you to press the new keys. If they were the shortcut of another action, that one is left without any.</li>
+    <li><b>Change</b>, or a double click on the action, waits for you to press the new keys. If they were the shortcut of another action, that one is left without any. Only the steps of the <a href="#debugger">debugger</a> can have the same keys as another action.</li>
     <li><b>Remove</b> leaves the action without a shortcut, except <b>Pause / Resume</b>, which goes back to <kbd>Esc</kbd>. No other action can use <kbd>Esc</kbd>.</li>
     <li><b>Reset to defaults</b> brings back all the original ones.</li>
     <li>You can use the function keys, <kbd>Tab</kbd>, <kbd>Insert</kbd>, <kbd>Delete</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd>, alone or with <kbd>Ctrl</kbd>, <kbd>Shift</kbd> or <kbd>Alt</kbd>. Letters, numbers, arrows, <kbd>Enter</kbd> and <kbd>Backspace</kbd> are keys of the Spectrum, so they need <kbd>Alt</kbd>.</li>

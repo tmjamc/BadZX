@@ -36,6 +36,8 @@
 #include "ui_settings_model.h"
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
+#include "ui_window_debugger.h"
+#include "debugger.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_confirm.h"
@@ -779,6 +781,12 @@ void UI_action_pause_resume(void)
         return;
     }
 
+    // A step that takes long doesn't go on later
+    if (!Main_paused && Debugger_active)
+    {
+        Debugger_stop();
+    }
+
     Main_set_paused(!Main_paused);
     if (Main_paused)
     {
@@ -1071,6 +1079,32 @@ void UI_action_rzx_manager(void)
     toggle_manager(&UI_window_rzx_manager, UI_window_rzx_manager_open);
 }
 
+// Opening it stops the emulation, and while it runs the same key stops it again. Then it closes it
+void UI_action_debugger(void)
+{
+    close_context();
+
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (UI_window_find_index(&UI_window_debugger) == -1)
+    {
+        UI_window_debugger_open();
+        Main_stop_in_debugger();
+    }
+    else if (Main_paused)
+    {
+        UI_window_close(&UI_window_debugger, true);
+    }
+    else
+    {
+        UI_window_debugger_show();
+        Main_stop_in_debugger();
+    }
+}
+
 void UI_action_keyboard(void)
 {
     toggle_manager(&UI_window_keyboard, UI_window_keyboard_open);
@@ -1316,6 +1350,7 @@ void UI_action_run(Shortcuts_Action action)
         [SHORTCUTS_ACTION_RZX_MANAGER]   = UI_action_rzx_manager,
         [SHORTCUTS_ACTION_KEYBOARD]      = UI_action_keyboard,
         [SHORTCUTS_ACTION_POKES]         = UI_action_pokes,
+        [SHORTCUTS_ACTION_DEBUGGER]      = UI_action_debugger,
         [SHORTCUTS_ACTION_DETACH_UI]     = UI_action_toggle_detach_ui,
         [SHORTCUTS_ACTION_GIGASCREEN]    = UI_action_change_giga_screen,
         [SHORTCUTS_ACTION_SETTINGS]      = UI_action_settings,
@@ -1325,6 +1360,10 @@ void UI_action_run(Shortcuts_Action action)
     if (action >= SHORTCUTS_ACTION_RZX_PLAY && action <= SHORTCUTS_ACTION_RZX_FINISH)
     {
         UI_window_rzx_manager_run(action);
+    }
+    else if (action >= SHORTCUTS_ACTION_DEBUGGER_STEP_INTO && action <= SHORTCUTS_ACTION_DEBUGGER_CONTINUE)
+    {
+        UI_window_debugger_run(action);
     }
     else if (actions[action] != NULL)
     {

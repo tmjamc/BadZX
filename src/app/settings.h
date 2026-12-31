@@ -117,6 +117,7 @@ typedef struct
     Settings_WindowLayout sound_manager;
     Settings_WindowLayout rzx_manager;
     Settings_WindowLayout keyboard;
+    Settings_WindowLayout debugger;
     Settings_WindowLayout open_file;
     char open_file_path[PATHS_SIZE];
     char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][PATHS_SIZE];

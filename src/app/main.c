@@ -16,6 +16,7 @@
 #include "ui_window_notification.h"
 #include "ui_window_error.h"
 #include "ui_window_confirm.h"
+#include "ui_window_debugger.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_tape_manager.h"
 #include "ui_actions.h"
@@ -35,6 +36,7 @@
 #include "measure.h"
 #include "rzx.h"
 #include "rewind.h"
+#include "debugger.h"
 #include "screenshot.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -89,6 +91,8 @@ static Snapshot_Z80* snapshot_ready = NULL;
 static Rzx_Recording* rzx_ready = NULL;
 static bool rewind_request = false;
 static bool rewind_was_paused;
+static bool debugger_stop_request = false;
+static bool sound_waits_for_frame = false; // A step of the debugger
 static bool rewind_keys_released; // The ones of the game that were pressed when it started going back
 static int64_t rewind_step_tick;
 static bool rzx_was_playing = false;
@@ -848,6 +852,7 @@ static void thread_run(void* data)
 
     int64_t last_render_tick = 0;
     int tape_wait_frames = 0;
+    bool frame_in_progress = false; // The debugger stopped in the middle
 
     Display_lock();
     Display_in_thread_init();
@@ -875,9 +880,20 @@ static void thread_run(void* data)
         update_rzx_seek();
         update_rzx_key_wait();
 
+        // Not in the action: the menu that it closes had paused the emulation, and it resumes it
+        if (debugger_stop_request)
+        {
+            debugger_stop_request = false;
+            if (!Main_paused) // Otherwise it stays as the user paused it, also when the debugger is closed
+            {
+                Debugger_stop();
+                Main_set_paused(true);
+            }
+        }
+
         // While a tape is converted, it's paused once the Spectrum waits for it and its screen is drawn
         tape_wait_frames = UI_window_tape_manager_is_waiting() ? tape_wait_frames + 1 : 0;
-        const bool paused = Main_paused || tape_wait_frames > TAPE_WAIT_DRAWN_FRAMES;
+        bool paused = Main_paused || tape_wait_frames > TAPE_WAIT_DRAWN_FRAMES;
 
         if (!paused)
         {
@@ -886,10 +902,29 @@ static void thread_run(void* data)
                 (void)Spectrum_seek_rzx(0, 0);
             }
 
-            Keyboard_type_frame();
-            Spectrum_emulate_frame();
-            Rewind_frame();
-            update_rzx_end();
+            if (!frame_in_progress)
+            {
+                Keyboard_type_frame();
+            }
+
+            frame_in_progress = !Spectrum_emulate_frame();
+            if (!frame_in_progress)
+            {
+                if (sound_waits_for_frame)
+                {
+                    sound_waits_for_frame = false;
+                    Audio_set_paused(false);
+                }
+                Rewind_frame();
+                update_rzx_end();
+            }
+
+            if (Debugger_stopped)
+            {
+                Main_set_paused(true);
+                UI_window_debugger_show();
+                paused = true;
+            }
 
             if (WD_led)
             {
@@ -1122,8 +1157,26 @@ void Main_stop(void)
     thread = NULL;
 }
 
+void Main_stop_in_debugger(void)
+{
+    debugger_stop_request = true;
+}
+
+void Main_run_debugger(void)
+{
+    Main_paused = false;
+    sound_waits_for_frame = true;
+}
+
 void Main_set_paused(bool paused)
 {
+    // Whatever resumes the emulation also takes it out of the debugger's stop
+    if (!paused && Debugger_stopped)
+    {
+        Debugger_continue();
+    }
+
+    sound_waits_for_frame = false;
     Main_paused = paused;
     Audio_set_paused(paused);
 }

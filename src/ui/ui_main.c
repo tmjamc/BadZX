@@ -23,6 +23,7 @@
 #include "ui_window_disk_manager.h"
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
+#include "ui_window_debugger.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
@@ -320,8 +321,8 @@ static bool process_shortcut(const InputEvent* event)
         return false;
     }
 
-    // Holding the keys must not open the manual many times
-    if (!event->repeat)
+    // Holding the keys must not open the manual many times, but the debugger goes on stepping
+    if (!event->repeat || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_INTO || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_OVER)
     {
         UI_action_run(event->shortcut);
     }
@@ -692,7 +693,7 @@ static bool render_windows(void)
 // Fades the UI in while there is something to show, and out when the mouse has been still for a while
 static void update_visibility(int64_t delta_ticks)
 {
-    if (hide_windows_delay_ticks > 0)
+    if (hide_windows_delay_ticks > 0 || UI_window_debugger_is_stopped())
     {
         if (UI_visibility_factor < 1.0f)
         {
@@ -805,6 +806,11 @@ void UI_init(void)
         UI_window_keyboard_open();
     }
 
+    if (Settings_current.windows.debugger.open)
+    {
+        UI_window_debugger_open();
+    }
+
     UI_window_optimal_refresh_rate_check();
 
     last_tick = Platform_get_ticks();
@@ -838,6 +844,9 @@ void UI_clean_up(void)
 
     Settings_current.windows.keyboard.open = UI_window_find_index(&UI_window_keyboard) != -1;
     UI_window_close(&UI_window_keyboard, true);
+
+    Settings_current.windows.debugger.open = UI_window_find_index(&UI_window_debugger) != -1;
+    UI_window_close(&UI_window_debugger, true);
 
     UI_window_close(&UI_window_open_file, true);
     UI_window_close(&UI_window_top_menu, true);
@@ -930,7 +939,7 @@ void UI_process_input_keyboard(uint8_t key, bool pressed, bool repeat)
     }
     else if (!repeat)
     {
-        key_shortcuts[key] = Shortcuts_find(key | get_modifiers(UI_key_pressed[KEYBOARD_KEY_SHIFT], UI_key_pressed[KEYBOARD_KEY_CONTROL], UI_key_pressed[KEYBOARD_KEY_ALT])) + 1;
+        key_shortcuts[key] = Shortcuts_find(key | get_modifiers(UI_key_pressed[KEYBOARD_KEY_SHIFT], UI_key_pressed[KEYBOARD_KEY_CONTROL], UI_key_pressed[KEYBOARD_KEY_ALT]), UI_window_debugger_has_keys()) + 1;
     }
     const Shortcuts_Action shortcut = (Shortcuts_Action)(key_shortcuts[key] - 1);
 

@@ -43,6 +43,11 @@ typedef enum
     SHORTCUTS_ACTION_RZX_FINISH,
     SHORTCUTS_ACTION_KEYBOARD,
     SHORTCUTS_ACTION_POKES,
+    SHORTCUTS_ACTION_DEBUGGER,
+    SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, // From here to DEBUGGER_CONTINUE, only while the debugger is stopped
+    SHORTCUTS_ACTION_DEBUGGER_STEP_OVER,
+    SHORTCUTS_ACTION_DEBUGGER_STEP_OUT,
+    SHORTCUTS_ACTION_DEBUGGER_CONTINUE,
     SHORTCUTS_ACTION_DETACH_UI,
     SHORTCUTS_ACTION_GIGASCREEN,
     SHORTCUTS_ACTION_SETTINGS,
@@ -57,8 +62,11 @@ int Shortcuts_get_default(Shortcuts_Action action);
 // What works with that shortcut in the settings: without one, Esc pauses and resumes. It can't be given to an action, as the windows use it
 int Shortcuts_get_effective(Shortcuts_Action action, int shortcut);
 
-// The action of some pressed keys, with the shortcuts of the settings
-Shortcuts_Action Shortcuts_find(int pressed);
+// The steps of the debugger can have the same shortcut as the actions that work while it isn't stopped
+bool Shortcuts_can_share(Shortcuts_Action action, Shortcuts_Action other);
+
+// The action of some pressed keys, with the shortcuts of the settings. While the debugger is stopped, its steps go first
+Shortcuts_Action Shortcuts_find(int pressed, bool debugging);
 
 // The Spectrum and the windows need some keys. The system, others
 bool Shortcuts_is_valid(int shortcut);

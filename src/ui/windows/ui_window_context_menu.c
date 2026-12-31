@@ -16,7 +16,7 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               17     // Without the one that stops a playback
+#define ITEM_COUNT               18     // Without the one that stops a playback
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
 #define COMPACT_ITEM_HEIGHT      24.0f
@@ -124,6 +124,7 @@ static void render(UI_Window* window)
     render_action(window, "      Sound manager", UI_action_sound_manager, SHORTCUTS_ACTION_SOUND_MANAGER, left_x, &y);
     render_action(window, "      RZX Recording manager", UI_action_rzx_manager, SHORTCUTS_ACTION_RZX_MANAGER, left_x, &y);
     render_action(window, "      Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD, left_x, &y);
+    render_action(window, "      Debugger", UI_action_debugger, SHORTCUTS_ACTION_DEBUGGER, left_x, &y);
 
     render_separator(left_x, &y);
 

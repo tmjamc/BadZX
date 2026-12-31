@@ -62,6 +62,11 @@ static const ActionInfo ACTIONS[SHORTCUTS_ACTION_COUNT] =
     [SHORTCUTS_ACTION_RZX_FINISH]            = { "RZX: finish", "rzxFinish", 0 },
     [SHORTCUTS_ACTION_KEYBOARD]              = { "Keyboard", "keyboard", 0 },
     [SHORTCUTS_ACTION_POKES]                 = { "Pokes", "pokes", 0 },
+    [SHORTCUTS_ACTION_DEBUGGER]              = { "Debugger", "debugger", KEYBOARD_KEY_F12 },
+    [SHORTCUTS_ACTION_DEBUGGER_STEP_INTO]    = { "Debugger: step into", "debuggerStepInto", KEYBOARD_KEY_F7 },
+    [SHORTCUTS_ACTION_DEBUGGER_STEP_OVER]    = { "Debugger: step over", "debuggerStepOver", KEYBOARD_KEY_F8 },
+    [SHORTCUTS_ACTION_DEBUGGER_STEP_OUT]     = { "Debugger: step out", "debuggerStepOut", 0 },
+    [SHORTCUTS_ACTION_DEBUGGER_CONTINUE]     = { "Debugger: continue", "debuggerContinue", KEYBOARD_KEY_F9 },
     [SHORTCUTS_ACTION_DETACH_UI]             = { "Detach / Attach UI", "detachUi", 0 },
     [SHORTCUTS_ACTION_GIGASCREEN]            = { "GigaScreen", "gigascreen", 0 },
     [SHORTCUTS_ACTION_SETTINGS]              = { "Settings", "settings", 0 },
@@ -107,11 +112,21 @@ int Shortcuts_get_effective(Shortcuts_Action action, int shortcut)
     return action == SHORTCUTS_ACTION_PAUSE && shortcut == 0 ? KEYBOARD_KEY_ESCAPE : shortcut;
 }
 
-static Shortcuts_Action find_exact(int pressed)
+static bool is_debugger_step(Shortcuts_Action action)
+{
+    return action >= SHORTCUTS_ACTION_DEBUGGER_STEP_INTO && action <= SHORTCUTS_ACTION_DEBUGGER_CONTINUE;
+}
+
+bool Shortcuts_can_share(Shortcuts_Action action, Shortcuts_Action other)
+{
+    return is_debugger_step(action) != is_debugger_step(other) && action != SHORTCUTS_ACTION_DEBUGGER && other != SHORTCUTS_ACTION_DEBUGGER;
+}
+
+static Shortcuts_Action find_in_group(int pressed, bool debugger_steps)
 {
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
-        if (Settings_current.shortcuts[i] == pressed)
+        if (Settings_current.shortcuts[i] == pressed && is_debugger_step(i) == debugger_steps)
         {
             return (Shortcuts_Action)i;
         }
@@ -120,9 +135,15 @@ static Shortcuts_Action find_exact(int pressed)
     return SHORTCUTS_ACTION_NONE;
 }
 
-Shortcuts_Action Shortcuts_find(int pressed)
+static Shortcuts_Action find_exact(int pressed, bool debugging)
 {
-    const Shortcuts_Action action = find_exact(pressed);
+    const Shortcuts_Action step = debugging ? find_in_group(pressed, true) : SHORTCUTS_ACTION_NONE;
+    return step != SHORTCUTS_ACTION_NONE ? step : find_in_group(pressed, false);
+}
+
+Shortcuts_Action Shortcuts_find(int pressed, bool debugging)
+{
+    const Shortcuts_Action action = find_exact(pressed, debugging);
     if (action != SHORTCUTS_ACTION_NONE)
     {
         return action;
@@ -135,7 +156,7 @@ Shortcuts_Action Shortcuts_find(int pressed)
         return SHORTCUTS_ACTION_NONE;
     }
 
-    return find_exact(key);
+    return find_exact(key, debugging);
 }
 
 static bool is_letter_or_digit(int key)

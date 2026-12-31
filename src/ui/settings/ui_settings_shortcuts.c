@@ -80,7 +80,7 @@ static void key_window_on_key(uint8_t key)
     const int action = table.selected_row_id;
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {
-        if (i != action && shortcuts[i] == shortcut)
+        if (i != action && shortcuts[i] == shortcut && !Shortcuts_can_share(i, action))
         {
             set_shortcut(i, 0);
         }

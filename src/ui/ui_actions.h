@@ -54,6 +54,7 @@ void UI_action_tape_manager(void);
 void UI_action_disk_manager(void);
 void UI_action_sound_manager(void);
 void UI_action_rzx_manager(void);
+void UI_action_debugger(void);
 void UI_action_keyboard(void);
 void UI_action_basic_keys(void); // Opens or closes its window
 void UI_action_toggle_full_screen(void);

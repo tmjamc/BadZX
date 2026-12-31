@@ -342,6 +342,21 @@ uint8_t Memory_get_paging_1ffd(void)
     return port_1ffd;
 }
 
+Memory_Page Memory_get_page(int bank)
+{
+    if (bank == 0 && Memory_beta_disk_rom_enabled)
+    {
+        return (Memory_Page){ MEMORY_PAGE_BETA_DISK, 0 };
+    }
+
+    if (bank_ram_pages[bank] != READ_ONLY_PAGE)
+    {
+        return (Memory_Page){ MEMORY_PAGE_RAM, bank_ram_pages[bank] };
+    }
+
+    return bank == 0 ? (Memory_Page){ MEMORY_PAGE_ROM, Memory_active_rom_page } : (Memory_Page){ MEMORY_PAGE_NONE, 0 };
+}
+
 const uint8_t* Memory_get_ram_page(int page)
 {
     if (page < 0 || page >= Model_current->ram_pages_count)

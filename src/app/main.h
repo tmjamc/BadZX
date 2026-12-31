@@ -43,6 +43,9 @@ void Main_cancel_rzx_seek(void);
 extern bool Main_rzx_seeking;
 extern uint32_t Main_rzx_seek_target;
 extern float Main_rzx_seek_progress; // From 0 to 1
+// Pauses the emulation for the debugger. Its orders go on with Main_run_debugger, without sound until a frame ends, as a step is too short for it
+void Main_stop_in_debugger(void);
+void Main_run_debugger(void);
 bool Main_start(void);
 void Main_stop(void);
 void Main_set_paused(bool paused);

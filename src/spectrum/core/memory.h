@@ -21,6 +21,20 @@ typedef struct
 
 extern Memory_Map Memory_map;
 
+typedef enum
+{
+    MEMORY_PAGE_NONE      = 0,
+    MEMORY_PAGE_ROM       = 1,
+    MEMORY_PAGE_RAM       = 2,
+    MEMORY_PAGE_BETA_DISK = 3
+} Memory_PageType;
+
+typedef struct
+{
+    Memory_PageType type;
+    int number;
+} Memory_Page;
+
 extern uint8_t* Memory_screen;
 extern int Memory_active_rom_page;
 extern bool Memory_beta_disk_rom_enabled;
@@ -32,6 +46,7 @@ void Memory_set_paging_7ffd(uint8_t data);
 void Memory_set_paging_1ffd(uint8_t data);
 uint8_t Memory_get_paging_7ffd(void);
 uint8_t Memory_get_paging_1ffd(void);
+Memory_Page Memory_get_page(int bank); // What the CPU reads in each 16K
 const uint8_t* Memory_get_ram_page(int page);
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
 bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back

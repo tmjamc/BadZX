@@ -4,7 +4,6 @@
 #include "ui_window.h"
 
 extern UI_Window UI_window_disk_manager;
-extern int UI_window_disk_manager_drive;
 
 void UI_window_disk_manager_open(void);
 void UI_window_disk_manager_beta_insert(int drive, const char* file_name);

@@ -23,6 +23,7 @@
 #include "audio.h"
 #include "snapshot_internal.h"
 #include "rzx.h"
+#include "spectrum.h"
 #include "resources.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -219,6 +220,7 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 
 void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
 {
+    Spectrum_forget_stopped_frame();
     Audio_clear_buffers();
 
     Memory_clean_up();

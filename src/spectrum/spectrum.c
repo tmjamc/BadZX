@@ -22,6 +22,7 @@
 #include "floppy_sound.h"
 #include "rzx.h"
 #include "rewind.h"
+#include "debugger.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -44,6 +45,9 @@
 #define LD_BYTES_END_ADDRESS                0x0604
 
 bool Spectrum_throttle = false;
+
+static bool frame_stopped = false; // The debugger stopped in the middle of a frame
+static int stopped_frame;
 
 static inline void update_beta_disk_rom(void)
 {
@@ -219,6 +223,8 @@ static NO_INLINE void step_record(void)
 
 void Spectrum_init(void)
 {
+    Spectrum_forget_stopped_frame();
+
     // A custom model that can't be started leaves its base, and the reason in Model_rom_error
     const Settings_Hardware* hardware = &Settings_current.hardware;
     if (hardware->custom_model < 0 || hardware->custom_model >= hardware->custom_model_count || !Model_set_custom(hardware->custom_model))
@@ -263,6 +269,7 @@ void Spectrum_reset(void)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
 
+    Spectrum_forget_stopped_frame();
     Audio_clear_buffers();
 
     Memory_clean_up();
@@ -289,38 +296,93 @@ void Spectrum_reset(void)
     Rzx_record_break();
 }
 
-void Spectrum_emulate_frame(void)
+void Spectrum_forget_stopped_frame(void)
 {
-    Audio_start_frame();
+    frame_stopped = false;
+}
 
-    const int frame = ULA_current_frame;
+static void start_frame(void)
+{
+    frame_stopped = false;
+    Audio_start_frame();
+}
+
+// An instruction or an interrupt. Returns false at the end of an RZX playback
+static FORCE_INLINE bool step_machine(void)
+{
+    if (Rzx_playing)
+    {
+        step_rzx();
+        return !Rzx_playback_at_end;
+    }
+
+    if (Rzx_recording)
+    {
+        step_record();
+        return true;
+    }
+
+    const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
+
+    if (!interrupt_requested)
+    {
+        step();
+    }
+
+    return true;
+}
+
+// The same loop as the one of Spectrum_emulate_frame, on its own so that the debugger costs nothing when it isn't used
+static NO_INLINE bool emulate_frame_with_debugger(int frame)
+{
     while (frame == ULA_current_frame)
     {
-        if (Rzx_playing)
+        if (Debugger_check())
         {
-            step_rzx();
-            if (Rzx_playback_at_end)
+            frame_stopped = true;
+            stopped_frame = frame;
+            return false;
+        }
+
+        if (!step_machine())
+        {
+            Debugger_stop();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool Spectrum_emulate_frame(void)
+{
+    const int frame = frame_stopped ? stopped_frame : ULA_current_frame;
+    if (!frame_stopped)
+    {
+        Audio_start_frame();
+    }
+    frame_stopped = false;
+
+    if (Debugger_active)
+    {
+        if (!emulate_frame_with_debugger(frame))
+        {
+            return !frame_stopped;
+        }
+    }
+    else
+    {
+        while (frame == ULA_current_frame)
+        {
+            if (!step_machine())
             {
-                return; // In the middle of a frame, which isn't heard
+                return true; // In the middle of a frame, which isn't heard
             }
-            continue;
-        }
-
-        if (Rzx_recording)
-        {
-            step_record();
-            continue;
-        }
-
-        const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
-
-        if (!interrupt_requested)
-        {
-            step();
         }
     }
 
     Audio_end_frame();
+    return true;
 }
 
 void Spectrum_show_rewind(int index)
@@ -333,7 +395,7 @@ void Spectrum_show_rewind(int index)
     Rewind_previewing = true;
     for (int i = 0; i < SEEK_DRAWN_FRAMES; i++)
     {
-        Audio_start_frame();
+        start_frame();
         ULA_update_render_skipping(false);
         ULA_start_bus_noise();
 
@@ -370,7 +432,7 @@ bool Spectrum_seek_rzx(uint32_t frame, int frames_max)
 
     for (int i = 0; i < frames_max && Rzx_playing && Rzx_frames_played < target; i++)
     {
-        Audio_start_frame();
+        start_frame();
         ULA_update_render_skipping(target - Rzx_frames_played > SEEK_DRAWN_FRAMES);
         ULA_start_bus_noise();
 

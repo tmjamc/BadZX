@@ -56,6 +56,7 @@ set(badzx_core_sources
     src/spectrum/core/io.c
     src/spectrum/core/z80.c
     src/spectrum/core/beeper.c
+    src/spectrum/debugger/debugger.c
     src/spectrum/debugger/disassembler.c
     src/spectrum/devices/sound/ay_3_8912.c
     src/spectrum/devices/sound/dac.c

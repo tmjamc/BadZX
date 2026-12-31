@@ -12,7 +12,9 @@ void Spectrum_init(void);
 void Spectrum_clean_up(void);
 void Spectrum_reset(void);
 bool Spectrum_is_loading_with_rom(void);
-void Spectrum_emulate_frame(void);
+// Returns false if the debugger stopped it in the middle of the frame: the next call goes on from there, with the rest of the frame
+bool Spectrum_emulate_frame(void);
+void Spectrum_forget_stopped_frame(void); // The machine is another one: the next call starts a frame
 // Moves the RZX playback to the start of a frame of the recording (the last one at most), back or forward, without sound. It runs a few frames of
 // the ULA in each call, so that the caller can go on with other things: returns true when it's there, or if the playback has ended
 bool Spectrum_seek_rzx(uint32_t frame, int frames_max);

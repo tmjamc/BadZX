@@ -13,6 +13,7 @@
 static WNDPROC glfw_window_proc; // The same for all the windows of GLFW
 static HWND shutdown_window; // The one that answers when Windows is going to close the session
 static bool (*is_unsaved)(void);
+static void (*shut_down)(void);
 
 static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l_param)
 {
@@ -34,9 +35,15 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, L
         return FALSE;
     }
 
-    // The user went back
-    if (message == WM_ENDSESSION && window == shutdown_window && !w_param)
+    if (message == WM_ENDSESSION && window == shutdown_window)
     {
+        if (w_param)
+        {
+            shut_down();
+            return 0;
+        }
+
+        // The user went back
         ShutdownBlockReasonDestroy(window);
     }
 
@@ -50,9 +57,10 @@ void Window_windows_limit_menu(GLFWwindow* window)
     glfw_window_proc = (WNDPROC)SetWindowLongPtrW(glfwGetWin32Window(window), GWLP_WNDPROC, (LONG_PTR)window_proc);
 }
 
-void Window_windows_ask_before_shutdown(GLFWwindow* window, bool (*unsaved)(void))
+void Window_windows_set_shutdown_actions(GLFWwindow* window, bool (*unsaved)(void), void (*on_shutdown)(void))
 {
     is_unsaved = unsaved;
+    shut_down = on_shutdown;
     shutdown_window = glfwGetWin32Window(window);
 }
 

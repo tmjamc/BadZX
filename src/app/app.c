@@ -123,6 +123,8 @@ static int64_t close_question_tick;
 static Platform_Atomic requested_refresh_rate;
 static Platform_Atomic change_refresh_rate_back;
 static int previous_refresh_rate = 0; // 0 if it wasn't changed
+static bool session_started = false; // Until the emulation stops and the settings are saved
+static bool settings_failed = false;
 
 static WindowRect main_rect; // The normal ones: not maximized, minimized nor in full screen
 static WindowRect ui_rect;
@@ -1057,10 +1059,38 @@ static void place_windows(void)
     }
 }
 
+// Stops the emulation and saves the settings. Only the first time: when Windows shuts down it's called before leaving the main loop
+static void end_session(void)
+{
+    if (!session_started)
+    {
+        return;
+    }
+    session_started = false;
+
+    Main_stop();
+
+    if (previous_refresh_rate != 0)
+    {
+        Platform_set_refresh_rate(previous_refresh_rate);
+    }
+
+    save_windows_layout();
+    settings_failed = !Settings_save();
+}
+
 #ifdef _WIN32
 static bool is_asked_before_close(void)
 {
     return Platform_atomic_load(&ask_before_close) != 0;
+}
+
+static void on_shutdown(void)
+{
+    end_session();
+    settings_failed = false; // Nobody could read the message
+    glfwSetWindowShouldClose(App_main_window, GLFW_TRUE);
+    glfwPostEmptyEvent(); // The main loop doesn't wake up with the message of Windows
 }
 #endif
 
@@ -1101,7 +1131,7 @@ static bool create_windows(void)
 #ifdef _WIN32
     Window_windows_limit_menu(App_main_window);
     Window_windows_limit_menu(App_ui_window);
-    Window_windows_ask_before_shutdown(App_main_window, is_asked_before_close);
+    Window_windows_set_shutdown_actions(App_main_window, is_asked_before_close, on_shutdown);
 #endif
 
 #ifdef __linux__
@@ -1186,7 +1216,6 @@ NO_INLINE int App_main(int argument_count, char** arguments)
     }
 
     int exit_code = 1;
-    bool settings_failed = false;
 
     Platform_keep_awake(true);
 
@@ -1203,6 +1232,8 @@ NO_INLINE int App_main(int argument_count, char** arguments)
 
             if (Main_start())
             {
+                session_started = true;
+
                 while (!glfwWindowShouldClose(App_main_window))
                 {
                     if (Game_controller_poll())
@@ -1217,15 +1248,7 @@ NO_INLINE int App_main(int argument_count, char** arguments)
                     process_requests();
                 }
 
-                Main_stop();
-
-                if (previous_refresh_rate != 0)
-                {
-                    Platform_set_refresh_rate(previous_refresh_rate);
-                }
-
-                save_windows_layout();
-                settings_failed = !Settings_save();
+                end_session();
 
                 exit_code = 0;
             }

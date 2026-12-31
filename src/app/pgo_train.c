@@ -11,28 +11,20 @@
 // doesn't wait for a GUI program: pipe its output (| Out-Default) to wait for it and see the progress.
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "compiler.h"
 #include "settings.h"
-#include "paths.h"
 #include "platform.h"
-#include "paths.h"
 #include "audio.h"
 #include "keyboard.h"
 #include "spectrum.h"
 #include "models.h"
-#include "snapshot.h"
-#include "tape.h"
 #include "tape_player.h"
-#include "resources.h"
+#include "test_list.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
-
-#define LINE_SIZE   2048
-#define FIELD_COUNT 4
 
 typedef enum
 {
@@ -41,55 +33,7 @@ typedef enum
     SPEED_FASTEST
 } Speed;
 
-typedef struct
-{
-    const char* name;
-    Model_Id id;
-    int tape_resource_id;
-} ModelName;
-
-static const ModelName MODEL_NAMES[] =
-{
-    { "16k", MODEL_ZX_SPECTRUM_16K_ID, IDR_SNAPSHOT_16K_LOAD },
-    { "48k", MODEL_ZX_SPECTRUM_48K_ID, IDR_SNAPSHOT_48K_LOAD },
-    { "128k", MODEL_ZX_SPECTRUM_128K_ID, IDR_SNAPSHOT_128K_LOAD },
-    { "plus2", MODEL_ZX_SPECTRUM_128K_PLUS2_ID, IDR_SNAPSHOT_128K_P2_LOAD },
-    { "plus2a", MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, IDR_SNAPSHOT_128K_P2A_LOAD },
-    { "plus3", MODEL_ZX_SPECTRUM_128K_PLUS3_ID, IDR_SNAPSHOT_128K_P3_LOAD },
-    { "inves", MODEL_INVES_SPECTRUM_PLUS_ID, IDR_SNAPSHOT_INVES_LOAD },
-    { "pentagon", MODEL_PENTAGON_128K_ID, IDR_SNAPSHOT_128K_PENTAGON_LOAD },
-};
-
 static const char* const SPEED_NAMES[] = { "normal", "fast", "fastest" };
-
-static char* trim(char* text)
-{
-    while (*text == ' ' || *text == '\t')
-    {
-        text++;
-    }
-
-    char* end = text + strlen(text);
-    while (end > text && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
-    {
-        *--end = '\0';
-    }
-
-    return text;
-}
-
-static const ModelName* find_model(const char* name)
-{
-    for (size_t i = 0; i < sizeof(MODEL_NAMES) / sizeof(MODEL_NAMES[0]); i++)
-    {
-        if (_stricmp(MODEL_NAMES[i].name, name) == 0)
-        {
-            return &MODEL_NAMES[i];
-        }
-    }
-
-    return NULL;
-}
 
 // Returns -1 if the name isn't a speed. No name is Fast
 static int find_speed(const char* name)
@@ -110,44 +54,8 @@ static int find_speed(const char* name)
     return -1;
 }
 
-static bool load_file(const ModelName* model, const char* path)
-{
-    if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx"))
-    {
-        Tape_LoadResult result;
-        Tape_Image* image = Tape_read_file(path, &result);
-        if (image == NULL)
-        {
-            return false;
-        }
-
-        Tape_insert(image);
-
-        if (!Snapshot_z80_apply_resource(model->tape_resource_id, Model_get_info(model->id)))
-        {
-            return false;
-        }
-
-        Tape_player_play(true);
-        return true;
-    }
-
-    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    Snapshot_Z80* snapshot = Snapshot_read_from_file(path, &result);
-
-    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
-    {
-        Snapshot_z80_free(snapshot);
-        return false;
-    }
-
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
-    return true;
-}
-
 // The frame loop of the emulation thread (main.c), without the pacing, the controllers and the rendering
-static bool run_line(int index, const ModelName* model, int frames, Speed speed, const char* path)
+static bool run_line(int index, const Test_ListModel* model, int frames, Speed speed, const char* path)
 {
     Settings_reset_to_defaults();
     Settings_current.hardware.model_id = model->id;
@@ -159,7 +67,7 @@ static bool run_line(int index, const ModelName* model, int frames, Speed speed,
 
     const int64_t start = Platform_get_ticks();
 
-    if (!load_file(model, path))
+    if (!Test_list_load_file(model, path))
     {
         printf("%02d FAILED TO LOAD  %s\n", index, path);
         Spectrum_clean_up();
@@ -194,76 +102,37 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
 {
     Platform_attach_console();
 
-    FILE* list = Platform_open_file(list_file, "r");
-    if (list == NULL)
+    Test_List list;
+    if (!Test_list_open(&list, list_file, base_folder))
     {
-        printf("The list %s could not be opened\n", list_file);
         return 1;
     }
 
     if (!Audio_init())
     {
-        fclose(list);
+        Test_list_close(&list);
         return 1;
     }
 
     Audio_set_paused(true);
 
-    char line[LINE_SIZE];
+    Test_ListEntry entry;
     int index = 0;
-    int line_number = 0;
     int exit_code = 0;
     const int64_t start = Platform_get_ticks();
 
-    while (fgets(line, sizeof(line), list) != NULL)
+    while (Test_list_read(&list, &entry))
     {
-        line_number++;
+        const int speed = find_speed(entry.options);
 
-        char* text = trim(line);
-        if (*text == '\0' || *text == '#')
+        if (entry.model == NULL || speed < 0)
         {
-            continue;
-        }
-
-        char* fields[FIELD_COUNT] = { NULL, NULL, NULL, "" };
-        int field_count = 0;
-
-        for (char* field = text; field != NULL && field_count < FIELD_COUNT; field_count++)
-        {
-            char* separator = strchr(field, '|');
-            if (separator != NULL)
-            {
-                *separator = '\0';
-            }
-
-            fields[field_count] = trim(field);
-            field = separator != NULL ? separator + 1 : NULL;
-        }
-
-        const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
-        const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
-        const int speed = find_speed(fields[3]);
-
-        if (model == NULL || frames <= 0 || speed < 0)
-        {
-            printf("Line %d is not valid\n", line_number);
+            printf("Line %d is not valid\n", list.line_number);
             exit_code = 1;
             continue;
         }
 
-        // The list uses the separator of Windows
-        for (char* c = fields[2]; *c != '\0'; c++)
-        {
-            if (*c == '\\')
-            {
-                *c = PATHS_SEPARATOR;
-            }
-        }
-
-        char path[PATHS_SIZE];
-        snprintf(path, sizeof(path), "%s" PATHS_SEPARATOR_TEXT "%s", base_folder, fields[2]);
-
-        if (!run_line(++index, model, frames, (Speed)speed, path))
+        if (!run_line(++index, entry.model, entry.frames, (Speed)speed, entry.path))
         {
             exit_code = 1;
         }
@@ -272,7 +141,7 @@ int Pgo_train_run(const char* list_file, const char* base_folder)
     printf("Done in %.1f s\n", (double)(Platform_get_ticks() - start) / PLATFORM_TICKS_PER_SECOND);
     fflush(stdout);
 
-    fclose(list);
+    Test_list_close(&list);
     Audio_clean_up();
     return exit_code;
 }

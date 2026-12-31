@@ -70,12 +70,12 @@
 #include "resources.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "test_list.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
 
-#define LINE_SIZE        2048
 #define PATH_SIZE        1024
 #define MAX_EVENTS       128
 #define KEY_HOLD_FRAMES  5
@@ -143,13 +143,6 @@ typedef struct
     uint64_t checksum;
 } DiskActivity;
 
-typedef struct
-{
-    const char* name;
-    Model_Id id;
-    int tape_resource_id;
-} ModelName;
-
 static const KeyName KEY_NAMES[] =
 {
     { "CS", 0, 0 }, { "Z", 0, 1 }, { "X", 0, 2 }, { "C", 0, 3 }, { "V", 0, 4 },
@@ -160,18 +153,6 @@ static const KeyName KEY_NAMES[] =
     { "P", 5, 0 }, { "O", 5, 1 }, { "I", 5, 2 }, { "U", 5, 3 }, { "Y", 5, 4 },
     { "ENTER", 6, 0 }, { "L", 6, 1 }, { "K", 6, 2 }, { "J", 6, 3 }, { "H", 6, 4 },
     { "SPACE", 7, 0 }, { "SS", 7, 1 }, { "M", 7, 2 }, { "N", 7, 3 }, { "B", 7, 4 },
-};
-
-static const ModelName MODEL_NAMES[] =
-{
-    { "16k", MODEL_ZX_SPECTRUM_16K_ID, IDR_SNAPSHOT_16K_LOAD },
-    { "48k", MODEL_ZX_SPECTRUM_48K_ID, IDR_SNAPSHOT_48K_LOAD },
-    { "128k", MODEL_ZX_SPECTRUM_128K_ID, IDR_SNAPSHOT_128K_LOAD },
-    { "plus2", MODEL_ZX_SPECTRUM_128K_PLUS2_ID, IDR_SNAPSHOT_128K_P2_LOAD },
-    { "plus2a", MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, IDR_SNAPSHOT_128K_P2A_LOAD },
-    { "plus3", MODEL_ZX_SPECTRUM_128K_PLUS3_ID, IDR_SNAPSHOT_128K_P3_LOAD },
-    { "inves", MODEL_INVES_SPECTRUM_PLUS_ID, IDR_SNAPSHOT_INVES_LOAD },
-    { "pentagon", MODEL_PENTAGON_128K_ID, IDR_SNAPSHOT_128K_PENTAGON_LOAD },
 };
 
 // The core uses these front-end symbols: the runner provides its own
@@ -231,35 +212,6 @@ void Audio_tact(void)
 
     Beeper_update_sample();
     Tape_player_get_signal(false);
-}
-
-static char* trim(char* text)
-{
-    while (*text == ' ' || *text == '\t')
-    {
-        text++;
-    }
-
-    char* end = text + strlen(text);
-    while (end > text && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
-    {
-        *--end = '\0';
-    }
-
-    return text;
-}
-
-static const ModelName* find_model(const char* name)
-{
-    for (size_t i = 0; i < sizeof(MODEL_NAMES) / sizeof(MODEL_NAMES[0]); i++)
-    {
-        if (_stricmp(MODEL_NAMES[i].name, name) == 0)
-        {
-            return &MODEL_NAMES[i];
-        }
-    }
-
-    return NULL;
 }
 
 static bool press_key(const char* name, uint8_t* rows)
@@ -1194,32 +1146,11 @@ static void update_disk_activity(int frame)
     }
 }
 
-static bool load_test(const ModelName* model, const char* path)
+static bool load_test(const Test_ListModel* model, const char* path)
 {
     if (custom_rom)
     {
         return load_rom(path);
-    }
-
-    if (Paths_has_file_extension(path, "tap") || Paths_has_file_extension(path, "tzx") || Paths_has_file_extension(path, "pzx") || Paths_has_file_extension(path, "wav"))
-    {
-        Tape_LoadResult result;
-        Tape_Image* image = Tape_read_file(path, &result);
-        if (image == NULL)
-        {
-            return false;
-        }
-
-        Tape_insert(image);
-
-        // The snapshots of the Inves are saved as 48K: the model is set as in the tape manager
-        if (!Snapshot_z80_apply_resource(model->tape_resource_id, Model_get_info(model->id)))
-        {
-            return false;
-        }
-
-        Tape_player_play(true);
-        return true;
     }
 
     if (Paths_has_file_extension(path, "trd") || Paths_has_file_extension(path, "scl"))
@@ -1237,18 +1168,7 @@ static bool load_test(const ModelName* model, const char* path)
         return load_rzx(path);
     }
 
-    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    Snapshot_Z80* snapshot = Snapshot_read_from_file(path, &result);
-
-    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
-    {
-        Snapshot_z80_free(snapshot);
-        return false;
-    }
-
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
-    return true;
+    return Test_list_load_file(model, path);
 }
 
 // Saves the current state as .z80 (or .sna) in the output folder and loads it again
@@ -1270,17 +1190,7 @@ static bool resave_snapshot(const char* output_folder, int index, const char* pa
         return false;
     }
 
-    Snapshot_Z80Result result = SNAPSHOT_Z80_OK;
-    snapshot = Snapshot_read_from_file(name, &result);
-    if (snapshot == NULL || result != SNAPSHOT_Z80_OK)
-    {
-        Snapshot_z80_free(snapshot);
-        return false;
-    }
-
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
-    return true;
+    return Test_list_load_snapshot(name);
 }
 
 static void save_screenshot(const char* output_folder, int index, const char* path, int frame, bool last)
@@ -1516,7 +1426,7 @@ static void check_rewind(int frames, const Event* events, int event_count)
     Machine_state_free(end);
 }
 
-static void run_test(int index, const ModelName* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
+static void run_test(int index, const Test_ListModel* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
     Settings_current.hardware.model_id = model->id;
@@ -1726,57 +1636,26 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    FILE* list = Platform_open_file(argv[1], "r");
-    if (list == NULL)
+    Test_List list;
+    if (!Test_list_open(&list, argv[1], argv[2]))
     {
-        printf("The list %s could not be opened\n", argv[1]);
         return 1;
     }
 
     transcript = malloc(sizeof(*transcript) * TRANSCRIPT_LINES);
     if (transcript == NULL)
     {
-        fclose(list);
+        Test_list_close(&list);
         return 1;
     }
 
     Platform_create_folder(argv[3]);
 
-    char line[LINE_SIZE];
+    Test_ListEntry entry;
     int index = 0;
-    int line_number = 0;
 
-    while (fgets(line, sizeof(line), list) != NULL)
+    while (Test_list_read(&list, &entry))
     {
-        line_number++;
-
-        // The UTF-8 BOM of the first line
-        if (line_number == 1 && memcmp(line, "\xef\xbb\xbf", 3) == 0)
-        {
-            memmove(line, line + 3, strlen(line + 3) + 1);
-        }
-
-        char* text = trim(line);
-        if (*text == '\0' || *text == '#')
-        {
-            continue;
-        }
-
-        char* fields[4] = { NULL, NULL, NULL, "" };
-        int field_count = 0;
-
-        for (char* field = text; field != NULL && field_count < 4; field_count++)
-        {
-            char* separator = strchr(field, '|');
-            if (separator != NULL)
-            {
-                *separator = '\0';
-            }
-
-            fields[field_count] = trim(field);
-            field = separator != NULL ? separator + 1 : NULL;
-        }
-
         Event events[MAX_EVENTS];
         no_scroll = false;
         kempston = false;
@@ -1791,32 +1670,18 @@ int main(int argc, char** argv)
         finish = false;
         go_back = false;
         save_tape = false;
-        const ModelName* model = field_count >= 3 ? find_model(fields[0]) : NULL;
-        const int frames = field_count >= 3 ? atoi(fields[1]) : 0;
-        const int event_count = parse_events(fields[3], events);
+        const int event_count = parse_events(entry.options, events);
 
-        if (model == NULL || frames <= 0 || event_count < 0)
+        if (entry.model == NULL || event_count < 0)
         {
-            printf("Line %d is not valid\n", line_number);
+            printf("Line %d is not valid\n", list.line_number);
             continue;
         }
 
-        // The lists use the separator of Windows
-        for (char* c = fields[2]; *c != '\0'; c++)
-        {
-            if (*c == '\\')
-            {
-                *c = PATHS_SEPARATOR;
-            }
-        }
-
-        char path[PATH_SIZE];
-        snprintf(path, sizeof(path), "%s" PATHS_SEPARATOR_TEXT "%s", argv[2], fields[2]);
-
-        run_test(++index, model, frames, path, events, event_count, argv[3]);
+        run_test(++index, entry.model, entry.frames, entry.path, events, event_count, argv[3]);
     }
 
-    fclose(list);
+    Test_list_close(&list);
     free(transcript);
     return 0;
 }

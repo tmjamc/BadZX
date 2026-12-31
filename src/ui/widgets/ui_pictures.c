@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "glad/gl.h"
+#include "textures.h"
 #include "ula.h"
 #include "ui_main.h"
 #include "ui_theme.h"
@@ -41,18 +42,7 @@ static GLuint get_texture(UI_Pictures* pictures, uint32_t key, int version, cons
     static uint32_t pixels[ULA_SCREEN_WIDTH * ULA_SCREEN_HEIGHT];
     ULA_draw_screen(screen, pixels);
 
-    glActiveTexture(GL_TEXTURE0);
-    if (texture->id == 0)
-    {
-        glGenTextures(1, &texture->id);
-    }
-    glBindTexture(GL_TEXTURE_2D, texture->id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, ULA_SCREEN_WIDTH, ULA_SCREEN_HEIGHT, 0, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    glGenerateMipmap(GL_TEXTURE_2D);
+    Texture_load_picture(&texture->id, ULA_SCREEN_WIDTH, ULA_SCREEN_HEIGHT, GL_BGRA, pixels);
 
     texture->used = true;
     texture->version = version;

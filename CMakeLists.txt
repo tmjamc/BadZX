@@ -132,6 +132,7 @@ WIN32
     src/app/pgo_train.c
     src/app/measure.c
     src/video/shaders.c
+    src/video/textures.c
     src/video/display.c
     src/audio/audio.c
     src/input/keyboard.c

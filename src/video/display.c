@@ -6,6 +6,7 @@
 #include "app.h"
 #include "ui_main.h"
 #include "shaders.h"
+#include "textures.h"
 #include "glad/gl.h"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -223,24 +224,9 @@ static void update_screen_quad(void)
     vertices[TOP_RIGHT] = (Vertex){ x_right, y_top, u_right, v_top };
 }
 
-static GLuint create_texture(GLint filter)
-{
-    GLuint id;
-    glGenTextures(1, &id);
-    glBindTexture(GL_TEXTURE_2D, id);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-
-    return id;
-}
-
 static GLuint create_frame_texture(void)
 {
-    const GLuint id = create_texture(GL_LINEAR);
+    const GLuint id = Texture_create(GL_LINEAR, GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ULA_FRAME_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     return id;
 }
@@ -248,7 +234,7 @@ static GLuint create_frame_texture(void)
 // GigaScreen, the jailbars and the bus noise are drawn on the GPU into a copy of the frame that the display shader then reads
 static void init_jailbars(void)
 {
-    bus_noise_texture = create_texture(GL_NEAREST);
+    bus_noise_texture = Texture_create(GL_NEAREST, GL_NEAREST);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ULA_BUS_NOISE_WIDTH, ULA_FRAME_HEIGHT, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -510,7 +496,7 @@ void Display_start_ui_window(const float* background_color)
 
     if (ui_texture == 0)
     {
-        ui_texture = create_texture(GL_NEAREST);
+        ui_texture = Texture_create(GL_NEAREST, GL_NEAREST);
         glGenFramebuffers(1, &ui_framebuffer);
     }
 

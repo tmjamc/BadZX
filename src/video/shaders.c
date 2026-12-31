@@ -60,25 +60,22 @@ static void check_compile_errors(GLuint shader, const char* type)
     }
 }
 
+static GLuint compile(GLenum type, int resource_id, const char* name)
+{
+    const GLuint shader = glCreateShader(type);
+    GLchar* source;
+    get_shader_source_from_resource(resource_id, &source);
+    glShaderSource(shader, 1, (const GLchar* const*)&source, NULL);
+    glCompileShader(shader);
+    check_compile_errors(shader, name);
+    free(source);
+    return shader;
+}
+
 GLuint Shader_compile(const int vertex_resource_id, const int fragment_resource_id)
 {
-    // Vertex shader
-    GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
-    GLchar* vertex_source;
-    get_shader_source_from_resource(vertex_resource_id, &vertex_source);
-    glShaderSource(vertex, 1, (const GLchar* const*)&vertex_source, NULL);
-    glCompileShader(vertex);
-    check_compile_errors(vertex, "VERTEX");
-    free(vertex_source);
-
-    // Fragment shader
-    GLuint fragment = glCreateShader(GL_FRAGMENT_SHADER);
-    GLchar* fragment_source;
-    get_shader_source_from_resource(fragment_resource_id, &fragment_source);
-    glShaderSource(fragment, 1, (const GLchar* const*)&fragment_source, NULL);
-    glCompileShader(fragment);
-    check_compile_errors(fragment, "FRAGMENT");
-    free(fragment_source);
+    const GLuint vertex = compile(GL_VERTEX_SHADER, vertex_resource_id, "VERTEX");
+    const GLuint fragment = compile(GL_FRAGMENT_SHADER, fragment_resource_id, "FRAGMENT");
 
     // Shader Program
     GLuint shader_id = glCreateProgram();

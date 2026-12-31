@@ -9,6 +9,7 @@
 #define STBI_ONLY_GIF // Besides the .png, for the screens of the games
 #include "stb_image.h"
 #include "shaders.h"
+#include "textures.h"
 #include "ui_theme.h"
 #include "ui_main.h"
 #include "settings.h"
@@ -975,15 +976,7 @@ static GLuint load_texture(int resource_id, GLint filter, float* width, float* h
     int image_height = 0;
     uint8_t* image = UI_text_load_image(resource_id, &image_width, &image_height);
 
-    GLuint id;
-    glGenTextures(1, &id);
-    glBindTexture(GL_TEXTURE_2D, id);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-
+    const GLuint id = Texture_create(filter, filter);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image_width, image_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image);
 
     stbi_image_free(image);

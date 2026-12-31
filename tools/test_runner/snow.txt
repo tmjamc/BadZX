@@ -1,5 +1,7 @@
 # Snow tests (48K and 128K). Run with: test_runner snow.txt <tests folder> <output folder>
 # The tests folder is the TOSEC "ZX Spectrum - Tests" collection. Only Crap1 has a reference screenshot.
+# Snow and the Snow48 ones but c0 were compared with videos of a real 48K (youtu.be/ + NXLzBW3lsNI, J-EmnzuSvlY, 83uwPvXLdFc,
+# 9BCNuUymLiY, NsKIq_KHf4A, _BHk4rInfXY, CbcP7JpYhFA): their frames follow in the same order.
 # model | frames | file | events
 
 48k | 3000 | Crap1 (200x)(Woodmass, Mark)[!].tap
@@ -13,3 +15,9 @@
 48k | 3000 | Snow Tests (2022-10-19)(Weiv)[!].zip\SnowTests\snow48+.tap
 128k | 3000 | Snow Tests (2022-10-19)(Weiv)[!].zip\SnowTests\snow128+.tap
 128k | 3000 | Snow128N (2023-04-04)(Weiv)[!].zip\snow128n.tap
+48k | 1500 | Snow48 (2021-09-13)(azesmbog)[!].tap
+48k | 1500 | Snow48 (var b2) (2021-09-12)(azesmbog)[!].tap
+48k | 1500 | Snow48 (var b3) (2021-09-12)(azesmbog)[!].tap
+48k | 1500 | Snow48 (var b5) (2021-09-13)(azesmbog)[!].tap
+48k | 1500 | Snow48 (var b6) (2021-09-15)(azesmbog)[!].tap | 1000:2 1200:SHOT 1220:4
+48k | 1500 | Snow48 (var b7) (2021-09-16)(azesmbog)[!].tap | 1000:5

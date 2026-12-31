@@ -218,6 +218,14 @@ static void free_block(Rzx_Block* block)
     free(block->data);
 }
 
+static void free_blocks(Rzx_Block* blocks, int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        free_block(&blocks[i]);
+    }
+}
+
 // Make room for more frames and INs in a block. They return false without memory
 static bool reserve_frames(Rzx_Block* block, uint32_t count)
 {
@@ -892,13 +900,17 @@ static void free_saved_state(SavedState* state)
     release_packed(state->packed);
 }
 
+static void free_saved_states(SavedState* states, int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        free_saved_state(&states[i]);
+    }
+}
+
 static void clear_saved_states(void)
 {
-    for (int i = 0; i < saved_state_count; i++)
-    {
-        free_saved_state(&saved_states[i]);
-    }
-
+    free_saved_states(saved_states, saved_state_count);
     saved_state_count = 0;
     far_state_frames = FAR_STATE_FRAMES;
 }
@@ -1064,6 +1076,23 @@ static void complete_blocks(void)
     Rzx_frames_total = frame;
 }
 
+// Starts the block of block_index. Returns false if there are no frames from there: the playback has ended
+static bool start_playback_at_block(void)
+{
+    Rzx_interrupt_after_instruction = false;
+    Rzx_playback_at_end = false;
+
+    start_block();
+    if (!find_frame())
+    {
+        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
+        return false;
+    }
+
+    start_frame();
+    return true;
+}
+
 void Rzx_playback_start(Rzx_Recording* recording)
 {
     Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
@@ -1075,17 +1104,12 @@ void Rzx_playback_start(Rzx_Recording* recording)
     complete_blocks();
     update_info(Rzx_frames_total);
     Rzx_playback_end = RZX_PLAYBACK_NONE;
-    Rzx_interrupt_after_instruction = false;
-    Rzx_playback_at_end = false;
 
-    start_block();
-    if (!find_frame())
+    if (!start_playback_at_block())
     {
-        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
         return;
     }
 
-    start_frame();
     Rzx_playing = true;
     add_file_states();
     save_state(false);
@@ -1227,17 +1251,10 @@ static void jump_to_block(int number)
 {
     block_index = number;
     Rzx_frames_played = current->blocks[block_index].start_frame;
-    Rzx_interrupt_after_instruction = false;
-    Rzx_playback_at_end = false;
-
-    start_block();
-    if (!find_frame())
+    if (!start_playback_at_block())
     {
-        Rzx_playback_stop(RZX_PLAYBACK_FINISHED);
         return;
     }
-
-    start_frame();
 
     // As when the playback reaches the block: only the first one doesn't take an interrupt when it starts in the signal
     if (block_index > 0 && Spectrum_interrupt_signal_tacts_left() > 0)
@@ -1348,15 +1365,9 @@ void Rzx_playback_jump(int index)
 #pragma region Cut
 static void free_tail(Tail* tail)
 {
-    for (int i = 0; i < tail->block_count; i++)
-    {
-        free_block(&tail->blocks[i]);
-    }
+    free_blocks(tail->blocks, tail->block_count);
 
-    for (int i = 0; i < tail->state_count; i++)
-    {
-        free_saved_state(&tail->states[i]);
-    }
+    free_saved_states(tail->states, tail->state_count);
 
     for (uint32_t i = 0; i < tail->picture_count; i++)
     {
@@ -1472,11 +1483,7 @@ static Rzx_Block* current_record_block(void)
 // Frees the blocks after the first count ones
 static void truncate_blocks(int count)
 {
-    for (int i = count; i < current->block_count; i++)
-    {
-        free_block(&current->blocks[i]);
-    }
-
+    free_blocks(&current->blocks[count], current->block_count - count);
     current->block_count = count;
 }
 
@@ -2539,10 +2546,7 @@ void Rzx_free(Rzx_Recording* recording)
         return;
     }
 
-    for (int i = 0; i < recording->block_count; i++)
-    {
-        free_block(&recording->blocks[i]);
-    }
+    free_blocks(recording->blocks, recording->block_count);
 
     for (int i = 0; i < recording->state_count; i++)
     {

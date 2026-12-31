@@ -501,45 +501,43 @@ static Tape_LoadResult parse_tzx(const uint8_t* buffer, size_t length, BlockList
     return TAPE_LOAD_OK;
 }
 
-// Replaces the recording of a tape by the .tzx made from it
-static Tape_LoadResult convert_wav(uint8_t** buffer, size_t* length)
+static Tape_LoadResult get_wav_load_result(Tape_WavResult result)
 {
-    uint8_t* tzx = NULL;
-    size_t tzx_length = 0;
-
-    switch (Tape_wav_to_tzx(*buffer, *length, &tzx, &tzx_length))
+    switch (result)
     {
-        case TAPE_WAV_OK:            break;
+        case TAPE_WAV_OK:            return TAPE_LOAD_OK;
         case TAPE_WAV_ERR_HEADER:    return TAPE_LOAD_ERR_BAD_HEADER;
         case TAPE_WAV_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
         default:                     return TAPE_LOAD_ERR_WAV_FORMAT;
     }
-
-    free(*buffer);
-    *buffer = tzx;
-    *length = tzx_length;
-    return TAPE_LOAD_OK;
 }
 
-// Replaces a .pzx by the .tzx made from it
-static Tape_LoadResult convert_pzx(uint8_t** buffer, size_t* length)
+static Tape_LoadResult get_pzx_load_result(Tape_PzxResult result)
 {
-    uint8_t* tzx = NULL;
-    size_t tzx_length = 0;
-
-    switch (Tape_pzx_to_tzx(*buffer, *length, &tzx, &tzx_length))
+    switch (result)
     {
-        case TAPE_PZX_OK:            break;
+        case TAPE_PZX_OK:            return TAPE_LOAD_OK;
         case TAPE_PZX_ERR_HEADER:    return TAPE_LOAD_ERR_BAD_HEADER;
         case TAPE_PZX_ERR_TOO_BIG:   return TAPE_LOAD_ERR_TOO_BIG;
         case TAPE_PZX_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
         default:                     return TAPE_LOAD_ERR_TRUNCATED;
     }
+}
 
-    free(*buffer);
-    *buffer = tzx;
-    *length = tzx_length;
-    return TAPE_LOAD_OK;
+// Replaces a .wav or a .pzx by the .tzx made from it
+static Tape_LoadResult convert_to_tzx(bool is_wav, uint8_t** buffer, size_t* length)
+{
+    uint8_t* tzx = NULL;
+    size_t tzx_length = 0;
+
+    const Tape_LoadResult result = is_wav ? get_wav_load_result(Tape_wav_to_tzx(*buffer, *length, &tzx, &tzx_length)) : get_pzx_load_result(Tape_pzx_to_tzx(*buffer, *length, &tzx, &tzx_length));
+    if (result == TAPE_LOAD_OK)
+    {
+        free(*buffer);
+        *buffer = tzx;
+        *length = tzx_length;
+    }
+    return result;
 }
 
 Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
@@ -559,7 +557,7 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
     const bool is_wav = !is_new && Tape_wav_is_wav(buffer, length);
     if (is_wav || (!is_new && Tape_pzx_is_pzx(buffer, length)))
     {
-        *result = is_wav ? convert_wav(&buffer, &length) : convert_pzx(&buffer, &length);
+        *result = convert_to_tzx(is_wav, &buffer, &length);
         if (*result != TAPE_LOAD_OK)
         {
             free(buffer);

@@ -60,19 +60,15 @@
 #define REWIND_STEP_MILLISECONDS      100
 #define RZX_SEEK_FIRST_FRAME          2  // The picture of the first ones isn't whole
 
+// The reading or the writing of a snapshot, or the reading of a recording
 typedef struct
 {
     char* file_name;
     Snapshot_Z80* snapshot;
-    Snapshot_Z80Result result;
-} SnapshotJob;
-
-typedef struct
-{
-    char* file_name;
+    Snapshot_Z80Result snapshot_result;
     Rzx_Recording* recording;
-    Rzx_Result result;
-} RzxJob;
+    Rzx_Result rzx_result;
+} FileJob;
 
 bool Main_paused = false;
 float Main_frame_time = 0.0f;
@@ -648,16 +644,17 @@ void Main_cancel_rewind(void)
     Main_set_paused(rewind_was_paused);
 }
 
-static void free_rzx_job(RzxJob* job)
+static void free_file_job(FileJob* job)
 {
+    Snapshot_z80_free(job->snapshot);
     Rzx_free(job->recording);
     free(job->file_name);
     free(job);
 }
 
-static RzxJob* new_rzx_job(const char* file_name)
+static FileJob* new_file_job(const char* file_name)
 {
-    RzxJob* job = calloc(1, sizeof(RzxJob));
+    FileJob* job = calloc(1, sizeof(FileJob));
     if (job == NULL)
     {
         return NULL;
@@ -666,7 +663,7 @@ static RzxJob* new_rzx_job(const char* file_name)
     job->file_name = string_copy(file_name);
     if (job->file_name == NULL)
     {
-        free_rzx_job(job);
+        free_file_job(job);
         return NULL;
     }
 
@@ -675,13 +672,13 @@ static RzxJob* new_rzx_job(const char* file_name)
 
 static void rzx_load_work(void* data)
 {
-    RzxJob* job = data;
-    job->recording = Rzx_read_from_file(job->file_name, &job->result);
+    FileJob* job = data;
+    job->recording = Rzx_read_from_file(job->file_name, &job->rzx_result);
 }
 
 static void rzx_load_done(void* data, bool completed)
 {
-    RzxJob* job = data;
+    FileJob* job = data;
 
     if (completed && job->recording != NULL)
     {
@@ -692,47 +689,22 @@ static void rzx_load_done(void* data, bool completed)
     }
     else if (completed)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_result_message(job->result));
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_result_message(job->rzx_result));
     }
 
-    free_rzx_job(job);
-}
-
-static void free_snapshot_job(SnapshotJob* job)
-{
-    Snapshot_z80_free(job->snapshot);
-    free(job->file_name);
-    free(job);
-}
-
-static SnapshotJob* new_snapshot_job(const char* file_name)
-{
-    SnapshotJob* job = calloc(1, sizeof(SnapshotJob));
-    if (job == NULL)
-    {
-        return NULL;
-    }
-
-    job->file_name = string_copy(file_name);
-    if (job->file_name == NULL)
-    {
-        free_snapshot_job(job);
-        return NULL;
-    }
-
-    return job;
+    free_file_job(job);
 }
 
 static void snapshot_load_work(void* data)
 {
-    SnapshotJob* job = data;
+    FileJob* job = data;
 
-    job->snapshot = Snapshot_read_from_file(job->file_name, &job->result);
+    job->snapshot = Snapshot_read_from_file(job->file_name, &job->snapshot_result);
 }
 
 static void snapshot_load_done(void* data, bool completed)
 {
-    SnapshotJob* job = data;
+    FileJob* job = data;
 
     if (completed && job->snapshot != NULL)
     {
@@ -742,36 +714,36 @@ static void snapshot_load_done(void* data, bool completed)
     }
     else if (completed)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(true, job->result));
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(true, job->snapshot_result));
     }
 
-    free_snapshot_job(job);
+    free_file_job(job);
 }
 
 static void snapshot_save_work(void* data)
 {
-    SnapshotJob* job = data;
+    FileJob* job = data;
     if (Paths_has_file_extension(job->file_name, "sna"))
     {
-        job->result = Snapshot_sna_write(job->snapshot, job->file_name);
+        job->snapshot_result = Snapshot_sna_write(job->snapshot, job->file_name);
     }
     else
     {
-        job->result = Snapshot_z80_write(job->snapshot, job->file_name);
+        job->snapshot_result = Snapshot_z80_write(job->snapshot, job->file_name);
     }
 }
 
 static void snapshot_save_done(void* data, bool completed)
 {
-    SnapshotJob* job = data;
+    FileJob* job = data;
 
-    if (completed && job->result != SNAPSHOT_Z80_OK)
+    if (completed && job->snapshot_result != SNAPSHOT_Z80_OK)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->result));
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, snapshot_result_message(false, job->snapshot_result));
         UI_action_save_failed();
     }
 
-    free_snapshot_job(job);
+    free_file_job(job);
 }
 
 static inline void process_requests(void)
@@ -1031,7 +1003,7 @@ void Main_reset(void)
 
 void Main_load_snapshot(const char* file_name)
 {
-    SnapshotJob* job = new_snapshot_job(file_name);
+    FileJob* job = new_file_job(file_name);
     if (job == NULL)
     {
         return;
@@ -1042,7 +1014,7 @@ void Main_load_snapshot(const char* file_name)
 
 void Main_save_snapshot(const char* file_name)
 {
-    SnapshotJob* job = new_snapshot_job(file_name);
+    FileJob* job = new_file_job(file_name);
     if (job == NULL)
     {
         return;
@@ -1051,7 +1023,7 @@ void Main_save_snapshot(const char* file_name)
     job->snapshot = Snapshot_z80_capture();
     if (job->snapshot == NULL)
     {
-        free_snapshot_job(job);
+        free_file_job(job);
         return;
     }
 
@@ -1060,7 +1032,7 @@ void Main_save_snapshot(const char* file_name)
 
 void Main_play_rzx(const char* file_name)
 {
-    RzxJob* job = new_rzx_job(file_name);
+    FileJob* job = new_file_job(file_name);
     if (job == NULL)
     {
         return;

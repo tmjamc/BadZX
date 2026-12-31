@@ -178,6 +178,32 @@ static bool is_article(const char* word)
     return false;
 }
 
+static bool is_combining_accent(uint32_t character)
+{
+    return character >= 0x300 && character < 0x370;
+}
+
+// A letter in lower case without its accent, as the titles of ZXDB have them or not: La Abadia del Crimen
+static uint32_t remove_accent(uint32_t character)
+{
+    // The ones of cp1252 from 0xe0. The spaces stay as they are
+    static const char LETTERS[] = "aaaaaa ceeeeiiii nooooo ouuuuy y";
+
+    // The letters that aren't in cp1252 become a similar one, or ?
+    const uint8_t similar = (uint8_t)Code_page_unicode_to_cp1252(character);
+    if (similar >= 0xe0 && LETTERS[similar - 0xe0] != ' ')
+    {
+        return (uint8_t)LETTERS[similar - 0xe0];
+    }
+
+    switch (similar)
+    {
+        case 0x9a: return 's';
+        case 0x9e: return 'z';
+        default:   return is_lower((char)similar) ? similar : character;
+    }
+}
+
 static void split_words(const char* text, Words* words)
 {
     size_t length = 0;
@@ -189,8 +215,8 @@ static void split_words(const char* text, Words* words)
         uint32_t character;
         text += Code_page_read_utf8(text, &character);
 
-        // Joined: Chase H.Q. and Chase HQ, Knight's and Knights
-        if (character == '\'' || character == '.' || character == 0x2019)
+        // Joined: Chase H.Q. and Chase HQ, Knight's and Knights. macOS has the accents of the names apart from their letters
+        if (character == '\'' || character == '.' || character == 0x2019 || is_combining_accent(character))
         {
             continue;
         }
@@ -203,7 +229,7 @@ static void split_words(const char* text, Words* words)
                 words->words[words->count++] = words->text + length;
                 in_word = true;
             }
-            length += Code_page_write_utf8(Platform_lower_case(character), words->text + length);
+            length += Code_page_write_utf8(remove_accent(Platform_lower_case(character)), words->text + length);
         }
         else if (in_word)
         {

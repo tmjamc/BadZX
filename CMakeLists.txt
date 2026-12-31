@@ -56,6 +56,7 @@ set(badzx_core_sources
     src/spectrum/core/io.c
     src/spectrum/core/z80.c
     src/spectrum/core/beeper.c
+    src/spectrum/debugger/disassembler.c
     src/spectrum/devices/sound/ay_3_8912.c
     src/spectrum/devices/sound/dac.c
     src/spectrum/devices/disk/wd_1793.c
@@ -224,6 +225,7 @@ set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/snapshots
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/history
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/debugger
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/tape
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/disk
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/sound

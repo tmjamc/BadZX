@@ -39,7 +39,7 @@
 static UI_Scrollbar scrollbar = { .orientation = 1 };
 static int top_row = 0;
 static bool follows_end = true;
-static uint32_t saved_version = 0;
+static uint32_t saved_version = 0; // Of the last paper whose file was written
 
 // The rows that are seen
 static GLuint texture = 0;
@@ -77,8 +77,7 @@ static void save_click(void)
         draw_row(rows - 1 - i, pixels + (size_t)i * ZX_PRINTER_WIDTH, PICTURE_PAPER, PICTURE_INK);
     }
 
-    saved_version = ZX_printer_version;
-    Screenshot_save_picture(pixels, ZX_PRINTER_WIDTH, rows, 1, "ZX Printer", "Paper");
+    Screenshot_save_picture(pixels, ZX_PRINTER_WIDTH, rows, 1, "ZX Printer", "Paper", ZX_printer_version, &saved_version);
 }
 
 static void cut_paper(void)

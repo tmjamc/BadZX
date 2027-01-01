@@ -36,6 +36,8 @@ typedef struct
     int height;
     int channels;
     const char* what;
+    uint32_t version;
+    uint32_t* saved_version; // NULL if nobody needs to know it
     char name[64];
     char* path;
     File_WriteResult result;
@@ -120,6 +122,10 @@ static void save_done(void* data, bool completed)
         else
         {
             snprintf(message, sizeof(message), UI_TEXT_ICON_DISPLAY " %s saved in your %s." UI_TEXT_DETAIL "%s", job->what, job->in_user_folder ? "home folder" : "pictures", Paths_get_file_name(job->path));
+            if (job->saved_version != NULL)
+            {
+                *job->saved_version = job->version;
+            }
         }
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, message);
 
@@ -213,7 +219,7 @@ static uint8_t* make_raw_pixels(const uint32_t* frame, bool border, int* width, 
     return pixels;
 }
 
-void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what)
+void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what, uint32_t version, uint32_t* saved_version)
 {
     ScreenshotJob* job = calloc(1, sizeof(ScreenshotJob));
     if (job == NULL)
@@ -227,6 +233,8 @@ void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channel
     job->height = height;
     job->channels = channels;
     job->what = what;
+    job->version = version;
+    job->saved_version = saved_version;
 
     // Without colons, which Windows doesn't allow in a name
     char date[32];
@@ -262,7 +270,7 @@ void Screenshot_save(bool raw, bool border, bool disable_gigascreen)
         shown_pixels = NULL;
     }
 
-    Screenshot_save_picture(pixels, width, height, CHANNELS, "BadZX", "Screenshot");
+    Screenshot_save_picture(pixels, width, height, CHANNELS, "BadZX", "Screenshot", 0, NULL);
     Screenshot_discard();
 }
 

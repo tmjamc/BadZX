@@ -19,7 +19,8 @@ void Screenshot_get_raw_size(bool border, int* width, int* height);
 void Screenshot_save(bool raw, bool border, bool disable_gigascreen); // Of the picture taken, once. The last two are only for the raw one
 void Screenshot_discard(void);
 // Saves another picture in the same way, in the background. The pixels go from the bottom row to the top one, and they are freed. The title starts
-// the name of the file, and what names it in the notification: both are kept as pointers
-void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what);
+// the name of the file, and what names it in the notification: both are kept as pointers. When the file is written, and only then, the version is
+// stored in saved_version, which can be NULL
+void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what, uint32_t version, uint32_t* saved_version);
 
 #endif

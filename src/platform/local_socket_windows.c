@@ -109,7 +109,7 @@ bool Local_socket_send(Local_Socket* connection, const void* data, size_t length
             next += count;
             length -= (size_t)count;
         }
-        else if (!WSAGetLastError() == WSAEWOULDBLOCK || !wait_until_writable(connection->handle))
+        else if (WSAGetLastError() != WSAEWOULDBLOCK || !wait_until_writable(connection->handle))
         {
             return false;
         }

@@ -48,7 +48,7 @@ bool Screenshot_has_gigascreen = false;
 static bool requested = false;
 static uint8_t* shown_pixels = NULL;   // As the ones of ScreenshotJob
 static uint32_t* raw_frame = NULL;     // The mix of GigaScreen, as the shaders do it
-static uint32_t* unmixed_frame = NULL; // A copy of ULA_frame
+static uint32_t* unmixed_frame = NULL; // A copy of Display_frame
 static char message[512]; // The notification keeps the pointer
 
 static void free_job(ScreenshotJob* job)
@@ -174,8 +174,8 @@ void Screenshot_frame(void)
     }
 
     const float previous_weight = Display_get_previous_frame_weight();
-    mix_frames(raw_frame, ULA_frame, ULA_previous_frame, previous_weight);
-    memcpy(unmixed_frame, ULA_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
+    mix_frames(raw_frame, Display_frame, Display_previous_frame, previous_weight);
+    memcpy(unmixed_frame, Display_frame, ULA_FRAME_SIZE * sizeof(uint32_t));
     Screenshot_has_gigascreen = previous_weight > 0.0f;
     UI_window_screenshot_open();
 }

@@ -799,8 +799,13 @@ static inline void render_frame(void)
 {
     const bool ui_detached = Settings_current.windows.ui_detached; // It can change while the UI is processed
 
-    Display_in_thread_render();
+    const bool debugger_stopped = UI_window_debugger_is_stopped();
+    Display_in_thread_render(debugger_stopped);
     Screenshot_frame();
+    if (debugger_stopped)
+    {
+        Display_render_beam();
+    }
     set_ui_viewport(ui_detached);
 
     if (ui_detached)

@@ -70,6 +70,10 @@ bool ULA_is_space_pressed(void);
 void ULA_update_render_skipping(bool throttle);
 void ULA_start_bus_noise(void);
 void ULA_render_catch_up(void);
+// The pixel of the frame where the beam is, two for each T-state. Returns false if it's outside the frame
+bool ULA_get_beam_position(int* x, int* y);
+// The frame as a TV would show it at this moment: what is already drawn of the new one over the last one, and the same for the one before
+void ULA_get_frame_in_progress(uint32_t* frame, uint32_t* previous_frame);
 // Draws the bytes of a screen, without border, flash nor ULAplus. In the format of ULA_frame
 void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels);
 #define ULA_SCREEN_WIDTH  256

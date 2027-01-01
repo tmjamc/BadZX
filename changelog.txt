@@ -17,6 +17,8 @@ Debugger
 - Memory search, in the context menu: find where a game keeps its lives or its energy,
   by its value or by how it changes while you play. Then change it, freeze it or save
   it as a .pok file.
+- While it's stopped, the picture shows what is already drawn of the new frame, with an
+  orange cross at the point that the ULA is drawing.
 - In the original ROMs, the code has the names of the routines, and the data and texts
   are shown as such.
 

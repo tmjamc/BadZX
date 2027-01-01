@@ -133,6 +133,7 @@ static TactInfo* tact_info;
 static int* draw_tacts;                 // The T-states of the frame that draw something, in order
 static int draw_tact_count;
 static int next_draw;                   // Index in draw_tacts of the first one not drawn yet in this frame
+static int first_draw;                  // And of the first one drawn: not 0 if the clock was moved, or if the frame wasn't being drawn
 static uint32_t attr_ink[0x100];
 static uint32_t attr_paper[0x100];
 static uint32_t border_color[0x100][0x08];
@@ -237,6 +238,7 @@ static inline void end_frame(void)
 {
     render_up_to(tacts_per_frame - 1);
     next_draw = 0;
+    first_draw = 0;
 
     ULA_current_tact = 0;
     ULA_current_frame++;
@@ -392,6 +394,7 @@ static void render_up_to(int last_tact)
             next_draw++;
         }
 
+        first_draw = next_draw;
         return;
     }
 
@@ -410,6 +413,7 @@ static void skip_drawn_tacts(void)
     {
         next_draw++;
     }
+    first_draw = next_draw;
 }
 
 void ULA_render_catch_up(void)
@@ -417,12 +421,42 @@ void ULA_render_catch_up(void)
     render_up_to(ULA_current_tact);
 }
 
-// What each T-state draws, and where. The other fields get their default value
-static void set_tact_drawing(void)
+// Two pixels per T-state. The result can be outside the frame
+static void get_tact_position(int tact, int* x, int* y)
 {
     const int tacts_per_line = Model_current->tacts_per_line;
     const int first_screen_byte = Model_current->tacts_to_first_screen_byte;
 
+    // One line more, so it's never negative
+    const int x_tact = tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte % tacts_per_line + tacts_per_line;
+    *x = (x_tact % tacts_per_line) << 1;
+    *y = x_tact / tacts_per_line - 1 - first_screen_byte / tacts_per_line + ULA_FRAME_BORDER;
+}
+
+bool ULA_get_beam_position(int* x, int* y)
+{
+    get_tact_position(ULA_current_tact, x, y);
+    return *x < ULA_FRAME_WIDTH && *y >= 0 && *y < ULA_FRAME_HEIGHT;
+}
+
+void ULA_get_frame_in_progress(uint32_t* frame, uint32_t* previous_frame)
+{
+    ULA_render_catch_up();
+    memcpy(frame, ULA_frame, sizeof(screen_buffer[0]));
+    memcpy(previous_frame, ULA_previous_frame, sizeof(screen_buffer[0]));
+
+    for (int i = first_draw; i < next_draw; i++)
+    {
+        const TactInfo* t = &tact_info[draw_tacts[i]];
+        const size_t size = (t->kind == TACT_KIND_HIRES_BORDER ? 2 : 8) * sizeof(uint32_t);
+        memcpy(frame + t->screen_buffer_index, screen_buffer_ptr + t->screen_buffer_index, size);
+        memcpy(previous_frame + t->screen_buffer_index, ULA_frame + t->screen_buffer_index, size);
+    }
+}
+
+// What each T-state draws, and where. The other fields get their default value
+static void set_tact_drawing(void)
+{
     for (int tact = 0; tact < tacts_per_frame; tact++)
     {
         tact_info[tact].kind = TACT_KIND_NONE;
@@ -430,16 +464,9 @@ static void set_tact_drawing(void)
         tact_info[tact].floating_bus_address = NO_FLOATING_BUS_ADDRESS;
         tact_info[tact].screen_buffer_index = NO_SCREEN_BUFFER_INDEX;
 
-        // Two pixels per T-state
-        const int x_tact = tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte % tacts_per_line;
-        if (x_tact < 0)
-        {
-            continue;
-        }
-
-        const int x = (x_tact % tacts_per_line) << 1;
-        const int y = x_tact / tacts_per_line - first_screen_byte / tacts_per_line + ULA_FRAME_BORDER;
-
+        int x;
+        int y;
+        get_tact_position(tact, &x, &y);
         if (x >= ULA_FRAME_WIDTH || y < 0 || y >= ULA_FRAME_HEIGHT)
         {
             continue;
@@ -752,6 +779,7 @@ void ULA_clean_up(void)
     draw_tacts = NULL;
     draw_tact_count = 0;
     next_draw = 0;
+    first_draw = 0;
 }
 
 void ULA_tact(void)

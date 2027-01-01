@@ -16,6 +16,7 @@
 #include "resources.h"
 #include "platform.h"
 #include "measure.h"
+#include "compiler.h"
 #ifdef __APPLE__
 #include "window_macos.h"
 #endif
@@ -40,6 +41,11 @@
 #define PIXELS_PER_TACT             2
 // Without a common crystal, the tolerance of the two adds up to some cycles per frame, another number in each machine: a slow drift
 #define UNLOCKED_CYCLES_PER_FRAME   0.02
+// The mark of the beam, in pixels of the Spectrum: four arms around the two of its T-state
+#define BEAM_ARM_LENGTH     6.0f
+#define BEAM_ARM_GAP        2.0f
+#define BEAM_OUTLINE        0.5f
+#define BEAM_COLOR          1.0f, 0.55f, 0.0f // Orange, which isn't one of the colours of the Spectrum
 #define SUBCARRIER_START            0.5         // Cycles at the left edge of the frame. Its hues are the ones of the emulator CLK.
 
 enum
@@ -68,7 +74,10 @@ typedef struct
 
 float Display_viewport_width;
 float Display_viewport_height;
+const uint32_t* Display_frame = NULL;
+const uint32_t* Display_previous_frame = NULL;
 
+static uint32_t frames_in_progress[FRAME_COUNT][ULA_FRAME_SIZE];
 static GLuint frame_textures[FRAME_COUNT];
 static GLuint prepared_textures[FRAME_COUNT]; // The frames with the mix of GigaScreen and the jailbars, drawn by jailbars_shader_id
 static GLuint prepared_framebuffers[FRAME_COUNT];
@@ -309,10 +318,10 @@ static float prepare_frames(void)
     const bool power_ripple = Settings_current.display.power_ripple > 0;
     const bool noise = jailbars || bus_noise || power_ripple;
 
-    upload_frame(CURRENT_FRAME, ULA_frame);
+    upload_frame(CURRENT_FRAME, Display_frame);
     if (previous_weight > 0.0f)
     {
-        upload_frame(PREVIOUS_FRAME, ULA_previous_frame);
+        upload_frame(PREVIOUS_FRAME, Display_previous_frame);
     }
 
     const GLuint* textures = frame_textures;
@@ -424,8 +433,17 @@ void Display_in_thread_init(void)
     Display_set_shader(Settings_current.display.shader_id);
 }
 
-void Display_in_thread_render(void)
+void Display_in_thread_render(bool frame_in_progress)
 {
+    Display_frame = ULA_frame;
+    Display_previous_frame = ULA_previous_frame;
+    if (frame_in_progress)
+    {
+        ULA_get_frame_in_progress(frames_in_progress[CURRENT_FRAME], frames_in_progress[PREVIOUS_FRAME]);
+        Display_frame = frames_in_progress[CURRENT_FRAME];
+        Display_previous_frame = frames_in_progress[PREVIOUS_FRAME];
+    }
+
     if (shader_changed)
     {
         update_shader();
@@ -465,6 +483,56 @@ void Display_in_thread_render(void)
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
     glDrawElements(GL_TRIANGLES, INDEX_COUNT, GL_UNSIGNED_INT, NULL);
+}
+
+// From the top left corner of the viewport, in its pixels
+static void fill_rect(float left, float top, float right, float bottom)
+{
+    const int x = (int)roundf(left);
+    const int y = (int)roundf(Display_viewport_height - bottom);
+    glScissor(x, y, max(1, (int)roundf(right) - x), max(1, (int)roundf(Display_viewport_height - top) - y));
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void Display_render_beam(void)
+{
+    const int border_x = ULA_FRAME_BORDER - Settings_current.display.horizontal_border_size;
+    const int border_y = ULA_FRAME_BORDER - Settings_current.display.vertical_border_size;
+    int beam_x;
+    int beam_y;
+    if (!ULA_get_beam_position(&beam_x, &beam_y) || beam_x < border_x || beam_x >= ULA_FRAME_WIDTH - border_x
+        || beam_y < border_y || beam_y >= ULA_FRAME_HEIGHT - border_y)
+    {
+        return;
+    }
+
+    const float scale = screen_width / (float)(ULA_FRAME_WIDTH - border_x * 2);
+    const float left = screen_x + (float)(beam_x - border_x) * scale;
+    const float right = left + PIXELS_PER_TACT * scale;
+    const float top = Display_viewport_height - screen_y - screen_height + (float)(beam_y - border_y) * scale;
+    const float bottom = top + scale;
+    const float gap = BEAM_ARM_GAP * scale;
+    const float end = gap + BEAM_ARM_LENGTH * scale;
+
+    // The outline first, with the arms over it
+    glEnable(GL_SCISSOR_TEST);
+    for (int i = 0; i < 2; i++)
+    {
+        const float margin = i == 0 ? BEAM_OUTLINE * scale : 0.0f;
+        if (i == 0)
+        {
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        }
+        else
+        {
+            glClearColor(BEAM_COLOR, 1.0f);
+        }
+        fill_rect(left - end - margin, top - margin, left - gap + margin, bottom + margin);
+        fill_rect(right + gap - margin, top - margin, right + end + margin, bottom + margin);
+        fill_rect(left - margin, top - end - margin, right + margin, top - gap + margin);
+        fill_rect(left - margin, bottom + gap - margin, right + margin, bottom + end + margin);
+    }
+    glDisable(GL_SCISSOR_TEST);
 }
 
 uint8_t* Display_read_screen(int* width, int* height)

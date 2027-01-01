@@ -48,7 +48,7 @@
 #define STATE_CHARACTERS     24
 #define STATE_WIDTH          (STATE_CHARACTERS * CHARACTER_WIDTH)
 #define STATE_COLUMN_WIDTH   (13.0f * CHARACTER_WIDTH)
-#define STATE_ROWS           17
+#define STATE_ROWS           18
 #define STATE_GROUPS         4
 #define STATE_HEIGHT         (STATE_ROWS * ROW_HEIGHT + (STATE_GROUPS - 1) * GROUP_MARGIN)
 
@@ -603,7 +603,7 @@ static void render_pages(float x, float y)
     }
 }
 
-// From the interrupt, and what the last step took
+// From the interrupt, what the last step took, and the pixel that is being drawn, from the top left corner of the screen
 static void render_time(float x, float y)
 {
     const int frame_tacts = Model_current->tacts_per_frame;
@@ -611,13 +611,27 @@ static void render_time(float x, float y)
 
     UI_text_render_mono("T", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     snprintf(text, sizeof(text), "%d / %d", (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts, frame_tacts);
-    UI_text_render_mono(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
 
     // It's less than zero if the machine was replaced
     if (Main_paused && elapsed_tacts > 0)
     {
         snprintf(text, sizeof(text), "+%lld", (long long)elapsed_tacts);
-        UI_text_render_mono(text, x + 4.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
+    }
+
+    y += 2.0f * ROW_HEIGHT;
+    int beam_x;
+    int beam_y;
+    UI_text_render_mono("Beam", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    if (ULA_get_beam_position(&beam_x, &beam_y))
+    {
+        snprintf(text, sizeof(text), "%d, %d", beam_x - ULA_FRAME_BORDER, beam_y - ULA_FRAME_BORDER);
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    }
+    else
+    {
+        UI_text_render_mono("not visible", x + 5.0f * CHARACTER_WIDTH, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     }
 }
 

@@ -513,7 +513,7 @@ function toggleTheme()
     <li><b>Memory,</b> under the code: type an address in hexadecimal and press <kbd>Enter</kbd> to see it there. In the models with more memory, the list on the left chooses between all the addresses, as the Z80 sees them, and one page of RAM or ROM, with its addresses from 0000.</li>
     <li><b>Change the memory or a register</b> while it's stopped: click a value and type the new one. A byte of the memory is written with its second digit and the next one follows, so you can type several in a row, or move with the arrows. A register is changed with its fourth digit, or with <kbd>Enter</kbd>. <kbd>Esc</kbd> leaves it. Click a flag, the interrupt mode or <code>EI</code> / <code>DI</code> to change them. The ROM can't be written, and while you record or play an RZX file you can only look.</li>
     <li>Click a register with the right button to see the memory it points to.</li>
-    <li>The picture of the Spectrum changes when a frame ends, not in each step.</li>
+    <li><b>The picture of the Spectrum</b> also stops, and changes in each step. An orange cross marks the point that the ULA is drawing: what is before it belongs to the new frame, and the rest to the last one. There is no cross while the beam is outside the visible picture, as at the start of each interrupt. <b>Beam,</b> under the T-states, has the same point in pixels, from the top left corner of the screen without the border.</li>
     <li>While it's stopped, <kbd>F7</kbd>, <kbd>F8</kbd> and <kbd>F9</kbd> are only for the debugger. When the emulation runs, they do what they always do.</li>
 </ul>
 <p>If the window covers the game, <b>detach the UI</b> to have it apart, even on another monitor.</p>

@@ -31,6 +31,10 @@ Fixes
 - The default filter, CRT TV (RF), takes much less work from the graphics card in full
   screen. It had become heavier in v0.8.0.
 
+Other
+-----
+- macOS: fast forward and the fast loading of tapes are about 1.2 to 1.3 times faster.
+
 
 BadZX v0.9.0-alpha - changes since v0.8.0-alpha (31 December 2026)
 ====================================================================

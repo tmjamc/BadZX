@@ -18,7 +18,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 ## User manual
 
-Each release from v0.4.0-alpha includes a manual. Press **F1** in the emulator, or choose **Help** in the context menu, to open it in your browser. It covers loading games, the models, saving, the keyboard shortcuts, the managers, RZX recordings, the debugger, joysticks and the display settings, with a section for when something doesn't work.
+Each release from v0.4.0-alpha includes a manual. Press **F1** in the emulator, or choose **Help** in the context menu, to open it in your browser. It covers loading games, the models, saving, the keyboard shortcuts, the managers, SD cards, the ZX Printer, RZX recordings, the debugger, joysticks and the mouse, and the display settings, with a section for when something doesn't work.
 
 In the repository it's [docs/manual.html](docs/manual.html). GitHub shows the source of that file, not the page, so open it from a copy of the repository.
 

@@ -1019,11 +1019,6 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
 }
 #pragma endregion
 
-static void render_box(float x, float y, float width, float height)
-{
-    UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-}
-
 static void render(UI_Window* window)
 {
     update_stop();
@@ -1044,12 +1039,12 @@ static void render(UI_Window* window)
     const float state_x = x + CODE_BOX_WIDTH + BOX_MARGIN;
     const float code_height = box_height - BOX_MARGIN - MEMORY_BOX_HEIGHT;
     const float memory_y = y + code_height + BOX_MARGIN;
-    render_box(x, y, CODE_BOX_WIDTH, code_height);
-    render_box(x, memory_y, CODE_BOX_WIDTH, MEMORY_BOX_HEIGHT);
-    render_box(state_x, y, STATE_BOX_WIDTH, STATE_BOX_HEIGHT);
+    UI_rect_render_box(x, y, CODE_BOX_WIDTH, code_height);
+    UI_rect_render_box(x, memory_y, CODE_BOX_WIDTH, MEMORY_BOX_HEIGHT);
+    UI_rect_render_box(state_x, y, STATE_BOX_WIDTH, STATE_BOX_HEIGHT);
     const float list_y = y + STATE_BOX_HEIGHT + BOX_MARGIN;
     const float list_height = window->y + window->height - padding - list_y;
-    render_box(state_x, list_y, STATE_BOX_WIDTH, list_height);
+    UI_rect_render_box(state_x, list_y, STATE_BOX_WIDTH, list_height);
 
     render_code(window, x + CODE_BOX_PADDING, y + CODE_BOX_PADDING);
     UI_debugger_memory_render(window, x + MEMORY_PADDING, memory_y + MEMORY_PADDING, CODE_BOX_WIDTH - MEMORY_PADDING - MEMORY_BOX_RIGHT);

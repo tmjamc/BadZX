@@ -23,7 +23,7 @@
 #define GAME_LOOKUP_MEDIA  "https://zxinfo.dk/media"
 #endif
 
-#define USER_AGENT          "BadZX/0.8" // The server asks the programs for their name. Also to change in each version
+#define USER_AGENT          "BadZX/0.9" // The server asks the programs for their name. Also to change in each version
 #define DATABASE_FILE_NAME  "games.db"
 #define FILE_MAX_LENGTH     (64 * 1024 * 1024)
 #define ANSWER_MAX_LENGTH   (2 * 1024 * 1024)

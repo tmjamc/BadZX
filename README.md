@@ -18,7 +18,7 @@ The goal is to combine accurate emulation with a modern, practical interface—w
 
 ## User manual
 
-Each release from v0.4.0-alpha includes a manual. Press **F1** in the emulator, or choose **Help** in the context menu, to open it in your browser. It covers loading games, the models, saving, the keyboard shortcuts, the managers, RZX recordings, joysticks and the display settings, with a section for when something doesn't work.
+Each release from v0.4.0-alpha includes a manual. Press **F1** in the emulator, or choose **Help** in the context menu, to open it in your browser. It covers loading games, the models, saving, the keyboard shortcuts, the managers, RZX recordings, the debugger, joysticks and the display settings, with a section for when something doesn't work.
 
 In the repository it's [docs/manual.html](docs/manual.html). GitHub shows the source of that file, not the page, so open it from a copy of the repository.
 
@@ -96,7 +96,7 @@ The following features are implemented in the current version.
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
 | Disk images | `.trd` and `.dsk` (load and save), `.scl` |
 | Input recordings | `.rzx` (play and record) |
-| Pokes | `.pok` |
+| Pokes | `.pok` (load, and save from the memory search) |
 | Archives | `.zip` (opened like a folder), `.gz` (e.g. `game.tap.gz`) |
 
 Snapshots are saved as `.sna` when the file name ends with `.sna`, otherwise as `.z80`, which keeps more of the state (both interrupt flip-flops, the +2A/+3 paging and the position in the frame).
@@ -108,6 +108,14 @@ What a program saves with the routine of the ROM (`SAVE`) goes to the inserted t
 ### Rewind
 
 - Hold **F6** to go back in the last minute of the game, with a strip of pictures to choose the moment, and go on from there. No recording is needed. Tapes that are loading go back too. While an RZX is recorded or played, it pauses and opens the RZX Recording manager.
+
+### Debugger
+
+- **Stop at any instruction** (F12), step into, over and out, run to a line, and **step back**, which undoes the last steps with the memory and the picture as they were.
+- **Breakpoints** on an address, on reading or writing the memory, on a port, on the interrupt or at a T-state of the frame.
+- The code, with the **names of the routines** of the original ROMs, the registers, the stack and the memory, by address or by page. The memory and the registers can be changed.
+- The T-states of each step, with the **contended** ones apart, and the **point of the screen** that the ULA is drawing.
+- **Memory search**: finds where a game keeps its lives or its energy while you play, to change it, freeze it or save it as a `.pok` file.
 
 ### RZX recordings
 

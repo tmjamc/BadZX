@@ -500,11 +500,6 @@ static void render_values(const UI_Window* window, float x, float y, float width
 }
 #pragma endregion
 
-static void render_box(float x, float y, float width, float height)
-{
-    UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-}
-
 static void render(UI_Window* window)
 {
     // Another model can have forgotten the values, and a recording doesn't let them change
@@ -532,7 +527,7 @@ static void render(UI_Window* window)
     y += TEXT_HEIGHT + 4.0f;
 
     const float results_height = RESULTS_HEIGHT(RESULTS_MIN_ROWS) + window->height - WINDOW_MIN_HEIGHT;
-    render_box(x, y, CLIENT_WIDTH, results_height);
+    UI_rect_render_box(x, y, CLIENT_WIDTH, results_height);
     render_results(window, x + BOX_PADDING, y + BOX_PADDING, inner_width, (int)((results_height - RESULTS_HEIGHT(0)) / ROW_HEIGHT));
     y += results_height + 8.0f;
 
@@ -543,7 +538,7 @@ static void render(UI_Window* window)
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_SAVE, .flags = flags, .click = UI_action_save_pokes }, "Save your values as a .pok file", &button_x, &y);
     y += TEXT_HEIGHT + 4.0f;
 
-    render_box(x, y, CLIENT_WIDTH, VALUES_BOX_HEIGHT);
+    UI_rect_render_box(x, y, CLIENT_WIDTH, VALUES_BOX_HEIGHT);
     render_values(window, x + BOX_PADDING, y + BOX_PADDING, inner_width);
 }
 

@@ -67,7 +67,7 @@
 #define RZX_VERSION_MINOR           13
 #define CREATOR_NAME                "BadZX"
 #define CREATOR_MAJOR               0   // The version of BadZX that writes the file
-#define CREATOR_MINOR               8
+#define CREATOR_MINOR               9
 #define SNAPSHOT_EXTENSION          "z80"
 
 // The creator block can have data of the program that made the file: what each input block is, in their order

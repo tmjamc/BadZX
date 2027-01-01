@@ -129,6 +129,12 @@ void UI_rect_fill(float x, float y, float width, float height, float corner_radi
     UI_rect_render(x, y, width, height, corner_radius, 0.0f, 0.0f, rgba, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, false);
 }
 
+// The border of a group of controls
+void UI_rect_render_box(float x, float y, float width, float height)
+{
+    UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+}
+
 void UI_rect_render_progress(float x, float y, float width, float progress)
 {
     const float border = UI_theme_current->CONTROLS_BORDER_WIDTH;

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the package that the users download, from a Release build of Linux or macOS. The one of Windows is made by hand (with PGO).
-# The Linux build of a release is the one of tools/pgo_linux.sh.
+# The Linux build of a release is the one of tools/pgo_linux.sh, and the one of macOS, the preset macos-release-pgo-use.
 # Usage, from the folder of the repository: tools/package.sh <build folder> <output folder>. The version is the one of changelog.txt
 
 set -e

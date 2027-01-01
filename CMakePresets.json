@@ -76,6 +76,12 @@
             "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "BADZX_PGO": "USE" }
         },
         {
+            "name": "macos-pgo-gen",
+            "displayName": "PGO instrument for macOS, on Linux",
+            "inherits": "linux-release",
+            "cacheVariables": { "CMAKE_C_COMPILER": "clang", "BADZX_PGO": "GEN" }
+        },
+        {
             "name": "macos-debug",
             "displayName": "macOS Debug",
             "inherits": "linux-debug",
@@ -94,6 +100,12 @@
                 "lhs": "${hostSystemName}",
                 "rhs": "Darwin"
             }
+        },
+        {
+            "name": "macos-release-pgo-use",
+            "displayName": "macOS Release (PGO optimized)",
+            "inherits": "macos-release",
+            "cacheVariables": { "BADZX_PGO": "USE" }
         }
     ]
 }

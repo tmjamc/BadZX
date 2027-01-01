@@ -334,5 +334,11 @@ On Linux, `tools/pgo_linux.sh` does everything with GCC 12 or later, with the pr
 bash tools/pgo_linux.sh <folder of the files>
 ```
 
+On macOS, the preset `macos-release-pgo-use` builds BadZX with the profile of the repository, `tools/pgo_macos.profdata`. `tools/pgo_macos.sh` makes that profile on Linux x64, not on a Mac, with Clang and its `llvm-profdata` (the package `llvm` of Ubuntu):
+
+```bash
+bash tools/pgo_macos.sh <folder of the files>
+```
+
 
 *BadZX is a work in progress. There are a lot of features, functionalities and optional ideas planned to implement.*

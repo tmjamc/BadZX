@@ -309,10 +309,27 @@ if(MSVC)
     endif()
 endif()
 
-# On Linux, only with GCC (tools/pgo_linux.sh)
-if(NOT MSVC AND NOT BADZX_PGO STREQUAL "OFF")
+# The one of macOS, with Clang, is trained on Linux (tools/pgo_macos.sh): its profile follows the source, not the processor, and it's in the repository
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT BADZX_PGO STREQUAL "OFF")
+    set(badzx_profile_file "${CMAKE_CURRENT_SOURCE_DIR}/tools/pgo_macos.profdata")
+
+    if(BADZX_PGO STREQUAL "GEN")
+        # The name of the files with the counters comes from LLVM_PROFILE_FILE
+        set(badzx_pgo_options -fprofile-instr-generate -fprofile-update=atomic)
+    else()
+        # The functions that changed after the training are optimized without it
+        set(badzx_pgo_options "-fprofile-instr-use=${badzx_profile_file}" -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${badzx_profile_file}")
+    endif()
+
+    target_compile_options(BadZX PRIVATE "$<$<COMPILE_LANGUAGE:C>:${badzx_pgo_options}>")
+    target_link_options(BadZX PRIVATE ${badzx_pgo_options})
+endif()
+
+# The one of Linux, with GCC (tools/pgo_linux.sh)
+if(NOT MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT BADZX_PGO STREQUAL "OFF")
     if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
-        message(FATAL_ERROR "BADZX_PGO needs MSVC or GCC")
+        message(FATAL_ERROR "BADZX_PGO needs MSVC, GCC or Clang")
     endif()
 
     # The names of the files of the profile have the path of the object files, without the build folder: it's different in GEN and USE
@@ -365,8 +382,8 @@ else()
     # POSIX functions with -std=c17
     target_compile_definitions(BadZX PRIVATE _DEFAULT_SOURCE)
 
-    # Required on x64, as in Windows. Not in entry_posix.c, which checks it
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
+    # Required on x64, as in Windows. Not in entry_posix.c, which checks it, nor to train for the Mac, which has the code in plain C of ula.c
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64" AND NOT (CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT BADZX_PGO STREQUAL "OFF"))
         get_target_property(badzx_avx2_sources BadZX SOURCES)
         list(FILTER badzx_avx2_sources INCLUDE REGEX "\\.c$")
         list(FILTER badzx_avx2_sources EXCLUDE REGEX "^src/app/entry_posix\\.c$")

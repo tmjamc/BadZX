@@ -41,7 +41,7 @@ jobs:
         include:
           - { name: Linux x64 (GCC), image: ubuntu-24.04, preset: linux-release, compiler: gcc, target: BadZX }
           - { name: Linux x64 (Clang), image: ubuntu-24.04, preset: linux-release, compiler: clang, target: BadZX }
-          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release, compiler: clang, target: BadZX }
+          - { name: macOS arm64 (Clang), image: macos-26, preset: macos-release-pgo-use, compiler: clang, target: BadZX }
     env:
       CC: ${{ matrix.compiler }}
     steps:

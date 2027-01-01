@@ -26,6 +26,11 @@ Kempston mouse
 - New option in Settings, Joysticks. Click the screen to use it, and press Esc to get
   the pointer back. Another option uses the middle button for both things instead.
 
+Fixes
+-----
+- The default filter, CRT TV (RF), takes much less work from the graphics card in full
+  screen. It had become heavier in v0.8.0.
+
 
 BadZX v0.9.0-alpha - changes since v0.8.0-alpha (31 December 2026)
 ====================================================================

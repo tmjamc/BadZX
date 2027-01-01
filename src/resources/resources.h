@@ -31,6 +31,7 @@
 
 #define IDR_SHADER_CRT_TV_RF_VERT            1050
 #define IDR_SHADER_CRT_TV_RF_FRAG            1051
+#define IDR_SHADER_CRT_TV_RF_SIGNAL_FRAG     1052
 
 #define IDR_SHADER_JAILBARS_VERT             1100
 #define IDR_SHADER_JAILBARS_FRAG             1101

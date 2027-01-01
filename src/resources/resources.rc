@@ -38,6 +38,7 @@ IDR_SHADER_CRT_TV_COMPOSITE_FRAG     SHADER "shaders/crt_tv_composite.frag"
 
 IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/display.vert"
 IDR_SHADER_CRT_TV_RF_FRAG            SHADER "shaders/crt_tv_rf.frag"
+IDR_SHADER_CRT_TV_RF_SIGNAL_FRAG     SHADER "shaders/crt_tv_rf_signal.frag"
 
 IDR_SHADER_JAILBARS_VERT             SHADER "shaders/jailbars.vert"
 IDR_SHADER_JAILBARS_FRAG             SHADER "shaders/jailbars.frag"

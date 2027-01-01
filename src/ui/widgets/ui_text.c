@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include "glad/gl.h"
 #include "resources.h"
 #include "texture_atlas.h"
@@ -28,6 +29,7 @@
 #define TEXT_FONT_COUNT           3 // All but the icons
 #define MONO_ADVANCE              8.0f
 #define MONO_BASELINE             15.0f
+#define MONO_TEXT_SIZE            96
 #define TEXTURE_2X_PIXELS         2.0f // Pixels of texture_2x.png per unit
 #define IMAGE_SIZE_MAX            2048 // Of an image that doesn't come with BadZX
 
@@ -1120,6 +1122,13 @@ void UI_text_clean_up(void)
 void UI_text_render(const char* text, float x, float y, const float rgba[4])
 {
     UI_text_render_trim(text, x, y, rgba, 0.0f);
+}
+
+void UI_text_render_mono(const char* text, float x, float y, const float rgba[4])
+{
+    char line[MONO_TEXT_SIZE];
+    snprintf(line, sizeof(line), UI_TEXT_FONT_MONO "%s", text);
+    UI_text_render(line, x, y, rgba);
 }
 
 void UI_text_render_trim(const char* text, float x, float y, const float rgba[4], float text_trim_width)

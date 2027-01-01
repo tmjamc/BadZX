@@ -367,6 +367,17 @@ const uint8_t* Memory_get_ram_page(int page)
     return ram + page * PAGE_SIZE;
 }
 
+const uint8_t* Memory_get_rom_page(int page)
+{
+    return page >= 0 && page < Model_current->rom_pages_count ? rom + page * PAGE_SIZE : NULL;
+}
+
+const uint8_t* Memory_get_beta_disk_rom(void)
+{
+    const size_t size = (size_t)Model_current->rom_pages_count * PAGE_SIZE;
+    return (size_t)rom_count > size ? rom + size : NULL;
+}
+
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data)
 {
     if (page < 0 || page >= Model_current->ram_pages_count || offset >= PAGE_SIZE)

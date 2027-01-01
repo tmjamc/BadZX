@@ -27,6 +27,8 @@ typedef struct
     int undo_caret_start;
     int max_length; // Bytes, up to UI_EDIT_MAX_LENGTH, which is also the one of 0
     void(*on_accept)(void); // RETURN, in a window that isn't modal, where it's the one of the window
+    void(*on_change)(void); // After typing or pasting
+    bool(*on_key)(uint8_t key); // Returns true if it has used the key
     char undo_text[UI_EDIT_MAX_LENGTH + 1];
 } UI_Edit;
 

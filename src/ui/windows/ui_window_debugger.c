@@ -1,7 +1,7 @@
 #include "ui_window_debugger.h"
 
 #include <stdio.h>
-#include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 #include <math.h>
 #include "compiler.h"
@@ -20,8 +20,10 @@
 #include "ui_text.h"
 #include "ui_button.h"
 #include "ui_edit.h"
+#include "ui_hex_edit.h"
 #include "ui_rect.h"
 #include "ui_scrollbar.h"
+#include "ui_debugger_memory.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -58,6 +60,10 @@
 #define STATE_BOX_WIDTH      (STATE_BOX_PADDING * 2.0f + STATE_WIDTH)
 #define STATE_BOX_HEIGHT     (STATE_BOX_TOP * 2.0f + STATE_HEIGHT)
 
+// The memory, in another box under the code
+#define MEMORY_PADDING       8.0f
+#define MEMORY_BOX_HEIGHT    (MEMORY_PADDING * 2.0f + UI_DEBUGGER_MEMORY_HEIGHT)
+
 // The breakpoints, in another box under the state
 #define LIST_HEADER_HEIGHT   24.0f
 #define LIST_TOP             (STATE_BOX_TOP + LIST_HEADER_HEIGHT + 4.0f)
@@ -74,7 +80,7 @@
 #define FRAME_HEIGHT         (29.0f + 16.0f + 24.0f + 8.0f + 16.0f)
 #define WINDOW_WIDTH         (16.0f + CODE_BOX_WIDTH + BOX_MARGIN + STATE_BOX_WIDTH + 16.0f)
 #define WINDOW_MIN_HEIGHT    (FRAME_HEIGHT + STATE_BOX_HEIGHT + BOX_MARGIN + LIST_MIN_HEIGHT)
-#define WINDOW_HEIGHT        (FRAME_HEIGHT + CODE_BOX_PADDING * 2.0f + 26.0f * ROW_HEIGHT)
+#define WINDOW_HEIGHT        (FRAME_HEIGHT + CODE_BOX_PADDING * 2.0f + 24.0f * ROW_HEIGHT + BOX_MARGIN + MEMORY_BOX_HEIGHT)
 #define WINDOW_MAX_HEIGHT    2000.0f
 
 #define WHEEL_LINE           40 // Three lines in each step of the wheel
@@ -98,6 +104,7 @@ static Z80_Registers previous_registers;
 static int64_t stop_tacts;
 static int64_t elapsed_tacts;
 static bool has_stop = false;
+static int hover_index = 0; // The register or the flag under the mouse
 
 #pragma region Code
 static int get_pc(void)
@@ -112,7 +119,7 @@ static bool can_step(void)
 
 static int get_code_rows(void)
 {
-    return (int)((UI_window_debugger.height - FRAME_HEIGHT - CODE_BOX_PADDING * 2.0f) / ROW_HEIGHT);
+    return (int)((UI_window_debugger.height - FRAME_HEIGHT - CODE_BOX_PADDING * 2.0f - BOX_MARGIN - MEMORY_BOX_HEIGHT) / ROW_HEIGHT);
 }
 
 static void scroll_code(int lines)
@@ -342,83 +349,194 @@ static void update_stop(void)
     show_address(Z80_registers.pc.w);
 }
 
-static void render_text(const char* text, float x, float y, const float* color)
-{
-    char line[64];
-    snprintf(line, sizeof(line), UI_TEXT_FONT_MONO "%s", text);
-    UI_text_render(line, x, y, color);
-}
-
 static const float* get_value_color(bool changed)
 {
     return !Main_paused ? UI_theme_current->CONTROLS_TEXT_COLOR : changed ? UI_theme_current->LIST_SELECTED_MARK_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR;
 }
 
-static void render_word(const char* name, uint16_t value, uint16_t previous, float x, float y)
+#define REGISTER_COUNT (sizeof(REGISTERS) / sizeof(REGISTERS[0]))
+#define REGISTER_IR    ((int)REGISTER_COUNT)
+
+// In the order of the window, two in each row
+static const struct
 {
-    char text[8];
-    snprintf(text, sizeof(text), "%04X", value);
-    render_text(name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-    render_text(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(value != previous));
+    const char* name;
+    size_t offset;
+} REGISTERS[] =
+{
+    { "AF", offsetof(Z80_Registers, af) }, { "AF'", offsetof(Z80_Registers, af_) },
+    { "BC", offsetof(Z80_Registers, bc) }, { "BC'", offsetof(Z80_Registers, bc_) },
+    { "DE", offsetof(Z80_Registers, de) }, { "DE'", offsetof(Z80_Registers, de_) },
+    { "HL", offsetof(Z80_Registers, hl) }, { "HL'", offsetof(Z80_Registers, hl_) },
+    { "IX", offsetof(Z80_Registers, ix) }, { "IY", offsetof(Z80_Registers, iy) },
+    { "PC", offsetof(Z80_Registers, pc) }, { "SP", offsetof(Z80_Registers, sp) },
+};
+
+// R is a counter of 7 bits, with its bit 7 apart
+static uint16_t get_register(const Z80_Registers* r, int index)
+{
+    if (index == REGISTER_IR)
+    {
+        return (uint16_t)((r->i << 8) | (r->r & 0x7f) | (r->r7 & 0x80));
+    }
+
+    return ((const Z80_RegisterPair*)((const uint8_t*)r + REGISTERS[index].offset))->w;
 }
 
-static void render_registers(float x, float* y)
+// What the user changes isn't a change of the next step
+static void keep_registers(void)
 {
-    const Z80_Registers* r = &Z80_registers;
-    const Z80_Registers* p = &previous_registers;
-    const struct
-    {
-        const char* name;
-        uint16_t value;
-        uint16_t previous;
-    } words[][2] =
-    {
-        { { "AF", r->af.w, p->af.w }, { "AF'", r->af_.w, p->af_.w } },
-        { { "BC", r->bc.w, p->bc.w }, { "BC'", r->bc_.w, p->bc_.w } },
-        { { "DE", r->de.w, p->de.w }, { "DE'", r->de_.w, p->de_.w } },
-        { { "HL", r->hl.w, p->hl.w }, { "HL'", r->hl_.w, p->hl_.w } },
-        { { "IX", r->ix.w, p->ix.w }, { "IY", r->iy.w, p->iy.w } },
-        { { "PC", r->pc.w, p->pc.w }, { "SP", r->sp.w, p->sp.w } },
-    };
+    registers = Z80_registers;
+}
 
-    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+static void write_register(int index, uint16_t value)
+{
+    if (!UI_debugger_can_edit())
     {
-        for (int j = 0; j < 2; j++)
-        {
-            render_word(words[i][j].name, words[i][j].value, words[i][j].previous, x + (float)j * STATE_COLUMN_WIDTH, *y);
-        }
-        *y += ROW_HEIGHT;
+        return;
+    }
+
+    if (index == REGISTER_IR)
+    {
+        Z80_registers.i = (uint8_t)(value >> 8);
+        Z80_registers.r = (uint8_t)value;
+        Z80_registers.r7 = (uint8_t)value;
+    }
+    else
+    {
+        ((Z80_RegisterPair*)((uint8_t*)&Z80_registers + REGISTERS[index].offset))->w = value;
+    }
+    keep_registers();
+
+    // It was waiting in a HALT, or had already read an opcode
+    if (index != REGISTER_IR && REGISTERS[index].offset == offsetof(Z80_Registers, pc))
+    {
+        Z80_InternalState state = Z80_get_internal_state();
+        state.halted = false;
+        state.retry_opcode = false;
+        Z80_set_internal_state(&state);
+        show_address(value);
+    }
+}
+
+static void register_click(void)
+{
+    UI_hex_edit_start(write_register, hover_index, 4, NULL);
+}
+
+static void register_right_click(void)
+{
+    UI_debugger_memory_show(get_register(&Z80_registers, hover_index));
+}
+
+static void flag_click(void)
+{
+    Z80_registers.af.b.l ^= (uint8_t)(0x80 >> hover_index);
+    keep_registers();
+}
+
+static void interrupt_mode_click(void)
+{
+    Z80_registers.im = (uint8_t)((Z80_registers.im + 1) % 3);
+    keep_registers();
+}
+
+static void interrupt_enable_click(void)
+{
+    Z80_registers.iff1 = !Z80_registers.iff1;
+    Z80_registers.iff2 = Z80_registers.iff1;
+    keep_registers();
+}
+
+// Lightens a value that can be changed, if the mouse is over it
+static bool render_hover(const UI_Window* window, float x, float y, int characters, void(*click)(void))
+{
+    const float width = (float)characters * CHARACTER_WIDTH + 4.0f;
+    const bool hover = UI_is_mouse_over(window, x - 2.0f, y, width - 1.0f, ROW_HEIGHT - 1.0f) && UI_dragging_scrollbar == NULL;
+    if (hover && UI_debugger_can_edit())
+    {
+        UI_rect_fill(x - 2.0f, y, width, ROW_HEIGHT, 2.0f, UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR);
+        UI_set_hover_action(click);
+    }
+    return hover;
+}
+
+static void render_register(const UI_Window* window, int index, float x, float y)
+{
+    const uint16_t value = get_register(&Z80_registers, index);
+    UI_text_render_mono(index == REGISTER_IR ? "IR" : REGISTERS[index].name, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += 4.0f * CHARACTER_WIDTH;
+    if (UI_hex_edit_is_active(write_register, index))
+    {
+        UI_hex_edit_render(value, x, y);
+        return;
+    }
+
+    if (render_hover(window, x, y, 4, register_click))
+    {
+        hover_index = index;
+        UI_set_hover_right_action(register_right_click);
+        UI_set_tooltip("Right click: show it in the memory");
     }
 
     // R changes in each instruction
-    const uint8_t refresh = (uint8_t)((r->r & 0x7f) | (r->r7 & 0x80));
-    char text[24];
-    snprintf(text, sizeof(text), "%02X%02X", r->i, refresh);
-    render_text("IR", x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-    render_text(text, x + 4.0f * CHARACTER_WIDTH, *y, get_value_color(r->i != p->i));
-    snprintf(text, sizeof(text), "IM %d %s", r->im, Z80_get_internal_state().halted ? "HALT" : r->iff1 ? "EI" : "DI");
-    render_text(text, x + STATE_COLUMN_WIDTH, *y, get_value_color(r->im != p->im || r->iff1 != p->iff1));
+    const uint16_t mask = index == REGISTER_IR ? 0xff00 : 0xffff;
+    char text[8];
+    snprintf(text, sizeof(text), "%04X", value);
+    UI_text_render_mono(text, x, y, get_value_color(((value ^ get_register(&previous_registers, index)) & mask) != 0));
+}
+
+static void render_registers(const UI_Window* window, float x, float* y)
+{
+    for (int i = 0; i < (int)REGISTER_COUNT; i++)
+    {
+        render_register(window, i, x + (float)(i % 2) * STATE_COLUMN_WIDTH, *y + (float)(i / 2) * ROW_HEIGHT);
+    }
+    *y += (float)(REGISTER_COUNT / 2) * ROW_HEIGHT;
+    render_register(window, REGISTER_IR, x, *y);
+
+    const Z80_Registers* r = &Z80_registers;
+    const Z80_Registers* p = &previous_registers;
+    const bool halted = Z80_get_internal_state().halted;
+    x += STATE_COLUMN_WIDTH;
+    char text[8];
+    snprintf(text, sizeof(text), "IM %d", r->im);
+    (void)render_hover(window, x, *y, 4, interrupt_mode_click);
+    UI_text_render_mono(text, x, *y, get_value_color(r->im != p->im));
+
+    x += 5.0f * CHARACTER_WIDTH;
+    if (!halted)
+    {
+        (void)render_hover(window, x, *y, 2, interrupt_enable_click);
+    }
+    UI_text_render_mono(halted ? "HALT" : r->iff1 ? "EI" : "DI", x, *y, get_value_color(r->iff1 != p->iff1));
     *y += ROW_HEIGHT + GROUP_MARGIN;
 }
 
-static void render_flags(float x, float* y)
+static void render_flags(const UI_Window* window, float x, float* y)
 {
     static const char NAMES[8][2] = { "S", "Z", "5", "H", "3", "P", "N", "C" };
 
-    render_text("F", x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render_mono("F", x, *y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     for (int i = 0; i < 8; i++)
     {
         const uint8_t mask = (uint8_t)(0x80 >> i);
         const bool changed = ((Z80_registers.af.b.l ^ previous_registers.af.b.l) & mask) != 0;
         const float* color = Z80_registers.af.b.l & mask ? get_value_color(changed) : UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
-        render_text(NAMES[i], x + (float)(4 + i * 2) * CHARACTER_WIDTH, *y, color);
+        const float flag_x = x + (float)(4 + i * 2) * CHARACTER_WIDTH;
+        if (render_hover(window, flag_x, *y, 1, flag_click))
+        {
+            hover_index = i;
+        }
+        UI_text_render_mono(NAMES[i], flag_x, *y, color);
     }
     *y += ROW_HEIGHT + GROUP_MARGIN;
 }
 
 static void render_stack(float x, float y)
 {
-    render_text("Stack", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render_mono("Stack", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     for (int i = 0; i < STACK_WORDS; i++)
     {
@@ -427,9 +545,9 @@ static void render_stack(float x, float y)
         char text[16];
         y += ROW_HEIGHT;
         snprintf(text, sizeof(text), "%04X", address);
-        render_text(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render_mono(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         snprintf(text, sizeof(text), "%04X", value);
-        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
     }
 }
 
@@ -450,32 +568,32 @@ static void get_page_text(int bank, char* text, size_t size)
 // With the last values of the paging ports, in the models that have them
 static void render_pages(float x, float y)
 {
-    render_text("Memory", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render_mono("Memory", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     char text[16];
     for (int bank = 0; bank < BANK_COUNT; bank++)
     {
         y += ROW_HEIGHT;
         snprintf(text, sizeof(text), "%04X", bank * BANK_SIZE);
-        render_text(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render_mono(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         get_page_text(bank, text, sizeof(text));
-        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
     }
 
     if (Model_current->paging_enabled)
     {
         y += ROW_HEIGHT;
         snprintf(text, sizeof(text), "%02X%s", Memory_get_paging_7ffd(), Memory_is_paging_locked() ? " lock" : "");
-        render_text("7FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+        UI_text_render_mono("7FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
     }
 
     if (Model_current->has_port_1ffd)
     {
         y += ROW_HEIGHT;
         snprintf(text, sizeof(text), "%02X", Memory_get_paging_1ffd());
-        render_text("1FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        render_text(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
+        UI_text_render_mono("1FFD", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
     }
 }
 
@@ -485,22 +603,22 @@ static void render_time(float x, float y)
     const int frame_tacts = Model_current->tacts_per_frame;
     char text[32];
 
-    render_text("T", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render_mono("T", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     snprintf(text, sizeof(text), "%d / %d", (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts, frame_tacts);
-    render_text(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(false));
+    UI_text_render_mono(text, x + 4.0f * CHARACTER_WIDTH, y, get_value_color(false));
 
     // It's less than zero if the machine was replaced
     if (Main_paused && elapsed_tacts > 0)
     {
         snprintf(text, sizeof(text), "+%lld", (long long)elapsed_tacts);
-        render_text(text, x + 4.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
+        UI_text_render_mono(text, x + 4.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
     }
 }
 
-static void render_state(float x, float y)
+static void render_state(const UI_Window* window, float x, float y)
 {
-    render_registers(x, &y);
-    render_flags(x, &y);
+    render_registers(window, x, &y);
+    render_flags(window, x, &y);
     render_stack(x, y);
     render_pages(x + STATE_COLUMN_WIDTH, y);
     render_time(x, y + (float)(STACK_WORDS + 1) * ROW_HEIGHT + GROUP_MARGIN);
@@ -508,18 +626,10 @@ static void render_state(float x, float y)
 #pragma endregion
 
 #pragma region Breakpoints
-// Hexadecimal, with $ or without it. Returns NO_ADDRESS if it isn't one
-static int read_address_text(void)
-{
-    const char* digits = address_text[0] == '$' ? address_text + 1 : address_text;
-    const size_t length = strlen(digits);
-    return length > 0 && length <= 4 && strspn(digits, "0123456789abcdefABCDEF") == length ? (int)strtol(digits, NULL, 16) : NO_ADDRESS;
-}
-
 static void add_breakpoint(void)
 {
-    const int address = read_address_text();
-    if (address == NO_ADDRESS)
+    const int address = UI_hex_read(address_text);
+    if (address == UI_HEX_NO_VALUE)
     {
         UI_edit_select_all(&address_edit);
         return;
@@ -560,7 +670,7 @@ static void render_list_row(const UI_Window* window, uint16_t address, float x, 
 
     char text[16];
     snprintf(text, sizeof(text), "%04X", address);
-    render_text(text, x + CODE_GUTTER, y, hover ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+    UI_text_render_mono(text, x + CODE_GUTTER, y, hover ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
 
     Rom_NamesPlace place;
     if (Rom_names_find(address, &place) && place.start == address && place.name != NULL)
@@ -584,7 +694,7 @@ static void render_breakpoints(const UI_Window* window, float x, float y, float 
 {
     const float button_x = x + STATE_WIDTH - UI_theme_current->TOOL_BUTTON_SIZE;
     const float edit_x = x + 12.0f * CHARACTER_WIDTH;
-    render_text("Breakpoints", x, y + STATE_BOX_TOP + 2.0f, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+    UI_text_render_mono("Breakpoints", x, y + STATE_BOX_TOP + 2.0f, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     float control_x = edit_x;
     float control_y = y + STATE_BOX_TOP;
@@ -598,7 +708,7 @@ static void render_breakpoints(const UI_Window* window, float x, float y, float 
 
     control_x = button_x;
     control_y = y + STATE_BOX_TOP;
-    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (read_address_text() != NO_ADDRESS ? 0 : UI_BUTTON_DISABLED));
+    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (UI_hex_read(address_text) != UI_HEX_NO_VALUE ? 0 : UI_BUTTON_DISABLED));
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ADD, .flags = flags, .click = add_breakpoint }, "Add a breakpoint at this address", &control_x, &control_y);
 
     y += LIST_TOP;
@@ -765,14 +875,18 @@ static void render(UI_Window* window)
 
     const float box_height = window->y + window->height - padding - y;
     const float state_x = x + CODE_BOX_WIDTH + BOX_MARGIN;
-    render_box(x, y, CODE_BOX_WIDTH, box_height);
+    const float code_height = box_height - BOX_MARGIN - MEMORY_BOX_HEIGHT;
+    const float memory_y = y + code_height + BOX_MARGIN;
+    render_box(x, y, CODE_BOX_WIDTH, code_height);
+    render_box(x, memory_y, CODE_BOX_WIDTH, MEMORY_BOX_HEIGHT);
     render_box(state_x, y, STATE_BOX_WIDTH, STATE_BOX_HEIGHT);
     const float list_y = y + STATE_BOX_HEIGHT + BOX_MARGIN;
     const float list_height = window->y + window->height - padding - list_y;
     render_box(state_x, list_y, STATE_BOX_WIDTH, list_height);
 
     render_code(window, x + CODE_BOX_PADDING, y + CODE_BOX_PADDING);
-    render_state(state_x + STATE_BOX_PADDING, y + STATE_BOX_TOP);
+    UI_debugger_memory_render(window, x + MEMORY_PADDING, memory_y + MEMORY_PADDING, CODE_BOX_WIDTH - MEMORY_PADDING - 2.0f);
+    render_state(window, state_x + STATE_BOX_PADDING, y + STATE_BOX_TOP);
     render_breakpoints(window, state_x + STATE_BOX_PADDING, list_y, list_height);
 }
 
@@ -785,6 +899,8 @@ static void on_close(void)
     {
         UI_active_editor = NULL;
     }
+    UI_hex_edit_stop();
+    UI_debugger_memory_close();
 
     Debugger_enable_breakpoints(false);
     const bool stopped = Debugger_stopped;

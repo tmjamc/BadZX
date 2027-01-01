@@ -497,6 +497,14 @@ static int get_modifiers(bool shift, bool ctrl, bool alt)
     return (shift ? SHORTCUTS_SHIFT : 0) | (ctrl ? SHORTCUTS_CONTROL : 0) | (alt ? SHORTCUTS_ALT : 0);
 }
 
+static void notify_change(const UI_Edit* edit)
+{
+    if (edit->on_change != NULL)
+    {
+        edit->on_change();
+    }
+}
+
 static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
@@ -530,6 +538,7 @@ static void process_input(void)
                 if (UI_active_editor != NULL)
                 {
                     UI_edit_char_event(UI_active_editor, event->character, event->pressed, event->shift, event->ctrl, event->alt);
+                    notify_change(UI_active_editor);
                 }
                 else if (UI_modal_count && event->pressed)
                 {
@@ -578,7 +587,7 @@ static void process_input(void)
                 {
                     process_keyboard(event->code, event->pressed, event->repeat, event->shift, event->ctrl, event->alt);
                 }
-                else
+                else if (!event->pressed || UI_active_editor->on_key == NULL || !UI_active_editor->on_key(event->code))
                 {
                     UI_edit_key_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
                 }
@@ -630,6 +639,7 @@ static void process_input(void)
                 if (UI_active_editor != NULL)
                 {
                     UI_edit_paste_event(UI_active_editor, text);
+                    notify_change(UI_active_editor);
                 }
                 break;
         }

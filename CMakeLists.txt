@@ -160,6 +160,7 @@ WIN32
     src/ui/widgets/ui_text.c
     src/ui/widgets/ui_dropdown.c
     src/ui/widgets/ui_edit.c
+    src/ui/widgets/ui_hex_edit.c
     src/ui/widgets/ui_focus.c
     src/ui/widgets/ui_game_pictures.c
     src/ui/ui_theme.c
@@ -193,6 +194,7 @@ WIN32
     src/ui/settings/ui_tape_options.c
     src/ui/windows/ui_window_notification.c
     src/ui/windows/ui_window_context_menu.c
+    src/ui/windows/ui_debugger_memory.c
     src/ui/windows/ui_window_debugger.c
     src/ui/windows/ui_window_disk_manager.c
     src/ui/windows/ui_window_sound_manager.c

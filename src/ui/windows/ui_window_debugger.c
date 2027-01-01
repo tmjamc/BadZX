@@ -1106,6 +1106,12 @@ bool UI_window_debugger_is_stopped(void)
     return is_open && Main_paused;
 }
 
+// In the other pauses, as the ones of a menu or of the user, the frame has ended
+bool UI_window_debugger_has_stopped_frame(void)
+{
+    return UI_window_debugger_is_stopped() && Debugger_stopped && !Main_rewinding && !Main_rzx_seeking;
+}
+
 bool UI_window_debugger_has_keys(void)
 {
     // A step runs without the pause for a moment. The rewind is also a pause, but its key is the one of stepping back

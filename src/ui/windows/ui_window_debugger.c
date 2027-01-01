@@ -111,7 +111,9 @@ static UI_Edit address_edit = { address_text, .max_length = ADDRESS_TEXT_LENGTH 
 static Z80_Registers registers;
 static Z80_Registers previous_registers;
 static int64_t stop_tacts;
+static int64_t stop_contended_tacts;
 static int64_t elapsed_tacts;
+static int64_t elapsed_contended_tacts; // Of them
 static bool has_stop = false;
 static int hover_index = 0; // The register or the flag under the mouse
 
@@ -351,8 +353,10 @@ static void update_stop(void)
 
     previous_registers = has_stop ? registers : Z80_registers;
     elapsed_tacts = has_stop ? ULA_tacts - stop_tacts : 0;
+    elapsed_contended_tacts = has_stop ? min(ULA_contended_tacts - stop_contended_tacts, elapsed_tacts) : 0;
     registers = Z80_registers;
     stop_tacts = ULA_tacts;
+    stop_contended_tacts = ULA_contended_tacts;
     has_stop = true;
 
     show_address(Z80_registers.pc.w);
@@ -606,7 +610,7 @@ static void render_pages(float x, float y)
     }
 }
 
-// From the interrupt, what the last step took, and the pixel that is being drawn, from the top left corner of the screen
+// From the interrupt, what the last step took without the contention and the contention, and the pixel that is being drawn, from the top left corner of the screen
 static void render_time(float x, float y)
 {
     char text[32];
@@ -618,8 +622,14 @@ static void render_time(float x, float y)
     // It's less than zero if the machine was replaced
     if (Main_paused && elapsed_tacts > 0)
     {
-        snprintf(text, sizeof(text), "+%lld", (long long)elapsed_tacts);
-        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_theme_current->CONTROLS_TEXT_COLOR);
+        const int length = snprintf(text, sizeof(text), "+%lld", (long long)(elapsed_tacts - elapsed_contended_tacts));
+        UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_THEME_COLOR_SPECTRUM_GREEN);
+
+        if (elapsed_contended_tacts > 0)
+        {
+            snprintf(text, sizeof(text), "+%lld", (long long)elapsed_contended_tacts);
+            UI_text_render_mono(text, x + (float)(5 + length + 1) * CHARACTER_WIDTH, y + ROW_HEIGHT, UI_THEME_COLOR_DARK_ORANGE);
+        }
     }
 
     y += 2.0f * ROW_HEIGHT;

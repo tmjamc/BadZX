@@ -70,6 +70,7 @@ typedef struct
 #define UI_THEME_COLOR_WHITE                  (float[]){1.00f, 1.00f, 1.00f, 1.00f}
 #define UI_THEME_COLOR_BLACK                  (float[]){0.00f, 0.00f, 0.00f, 1.00f}
 #define UI_THEME_COLOR_ORANGE                 (float[]){0.90f, 0.70f, 0.00f, 1.00f}
+#define UI_THEME_COLOR_DARK_ORANGE            (float[]){1.00f, 0.55f, 0.10f, 1.00f}
 #define UI_THEME_COLOR_TRANSPARENT            (float[]){0.00f, 0.00f, 0.00f, 0.00f}
 
 extern const UI_Theme* UI_theme_current;

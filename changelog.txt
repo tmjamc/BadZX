@@ -7,6 +7,7 @@ Debugger
   instruction and shows the code, the registers and flags, the stack, the memory
   pages and the T-states. F7 steps into, F8 steps over and F9 continues while it's
   stopped. It can also step out of a routine or run to a line.
+- After each step it shows the T-states it took, with the contended ones apart.
 - F6 steps back: it undoes the last steps, up to 200, with the memory and the picture as
   they were. Not what was written to a disk or saved to a tape, nor with an RZX.
 - Breakpoints: click a line of the code to stop each time the program gets there, and

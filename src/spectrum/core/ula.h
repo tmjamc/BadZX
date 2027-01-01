@@ -64,6 +64,7 @@ extern int ULA_previous_frame_number;
 extern const uint8_t* ULA_bus_noise;
 extern int ULA_current_tact;
 extern int64_t ULA_tacts;
+extern int64_t ULA_contended_tacts;        // The ones that the CPU has waited, since BadZX was started: only to compare two moments
 extern int ULA_current_frame;
 extern uint8_t ULA_port_data;
 extern int64_t ULA_border_snow_tact;

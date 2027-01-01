@@ -115,6 +115,7 @@ typedef struct
 const uint8_t* ULA_bus_noise = NULL;
 int ULA_current_tact = 0;
 int64_t ULA_tacts = 0;
+int64_t ULA_contended_tacts = 0;
 int ULA_current_frame = 0;
 uint8_t ULA_port_data = 0xff;
 int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
@@ -738,9 +739,10 @@ static inline void advance(int tacts)
 static inline void contended_tacts(uint16_t addr, int tacts, bool allowed, bool force)
 {
     const bool contended = (allowed & Memory_contended_bank[addr >> 14]) | (force & non_mreq_contention);
-    tacts += tact_info[ULA_current_tact].contended_tacts & -(int)contended;
+    const int wait = tact_info[ULA_current_tact].contended_tacts & -(int)contended;
 
-    advance(tacts);
+    ULA_contended_tacts += wait;
+    advance(wait + tacts);
 }
 
 void ULA_init(void)

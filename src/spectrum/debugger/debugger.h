@@ -34,6 +34,7 @@ extern bool Debugger_stopped;
 extern int Debugger_breakpoint_count;
 
 void Debugger_stop(void);     // At the next instruction
+void Debugger_go_back(void);  // Stopped at an earlier moment, without anything to remember
 void Debugger_continue(void); // Until a breakpoint
 void Debugger_step_into(void); // One instruction, or the interrupt if it comes before. A HALT ends when its interrupt is taken
 void Debugger_step_over(void); // As one instruction: a CALL or RST with its routine, a block instruction, a HALT, and the interrupts that come meanwhile

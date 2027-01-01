@@ -118,6 +118,12 @@ void Debugger_stop(void)
     update_active();
 }
 
+void Debugger_go_back(void)
+{
+    Debugger_stop();
+    is_breakpoint_interrupted = false;
+}
+
 void Debugger_continue(void)
 {
     set_mode(MODE_RUN);

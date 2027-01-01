@@ -31,4 +31,13 @@ bool Rewind_save_present(void);
 bool Rewind_has_present(void);
 void Rewind_forget_present(void);
 
+// The steps of the debugger: the machine before each order, at any instruction, with its picture. Going back takes out the last one. They follow
+// the same rules as the states above, and saving to a tape also forgets them, so that going back never undoes more than one order
+#define REWIND_STEP_COUNT 200
+
+void Rewind_save_step(bool in_frame); // In the middle of a frame (spectrum.c)
+bool Rewind_step_back(bool* in_frame); // False if there is none
+int Rewind_get_step_count(void);
+void Rewind_forget_steps(void);
+
 #endif

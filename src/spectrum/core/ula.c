@@ -1094,6 +1094,55 @@ void ULA_set_internal_state(const ULA_InternalState* state)
     rebuild_border_colors();
 }
 
+void ULA_get_picture(ULA_Picture* picture)
+{
+    ULA_render_catch_up();
+
+    memcpy(picture->buffers, screen_buffer, sizeof(screen_buffer));
+    memcpy(picture->bus_noise, bus_noise_buffer, sizeof(bus_noise_buffer));
+    picture->buffer_index = screen_buffer_index;
+    picture->frame_buffer_index = (int)((ULA_frame - screen_buffer[0]) / ULA_FRAME_SIZE);
+    picture->previous_frame_buffer_index = (int)((ULA_previous_frame - screen_buffer[0]) / ULA_FRAME_SIZE);
+    picture->frame_number = ULA_frame_number;
+    picture->previous_frame_number = ULA_previous_frame_number;
+    picture->next_draw = next_draw;
+    picture->first_draw = first_draw;
+    picture->disable_render_counter = disable_render_counter;
+    picture->bus_noise_index = bus_noise_buffer_index;
+    picture->has_bus_noise = ULA_bus_noise != NULL;
+    picture->bus_noise_on = bus_noise_on;
+    picture->snow_pixel_addr = snow_pixel_addr;
+    picture->snow_attr_addr = snow_attr_addr;
+    picture->last_cell_attr = last_cell_attr;
+    picture->last_cell_ink_pixels = last_cell_ink_pixels;
+    picture->border_snow_tact = ULA_border_snow_tact;
+    picture->border_snow_data = ULA_border_snow_data;
+}
+
+void ULA_set_picture(const ULA_Picture* picture)
+{
+    memcpy(screen_buffer, picture->buffers, sizeof(screen_buffer));
+    memcpy(bus_noise_buffer, picture->bus_noise, sizeof(bus_noise_buffer));
+    screen_buffer_index = picture->buffer_index;
+    screen_buffer_ptr = screen_buffer[screen_buffer_index];
+    ULA_frame = screen_buffer[picture->frame_buffer_index];
+    ULA_previous_frame = screen_buffer[picture->previous_frame_buffer_index];
+    ULA_frame_number = picture->frame_number;
+    ULA_previous_frame_number = picture->previous_frame_number;
+    next_draw = picture->next_draw;
+    first_draw = picture->first_draw;
+    disable_render_counter = picture->disable_render_counter;
+    bus_noise_buffer_index = picture->bus_noise_index;
+    ULA_bus_noise = picture->has_bus_noise ? bus_noise_buffer[1 - bus_noise_buffer_index] : NULL;
+    bus_noise_on = picture->bus_noise_on;
+    snow_pixel_addr = picture->snow_pixel_addr;
+    snow_attr_addr = picture->snow_attr_addr;
+    last_cell_attr = picture->last_cell_attr;
+    last_cell_ink_pixels = picture->last_cell_ink_pixels;
+    ULA_border_snow_tact = picture->border_snow_tact;
+    ULA_border_snow_data = picture->border_snow_data;
+}
+
 // Called before each frame. The bus noise is only stored for the frames that are drawn: the others keep the last picture and its noise
 void ULA_start_bus_noise(void)
 {

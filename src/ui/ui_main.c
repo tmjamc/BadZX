@@ -328,7 +328,8 @@ static bool process_shortcut(const InputEvent* event)
     }
 
     // Holding the keys must not open the manual many times, but the debugger goes on stepping
-    if (!event->repeat || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_INTO || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_OVER)
+    if (!event->repeat || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_INTO || event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_OVER ||
+        event->shortcut == SHORTCUTS_ACTION_DEBUGGER_STEP_BACK)
     {
         UI_action_run(event->shortcut);
     }

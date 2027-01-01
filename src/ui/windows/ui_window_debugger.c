@@ -13,6 +13,8 @@
 #include "z80.h"
 #include "ula.h"
 #include "debugger.h"
+#include "rewind.h"
+#include "spectrum.h"
 #include "listing.h"
 #include "rom_names.h"
 #include "shortcuts.h"
@@ -862,9 +864,27 @@ static void step_out(void)
     Main_run_debugger();
 }
 
+// Not while the rewind shows its states
+static bool can_step_back(void)
+{
+    return can_step() && !Main_rewinding && Rewind_get_step_count() > 0;
+}
+
+static void step_back(void)
+{
+    if (can_step_back())
+    {
+        Spectrum_step_back();
+    }
+}
+
 // Also while a step takes long: it's forgotten
 static void go_on(void)
 {
+    if (Main_paused)
+    {
+        Spectrum_save_step();
+    }
     Debugger_continue();
     Main_set_paused(false);
 }
@@ -910,6 +930,7 @@ void UI_window_debugger_run(Shortcuts_Action action)
         case SHORTCUTS_ACTION_DEBUGGER_STEP_INTO: step_into(); break;
         case SHORTCUTS_ACTION_DEBUGGER_STEP_OVER: step_over(); break;
         case SHORTCUTS_ACTION_DEBUGGER_STEP_OUT:  step_out(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_BACK: step_back(); break;
         default: break;
     }
 }
@@ -977,6 +998,7 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     render_button(window, UI_TEXT_ICON_STEP_INTO, "Step into: one instruction", SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, can_step(), step_into, &x, y);
     render_button(window, UI_TEXT_ICON_STEP_OVER, "Step over: a CALL with its whole routine", SHORTCUTS_ACTION_DEBUGGER_STEP_OVER, can_step(), step_over, &x, y);
     render_button(window, UI_TEXT_ICON_STEP_OUT, "Step out: until the routine returns", SHORTCUTS_ACTION_DEBUGGER_STEP_OUT, can_step(), step_out, &x, y);
+    render_button(window, UI_TEXT_ICON_STEP_BACK, "Step back: undo the last step", SHORTCUTS_ACTION_DEBUGGER_STEP_BACK, can_step_back(), step_back, &x, y);
     x += group_margin;
 
     char name[TOOLTIP_SIZE];
@@ -1037,6 +1059,7 @@ static void on_close(void)
     UI_hex_edit_stop();
     UI_debugger_memory_close();
 
+    Rewind_forget_steps();
     Debugger_enable_breakpoints(false);
     const bool stopped = Debugger_stopped;
     Debugger_continue();

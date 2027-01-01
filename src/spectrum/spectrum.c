@@ -393,6 +393,26 @@ bool Spectrum_emulate_frame(void)
     return true;
 }
 
+void Spectrum_save_step(void)
+{
+    Rewind_save_step(frame_stopped);
+}
+
+void Spectrum_step_back(void)
+{
+    bool in_frame;
+    if (!Rewind_step_back(&in_frame))
+    {
+        return;
+    }
+
+    // The frame goes on from there, but its sound starts again
+    Audio_start_frame();
+    frame_stopped = in_frame;
+    stopped_frame = ULA_current_frame;
+    Debugger_go_back();
+}
+
 void Spectrum_show_rewind(int index)
 {
     Rewind_restore(index);

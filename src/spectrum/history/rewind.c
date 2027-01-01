@@ -1,6 +1,7 @@
 #include "rewind.h"
 
 #include <stdlib.h>
+#include "compiler.h"
 #include "machine_state.h"
 #include "ula.h"
 #include "beeper.h"
@@ -11,10 +12,14 @@
 #include "rzx.h"
 #include "random.h"
 #include "pokes.h"
+#include "miniz.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+// The fastest level: a picture is packed in each step, and the key can be held
+#define PACK_FLAGS ((int)TDEFL_GREEDY_PARSING_FLAG | 1)
 
 typedef struct
 {
@@ -26,6 +31,11 @@ typedef struct
     void* wd;
     void* upd;
     void* pokes; // Which trainers were on
+
+    // Only in the steps
+    void* picture; // ULA_Picture, packed
+    size_t picture_length;
+    bool in_frame;
 } State;
 
 uint32_t Rewind_frame_number = 0;
@@ -38,6 +48,10 @@ static int state_count = 0;
 static int frames_since_state = 0;
 static int restored_index = -1; // -1 when the machine hasn't gone back
 
+static State steps[REWIND_STEP_COUNT]; // In a ring
+static int first_step = 0;
+static int step_count = 0;
+
 static State* get_state(int index)
 {
     return index == state_count ? &present : &states[(first_state + index) % REWIND_STATE_COUNT];
@@ -49,6 +63,7 @@ static void free_state(State* state)
     free(state->wd);
     free(state->upd);
     free(state->pokes);
+    free(state->picture);
     *state = (State){ 0 };
 }
 
@@ -69,6 +84,7 @@ void Rewind_clear(void)
     }
 
     truncate_states(0);
+    Rewind_forget_steps();
     free_state(&present);
     frames_since_state = 0;
     restored_index = -1;
@@ -165,9 +181,8 @@ void Rewind_forget_present(void)
     free_state(&present);
 }
 
-void Rewind_restore(int index)
+static void restore(const State* state)
 {
-    const State* state = get_state(index);
     Machine_state_apply(state->machine);
     ULA_tacts = state->tacts;
     Beeper_init(); // It measures from the clock
@@ -177,5 +192,101 @@ void Rewind_restore(int index)
     Pokes_set_state(state->pokes);
     Random_set_state(state->random);
     Rewind_frame_number = state->frame_number;
+}
+
+void Rewind_restore(int index)
+{
+    restore(get_state(index));
     restored_index = index < state_count ? index : -1;
+}
+
+static State* get_step(int index)
+{
+    return &steps[(first_step + index) % REWIND_STEP_COUNT];
+}
+
+void Rewind_forget_steps(void)
+{
+    while (step_count > 0)
+    {
+        free_state(get_step(--step_count));
+    }
+}
+
+static bool capture_step(State* state)
+{
+    ULA_Picture* picture = malloc(sizeof(ULA_Picture));
+    if (picture == NULL)
+    {
+        return false;
+    }
+
+    ULA_get_picture(picture);
+    state->picture = tdefl_compress_mem_to_heap(picture, sizeof(ULA_Picture), &state->picture_length, PACK_FLAGS);
+    free(picture);
+    return state->picture != NULL && capture(state);
+}
+
+void Rewind_save_step(bool in_frame)
+{
+    State state = { 0 };
+    if (Rzx_playing || Rzx_recording || Tape_saver_is_saving || !capture_step(&state))
+    {
+        free_state(&state);
+        Rewind_forget_steps();
+        return;
+    }
+    state.in_frame = in_frame;
+
+    if (step_count == REWIND_STEP_COUNT)
+    {
+        free_state(get_step(0));
+        first_step = (first_step + 1) % REWIND_STEP_COUNT;
+        step_count--;
+    }
+
+    *get_step(step_count++) = state;
+}
+
+int Rewind_get_step_count(void)
+{
+    return Rzx_playing || Rzx_recording ? 0 : step_count;
+}
+
+// The states that are now in the future
+static void forget_later_states(void)
+{
+    while (state_count > 0 && get_state(state_count - 1)->frame_number > Rewind_frame_number)
+    {
+        truncate_states(state_count - 1);
+    }
+
+    restored_index = min(restored_index, state_count - 1);
+    frames_since_state = state_count > 0 ? (int)(Rewind_frame_number - get_state(state_count - 1)->frame_number) : 0;
+}
+
+bool Rewind_step_back(bool* in_frame)
+{
+    if (Rewind_get_step_count() == 0)
+    {
+        return false;
+    }
+
+    State* step = get_step(step_count - 1);
+    ULA_Picture* picture = malloc(sizeof(ULA_Picture));
+    if (picture == NULL || tinfl_decompress_mem_to_mem(picture, sizeof(ULA_Picture), step->picture, step->picture_length, 0) != sizeof(ULA_Picture))
+    {
+        free(picture);
+        return false;
+    }
+
+    restore(step);
+    ULA_set_picture(picture);
+    free(picture);
+    *in_frame = step->in_frame;
+
+    free_state(step);
+    step_count--;
+    forget_later_states();
+    return true;
 }

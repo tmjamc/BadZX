@@ -66,6 +66,7 @@ static const ActionInfo ACTIONS[SHORTCUTS_ACTION_COUNT] =
     [SHORTCUTS_ACTION_DEBUGGER_STEP_INTO]    = { "Debugger: step into", "debuggerStepInto", KEYBOARD_KEY_F7 },
     [SHORTCUTS_ACTION_DEBUGGER_STEP_OVER]    = { "Debugger: step over", "debuggerStepOver", KEYBOARD_KEY_F8 },
     [SHORTCUTS_ACTION_DEBUGGER_STEP_OUT]     = { "Debugger: step out", "debuggerStepOut", 0 },
+    [SHORTCUTS_ACTION_DEBUGGER_STEP_BACK]    = { "Debugger: step back", "debuggerStepBack", KEYBOARD_KEY_F6 },
     [SHORTCUTS_ACTION_DEBUGGER_CONTINUE]     = { "Debugger: continue", "debuggerContinue", KEYBOARD_KEY_F9 },
     [SHORTCUTS_ACTION_DETACH_UI]             = { "Detach / Attach UI", "detachUi", 0 },
     [SHORTCUTS_ACTION_GIGASCREEN]            = { "GigaScreen", "gigascreen", 0 },

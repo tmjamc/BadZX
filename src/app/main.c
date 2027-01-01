@@ -1169,6 +1169,7 @@ void Main_stop_in_debugger(void)
 
 void Main_run_debugger(void)
 {
+    Spectrum_save_step();
     Main_paused = false;
     sound_waits_for_frame = true;
 }
@@ -1178,6 +1179,7 @@ void Main_set_paused(bool paused)
     // Whatever resumes the emulation also takes it out of the debugger's stop
     if (!paused && Debugger_stopped)
     {
+        Spectrum_save_step();
         Debugger_continue();
     }
 

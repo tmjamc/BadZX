@@ -33,6 +33,30 @@ typedef struct
     uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
 } ULA_InternalState;
 
+// The pictures, and the point where the frame is being drawn: what the state above leaves out, as a new frame draws it again
+typedef struct
+{
+    uint32_t buffers[3][ULA_FRAME_SIZE];
+    uint8_t bus_noise[2][ULA_BUS_NOISE_SIZE];
+    int buffer_index;
+    int frame_buffer_index; // Of ULA_frame, and of the one before
+    int previous_frame_buffer_index;
+    int frame_number;
+    int previous_frame_number;
+    int next_draw;
+    int first_draw;
+    int disable_render_counter;
+    int bus_noise_index;
+    bool has_bus_noise;
+    bool bus_noise_on;
+    int snow_pixel_addr;
+    int snow_attr_addr;
+    uint8_t last_cell_attr;
+    uint8_t last_cell_ink_pixels;
+    int64_t border_snow_tact;
+    uint8_t border_snow_data;
+} ULA_Picture;
+
 extern const uint32_t* ULA_frame;          // The last frame drawn
 extern const uint32_t* ULA_previous_frame; // And the one before, which GigaScreen mixes with it (display.c)
 extern int ULA_frame_number;               // ULA_current_frame at the end of each one
@@ -81,5 +105,7 @@ void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels);
 void ULA_get_internal_state(ULA_InternalState* state);
 // After ULA_init and ULA_set_current_tact, when the clock starts from 0
 void ULA_set_internal_state(const ULA_InternalState* state);
+void ULA_get_picture(ULA_Picture* picture); // Before ULA_get_internal_state: it draws up to this T-state
+void ULA_set_picture(const ULA_Picture* picture); // After everything else, also ULA_tacts
 
 #endif

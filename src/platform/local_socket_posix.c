@@ -30,6 +30,9 @@ struct Local_Socket
 
 static Local_Socket* create(int handle)
 {
+    // Or the programs that BadZX starts, as the browser with the manual, keep the port and the connection open
+    fcntl(handle, F_SETFD, FD_CLOEXEC);
+
     Local_Socket* connection = malloc(sizeof(Local_Socket));
     if (connection == NULL || fcntl(handle, F_SETFL, fcntl(handle, F_GETFL) | O_NONBLOCK) != 0)
     {

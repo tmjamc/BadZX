@@ -16,7 +16,7 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               18     // Without the one that stops a playback
+#define ITEM_COUNT               19     // Without the one that stops a playback
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
 #define COMPACT_ITEM_HEIGHT      24.0f
@@ -140,6 +140,7 @@ static void render(UI_Window* window)
     render_separator(left_x, &y);
 
     render_action(window, "      Help", UI_action_help, SHORTCUTS_ACTION_HELP, left_x, &y);
+    render_item(window, "      About BadZX", UI_action_about, NULL, left_x, &y);
     render_item(window, "      Exit emulator", UI_action_quit, SHORTCUT_EXIT, left_x, &y);
 
     // The items change with the RZX playback, also while the menu is open

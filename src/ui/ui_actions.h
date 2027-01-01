@@ -64,6 +64,7 @@ void UI_action_toggle_detach_ui(void);
 void UI_action_change_giga_screen(void);
 void UI_action_settings(void);
 void UI_action_help(void); // Opens the manual in the browser
+void UI_action_about(void);
 void UI_action_save_failed(void); // The file of a job could not be saved: if BadZX was about to exit, it stays open
 void UI_action_quit(void); // Asks first about what is being saved to tape and the modified disks
 

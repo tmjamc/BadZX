@@ -187,6 +187,7 @@ WIN32
     src/ui/windows/ui_window_error.c
     src/ui/windows/ui_window_choose_game.c
     src/ui/windows/ui_window_confirm.c
+    src/ui/windows/ui_window_about.c
     src/ui/windows/ui_window_screenshot.c
     src/ui/windows/ui_window_keyboard.c
     src/ui/windows/ui_window_basic_keys.c

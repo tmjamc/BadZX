@@ -43,6 +43,7 @@
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_confirm.h"
+#include "ui_window_about.h"
 #include "ui_window_error.h"
 #include "ui_window_notification.h"
 
@@ -1285,6 +1286,12 @@ void UI_action_help(void)
 
     close_context();
     Jobs_run(help_work, help_done, &message);
+}
+
+void UI_action_about(void)
+{
+    close_context();
+    UI_window_about_open();
 }
 
 static void close_app_now(void)

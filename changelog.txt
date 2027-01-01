@@ -25,6 +25,11 @@ Debugger
 - In the original ROMs, the code has the names of the routines, and the data and texts
   are shown as such.
 
+Other
+-----
+- About BadZX, in the context menu: the version, the graphics card, and the links to the
+  web page and to report a problem.
+
 BadZX v0.8.0-alpha - changes since v0.7.0-alpha (30 December 2026)
 ===================================================================
 

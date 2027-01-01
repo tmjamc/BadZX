@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include "app_version.h"
 #include "file.h"
 #include "array.h"
 #include "bytes.h"
@@ -66,8 +67,6 @@
 #define RZX_VERSION_MAJOR           0
 #define RZX_VERSION_MINOR           13
 #define CREATOR_NAME                "BadZX"
-#define CREATOR_MAJOR               0   // The version of BadZX that writes the file
-#define CREATOR_MINOR               9
 #define SNAPSHOT_EXTENSION          "z80"
 
 // The creator block can have data of the program that made the file: what each input block is, in their order
@@ -1611,8 +1610,8 @@ bool Rzx_can_record_model(const Model_Info* model)
 static void set_creator(void)
 {
     strcpy(current->creator, CREATOR_NAME);
-    current->creator_major = CREATOR_MAJOR;
-    current->creator_minor = CREATOR_MINOR;
+    current->creator_major = APP_VERSION_MAJOR;
+    current->creator_minor = APP_VERSION_MINOR;
 }
 
 Rzx_Result Rzx_record_start(const char* file_name)
@@ -2112,8 +2111,8 @@ static void output_creator(Output* output, const Rzx_Save* save)
     output32(output, CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH + (uint32_t)save->part_count);
     char name[RZX_CREATOR_LENGTH] = CREATOR_NAME;
     output_bytes(output, name, RZX_CREATOR_LENGTH);
-    output16(output, CREATOR_MAJOR);
-    output16(output, CREATOR_MINOR);
+    output16(output, APP_VERSION_MAJOR);
+    output16(output, APP_VERSION_MINOR);
     output_bytes(output, BLOCK_TYPES_SIGNATURE, BLOCK_TYPES_SIGNATURE_LENGTH);
     for (int i = 0; i < save->part_count; i++)
     {

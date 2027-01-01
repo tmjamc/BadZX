@@ -17,6 +17,7 @@
 #define PAGE_SIZE           0x4000
 #define PAGE_SHIFT          14
 #define BANK_COUNT          4
+#define SLOTS_PER_BANK      (MEMORY_SLOT_COUNT / BANK_COUNT)
 
 #define ROM_RESOURCE_TYPE   "ROM"
 
@@ -106,33 +107,46 @@ static inline uint8_t* biased(uint8_t* page, int bank)
     return (uint8_t*)((uintptr_t)page - ((uintptr_t)bank << PAGE_SHIFT));
 }
 
-static void map_read(int bank, uint8_t* page)
+// A whole bank of 16K. Its slots have the same pointer, as it's biased by the start of the bank
+static void map_bank(uint8_t** slots, int bank, uint8_t* page)
 {
-    Memory_map.read[bank] = biased(page, bank);
+    for (int i = 0; i < SLOTS_PER_BANK; i++)
+    {
+        slots[bank * SLOTS_PER_BANK + i] = biased(page, bank);
+    }
 }
 
 static void set_ram_bank(int bank, int page)
 {
     uint8_t* ptr = ram + page * PAGE_SIZE;
 
-    map_read(bank, ptr);
-    Memory_map.write[bank] = biased(ptr, bank);
+    map_bank(Memory_map.read, bank, ptr);
+    map_bank(Memory_map.write, bank, ptr);
     bank_ram_pages[bank] = page;
 }
 
 // Bank without memory (16K model): reads return 0xff and writes are ignored
 static void set_empty_bank(int bank)
 {
-    map_read(bank, no_memory_page);
-    Memory_map.write[bank] = biased(write_sink, bank);
+    map_bank(Memory_map.read, bank, no_memory_page);
+    map_bank(Memory_map.write, bank, write_sink);
     bank_ram_pages[bank] = READ_ONLY_PAGE;
 }
 
 static void set_rom_bank(int page)
 {
-    map_read(0, rom + page * PAGE_SIZE);
-    Memory_map.write[0] = biased(Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? ram + INVES_UNDER_ROM_PAGE * PAGE_SIZE : write_sink, 0);
+    map_bank(Memory_map.read, 0, rom + page * PAGE_SIZE);
+    map_bank(Memory_map.write, 0, Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? ram + INVES_UNDER_ROM_PAGE * PAGE_SIZE : write_sink);
     bank_ram_pages[0] = READ_ONLY_PAGE;
+}
+
+// What a device puts over the ROM of the model, which stays there when the model pages its banks
+static void map_device(void)
+{
+    if (Memory_beta_disk_rom_enabled)
+    {
+        map_bank(Memory_map.read, 0, rom + beta_disk_rom_page * PAGE_SIZE);
+    }
 }
 
 static void update_contended_banks(void)
@@ -165,6 +179,7 @@ static void update_banks(void)
         set_ram_bank(3, port_7ffd & PAGING_RAM_PAGE);
     }
 
+    map_device();
     update_contended_banks();
 }
 
@@ -264,6 +279,7 @@ void Memory_init(void)
     paging_enabled = Model_current->paging_enabled;
     port_7ffd = 0;
     port_1ffd = 0;
+    Memory_beta_disk_rom_enabled = false;
 
     if (paging_enabled)
     {
@@ -273,8 +289,6 @@ void Memory_init(void)
     {
         set_default_banks();
     }
-
-    Memory_beta_disk_rom_enabled = false;
 }
 
 void Memory_clean_up(void)
@@ -391,13 +405,14 @@ void Memory_write_ram_page(int page, uint16_t offset, uint8_t data)
 
 bool Memory_is_ram(uint16_t addr)
 {
-    return Memory_map.read[addr >> PAGE_SHIFT] == Memory_map.write[addr >> PAGE_SHIFT];
+    return Memory_map.read[addr >> MEMORY_SLOT_SHIFT] == Memory_map.write[addr >> MEMORY_SLOT_SHIFT];
 }
 
 void Memory_set_beta_disk_rom(bool enable)
 {
-    map_read(0, rom + (enable ? beta_disk_rom_page : Memory_active_rom_page) * PAGE_SIZE);
     Memory_beta_disk_rom_enabled = enable;
+    set_rom_bank(Memory_active_rom_page);
+    map_device();
 }
 
 static bool is_basic_rom_paged(void)

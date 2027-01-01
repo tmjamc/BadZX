@@ -9,14 +9,17 @@
 // Pixels and attributes of the screen: a write there makes the ULA draw the frame up to now first
 #define MEMORY_SCREEN_DATA_SIZE 0x1b00
 
-// Memory map used by the inline accessors below, one pointer per 16K bank.
-// The pointers are pre-biased by the start address of their bank, so a bank is indexed with the whole
+#define MEMORY_SLOT_SHIFT 13 // 8K
+#define MEMORY_SLOT_COUNT 8
+
+// Memory map used by the inline accessors below, one pointer per slot of 8K. The models page banks of 16K, some devices only 8K.
+// The pointers are pre-biased by the start address of their slot, so a slot is indexed with the whole
 // 16 bit address (no masking). Writes to ROM or to a bank without memory are redirected to a scratch page, so they need no check.
 // In the Inves, writes to ROM go to the RAM under it.
 typedef struct
 {
-    _Alignas(64) uint8_t* read[4]; // The whole map in one cache line
-    uint8_t* write[4];
+    _Alignas(64) uint8_t* read[MEMORY_SLOT_COUNT]; // A cache line each
+    uint8_t* write[MEMORY_SLOT_COUNT];
 } Memory_Map;
 
 extern Memory_Map Memory_map;
@@ -62,12 +65,12 @@ bool Memory_set_rom_page(int page, const uint8_t* data, size_t size);
 
 static FORCE_INLINE uint8_t Memory_read(uint16_t addr)
 {
-    return Memory_map.read[addr >> 14][addr];
+    return Memory_map.read[addr >> MEMORY_SLOT_SHIFT][addr];
 }
 
 static FORCE_INLINE void Memory_write(uint16_t addr, uint8_t data)
 {
-    uint8_t* ptr = &Memory_map.write[addr >> 14][addr];
+    uint8_t* ptr = &Memory_map.write[addr >> MEMORY_SLOT_SHIFT][addr];
     if ((uintptr_t)ptr - (uintptr_t)Memory_screen < MEMORY_SCREEN_DATA_SIZE)
     {
         ULA_render_catch_up();
@@ -79,7 +82,7 @@ static FORCE_INLINE void Memory_write(uint16_t addr, uint8_t data)
 // RAM at any address in the Inves, also under the ROM
 static FORCE_INLINE uint8_t Memory_read_inves_ram(uint16_t addr)
 {
-    return Memory_map.write[addr >> 14][addr];
+    return Memory_map.write[addr >> MEMORY_SLOT_SHIFT][addr];
 }
 
 #endif

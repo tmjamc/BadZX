@@ -24,8 +24,8 @@
 #endif
 
 #define VERTS_PER_GLYPH           6
-#define SCRATCH_GLYPHS            2048
-#define RING_VERTS                (64 * 1024)
+#define GLYPHS_MAX                100 // Drawn at once: GLYPHS_MAX of text.vert
+#define VECTORS_PER_GLYPH         2
 #define TEXT_FONT_COUNT           3 // All but the icons
 #define MONO_ADVANCE              8.0f
 #define MONO_BASELINE             15.0f
@@ -62,24 +62,26 @@ typedef struct
 
 typedef struct
 {
-    float x;
-    float y;
-    float s;
-    float t;
-} GlyphVertex;
-
-typedef struct
-{
     float s0;
     float t0;
     float s1;
     float t1;
 } GlyphUV;
 
+// Two vectors of text.vert
+typedef struct
+{
+    float x0;
+    float y0;
+    float x1;
+    float y1;
+    GlyphUV uv;
+} GlyphQuad;
+
 static GLint u_screen_size        = -1;
 static float cached_resolution[2] = { -1.0f, -1.0f };
-static GLsizei ring_head          = 0;
-static GlyphVertex scratch[SCRATCH_GLYPHS * VERTS_PER_GLYPH];
+static GLint u_glyphs             = -1;
+static GlyphQuad quads[GLYPHS_MAX];
 static GlyphUV glyph_uv[FONT_COUNT][256];
 static GlyphUV glyph_uv_2x[TEXT_FONT_COUNT][256];
 static int8_t kerning_table[TEXT_FONT_COUNT][256][256];
@@ -88,7 +90,6 @@ static GLuint texture             = 0;
 static GLuint texture_2x          = 0; // For the scales other than 100 %, loaded the first time it's needed
 static GLuint shader_id           = 0;
 static GLuint VAO                 = 0;
-static GLuint VBO                 = 0;
 static float texture_width;
 static float texture_height;
 static GLint u_text_rgba          = -1;
@@ -1035,22 +1036,13 @@ static void begin_render(const float rgba[4])
     glBindTexture(GL_TEXTURE_2D, UI_scale != 1.0f ? texture_2x : texture);
 
     glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
 }
 
-static void flush_glyphs(size_t glyph_count)
+// As uniforms, without a buffer: updating one for each text, in the middle of the picture, can be slow in full screen on some graphics cards
+static void draw_quads(int count)
 {
-    const GLsizei vertex_count = (GLsizei)(glyph_count * VERTS_PER_GLYPH);
-
-    if (ring_head + vertex_count > RING_VERTS)
-    {
-        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)RING_VERTS * sizeof(GlyphVertex), NULL, GL_STREAM_DRAW);
-        ring_head = 0;
-    }
-
-    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)ring_head * sizeof(GlyphVertex), (GLsizeiptr)vertex_count * sizeof(GlyphVertex), scratch);
-    glDrawArrays(GL_TRIANGLES, ring_head, vertex_count);
-    ring_head += vertex_count;
+    glUniform4fv(u_glyphs, count * VECTORS_PER_GLYPH, (const float*)quads);
+    glDrawArrays(GL_TRIANGLES, 0, count * VERTS_PER_GLYPH);
 }
 
 static void build_mono_glyphs(void)
@@ -1091,21 +1083,10 @@ void UI_text_init(void)
     glUseProgram(shader_id);
     u_screen_size = glGetUniformLocation(shader_id, "u_screen_size");
     u_text_rgba = glGetUniformLocation(shader_id, "u_text_rgba");
+    u_glyphs = glGetUniformLocation(shader_id, "u_glyphs");
     glUniform1i(glGetUniformLocation(shader_id, "u_atlas"), 0);
 
     glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)RING_VERTS * sizeof(GlyphVertex), NULL, GL_STREAM_DRAW);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(GlyphVertex), (void*)offsetof(GlyphVertex, x));
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(GlyphVertex), (void*)offsetof(GlyphVertex, s));
-    glEnableVertexAttribArray(1);
-    glBindVertexArray(0);
-
-    ring_head = 0;
 
     build_kerning_table();
 }
@@ -1113,7 +1094,6 @@ void UI_text_init(void)
 void UI_text_clean_up(void)
 {
     glDeleteProgram(shader_id);
-    glDeleteBuffers(1, &VBO);
     glDeleteVertexArrays(1, &VAO);
     glDeleteTextures(1, &texture);
     glDeleteTextures(1, &texture_2x);
@@ -1140,8 +1120,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
     bool dim_color = false;
     bool change_dim = false;
-    size_t glyph_count = 0;
-    GlyphVertex* v = scratch;
+    int glyph_count = 0;
 
     // Text that fits isn't trimmed, so its last glyphs don't need room for the ellipsis
     if (text_trim_width > 0.0f && UI_text_width(text) <= text_trim_width)
@@ -1232,29 +1211,17 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 y0 = UI_to_pixels(y + g->y_offset + (current_font == FONT_SMALL ? 2.0f : 0.0f)) / UI_scale;
             }
 
-            const float x1 = x0 + width;
-            const float y1 = y0 + height;
-
-            v[0] = (GlyphVertex){ x0, y0, uv->s0, uv->t0 };
-            v[1] = (GlyphVertex){ x1, y0, uv->s1, uv->t0 };
-            v[2] = (GlyphVertex){ x1, y1, uv->s1, uv->t1 };
-            v[3] = (GlyphVertex){ x0, y0, uv->s0, uv->t0 };
-            v[4] = (GlyphVertex){ x1, y1, uv->s1, uv->t1 };
-            v[5] = (GlyphVertex){ x0, y1, uv->s0, uv->t1 };
-            v += VERTS_PER_GLYPH;
+            quads[glyph_count++] = (GlyphQuad){ x0, y0, x0 + width, y0 + height, *uv };
 
             x += g->x_advance;
             glyphs_end_x = x;
-
-            glyph_count++;
         }
 
-        if (change_dim || glyph_count == SCRATCH_GLYPHS)
+        if (change_dim || glyph_count == GLYPHS_MAX)
         {
             begin_render(dim_color ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : rgba);
-            flush_glyphs(glyph_count);
+            draw_quads(glyph_count);
             glyph_count = 0;
-            v = scratch;
             if (change_dim)
             {
                 change_dim = false;
@@ -1266,7 +1233,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
     if (glyph_count > 0)
     {
         begin_render(dim_color ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : rgba);
-        flush_glyphs(glyph_count);
+        draw_quads(glyph_count);
     }
 
     current_font = FONT_NORMAL;
@@ -1280,18 +1247,11 @@ void UI_text_render_image(float src_x, float src_y, float width, float height, f
     const float t1 = (src_y + height) / texture_height;
     x = UI_to_pixels(x) / UI_scale;
     y = UI_to_pixels(y) / UI_scale;
-    const float x1 = x + width;
-    const float y1 = y + height;
 
-    scratch[0] = (GlyphVertex){ x, y, s0, t0 };
-    scratch[1] = (GlyphVertex){ x1, y, s1, t0 };
-    scratch[2] = (GlyphVertex){ x1, y1, s1, t1 };
-    scratch[3] = (GlyphVertex){ x, y, s0, t0 };
-    scratch[4] = (GlyphVertex){ x1, y1, s1, t1 };
-    scratch[5] = (GlyphVertex){ x, y1, s0, t1 };
+    quads[0] = (GlyphQuad){ x, y, x + width, y + height, { s0, t0, s1, t1 } };
 
     begin_render(rgba);
-    flush_glyphs(1);
+    draw_quads(1);
 }
 
 void UI_text_render_texture(unsigned int texture_id, float x, float y, float width, float height, const float rgba[4])
@@ -1301,16 +1261,11 @@ void UI_text_render_texture(unsigned int texture_id, float x, float y, float wid
     x = UI_to_pixels(x) / UI_scale;
     y = UI_to_pixels(y) / UI_scale;
 
-    scratch[0] = (GlyphVertex){ x, y, 0.0f, 0.0f };
-    scratch[1] = (GlyphVertex){ x1, y, 1.0f, 0.0f };
-    scratch[2] = (GlyphVertex){ x1, y1, 1.0f, 1.0f };
-    scratch[3] = (GlyphVertex){ x, y, 0.0f, 0.0f };
-    scratch[4] = (GlyphVertex){ x1, y1, 1.0f, 1.0f };
-    scratch[5] = (GlyphVertex){ x, y1, 0.0f, 1.0f };
+    quads[0] = (GlyphQuad){ x, y, x1, y1, { 0.0f, 0.0f, 1.0f, 1.0f } };
 
     begin_render(rgba);
     glBindTexture(GL_TEXTURE_2D, texture_id);
-    flush_glyphs(1);
+    draw_quads(1);
 }
 
 float UI_text_line_height(void)

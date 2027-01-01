@@ -1108,6 +1108,6 @@ bool UI_window_debugger_is_stopped(void)
 
 bool UI_window_debugger_has_keys(void)
 {
-    // A step runs without the pause for a moment
-    return is_open && !UI_modal_count && (Main_paused || Debugger_has_order());
+    // A step runs without the pause for a moment. The rewind is also a pause, but its key is the one of stepping back
+    return is_open && !UI_modal_count && !Main_rewinding && (Main_paused || Debugger_has_order());
 }

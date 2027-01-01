@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include "compiler.h"
@@ -606,11 +607,10 @@ static void render_pages(float x, float y)
 // From the interrupt, what the last step took, and the pixel that is being drawn, from the top left corner of the screen
 static void render_time(float x, float y)
 {
-    const int frame_tacts = Model_current->tacts_per_frame;
     char text[32];
 
     UI_text_render_mono("T", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-    snprintf(text, sizeof(text), "%d / %d", (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts, frame_tacts);
+    snprintf(text, sizeof(text), "%d / %d", Debugger_get_tact(), Model_current->tacts_per_frame);
     UI_text_render_mono(text, x + 5.0f * CHARACTER_WIDTH, y, get_value_color(false));
 
     // It's less than zero if the machine was replaced
@@ -648,7 +648,7 @@ static void render_state(const UI_Window* window, float x, float y)
 #pragma region Breakpoints
 static const char* get_kind_name(int kind)
 {
-    static const char* const NAMES[] = { "Run", "Read", "Write", "Port in", "Port out", "Interrupt" };
+    static const char* const NAMES[] = { "Run", "Read", "Write", "Port in", "Port out", "Interrupt", "T-state" };
     return NAMES[kind];
 }
 
@@ -657,11 +657,29 @@ static void select_kind(int kind)
     new_kind = kind;
 }
 
+// In decimal, as in the state. UI_HEX_NO_VALUE if it isn't a T-state of the frame of this model
+static int read_tact(void)
+{
+    const size_t length = strlen(address_text);
+    const int tact = length > 0 && strspn(address_text, "0123456789") == length ? atoi(address_text) : UI_HEX_NO_VALUE;
+    return tact < Model_current->tacts_per_frame ? tact : UI_HEX_NO_VALUE;
+}
+
+static int read_new_value(void)
+{
+    switch (new_kind)
+    {
+        case DEBUGGER_BREAKPOINT_INTERRUPT: return 0;
+        case DEBUGGER_BREAKPOINT_TACT:      return read_tact();
+        default:                            return UI_hex_read(address_text);
+    }
+}
+
 // A port with one or two digits is any one with that low byte, as most of the devices only look at some of its bits
 static void add_breakpoint(void)
 {
-    const int address = new_kind == DEBUGGER_BREAKPOINT_INTERRUPT ? 0 : UI_hex_read(address_text);
-    if (address == UI_HEX_NO_VALUE)
+    const int value = read_new_value();
+    if (value == UI_HEX_NO_VALUE)
     {
         UI_edit_select_all(&address_edit);
         return;
@@ -669,10 +687,11 @@ static void add_breakpoint(void)
 
     const bool is_port = new_kind == DEBUGGER_BREAKPOINT_IN || new_kind == DEBUGGER_BREAKPOINT_OUT;
     const size_t digits = strlen(address_text) - (address_text[0] == '$' ? 1 : 0);
-    Debugger_add_breakpoint((Debugger_Breakpoint){ (Debugger_BreakpointKind)new_kind, (uint16_t)address, is_port && digits <= LOW_PORT_DIGITS });
+    const bool is_tact = new_kind == DEBUGGER_BREAKPOINT_TACT;
+    Debugger_add_breakpoint((Debugger_Breakpoint){ (Debugger_BreakpointKind)new_kind, is_tact ? 0 : (uint16_t)value, is_port && digits <= LOW_PORT_DIGITS, is_tact ? value : 0 });
     if (new_kind == DEBUGGER_BREAKPOINT_EXECUTE)
     {
-        show_address((uint16_t)address);
+        show_address((uint16_t)value);
     }
     address_text[0] = 0;
 }
@@ -723,6 +742,13 @@ static void render_list_row(const UI_Window* window, int index, float x, float y
     if (breakpoint.kind == DEBUGGER_BREAKPOINT_INTERRUPT)
     {
         UI_text_render_mono(get_kind_name(breakpoint.kind), address_x, y, color);
+    }
+    else if (breakpoint.kind == DEBUGGER_BREAKPOINT_TACT)
+    {
+        char text[16];
+        snprintf(text, sizeof(text), "%d", breakpoint.tact);
+        UI_text_render_mono(text, address_x, y, color);
+        UI_text_render_mono(get_kind_name(breakpoint.kind), name_x + CHARACTER_WIDTH, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
     }
     else
     {
@@ -780,12 +806,13 @@ static void render_breakpoints(const UI_Window* window, float x, float y, float 
     address_edit.on_accept = add_breakpoint;
     if (UI_edit_render(window, &address_edit, &control_x, &control_y) && !is_interrupt)
     {
-        UI_set_tooltip(is_port ? "Port, in hexadecimal. Two digits: only its low byte" : "Address, in hexadecimal");
+        UI_set_tooltip(is_port ? "Port, in hexadecimal. Two digits: only its low byte" :
+                       new_kind == DEBUGGER_BREAKPOINT_TACT ? "T-state from the interrupt, in decimal" : "Address, in hexadecimal");
     }
 
     control_x = button_x;
     control_y = y + STATE_BOX_TOP + (LIST_HEADER_HEIGHT - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f;
-    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (is_interrupt || UI_hex_read(address_text) != UI_HEX_NO_VALUE ? 0 : UI_BUTTON_DISABLED));
+    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (read_new_value() != UI_HEX_NO_VALUE ? 0 : UI_BUTTON_DISABLED));
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ADD, .flags = flags, .click = add_breakpoint }, "Add a breakpoint", &control_x, &control_y);
 
     y += LIST_TOP;
@@ -918,6 +945,10 @@ static void get_state_text(char* text, size_t size)
     else if (reason->kind == DEBUGGER_BREAKPOINT_INTERRUPT)
     {
         snprintf(text, size, "Stopped: interrupt");
+    }
+    else if (reason->kind == DEBUGGER_BREAKPOINT_TACT)
+    {
+        snprintf(text, size, "Stopped: T-state %d", reason->tact);
     }
     else
     {

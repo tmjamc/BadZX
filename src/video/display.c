@@ -41,11 +41,11 @@
 #define PIXELS_PER_TACT             2
 // Without a common crystal, the tolerance of the two adds up to some cycles per frame, another number in each machine: a slow drift
 #define UNLOCKED_CYCLES_PER_FRAME   0.02
-// The mark of the beam, in pixels of the Spectrum: four arms around the two of its T-state
-#define BEAM_ARM_LENGTH     6.0f
-#define BEAM_ARM_GAP        2.0f
-#define BEAM_OUTLINE        0.5f
-#define BEAM_COLOR          1.0f, 0.55f, 0.0f // Orange, which isn't one of the colours of the Spectrum
+// The mark of the beam: a border of one pixel of the Spectrum around the two of its T-state
+#define BEAM_COLOR              0.0f, 1.0f, 0.0f
+#define BEAM_FLASH_MILLISECONDS 250 // Half of the period
+// What isn't drawn yet is grey: from this one up to 3/8 of the white more, so its black and its white aren't like the ones of the picture
+#define UNDRAWN_BLACK           32
 #define SUBCARRIER_START            0.5         // Cycles at the left edge of the frame. Its hues are the ones of the emulator CLK.
 
 enum
@@ -433,6 +433,23 @@ void Display_in_thread_init(void)
     Display_set_shader(Settings_current.display.shader_id);
 }
 
+// From the beam to the end of the frame
+static void gray_out_undrawn(uint32_t* pixels)
+{
+    int beam_x;
+    int beam_y;
+    (void)ULA_get_beam_position(&beam_x, &beam_y);
+
+    const int first = beam_y < 0 ? 0 : beam_y * ULA_FRAME_WIDTH + min(beam_x + PIXELS_PER_TACT, ULA_FRAME_WIDTH);
+    for (int i = first; i < ULA_FRAME_SIZE; i++)
+    {
+        const uint32_t pixel = pixels[i];
+        const uint32_t luma = (((pixel >> 16) & 0xff) * 77 + ((pixel >> 8) & 0xff) * 150 + (pixel & 0xff) * 29) >> 8;
+        const uint32_t gray = UNDRAWN_BLACK + luma * 3 / 8;
+        pixels[i] = (pixel & 0xff000000) | gray << 16 | gray << 8 | gray;
+    }
+}
+
 void Display_in_thread_render(bool frame_in_progress)
 {
     Display_frame = ULA_frame;
@@ -440,6 +457,8 @@ void Display_in_thread_render(bool frame_in_progress)
     if (frame_in_progress)
     {
         ULA_get_frame_in_progress(frames_in_progress[CURRENT_FRAME], frames_in_progress[PREVIOUS_FRAME]);
+        gray_out_undrawn(frames_in_progress[CURRENT_FRAME]);
+        gray_out_undrawn(frames_in_progress[PREVIOUS_FRAME]);
         Display_frame = frames_in_progress[CURRENT_FRAME];
         Display_previous_frame = frames_in_progress[PREVIOUS_FRAME];
     }
@@ -500,7 +519,7 @@ void Display_render_beam(void)
     const int border_y = ULA_FRAME_BORDER - Settings_current.display.vertical_border_size;
     int beam_x;
     int beam_y;
-    if (!ULA_get_beam_position(&beam_x, &beam_y) || beam_x < border_x || beam_x >= ULA_FRAME_WIDTH - border_x
+    if (Platform_get_ticks() / (PLATFORM_TICKS_PER_MILLISECOND * BEAM_FLASH_MILLISECONDS) % 2 != 0 || !ULA_get_beam_position(&beam_x, &beam_y) || beam_x < border_x || beam_x >= ULA_FRAME_WIDTH - border_x
         || beam_y < border_y || beam_y >= ULA_FRAME_HEIGHT - border_y)
     {
         return;
@@ -511,27 +530,13 @@ void Display_render_beam(void)
     const float right = left + PIXELS_PER_TACT * scale;
     const float top = Display_viewport_height - screen_y - screen_height + (float)(beam_y - border_y) * scale;
     const float bottom = top + scale;
-    const float gap = BEAM_ARM_GAP * scale;
-    const float end = gap + BEAM_ARM_LENGTH * scale;
 
-    // The outline first, with the arms over it
     glEnable(GL_SCISSOR_TEST);
-    for (int i = 0; i < 2; i++)
-    {
-        const float margin = i == 0 ? BEAM_OUTLINE * scale : 0.0f;
-        if (i == 0)
-        {
-            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        }
-        else
-        {
-            glClearColor(BEAM_COLOR, 1.0f);
-        }
-        fill_rect(left - end - margin, top - margin, left - gap + margin, bottom + margin);
-        fill_rect(right + gap - margin, top - margin, right + end + margin, bottom + margin);
-        fill_rect(left - margin, top - end - margin, right + margin, top - gap + margin);
-        fill_rect(left - margin, bottom + gap - margin, right + margin, bottom + end + margin);
-    }
+    glClearColor(BEAM_COLOR, 1.0f);
+    fill_rect(left - scale, top - scale, right + scale, top);
+    fill_rect(left - scale, bottom, right + scale, bottom + scale);
+    fill_rect(left - scale, top, left, bottom);
+    fill_rect(right, top, right + scale, bottom);
     glDisable(GL_SCISSOR_TEST);
 }
 

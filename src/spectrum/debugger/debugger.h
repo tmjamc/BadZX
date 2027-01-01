@@ -15,14 +15,16 @@ typedef enum
     DEBUGGER_BREAKPOINT_IN        = 3,
     DEBUGGER_BREAKPOINT_OUT       = 4,
     DEBUGGER_BREAKPOINT_INTERRUPT = 5,
-    DEBUGGER_BREAKPOINT_COUNT     = 6
+    DEBUGGER_BREAKPOINT_TACT      = 6,
+    DEBUGGER_BREAKPOINT_COUNT     = 7
 } Debugger_BreakpointKind;
 
 typedef struct
 {
     Debugger_BreakpointKind kind;
-    uint16_t address;  // Or the port. 0 in an interrupt
+    uint16_t address;   // Or the port. 0 in an interrupt or a T-state
     bool any_high_byte; // Only the low byte of the port counts
+    int tact;           // Of the frame, from the interrupt. 0 in the others
 } Debugger_Breakpoint;
 
 #define DEBUGGER_BREAKPOINTS_MAX 1000
@@ -41,7 +43,7 @@ bool Debugger_has_order(void); // A step, or running to an address, hasn't finis
 
 // By address, whatever page is there. They also stop the steps. They're kept until BadZX is closed, and only stop while they're enabled.
 // The ones of a memory address or a port stop before the instruction that is going to use it, and the ones of an interrupt at its routine.
-// Reading the instructions themselves doesn't count
+// Reading the instructions themselves doesn't count. The ones of a T-state stop once in each frame, at the first instruction that starts in it or later
 bool Debugger_has_breakpoint(uint16_t address); // To execute it
 void Debugger_toggle_breakpoint(uint16_t address);
 void Debugger_add_breakpoint(Debugger_Breakpoint breakpoint);
@@ -50,6 +52,8 @@ void Debugger_remove_breakpoint(int index);
 void Debugger_remove_breakpoints(void);
 void Debugger_enable_breakpoints(bool enabled);
 const Debugger_Breakpoint* Debugger_get_reason(void); // What has stopped it, with the whole port, or NULL if it wasn't a breakpoint
+
+int Debugger_get_tact(void); // Of the frame, from the interrupt
 
 // Before each instruction. Returns true if the machine must stop there
 bool Debugger_check(void);

@@ -6,6 +6,7 @@
 #include "z80.h"
 #include "ula.h"
 #include "memory.h"
+#include "models.h"
 #include "disassembler.h"
 #include "tape_saver.h"
 
@@ -52,6 +53,7 @@ typedef struct
     uint16_t sp;
     bool iff1;
     int tact;
+    int64_t tacts;
     uint32_t fetch_count;
     uint16_t ix;
     bool is_verifying; // In LD-BYTES: without carry in F'
@@ -81,6 +83,7 @@ static uint8_t address_kinds[ADDRESS_COUNT]; // A bit for each kind
 static uint8_t low_port_kinds[0x100];
 static int access_count = 0;                 // The ones that need to know what each instruction reads and writes
 static bool has_interrupt_breakpoint = false;
+static bool has_tact_breakpoint = false;
 static Debugger_Breakpoint reason;
 static bool has_reason = false;
 static bool breakpoints_enabled = false;
@@ -90,7 +93,12 @@ static uint16_t interrupted_sp;
 
 static void update_active(void)
 {
-    Debugger_active = Debugger_stopped || mode != MODE_RUN || (breakpoints_enabled && Debugger_breakpoint_count > 0);
+    const bool active = Debugger_stopped || mode != MODE_RUN || (breakpoints_enabled && Debugger_breakpoint_count > 0);
+    if (active && !Debugger_active)
+    {
+        started = false; // What it remembers is old
+    }
+    Debugger_active = active;
 }
 
 static void set_mode(Mode new_mode)
@@ -148,6 +156,7 @@ static void update_breakpoints(void)
     memset(low_port_kinds, 0, sizeof(low_port_kinds));
     access_count = 0;
     has_interrupt_breakpoint = false;
+    has_tact_breakpoint = false;
 
     for (int i = 0; i < Debugger_breakpoint_count; i++)
     {
@@ -155,6 +164,11 @@ static void update_breakpoints(void)
         if (breakpoint->kind == DEBUGGER_BREAKPOINT_INTERRUPT)
         {
             has_interrupt_breakpoint = true;
+            continue;
+        }
+        if (breakpoint->kind == DEBUGGER_BREAKPOINT_TACT)
+        {
+            has_tact_breakpoint = true;
             continue;
         }
 
@@ -168,7 +182,8 @@ static void update_breakpoints(void)
 
 static int get_sort_key(const Debugger_Breakpoint* breakpoint)
 {
-    return (int)breakpoint->kind * ADDRESS_COUNT * 2 + (breakpoint->any_high_byte ? 0 : ADDRESS_COUNT) + breakpoint->address;
+    // Only the ones of a T-state, which are the last ones, can be longer than an address
+    return (int)breakpoint->kind * ADDRESS_COUNT * 2 + breakpoint->tact + (breakpoint->any_high_byte ? 0 : ADDRESS_COUNT) + breakpoint->address;
 }
 
 bool Debugger_has_breakpoint(uint16_t address)
@@ -223,7 +238,7 @@ void Debugger_toggle_breakpoint(uint16_t address)
 {
     if (!Debugger_has_breakpoint(address))
     {
-        Debugger_add_breakpoint((Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_EXECUTE, address, false });
+        Debugger_add_breakpoint((Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_EXECUTE, address, false, 0 });
         return;
     }
 
@@ -324,7 +339,7 @@ static uint16_t get_next_address(uint16_t address)
 
 static void remember(bool is_hit)
 {
-    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, Z80_fetch_count, Z80_registers.ix.w, !(Z80_registers.af_.b.l & FLAG_CARRY), is_hit, mode == MODE_STEP_OUT ? get_kind(Z80_registers.pc.w) : KIND_OTHER };
+    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, ULA_tacts, Z80_fetch_count, Z80_registers.ix.w, !(Z80_registers.af_.b.l & FLAG_CARRY), is_hit, mode == MODE_STEP_OUT ? get_kind(Z80_registers.pc.w) : KIND_OTHER };
 }
 
 static void start(void)
@@ -453,7 +468,7 @@ static bool is_address_hit(Debugger_BreakpointKind kind, uint16_t address, Debug
         return false;
     }
 
-    *hit = (Debugger_Breakpoint){ kind, address, false };
+    *hit = (Debugger_Breakpoint){ kind, address, false, 0 };
     return true;
 }
 
@@ -495,7 +510,7 @@ static bool is_interrupt_hit(Debugger_Breakpoint* hit)
 {
     if (has_interrupt_breakpoint)
     {
-        *hit = (Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_INTERRUPT, 0, false };
+        *hit = (Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_INTERRUPT, 0, false, 0 };
         return true;
     }
 
@@ -525,6 +540,36 @@ static bool is_instant_tape_hit(Debugger_Breakpoint* hit)
     {
         if (is_address_hit(kind, address, hit))
         {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int Debugger_get_tact(void)
+{
+    const int frame_tacts = Model_current->tacts_per_frame;
+    return (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts;
+}
+
+// The last instruction has gone past its T-state, or ended just in it
+static bool is_tact_hit(Debugger_Breakpoint* hit)
+{
+    const int frame_tacts = Model_current->tacts_per_frame;
+    const int64_t elapsed = ULA_tacts - before.tacts;
+    if (!has_tact_breakpoint || elapsed <= 0 || elapsed >= frame_tacts) // Another machine, if it isn't there
+    {
+        return false;
+    }
+
+    const int tact = Debugger_get_tact();
+    for (int i = Debugger_breakpoint_count - 1; i >= 0 && breakpoints[i].kind == DEBUGGER_BREAKPOINT_TACT; i--)
+    {
+        // The ones of a longer frame never come
+        if (breakpoints[i].tact < frame_tacts && (tact - breakpoints[i].tact + frame_tacts) % frame_tacts < elapsed)
+        {
+            *hit = breakpoints[i];
             return true;
         }
     }
@@ -571,7 +616,7 @@ bool Debugger_check(void)
         return true;
     }
 
-    Debugger_Breakpoint hit = { DEBUGGER_BREAKPOINT_EXECUTE, Z80_registers.pc.w, false };
+    Debugger_Breakpoint hit = { DEBUGGER_BREAKPOINT_EXECUTE, Z80_registers.pc.w, false, 0 };
     const bool has_breakpoints = breakpoints_enabled && Debugger_breakpoint_count > 0;
     const bool is_next_hit = has_breakpoints && (Debugger_has_breakpoint(hit.address) || is_access_hit(&hit));
 
@@ -583,7 +628,7 @@ bool Debugger_check(void)
     {
         // Both are asked always, as they keep track of the interrupts
         const bool order_done = is_order_done();
-        const bool reached = has_breakpoints && is_breakpoint_reached(is_next_hit, &hit);
+        const bool reached = has_breakpoints && (is_breakpoint_reached(is_next_hit, &hit) || is_tact_hit(&hit));
         if (reached || order_done)
         {
             Debugger_stop();

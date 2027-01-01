@@ -26,9 +26,9 @@ void Display_lock(void);
 void Display_unlock(void);
 
 void Display_in_thread_init(void);
-// With frame_in_progress, what the ULA has already drawn of the new frame is over the last one (stopped in the debugger)
+// With frame_in_progress, what the ULA has already drawn of the new frame is over the last one, in grey (stopped in the debugger)
 void Display_in_thread_render(bool frame_in_progress);
-// A mark over the picture, where the ULA is drawing
+// A flashing mark over the picture, where the ULA is drawing
 void Display_render_beam(void);
 // GigaScreen: the part of the picture that is the frame before, 0 if it's off
 float Display_get_previous_frame_weight(void);

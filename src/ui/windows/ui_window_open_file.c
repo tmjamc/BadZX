@@ -583,13 +583,19 @@ static void listing_done(void* data, bool completed)
     free(listing);
 }
 
+// Files can't be saved in a zip, and the image of a card is used directly from its file, so it can't be compressed
+static bool can_use_archives(void)
+{
+    return mode == UI_OPEN_FILE_MODE_OPEN && file_filter != FILE_TYPE_CARD;
+}
+
 static void get_files(const char* path, const char* selected_file)
 {
     char new_path[PATHS_SIZE];
     snprintf(new_path, sizeof(new_path), "%s", path);
 
-    // Files can't be saved in a zip, but the last used folder can be inside one
-    if (mode == UI_OPEN_FILE_MODE_SAVE)
+    // The last used folder can be inside a zip
+    if (!can_use_archives())
     {
         leave_zip(new_path);
     }
@@ -617,7 +623,7 @@ static void get_files(const char* path, const char* selected_file)
     listing->id = ++listing_id;
     strcpy(listing->path, current_path);
     listing->show_hidden = show_hidden_files;
-    listing->show_archives = mode == UI_OPEN_FILE_MODE_OPEN;
+    listing->show_archives = can_use_archives();
     listing->filter = file_filter;
     listing_pending = true;
 
@@ -754,19 +760,11 @@ static void button_ok_click(void)
     free(path);
 }
 
-// The selected folder, or the one that is shown if none is. NULL inside a zip. The caller frees it
+// The selected folder, or the one that is shown if none is. The caller frees it
 static char* get_card_folder(void)
 {
     const int row = files_table.selected_row_id;
     const char* name = !listing_pending && row >= 0 && row < files_table.row_count ? files_table.rows[row].column_values[COLUMN_NAME] : NULL;
-
-    char folder[PATHS_SIZE];
-    strcpy(folder, current_path);
-    leave_zip(folder);
-    if (strcmp(folder, current_path) != 0)
-    {
-        return NULL;
-    }
 
     return name != NULL && name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1] ? Paths_join(current_path, name + ICON_LENGTH) : string_copy(current_path);
 }

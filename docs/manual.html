@@ -499,7 +499,7 @@ function toggleTheme()
 <p>It needs two things, which BadZX doesn't include:</p>
 <ul>
     <li><b>The ROM of its system</b>, usually <a href="https://www.esxdos.org">esxDOS</a>. Download the version for DivMMC. Its ROM is <code>ESXMMC.BIN</code>, and you can choose it without unzipping the download.</li>
-    <li><b>The image of a card</b>, <code>.img</code> or <code>.mmc</code>, in FAT16 or FAT32 format. It must contain the <code>BIN</code> and <code>SYS</code> folders of the same version of esxDOS, and your programs. You can make it from a real card, with any program that copies a whole card to a file. The <code>.hdf</code> images don't work.</li>
+    <li><b>The image of a card</b>, <code>.img</code> or <code>.mmc</code>, in FAT16 or FAT32 format. It must contain the <code>BIN</code> and <code>SYS</code> folders of the same version of esxDOS, and your programs. You can make it from a real card, with any program that copies a whole card to a file. If the image is in a zip or a <code>.gz</code>, unpack it first. The <code>.hdf</code> images don't work.</li>
     <li><b>Or a folder,</b> with the same contents. In the window that opens the image, select the folder and press <b>Use this folder</b>. It's always read only, so the programs can't save: use an image for that.</li>
 </ul>
 <p>To connect it, open <b>Settings</b>, choose <b>DivMMC</b>, check <b>DivMMC interface</b> and choose the ROM and the card. The Spectrum restarts and esxDOS starts. An error beside <code>RTC.SYS</code> is normal: it looks for a clock that the interface doesn't have.</p>

@@ -10,6 +10,8 @@ Debugger
 - Breakpoints: click a line of the code to stop each time the program gets there, and
   click it with the right button to run to it. A list shows them all, where you can
   also add one by its address.
+- Breakpoints can also stop when a memory address is read or written, when a port is
+  used, or at each interrupt.
 - The memory, by address or by page, and the registers can be changed while it's
   stopped, but not during an RZX recording or playback.
 - In the original ROMs, the code has the names of the routines, and the data and texts

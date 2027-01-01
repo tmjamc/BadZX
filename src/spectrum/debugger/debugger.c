@@ -7,6 +7,7 @@
 #include "ula.h"
 #include "memory.h"
 #include "disassembler.h"
+#include "tape_saver.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -22,6 +23,10 @@
 #define PREFIX_FD          0xfd
 
 #define ADDRESS_COUNT      0x10000
+
+// Here the instant load writes a whole block (spectrum.c)
+#define LD_BYTES_TRAP      0x056c
+#define FLAG_CARRY         0x01
 
 typedef enum
 {
@@ -48,6 +53,9 @@ typedef struct
     bool iff1;
     int tact;
     uint32_t fetch_count;
+    uint16_t ix;
+    bool is_verifying; // In LD-BYTES: without carry in F'
+    bool is_hit; // A breakpoint was going to stop there
     Kind kind;
 } Before;
 
@@ -68,7 +76,13 @@ static uint16_t call_sp;        // Where the address of its return is
 static bool stack_moved;        // The routine uses SP for something else, as to read data with POP, until it's back in own_sp
 static uint16_t own_sp;
 
-static bool breakpoints[ADDRESS_COUNT];
+static Debugger_Breakpoint breakpoints[DEBUGGER_BREAKPOINTS_MAX];
+static uint8_t address_kinds[ADDRESS_COUNT]; // A bit for each kind
+static uint8_t low_port_kinds[0x100];
+static int access_count = 0;                 // The ones that need to know what each instruction reads and writes
+static bool has_interrupt_breakpoint = false;
+static Debugger_Breakpoint reason;
+static bool has_reason = false;
 static bool breakpoints_enabled = false;
 static bool is_breakpoint_interrupted = false; // An interrupt came before its instruction, or while a block one repeats: going back to it isn't another hit
 static uint16_t interrupted_address;
@@ -84,6 +98,7 @@ static void set_mode(Mode new_mode)
     mode = new_mode;
     started = false;
     Debugger_stopped = false;
+    has_reason = false;
     update_active();
 }
 
@@ -91,6 +106,7 @@ void Debugger_stop(void)
 {
     mode = MODE_RUN;
     Debugger_stopped = true;
+    has_reason = false;
     update_active();
 }
 
@@ -125,33 +141,110 @@ bool Debugger_has_order(void)
     return mode != MODE_RUN;
 }
 
-bool Debugger_has_breakpoint(uint16_t address)
+// The tables are made again from the list, which only changes with a click
+static void update_breakpoints(void)
 {
-    return breakpoints[address];
-}
+    memset(address_kinds, 0, sizeof(address_kinds));
+    memset(low_port_kinds, 0, sizeof(low_port_kinds));
+    access_count = 0;
+    has_interrupt_breakpoint = false;
 
-int Debugger_find_breakpoint(int address)
-{
-    while (address < ADDRESS_COUNT && !breakpoints[address])
+    for (int i = 0; i < Debugger_breakpoint_count; i++)
     {
-        address++;
+        const Debugger_Breakpoint* breakpoint = &breakpoints[i];
+        if (breakpoint->kind == DEBUGGER_BREAKPOINT_INTERRUPT)
+        {
+            has_interrupt_breakpoint = true;
+            continue;
+        }
+
+        uint8_t* kinds = breakpoint->any_high_byte ? &low_port_kinds[breakpoint->address] : &address_kinds[breakpoint->address];
+        *kinds |= (uint8_t)(1 << breakpoint->kind);
+        access_count += breakpoint->kind != DEBUGGER_BREAKPOINT_EXECUTE ? 1 : 0;
     }
 
-    return address < ADDRESS_COUNT ? address : -1;
+    update_active();
+}
+
+static int get_sort_key(const Debugger_Breakpoint* breakpoint)
+{
+    return (int)breakpoint->kind * ADDRESS_COUNT * 2 + (breakpoint->any_high_byte ? 0 : ADDRESS_COUNT) + breakpoint->address;
+}
+
+bool Debugger_has_breakpoint(uint16_t address)
+{
+    return (address_kinds[address] & (1 << DEBUGGER_BREAKPOINT_EXECUTE)) != 0;
+}
+
+void Debugger_add_breakpoint(Debugger_Breakpoint breakpoint)
+{
+    if (breakpoint.any_high_byte)
+    {
+        breakpoint.address &= 0xff;
+    }
+
+    const int key = get_sort_key(&breakpoint);
+    int index = 0;
+    while (index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) < key)
+    {
+        index++;
+    }
+
+    const bool exists = index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) == key;
+    if (exists || Debugger_breakpoint_count == DEBUGGER_BREAKPOINTS_MAX)
+    {
+        return;
+    }
+
+    memmove(&breakpoints[index + 1], &breakpoints[index], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
+    breakpoints[index] = breakpoint;
+    Debugger_breakpoint_count++;
+    update_breakpoints();
+}
+
+Debugger_Breakpoint Debugger_get_breakpoint(int index)
+{
+    return breakpoints[index];
+}
+
+void Debugger_remove_breakpoint(int index)
+{
+    if (index < 0 || index >= Debugger_breakpoint_count)
+    {
+        return;
+    }
+
+    Debugger_breakpoint_count--;
+    memmove(&breakpoints[index], &breakpoints[index + 1], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
+    update_breakpoints();
 }
 
 void Debugger_toggle_breakpoint(uint16_t address)
 {
-    breakpoints[address] = !breakpoints[address];
-    Debugger_breakpoint_count += breakpoints[address] ? 1 : -1;
-    update_active();
+    if (!Debugger_has_breakpoint(address))
+    {
+        Debugger_add_breakpoint((Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_EXECUTE, address, false });
+        return;
+    }
+
+    // They are the first ones
+    int index = 0;
+    while (breakpoints[index].address != address)
+    {
+        index++;
+    }
+    Debugger_remove_breakpoint(index);
 }
 
 void Debugger_remove_breakpoints(void)
 {
-    memset(breakpoints, 0, sizeof(breakpoints));
     Debugger_breakpoint_count = 0;
-    update_active();
+    update_breakpoints();
+}
+
+const Debugger_Breakpoint* Debugger_get_reason(void)
+{
+    return has_reason ? &reason : NULL;
 }
 
 void Debugger_enable_breakpoints(bool enabled)
@@ -212,21 +305,26 @@ static bool has_to_be_stepped_over(uint16_t address)
     return is_call(opcode) || opcode == Z80_OPCODE_HALT || is_repeating_block(address);
 }
 
-static uint16_t get_next_address(uint16_t address)
+static void read_bytes(uint16_t address, uint8_t bytes[DISASSEMBLER_BYTES_MAX])
 {
-    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
     for (int i = 0; i < DISASSEMBLER_BYTES_MAX; i++)
     {
         bytes[i] = Memory_read((uint16_t)(address + i));
     }
+}
+
+static uint16_t get_next_address(uint16_t address)
+{
+    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
+    read_bytes(address, bytes);
 
     char text[DISASSEMBLER_TEXT_SIZE];
     return (uint16_t)(address + Disassembler_get_text(bytes, address, text));
 }
 
-static void remember(void)
+static void remember(bool is_hit)
 {
-    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, Z80_fetch_count, mode == MODE_STEP_OUT ? get_kind(Z80_registers.pc.w) : KIND_OTHER };
+    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, Z80_fetch_count, Z80_registers.ix.w, !(Z80_registers.af_.b.l & FLAG_CARRY), is_hit, mode == MODE_STEP_OUT ? get_kind(Z80_registers.pc.w) : KIND_OTHER };
 }
 
 static void start(void)
@@ -346,23 +444,113 @@ static bool is_order_done(void)
     }
 }
 
-// A HALT that waits, or a block instruction that repeats, only stops when the program gets to it
-static bool is_breakpoint_reached(void)
+static bool is_address_hit(Debugger_BreakpointKind kind, uint16_t address, Debugger_Breakpoint* hit)
 {
-    if (!breakpoints_enabled || Debugger_breakpoint_count == 0)
+    const bool is_port = kind == DEBUGGER_BREAKPOINT_IN || kind == DEBUGGER_BREAKPOINT_OUT;
+    const uint8_t kinds = (uint8_t)(address_kinds[address] | (is_port ? low_port_kinds[address & 0xff] : 0));
+    if (!(kinds & (1 << kind)))
     {
         return false;
     }
 
+    *hit = (Debugger_Breakpoint){ kind, address, false };
+    return true;
+}
+
+// What the next instruction is going to read and write
+static bool is_access_hit(Debugger_Breakpoint* hit)
+{
+    static const Debugger_BreakpointKind KINDS[] =
+    {
+        [DISASSEMBLER_ACCESS_READ]  = DEBUGGER_BREAKPOINT_READ,
+        [DISASSEMBLER_ACCESS_WRITE] = DEBUGGER_BREAKPOINT_WRITE,
+        [DISASSEMBLER_ACCESS_IN]    = DEBUGGER_BREAKPOINT_IN,
+        [DISASSEMBLER_ACCESS_OUT]   = DEBUGGER_BREAKPOINT_OUT
+    };
+
+    // It doesn't read anything again
+    if (access_count == 0 || Z80_get_internal_state().halted)
+    {
+        return false;
+    }
+
+    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
+    read_bytes(Z80_registers.pc.w, bytes);
+
+    Disassembler_Access accesses[DISASSEMBLER_ACCESSES_MAX];
+    const int count = Disassembler_get_accesses(bytes, &Z80_registers, accesses);
+    for (int i = 0; i < count; i++)
+    {
+        if (is_address_hit(KINDS[accesses[i].type], accesses[i].address, hit))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The interrupt saves PC in the stack, and in the mode 2 it reads the address of its routine
+static bool is_interrupt_hit(Debugger_Breakpoint* hit)
+{
+    if (has_interrupt_breakpoint)
+    {
+        *hit = (Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_INTERRUPT, 0, false };
+        return true;
+    }
+
+    const uint16_t sp = Z80_registers.sp.w;
+    if (is_address_hit(DEBUGGER_BREAKPOINT_WRITE, (uint16_t)(sp + 1), hit) || is_address_hit(DEBUGGER_BREAKPOINT_WRITE, sp, hit))
+    {
+        return true;
+    }
+
+    const uint16_t vector = (uint16_t)((Z80_registers.i << 8) | 0xff);
+    return Z80_registers.im == 2 && (is_address_hit(DEBUGGER_BREAKPOINT_READ, vector, hit) || is_address_hit(DEBUGGER_BREAKPOINT_READ, (uint16_t)(vector + 1), hit));
+}
+
+// The instant load and saving have used a whole block from IX, without instructions
+static bool is_instant_tape_hit(Debugger_Breakpoint* hit)
+{
+    if (access_count == 0 || (before.pc != LD_BYTES_TRAP && before.pc != TAPE_SAVER_START_ADDRESS) || Z80_registers.ix.w == before.ix)
+    {
+        return false;
+    }
+
+    // SA-BYTES leaves IX one byte after the end
+    const bool is_saving = before.pc == TAPE_SAVER_START_ADDRESS;
+    const uint16_t end = (uint16_t)(Z80_registers.ix.w - (is_saving ? 1 : 0));
+    const Debugger_BreakpointKind kind = is_saving || before.is_verifying ? DEBUGGER_BREAKPOINT_READ : DEBUGGER_BREAKPOINT_WRITE;
+    for (uint16_t address = before.ix; address != end; address++)
+    {
+        if (is_address_hit(kind, address, hit))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A HALT that waits, or a block instruction that repeats, only stops when the program gets to it, but each repetition has its own accesses
+static bool is_breakpoint_reached(bool is_next_hit, Debugger_Breakpoint* hit)
+{
     const uint16_t pc = Z80_registers.pc.w;
-    if (breakpoints[before.pc] && is_interrupt_taken() && read_word(Z80_registers.sp.w) == before.pc)
+    const bool interrupt_taken = is_interrupt_taken();
+    if (interrupt_taken && before.is_hit && read_word(Z80_registers.sp.w) == before.pc)
     {
         is_breakpoint_interrupted = true;
         interrupted_address = before.pc;
         interrupted_sp = before.sp;
     }
 
-    if (!breakpoints[pc] || (pc == before.pc && (Z80_get_internal_state().halted || is_repeating_block(pc))))
+    if (interrupt_taken ? is_interrupt_hit(hit) : is_instant_tape_hit(hit))
+    {
+        return true;
+    }
+
+    const bool is_repeated = pc == before.pc && (Z80_get_internal_state().halted || is_repeating_block(pc));
+    if (!is_next_hit || (is_repeated && hit->kind == DEBUGGER_BREAKPOINT_EXECUTE && !is_access_hit(hit)))
     {
         return false;
     }
@@ -383,6 +571,10 @@ bool Debugger_check(void)
         return true;
     }
 
+    Debugger_Breakpoint hit = { DEBUGGER_BREAKPOINT_EXECUTE, Z80_registers.pc.w, false };
+    const bool has_breakpoints = breakpoints_enabled && Debugger_breakpoint_count > 0;
+    const bool is_next_hit = has_breakpoints && (Debugger_has_breakpoint(hit.address) || is_access_hit(&hit));
+
     if (!started)
     {
         start();
@@ -391,13 +583,16 @@ bool Debugger_check(void)
     {
         // Both are asked always, as they keep track of the interrupts
         const bool order_done = is_order_done();
-        if (is_breakpoint_reached() || order_done)
+        const bool reached = has_breakpoints && is_breakpoint_reached(is_next_hit, &hit);
+        if (reached || order_done)
         {
             Debugger_stop();
+            reason = hit;
+            has_reason = reached;
             return true;
         }
     }
 
-    remember();
+    remember(is_next_hit);
     return false;
 }

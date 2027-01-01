@@ -19,6 +19,7 @@
 #include "ui_theme.h"
 #include "ui_text.h"
 #include "ui_button.h"
+#include "ui_dropdown.h"
 #include "ui_edit.h"
 #include "ui_hex_edit.h"
 #include "ui_rect.h"
@@ -65,12 +66,14 @@
 #define MEMORY_BOX_HEIGHT    (MEMORY_PADDING * 2.0f + UI_DEBUGGER_MEMORY_HEIGHT)
 
 // The breakpoints, in another box under the state
-#define LIST_HEADER_HEIGHT   24.0f
+#define LIST_HEADER_HEIGHT   28.0f
+#define KIND_WIDTH           96.0f
 #define LIST_TOP             (STATE_BOX_TOP + LIST_HEADER_HEIGHT + 4.0f)
 #define LIST_MIN_ROWS        2
 #define LIST_MIN_HEIGHT      (LIST_TOP + LIST_MIN_ROWS * ROW_HEIGHT + STATE_BOX_TOP)
 #define REMOVE_WIDTH         20.0f
 #define ADDRESS_TEXT_LENGTH  5 // $ and four digits
+#define LOW_PORT_DIGITS      2
 
 #define STACK_WORDS          6
 #define BANK_COUNT           4
@@ -94,7 +97,8 @@ static int hover_address = NO_ADDRESS;
 static UI_Scrollbar scrollbar = { .orientation = 1, .client_size = 0x10000 };
 
 static UI_Scrollbar list_scrollbar = { .orientation = 1 };
-static int list_address = NO_ADDRESS; // The breakpoint under the mouse
+static int list_index = 0; // The breakpoint under the mouse
+static int new_kind = DEBUGGER_BREAKPOINT_EXECUTE;
 static char address_text[ADDRESS_TEXT_LENGTH + 1] = "";
 static UI_Edit address_edit = { address_text, .max_length = ADDRESS_TEXT_LENGTH };
 
@@ -626,31 +630,58 @@ static void render_state(const UI_Window* window, float x, float y)
 #pragma endregion
 
 #pragma region Breakpoints
+static const char* get_kind_name(int kind)
+{
+    static const char* const NAMES[] = { "Run", "Read", "Write", "Port in", "Port out", "Interrupt" };
+    return NAMES[kind];
+}
+
+static void select_kind(int kind)
+{
+    new_kind = kind;
+}
+
+// A port with one or two digits is any one with that low byte, as most of the devices only look at some of its bits
 static void add_breakpoint(void)
 {
-    const int address = UI_hex_read(address_text);
+    const int address = new_kind == DEBUGGER_BREAKPOINT_INTERRUPT ? 0 : UI_hex_read(address_text);
     if (address == UI_HEX_NO_VALUE)
     {
         UI_edit_select_all(&address_edit);
         return;
     }
 
-    if (!Debugger_has_breakpoint((uint16_t)address))
+    const bool is_port = new_kind == DEBUGGER_BREAKPOINT_IN || new_kind == DEBUGGER_BREAKPOINT_OUT;
+    const size_t digits = strlen(address_text) - (address_text[0] == '$' ? 1 : 0);
+    Debugger_add_breakpoint((Debugger_Breakpoint){ (Debugger_BreakpointKind)new_kind, (uint16_t)address, is_port && digits <= LOW_PORT_DIGITS });
+    if (new_kind == DEBUGGER_BREAKPOINT_EXECUTE)
     {
-        Debugger_toggle_breakpoint((uint16_t)address);
+        show_address((uint16_t)address);
     }
-    show_address((uint16_t)address);
     address_text[0] = 0;
 }
 
 static void remove_breakpoint(void)
 {
-    Debugger_toggle_breakpoint((uint16_t)list_address);
+    Debugger_remove_breakpoint(list_index);
+}
+
+static bool is_memory_kind(Debugger_BreakpointKind kind)
+{
+    return kind == DEBUGGER_BREAKPOINT_READ || kind == DEBUGGER_BREAKPOINT_WRITE;
 }
 
 static void show_breakpoint(void)
 {
-    show_address((uint16_t)list_address);
+    const Debugger_Breakpoint breakpoint = Debugger_get_breakpoint(list_index);
+    if (is_memory_kind(breakpoint.kind))
+    {
+        UI_debugger_memory_show(breakpoint.address);
+    }
+    else
+    {
+        show_address(breakpoint.address);
+    }
 }
 
 static void list_wheel(int16_t delta_x, int16_t delta_y)
@@ -660,62 +691,92 @@ static void list_wheel(int16_t delta_x, int16_t delta_y)
     UI_scrollbar_scroll(&list_scrollbar, delta_y);
 }
 
-static void render_list_row(const UI_Window* window, uint16_t address, float x, float y)
+static void render_list_row(const UI_Window* window, int index, float x, float y)
 {
+    const Debugger_Breakpoint breakpoint = Debugger_get_breakpoint(index);
+    const bool is_code = breakpoint.kind == DEBUGGER_BREAKPOINT_EXECUTE;
     const bool hover = UI_is_mouse_over(window, x, y, STATE_WIDTH, ROW_HEIGHT - 1.0f) && UI_dragging_scrollbar == NULL;
     const float remove_x = x + STATE_WIDTH - REMOVE_WIDTH;
     const bool hover_remove = hover && (float)UI_mouse_x >= remove_x;
+    const float* color = hover ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
 
     render_breakpoint(x - CODE_PADDING, y, true);
 
-    char text[16];
-    snprintf(text, sizeof(text), "%04X", address);
-    UI_text_render_mono(text, x + CODE_GUTTER, y, hover ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR);
+    const float address_x = x + CODE_GUTTER;
+    const float name_x = address_x + 5.0f * CHARACTER_WIDTH;
+    if (breakpoint.kind == DEBUGGER_BREAKPOINT_INTERRUPT)
+    {
+        UI_text_render_mono(get_kind_name(breakpoint.kind), address_x, y, color);
+    }
+    else
+    {
+        char text[8];
+        snprintf(text, sizeof(text), breakpoint.any_high_byte ? "%02X" : "%04X", breakpoint.address);
+        UI_text_render_mono(text, address_x, y, color);
+        if (!is_code)
+        {
+            UI_text_render_mono(get_kind_name(breakpoint.kind), name_x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        }
+    }
 
     Rom_NamesPlace place;
-    if (Rom_names_find(address, &place) && place.start == address && place.name != NULL)
+    if (is_code && Rom_names_find(breakpoint.address, &place) && place.start == breakpoint.address && place.name != NULL)
     {
         char name[64];
-        const float name_x = x + CODE_GUTTER + 5.0f * CHARACTER_WIDTH;
         snprintf(name, sizeof(name), UI_TEXT_FONT_MONO "%s", place.name);
         UI_text_render_trim(name, name_x, y, get_kind_color(place.kind), remove_x - name_x);
     }
 
     if (hover)
     {
-        list_address = address;
+        list_index = index;
         UI_text_render(UI_TEXT_ICON_CROSS, remove_x, y - 1.0f, hover_remove ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-        UI_set_hover_action(hover_remove ? remove_breakpoint : show_breakpoint);
-        UI_set_tooltip(hover_remove ? "Remove" : "Show it in the code");
+        if (hover_remove)
+        {
+            UI_set_hover_action(remove_breakpoint);
+            UI_set_tooltip("Remove");
+        }
+        else if (is_code || is_memory_kind(breakpoint.kind))
+        {
+            UI_set_hover_action(show_breakpoint);
+            UI_set_tooltip(is_code ? "Show it in the code" : "Show it in the memory");
+        }
     }
 }
 
 static void render_breakpoints(const UI_Window* window, float x, float y, float height)
 {
+    const bool is_interrupt = new_kind == DEBUGGER_BREAKPOINT_INTERRUPT;
+    const bool is_port = new_kind == DEBUGGER_BREAKPOINT_IN || new_kind == DEBUGGER_BREAKPOINT_OUT;
     const float button_x = x + STATE_WIDTH - UI_theme_current->TOOL_BUTTON_SIZE;
-    const float edit_x = x + 12.0f * CHARACTER_WIDTH;
-    UI_text_render_mono("Breakpoints", x, y + STATE_BOX_TOP + 2.0f, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
-    float control_x = edit_x;
+    float control_x = x;
     float control_y = y + STATE_BOX_TOP;
-    address_edit.width = button_x - UI_theme_current->TOOL_BUTTON_MARGIN - edit_x;
-    address_edit.height = LIST_HEADER_HEIGHT;
-    address_edit.on_accept = add_breakpoint;
-    if (UI_edit_render(window, &address_edit, &control_x, &control_y))
+    if (UI_dropdown_render(window, &(UI_Dropdown){ KIND_WIDTH, 0, DEBUGGER_BREAKPOINT_COUNT, new_kind, get_kind_name, select_kind }, &control_x, &control_y))
     {
-        UI_set_tooltip("Address, in hexadecimal");
+        UI_set_tooltip("What the new breakpoint stops at");
+    }
+
+    control_x += UI_theme_current->TOOL_BUTTON_MARGIN;
+    address_edit.width = button_x - UI_theme_current->TOOL_BUTTON_MARGIN - control_x;
+    address_edit.height = LIST_HEADER_HEIGHT;
+    address_edit.flags = is_interrupt ? UI_EDIT_DISABLED : 0;
+    address_edit.on_accept = add_breakpoint;
+    if (UI_edit_render(window, &address_edit, &control_x, &control_y) && !is_interrupt)
+    {
+        UI_set_tooltip(is_port ? "Port, in hexadecimal. Two digits: only its low byte" : "Address, in hexadecimal");
     }
 
     control_x = button_x;
-    control_y = y + STATE_BOX_TOP;
-    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (UI_hex_read(address_text) != UI_HEX_NO_VALUE ? 0 : UI_BUTTON_DISABLED));
-    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ADD, .flags = flags, .click = add_breakpoint }, "Add a breakpoint at this address", &control_x, &control_y);
+    control_y = y + STATE_BOX_TOP + (LIST_HEADER_HEIGHT - UI_theme_current->TOOL_BUTTON_SIZE) / 2.0f;
+    const uint16_t flags = (uint16_t)(UI_SMALL_BUTTON | (is_interrupt || UI_hex_read(address_text) != UI_HEX_NO_VALUE ? 0 : UI_BUTTON_DISABLED));
+    UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ADD, .flags = flags, .click = add_breakpoint }, "Add a breakpoint", &control_x, &control_y);
 
     y += LIST_TOP;
     const int rows = (int)((height - LIST_TOP - STATE_BOX_TOP) / ROW_HEIGHT);
     if (Debugger_breakpoint_count == 0)
     {
-        UI_text_render("Click a line of the code", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render("Breakpoints: click a line", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         return;
     }
 
@@ -726,17 +787,10 @@ static void render_breakpoints(const UI_Window* window, float x, float y, float 
     UI_scrollbar_render(window, &list_scrollbar);
 
     // By whole rows
-    int skipped = (int)roundf(list_scrollbar.client_position / ROW_HEIGHT);
-    int row = 0;
-    for (int address = Debugger_find_breakpoint(0); address >= 0 && row < rows; address = Debugger_find_breakpoint(address + 1))
+    const int first = (int)roundf(list_scrollbar.client_position / ROW_HEIGHT);
+    for (int row = 0; row < rows && first + row < Debugger_breakpoint_count; row++)
     {
-        if (skipped > 0)
-        {
-            skipped--;
-            continue;
-        }
-        render_list_row(window, (uint16_t)address, x, y + (float)row * ROW_HEIGHT);
-        row++;
+        render_list_row(window, first + row, x, y + (float)row * ROW_HEIGHT);
     }
 
     if (UI_is_mouse_over(window, x, y, STATE_WIDTH + STATE_BOX_PADDING, (float)rows * ROW_HEIGHT))
@@ -824,10 +878,30 @@ static void render_button(const UI_Window* window, const char* icon, const char*
     *x += UI_theme_current->TOOL_BUTTON_MARGIN;
 }
 
+// What has stopped it, with the address or the whole port that was used
+static void get_state_text(char* text, size_t size)
+{
+    const Debugger_Breakpoint* reason = Main_paused ? Debugger_get_reason() : NULL;
+    if (reason == NULL || reason->kind == DEBUGGER_BREAKPOINT_EXECUTE)
+    {
+        snprintf(text, size, "%s", Main_paused ? "Stopped" : "Running");
+    }
+    else if (reason->kind == DEBUGGER_BREAKPOINT_INTERRUPT)
+    {
+        snprintf(text, size, "Stopped: interrupt");
+    }
+    else
+    {
+        static const char* const ACTIONS[] = { "run", "read", "write", "port in", "port out" };
+        snprintf(text, size, "Stopped: %s %04X", ACTIONS[reason->kind], reason->address);
+    }
+}
+
 static void render_buttons(const UI_Window* window, float x, float y, float width)
 {
     const float group_margin = BUTTON_GROUP_MARGIN - UI_theme_current->TOOL_BUTTON_MARGIN;
-    const char* state = Main_paused ? "Stopped" : "Running";
+    char state[40];
+    get_state_text(state, sizeof(state));
     UI_text_render(state, x + width - UI_text_width(state), y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     if (Main_paused)

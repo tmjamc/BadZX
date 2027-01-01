@@ -58,6 +58,8 @@ set(badzx_core_sources
     src/spectrum/core/beeper.c
     src/spectrum/debugger/debugger.c
     src/spectrum/debugger/disassembler.c
+    src/spectrum/debugger/listing.c
+    src/spectrum/debugger/rom_names.c
     src/spectrum/devices/sound/ay_3_8912.c
     src/spectrum/devices/sound/dac.c
     src/spectrum/devices/disk/wd_1793.c

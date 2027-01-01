@@ -11,7 +11,7 @@
 #include "z80.h"
 #include "ula.h"
 #include "debugger.h"
-#include "disassembler.h"
+#include "listing.h"
 #include "shortcuts.h"
 #include "ui_main.h"
 #include "ui_theme.h"
@@ -30,10 +30,10 @@
 #define BUTTON_GROUP_MARGIN  12.0f
 
 #define CODE_PADDING         4.0f
-#define CODE_CHARACTERS      38
+#define CODE_CHARACTERS      52
+#define INSTRUCTION_COLUMN   19 // After the address and the bytes
 #define CODE_WIDTH           (CODE_CHARACTERS * CHARACTER_WIDTH + CODE_PADDING * 2.0f)
 #define CODE_MARGIN          20.0f // With the scroll bar
-#define BYTES_TEXT_SIZE      (DISASSEMBLER_BYTES_MAX * 3)
 
 #define STATE_CHARACTERS     24
 #define STATE_WIDTH          (STATE_CHARACTERS * CHARACTER_WIDTH)
@@ -53,7 +53,6 @@
 #define WINDOW_HEIGHT        (FRAME_HEIGHT + 24.0f * ROW_HEIGHT)
 #define WINDOW_MAX_HEIGHT    2000.0f
 
-#define BACK_BYTES           16 // To find the instruction before an address
 #define WHEEL_LINE           40 // Three lines in each step of the wheel
 #define NO_ADDRESS           -1
 #define TOOLTIP_SIZE         96
@@ -73,44 +72,9 @@ static int64_t elapsed_tacts;
 static bool has_stop = false;
 
 #pragma region Code
-// Returns the length
-static int read_instruction(uint16_t address, uint8_t bytes[DISASSEMBLER_BYTES_MAX], char text[DISASSEMBLER_TEXT_SIZE])
+static int get_pc(void)
 {
-    for (int i = 0; i < DISASSEMBLER_BYTES_MAX; i++)
-    {
-        bytes[i] = Memory_read((uint16_t)(address + i));
-    }
-
-    return Disassembler_get_text(bytes, address, text);
-}
-
-static uint16_t get_next_address(uint16_t address)
-{
-    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
-    char text[DISASSEMBLER_TEXT_SIZE];
-    return (uint16_t)(address + read_instruction(address, bytes, text));
-}
-
-// The instructions can only be read forward: it starts some bytes before, until one of them ends just at the address
-static uint16_t get_previous_address(uint16_t address)
-{
-    for (int back = BACK_BYTES; back > 0; back--)
-    {
-        uint16_t start = (uint16_t)(address - back);
-        int left = back;
-        while (left > 0)
-        {
-            const uint16_t next = get_next_address(start);
-            left -= (uint16_t)(next - start);
-            if (left == 0)
-            {
-                return start;
-            }
-            start = next;
-        }
-    }
-
-    return (uint16_t)(address - 1);
+    return Main_paused ? Z80_registers.pc.w : LISTING_NO_PC;
 }
 
 static int get_code_rows(void)
@@ -122,31 +86,46 @@ static void scroll_code(int lines)
 {
     for (; lines > 0; lines--)
     {
-        top_address = get_next_address(top_address);
+        top_address = Listing_get_next(top_address, get_pc());
     }
 
     for (; lines < 0; lines++)
     {
-        top_address = get_previous_address(top_address);
+        top_address = Listing_get_previous(top_address, get_pc());
     }
+}
+
+// Its name goes in a row above it, and a block is separated from what is before it
+static int get_line_rows(const Listing_Line* line, bool is_first)
+{
+    return 1 + (line->name != NULL ? 1 : 0) + (line->starts_block && !is_first ? 1 : 0);
 }
 
 // The code only moves if the instruction isn't in view
 static void show_address(uint16_t address)
 {
     const int rows = get_code_rows();
+    Listing_Line line;
     uint16_t line_address = top_address;
-    for (int i = 0; i < rows; i++)
+    for (int row = 0; row < rows;)
     {
-        if (line_address == address)
+        Listing_get_line(line_address, get_pc(), &line);
+        row += get_line_rows(&line, row == 0);
+        if (line_address == address && row <= rows)
         {
             return;
         }
-        line_address = get_next_address(line_address);
+        line_address = (uint16_t)(line_address + line.length);
     }
 
     top_address = address;
-    scroll_code(-rows / 3);
+    Listing_get_line(address, get_pc(), &line);
+    for (int row = get_line_rows(&line, false); row < rows / 3;)
+    {
+        scroll_code(-1);
+        Listing_get_line(top_address, get_pc(), &line);
+        row += get_line_rows(&line, false);
+    }
 }
 
 static void code_wheel(int16_t delta_x, int16_t delta_y)
@@ -161,22 +140,51 @@ static void code_click(void)
     selected_address = selected_address == hover_address ? NO_ADDRESS : hover_address;
 }
 
-// The bytes are dimmed but in the next instruction, where they would hardly be seen
-static void render_instruction(uint16_t address, bool is_next, float x, float y, const float* color, int* length)
+static const float* get_kind_color(Rom_NamesKind kind)
 {
-    uint8_t bytes[DISASSEMBLER_BYTES_MAX];
-    char instruction[DISASSEMBLER_TEXT_SIZE];
-    *length = read_instruction(address, bytes, instruction);
+    static const float ROUTINE_COLOR[] = { 0.93f, 0.76f, 0.36f, 1.00f };
+    static const float LABEL_COLOR[] = { 0.42f, 0.78f, 0.78f, 1.00f };
+    static const float DATA_COLOR[] = { 0.56f, 0.76f, 0.46f, 1.00f };
 
-    char bytes_text[BYTES_TEXT_SIZE + 1] = "";
-    for (int i = 0; i < *length; i++)
+    switch (kind)
     {
-        snprintf(bytes_text + i * 3, sizeof(bytes_text) - (size_t)i * 3, "%02X ", bytes[i]);
+        case ROM_NAMES_ROUTINE: return ROUTINE_COLOR;
+        case ROM_NAMES_LABEL:   return LABEL_COLOR;
+        case ROM_NAMES_CODE:    return UI_theme_current->CONTROLS_TEXT_COLOR;
+        default:                return DATA_COLOR;
     }
+}
 
-    char line[80];
-    snprintf(line, sizeof(line), UI_TEXT_FONT_MONO "%04X  %s%-*s%s %s", address, is_next ? "" : UI_TEXT_DIM, BYTES_TEXT_SIZE, bytes_text, is_next ? "" : UI_TEXT_DIM, instruction);
-    UI_text_render(line, x, y, color);
+// The bytes are dimmed but in the next instruction, where they would hardly be seen
+static void render_line(const Listing_Line* line, bool is_next, float x, float y)
+{
+    const float* color = is_next ? UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+    char text[80];
+    int length = snprintf(text, sizeof(text), UI_TEXT_FONT_MONO "%04X  %s", line->address, is_next ? "" : UI_TEXT_DIM);
+    for (int i = 0; i < line->bytes_count; i++)
+    {
+        length += snprintf(text + length, sizeof(text) - (size_t)length, "%02X ", line->bytes[i]);
+    }
+    UI_text_render(text, x, y, color);
+
+    // A data line of the ROM has its own colour
+    x += INSTRUCTION_COLUMN * CHARACTER_WIDTH;
+    snprintf(text, sizeof(text), UI_TEXT_FONT_MONO "%s", line->text);
+    UI_text_render(text, x, y, is_next || line->kind < ROM_NAMES_BYTES ? color : get_kind_color(line->kind));
+
+    if (line->target != NULL)
+    {
+        const int column = (int)strlen(line->text) + 1;
+        snprintf(text, sizeof(text), UI_TEXT_FONT_MONO "%s", line->target);
+        UI_text_render_trim(text, x + (float)column * CHARACTER_WIDTH, y, get_kind_color(line->target_kind), (float)(CODE_CHARACTERS - INSTRUCTION_COLUMN - column) * CHARACTER_WIDTH);
+    }
+}
+
+static void render_name(const Listing_Line* line, float x, float y)
+{
+    char text[64];
+    snprintf(text, sizeof(text), UI_TEXT_FONT_MONO "%s", line->name);
+    UI_text_render(text, x, y, get_kind_color(line->kind));
 }
 
 static void render_scrollbar(const UI_Window* window, float x, float y, float height)
@@ -188,7 +196,8 @@ static void render_scrollbar(const UI_Window* window, float x, float y, float he
 
     if (UI_dragging_scrollbar == &scrollbar)
     {
-        top_address = (uint16_t)roundf(scrollbar.client_position / (scrollbar.client_size - scrollbar.parent_size) * 0xffff);
+        const uint16_t address = (uint16_t)roundf(scrollbar.client_position / (scrollbar.client_size - scrollbar.parent_size) * 0xffff);
+        top_address = Listing_get_start(address, get_pc());
     }
     else
     {
@@ -208,16 +217,27 @@ static void render_code(const UI_Window* window, float x, float y)
 
     hover_address = NO_ADDRESS;
     uint16_t address = top_address;
-    for (int i = 0; i < rows; i++)
+    for (int row = 0; row < rows; row++)
     {
-        const float row_y = y + (float)i * ROW_HEIGHT;
-        const bool is_next = Main_paused && address == Z80_registers.pc.w;
-        const float* color = UI_theme_current->CONTROLS_TEXT_COLOR;
+        Listing_Line line;
+        Listing_get_line(address, get_pc(), &line);
 
+        row += line.starts_block && row > 0 ? 1 : 0;
+        if (line.name != NULL && row < rows)
+        {
+            render_name(&line, x + CODE_PADDING, y + (float)row * ROW_HEIGHT);
+            row++;
+        }
+        if (row >= rows)
+        {
+            break;
+        }
+
+        const float row_y = y + (float)row * ROW_HEIGHT;
+        const bool is_next = address == get_pc();
         if (is_next)
         {
             UI_rect_fill(x, row_y, CODE_WIDTH, ROW_HEIGHT, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
-            color = UI_theme_current->TABLE_ROW_SELECTED_TEXT_COLOR;
         }
 
         if (address == selected_address)
@@ -234,9 +254,8 @@ static void render_code(const UI_Window* window, float x, float y)
             }
         }
 
-        int length;
-        render_instruction(address, is_next, x + CODE_PADDING, row_y, color, &length);
-        address = (uint16_t)(address + length);
+        render_line(&line, is_next, x + CODE_PADDING, row_y);
+        address = (uint16_t)(address + line.length);
     }
 
     if (hover)

@@ -28,6 +28,9 @@ typedef struct
 // A DD or FD prefix without effect is an instruction on its own, as in the CPU, and what isn't an instruction is a DEFB
 int Disassembler_get_text(const uint8_t bytes[DISASSEMBLER_BYTES_MAX], uint16_t address, char text[DISASSEMBLER_TEXT_SIZE]);
 
+// The address that a jump, a call or a restart goes to, or -1. Not JP (HL) nor the returns, which depend on the registers
+int Disassembler_get_jump(const uint8_t bytes[DISASSEMBLER_BYTES_MAX], uint16_t address);
+
 // What the instruction is going to read and write with these registers, in order. The bytes of the instruction itself don't count, and a
 // block instruction is one repetition, as in the CPU. Returns how many there are
 int Disassembler_get_accesses(const uint8_t bytes[DISASSEMBLER_BYTES_MAX], const Z80_Registers* registers, Disassembler_Access accesses[DISASSEMBLER_ACCESSES_MAX]);

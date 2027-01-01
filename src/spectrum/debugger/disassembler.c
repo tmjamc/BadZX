@@ -504,6 +504,26 @@ int Disassembler_get_text(const uint8_t bytes[DISASSEMBLER_BYTES_MAX], uint16_t 
 
     return length + write_last_quarter_text(opcode, bytes + length, pairs, text);
 }
+
+int Disassembler_get_jump(const uint8_t bytes[DISASSEMBLER_BYTES_MAX], uint16_t address)
+{
+    const uint8_t opcode = bytes[0];
+
+    // DJNZ, JR and JR with a condition
+    if (opcode == 0x10 || opcode == 0x18 || (opcode & 0xe7) == 0x20)
+    {
+        return (uint16_t)(address + 2 + (int8_t)bytes[1]);
+    }
+
+    // JP and CALL, also with a condition
+    if (opcode == 0xc3 || opcode == 0xcd || (opcode & 0xc7) == 0xc2 || (opcode & 0xc7) == 0xc4)
+    {
+        return get_word(bytes + 1);
+    }
+
+    // RST
+    return (opcode & 0xc7) == 0xc7 ? opcode & 0x38 : -1;
+}
 #pragma endregion
 
 #pragma region Accesses

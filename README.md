@@ -165,6 +165,7 @@ The following projects and references were consulted for ideas and compatibility
 - [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
 - [Clock Signal (CLK)](https://github.com/TomHarte/CLK) — False colours of the PAL signal.
 - [World of Spectrum forums](https://worldofspectrum.org/forums/discussion/22690/interlace-demo/p2) — Cause of the narrower ink pixels.
+- [Spectrum ROM disassemblies](https://github.com/ZXSpectrumVault/rom-disassemblies), by Dr. Ian Logan, Dr. Frank O'Hara, Geoff Wearmouth, Paul Farrow, Garry Lancaster, Ian Collier, Matthew Wilson, Andrew Owen and others — Names of the ROM routines in the debugger.
 - [Spectrum Computing Forums](https://spectrumcomputing.co.uk/forums/)
 
 ## License

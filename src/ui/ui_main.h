@@ -46,6 +46,11 @@ void UI_process_input_mouse_button(uint8_t button, bool pressed);
 void UI_process_input_mouse_dbl_click(void);
 void UI_process_input_mouse_position(int x, int y);
 void UI_process_input_mouse_wheel(int16_t delta_x, int16_t delta_y);
+// While the mouse is captured (App_capture_mouse), it's the one of the Spectrum
+void UI_process_input_spectrum_mouse_move(int delta_x, int delta_y); // In pixels of the window
+void UI_process_input_spectrum_mouse_button(uint8_t button, bool pressed);
+void UI_process_input_spectrum_mouse_wheel(int16_t delta);
+void UI_process_input_screen_click(void); // In the main window, with the UI detached
 void UI_process_input_mouse_leave(void);
 void UI_process_input_mouse_enter(void);
 void UI_process_input_paste(const char* text);

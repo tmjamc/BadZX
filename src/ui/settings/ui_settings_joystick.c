@@ -6,6 +6,7 @@
 #include "ui_text.h"
 #include "ui_main.h"
 #include "ui_list.h"
+#include "ui_check.h"
 #include "game_controller.h"
 #include "settings.h"
 
@@ -18,6 +19,7 @@
 static const char* controller_options[GAME_CONTROLLER_MAX_DEVICES + 1];
 static bool is_changed = false; // By the user. Otherwise OK would forget a joystick whose controller isn't connected
 static bool is_list_requested = false;
+static bool has_mouse = false;
 
 static void controller_list_click(void);
 static void interface_list_click(void);
@@ -61,8 +63,15 @@ static void interface_list_click(void)
     }
 }
 
+static void mouse_click(void)
+{
+    has_mouse = !has_mouse;
+}
+
 static void apply(void)
 {
+    Settings_current.devices.kempston_mouse = has_mouse;
+
     if (!is_changed)
     {
         return;
@@ -114,12 +123,19 @@ static void render(const UI_Window* window, float x, float y)
 
         y += UI_theme_current->WINDOW_CLIENT_PADDING;
     }
+
+    x = left_x;
+    if (UI_check_render(window, &(UI_Check){ "Kempston mouse", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, has_mouse, mouse_click }, &x, &y))
+    {
+        UI_set_tooltip("Click the screen to use it, and press Esc to release it");
+    }
 }
 
 static void load(void)
 {
     is_changed = false;
     is_list_requested = false;
+    has_mouse = Settings_current.devices.kempston_mouse;
 
     float width = 200.0f;
     controller_options[0] = "(None)";
@@ -160,7 +176,7 @@ static void load(void)
     }
 
     UI_settings_joystick.width = controller_lists[0].width + UI_theme_current->CONTROLS_MARGIN + ARROW_WIDTH + interface_lists[0].width;
-    UI_settings_joystick.height = height * 2.0f + UI_theme_current->WINDOW_CLIENT_PADDING;
+    UI_settings_joystick.height = (height + UI_theme_current->WINDOW_CLIENT_PADDING) * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE;
 }
 
 // The controllers can have changed since the last list. The page shows that one until the new one is ready
@@ -186,7 +202,9 @@ void UI_settings_joystick_refresh(void)
     }
 
     const bool was_requested = is_list_requested;
+    const bool had_mouse = has_mouse;
     load();
     is_list_requested = was_requested;
+    has_mouse = had_mouse;
     UI_window_settings_update_size();
 }

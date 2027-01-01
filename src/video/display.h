@@ -32,6 +32,8 @@ void Display_in_thread_render(bool frame_in_progress);
 void Display_render_beam(void);
 // GigaScreen: the part of the picture that is the frame before, 0 if it's off
 float Display_get_previous_frame_weight(void);
+// The pixels of the window in each pixel of the Spectrum
+float Display_get_pixel_size(void);
 // The picture just drawn, without the black bars: 3 bytes per pixel (RGB), from the bottom row. The caller frees it. NULL if there is none
 uint8_t* Display_read_screen(int* width, int* height);
 void Display_start_ui_window(const float* background_color);

@@ -1,3 +1,13 @@
+BadZX v0.10.0-alpha - changes since v0.9.0-alpha (1 January 2027)
+=================================================================
+
+Kempston mouse
+--------------
+- New option in Settings, Joysticks. Click the screen to use it, and press Esc to get
+  the pointer back. The mouse is only captured if the program is using it, and it's
+  released by itself if the program stops.
+
+
 BadZX v0.9.0-alpha - changes since v0.8.0-alpha (31 December 2026)
 ====================================================================
 

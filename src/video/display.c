@@ -525,7 +525,7 @@ void Display_render_beam(void)
         return;
     }
 
-    const float scale = screen_width / (float)(ULA_FRAME_WIDTH - border_x * 2);
+    const float scale = Display_get_pixel_size();
     const float left = screen_x + (float)(beam_x - border_x) * scale;
     const float right = left + PIXELS_PER_TACT * scale;
     const float top = Display_viewport_height - screen_y - screen_height + (float)(beam_y - border_y) * scale;
@@ -538,6 +538,11 @@ void Display_render_beam(void)
     fill_rect(left - scale, top, left, bottom);
     fill_rect(right, top, right + scale, bottom);
     glDisable(GL_SCISSOR_TEST);
+}
+
+float Display_get_pixel_size(void)
+{
+    return screen_width / (float)(ULA_FRAME_WIDTH - (ULA_FRAME_BORDER - Settings_current.display.horizontal_border_size) * 2);
 }
 
 uint8_t* Display_read_screen(int* width, int* height)

@@ -74,6 +74,7 @@ set(badzx_core_sources
     src/spectrum/devices/tape/tape_pzx.c
     src/spectrum/devices/tape/tape_wav.c
     src/spectrum/devices/input/joystick.c
+    src/spectrum/devices/input/kempston_mouse.c
     src/spectrum/devices/input/key_matrix.c
 )
 

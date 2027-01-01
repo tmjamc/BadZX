@@ -10,6 +10,7 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
+#include "kempston_mouse.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -87,6 +88,12 @@ static uint8_t device_io_read(uint16_t addr)
     if (Settings_current.devices.ay_3_8912 && (addr & AY_PORT_MASK) == AY_PORT_SELECT)
     {
         return AY_get_register_value();
+    }
+
+    // Before the Kempston joystick, which also answers in these ports
+    if (Settings_current.devices.kempston_mouse && Kempston_mouse_is_port(addr))
+    {
+        return Kempston_mouse_read(addr);
     }
 
     if ((addr & KEMPSTON_PORT_MASK) == KEMPSTON_PORT && !Memory_beta_disk_rom_enabled && has_joystick_interface(JOYSTICK_TYPE_KEMPSTON))

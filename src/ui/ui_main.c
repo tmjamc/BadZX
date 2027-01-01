@@ -8,6 +8,8 @@
 #include "platform.h"
 #include "code_page.h"
 #include "keyboard.h"
+#include "kempston_mouse.h"
+#include "display.h"
 #include "ui_actions.h"
 #include "ui_rect.h"
 #include "ui_text.h"
@@ -48,7 +50,11 @@
 #define FADE_TICKS                  2000000.0f
 #define INPUT_QUEUE_SIZE            256
 #define CLOSING_WINDOWS_MAX         8
+// Frames without reading the Kempston mouse
+#define MOUSE_CAPTURE_FRAMES        50  // To capture it, the program has to be reading it
+#define MOUSE_RELEASE_FRAMES        150 // It's released if the program no longer reads it
 #define MONITOR_SCALE_MAX           4.0f
+#define MESSAGE_MOUSE_CAPTURED      UI_TEXT_ICON_JOYSTICK " Mouse captured." UI_TEXT_DETAIL "Press Esc to release it."
 #define VIEWPORT_MIN_WIDTH          700.0f
 #define VIEWPORT_MIN_HEIGHT         540.0f
 
@@ -63,6 +69,10 @@ typedef enum
     INPUT_MOUSE_WHEEL,
     INPUT_MOUSE_LEAVE,
     INPUT_MOUSE_ENTER,
+    INPUT_SPECTRUM_MOUSE_MOVE,
+    INPUT_SPECTRUM_MOUSE_BUTTON,
+    INPUT_SPECTRUM_MOUSE_WHEEL,
+    INPUT_SCREEN_CLICK,
     INPUT_FORGET_MOUSE_POSITION,
     INPUT_PASTE
 } InputType;
@@ -225,6 +235,11 @@ static void add_input(InputEvent event)
     {
         input_queue[input_count - 1] = event;
     }
+    else if (event.type == INPUT_SPECTRUM_MOUSE_MOVE && input_count > 0 && input_queue[input_count - 1].type == INPUT_SPECTRUM_MOUSE_MOVE)
+    {
+        input_queue[input_count - 1].x += event.x;
+        input_queue[input_count - 1].y += event.y;
+    }
     else if (input_count < INPUT_QUEUE_SIZE)
     {
         input_queue[input_count++] = event;
@@ -360,6 +375,32 @@ static bool process_list_key(const InputEvent* event)
     return true;
 }
 
+// A click on the screen gives the mouse to the Spectrum, but only if its program is using it. Otherwise the click would only lose the pointer
+static void capture_mouse(void)
+{
+    if (!Settings_current.devices.kempston_mouse || UI_modal_count || Main_paused || Main_rewinding || !Kempston_mouse_was_read(MOUSE_CAPTURE_FRAMES))
+    {
+        return;
+    }
+
+    App_capture_mouse(true);
+    memset(UI_mouse_button_pressed, 0, sizeof(UI_mouse_button_pressed));
+    hide_windows_delay_ticks = 0;
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_MOUSE_CAPTURED);
+}
+
+static void update_mouse_capture(void)
+{
+    if (!App_is_mouse_captured())
+    {
+        Kempston_mouse_release_buttons();
+    }
+    else if (!Settings_current.devices.kempston_mouse || Main_paused || Main_rewinding || !Kempston_mouse_was_read(MOUSE_RELEASE_FRAMES))
+    {
+        App_capture_mouse(false);
+    }
+}
+
 static void process_mouse_button(uint8_t button, bool pressed)
 {
     UI_mouse_button_pressed[button] = pressed;
@@ -410,6 +451,10 @@ static void process_mouse_button(uint8_t button, bool pressed)
             {
                 Main_set_paused(false);
             }
+        }
+        else if (!Settings_current.windows.ui_detached) // The detached UI isn't over the screen
+        {
+            capture_mouse();
         }
 
         return;
@@ -559,6 +604,12 @@ static void process_input(void)
                     space_used = false;
                 }
 
+                if (event->pressed && event->code == KEYBOARD_KEY_ESCAPE && App_is_mouse_captured())
+                {
+                    App_capture_mouse(false);
+                    break;
+                }
+
                 if (UI_modal_count && window_list[window_count - 1]->flags & UI_WINDOW_ALL_KEYS && event->code != KEYBOARD_KEY_ESCAPE)
                 {
                     if (event->pressed && !event->repeat)
@@ -628,6 +679,22 @@ static void process_input(void)
 
             case INPUT_MOUSE_ENTER:
                 UI_mouse_cursor_hidden = false;
+                break;
+
+            case INPUT_SPECTRUM_MOUSE_MOVE:
+                Kempston_mouse_move((float)event->x / Display_get_pixel_size(), (float)event->y / Display_get_pixel_size());
+                break;
+
+            case INPUT_SPECTRUM_MOUSE_BUTTON:
+                Kempston_mouse_set_button((Kempston_Mouse_Button)event->code, event->pressed);
+                break;
+
+            case INPUT_SPECTRUM_MOUSE_WHEEL:
+                Kempston_mouse_turn_wheel(event->y);
+                break;
+
+            case INPUT_SCREEN_CLICK:
+                capture_mouse();
                 break;
 
             case INPUT_FORGET_MOUSE_POSITION:
@@ -906,6 +973,7 @@ void UI_render(void)
 {
     Jobs_process_finished();
     process_input();
+    update_mouse_capture();
 
     const int64_t current_tick = Platform_get_ticks();
     const int64_t delta_ticks = current_tick - last_tick;
@@ -1063,6 +1131,26 @@ void UI_process_input_mouse_wheel(int16_t delta_x, int16_t delta_y)
     add_input((InputEvent){ .type = INPUT_MOUSE_WHEEL, .x = delta_x, .y = delta_y });
 }
 
+void UI_process_input_spectrum_mouse_move(int delta_x, int delta_y)
+{
+    add_input((InputEvent){ .type = INPUT_SPECTRUM_MOUSE_MOVE, .x = delta_x, .y = delta_y });
+}
+
+void UI_process_input_spectrum_mouse_button(uint8_t button, bool pressed)
+{
+    add_input((InputEvent){ .type = INPUT_SPECTRUM_MOUSE_BUTTON, .code = button, .pressed = pressed });
+}
+
+void UI_process_input_spectrum_mouse_wheel(int16_t delta)
+{
+    add_input((InputEvent){ .type = INPUT_SPECTRUM_MOUSE_WHEEL, .y = delta });
+}
+
+void UI_process_input_screen_click(void)
+{
+    add_input((InputEvent){ .type = INPUT_SCREEN_CLICK });
+}
+
 void UI_process_input_mouse_leave(void)
 {
     memset(UI_key_pressed, 0, sizeof(UI_key_pressed));
@@ -1103,6 +1191,12 @@ void UI_forget_mouse_position(void)
 
 void UI_window_open(UI_Window* window)
 {
+    // The new window needs the pointer
+    if (App_is_mouse_captured())
+    {
+        App_capture_mouse(false);
+    }
+
     if (~window->flags & UI_WINDOW_MODAL)
     {
         hide_windows_delay_ticks = UI_HIDE_WINDOWS_DELAY_TICKS;

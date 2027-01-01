@@ -29,6 +29,7 @@
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "joystick.h"
+#include "kempston_mouse.h"
 #include "u_pd_765_a.h"
 #include "game_controller.h"
 #include "paths.h"
@@ -889,6 +890,7 @@ static void thread_run(void* data)
 
         // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
         Game_controller_frame();
+        Kempston_mouse_frame();
 
         update_rewind();
         update_rzx_seek();

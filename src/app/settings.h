@@ -178,6 +178,7 @@ typedef struct
     bool tape_expand_blocks;
     bool tape_archive_info_expanded;
     bool auto_load_media;
+    bool kempston_mouse;
     Settings_Joystick joysticks[JOYSTICK_COUNT];
 } Settings_Devices;
 

@@ -52,6 +52,7 @@
 #define CLOSING_WINDOWS_MAX         8
 #define MONITOR_SCALE_MAX           4.0f
 #define MESSAGE_MOUSE_CAPTURED      UI_TEXT_ICON_JOYSTICK " Mouse captured." UI_TEXT_DETAIL "Press Esc to release it."
+#define MESSAGE_MOUSE_CAPTURED_MIDDLE UI_TEXT_ICON_JOYSTICK " Mouse captured." UI_TEXT_DETAIL "Press Esc or the middle button to release it."
 #define VIEWPORT_MIN_WIDTH          700.0f
 #define VIEWPORT_MIN_HEIGHT         540.0f
 
@@ -372,10 +373,22 @@ static bool process_list_key(const InputEvent* event)
     return true;
 }
 
+// The detached UI isn't over the screen. A notification has nothing to click, so it's as the screen under it
+static bool is_mouse_over_screen(void)
+{
+    return !Settings_current.windows.ui_detached && (UI_window_under_mouse == NULL || UI_window_under_mouse == &UI_window_notification);
+}
+
 // A click on the screen gives the mouse to the Spectrum until Esc is pressed. Whether its program reads the mouse isn't looked at: some stop
 // reading it for a while, as when they wait for a key
-static void capture_mouse(void)
+static void capture_mouse(uint8_t button)
 {
+    const bool with_middle_button = Settings_current.devices.mouse_middle_button_capture;
+    if (button != (with_middle_button ? KEMPSTON_MOUSE_BUTTON_MIDDLE : KEMPSTON_MOUSE_BUTTON_LEFT))
+    {
+        return;
+    }
+
     if (!Settings_current.devices.kempston_mouse || UI_modal_count || Main_paused || Main_rewinding)
     {
         return;
@@ -384,7 +397,19 @@ static void capture_mouse(void)
     App_capture_mouse(true);
     memset(UI_mouse_button_pressed, 0, sizeof(UI_mouse_button_pressed));
     hide_windows_delay_ticks = 0;
-    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_MOUSE_CAPTURED);
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, with_middle_button ? MESSAGE_MOUSE_CAPTURED_MIDDLE : MESSAGE_MOUSE_CAPTURED);
+}
+
+static void process_spectrum_mouse_button(uint8_t button, bool pressed)
+{
+    if (button != KEMPSTON_MOUSE_BUTTON_MIDDLE || !Settings_current.devices.mouse_middle_button_capture)
+    {
+        Kempston_mouse_set_button((Kempston_Mouse_Button)button, pressed);
+    }
+    else if (pressed)
+    {
+        App_capture_mouse(false);
+    }
 }
 
 static void update_mouse_capture(void)
@@ -420,12 +445,16 @@ static void process_mouse_button(uint8_t button, bool pressed)
         }
     }
 
+    update_window_under_mouse();
+
     if (button != 0)
     {
+        if (pressed && is_mouse_over_screen())
+        {
+            capture_mouse(button);
+        }
         return;
     }
-
-    update_window_under_mouse();
 
     if (!pressed)
     {
@@ -439,7 +468,6 @@ static void process_mouse_button(uint8_t button, bool pressed)
         UI_focus_reset(window_list[window_count - 1]);
     }
 
-    // A notification has nothing to click, so it's as the screen under it
     if (UI_window_under_mouse == NULL || UI_window_under_mouse == &UI_window_notification)
     {
         if (UI_modal_count)
@@ -451,9 +479,9 @@ static void process_mouse_button(uint8_t button, bool pressed)
                 Main_set_paused(false);
             }
         }
-        else if (!Settings_current.windows.ui_detached) // The detached UI isn't over the screen
+        else if (is_mouse_over_screen())
         {
-            capture_mouse();
+            capture_mouse(button);
         }
 
         return;
@@ -685,7 +713,7 @@ static void process_input(void)
                 break;
 
             case INPUT_SPECTRUM_MOUSE_BUTTON:
-                Kempston_mouse_set_button((Kempston_Mouse_Button)event->code, event->pressed);
+                process_spectrum_mouse_button(event->code, event->pressed);
                 break;
 
             case INPUT_SPECTRUM_MOUSE_WHEEL:
@@ -693,7 +721,7 @@ static void process_input(void)
                 break;
 
             case INPUT_SCREEN_CLICK:
-                capture_mouse();
+                capture_mouse(event->code);
                 break;
 
             case INPUT_FORGET_MOUSE_POSITION:
@@ -1145,9 +1173,9 @@ void UI_process_input_spectrum_mouse_wheel(int16_t delta)
     add_input((InputEvent){ .type = INPUT_SPECTRUM_MOUSE_WHEEL, .y = delta });
 }
 
-void UI_process_input_screen_click(void)
+void UI_process_input_screen_click(uint8_t button)
 {
-    add_input((InputEvent){ .type = INPUT_SCREEN_CLICK });
+    add_input((InputEvent){ .type = INPUT_SCREEN_CLICK, .code = button });
 }
 
 void UI_process_input_mouse_leave(void)

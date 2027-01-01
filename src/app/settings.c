@@ -82,6 +82,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.tape_archive_info_expanded = false;
     Settings_current.devices.auto_load_media = true;
     Settings_current.devices.kempston_mouse = false;
+    Settings_current.devices.mouse_middle_button_capture = false;
     Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
@@ -458,6 +459,7 @@ void Settings_init(void)
             read_bool(devices, "tapeArchiveInfoExpanded", &d->tape_archive_info_expanded);
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
             read_bool(devices, "kempstonMouse", &d->kempston_mouse);
+            read_bool(devices, "mouseMiddleButtonCapture", &d->mouse_middle_button_capture);
             read_int(devices, "joystick1Type", (int*)&d->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_int(devices, "joystick2Type", (int*)&d->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joysticks[0].path, sizeof(d->joysticks[0].path));
@@ -578,6 +580,7 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(devices, "tapeArchiveInfoExpanded", Settings_current.devices.tape_archive_info_expanded);
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
     cJSON_AddBoolToObject(devices, "kempstonMouse", Settings_current.devices.kempston_mouse);
+    cJSON_AddBoolToObject(devices, "mouseMiddleButtonCapture", Settings_current.devices.mouse_middle_button_capture);
     cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joysticks[0].type);
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joysticks[1].type);
     cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joysticks[0].path);

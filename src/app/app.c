@@ -490,9 +490,9 @@ static void on_mouse_button(GLFWwindow* window, int button, int action, int mods
             UI_process_input_mouse_button((uint8_t)button, true);
         }
     }
-    else if (button == GLFW_MOUSE_BUTTON_LEFT && window == App_main_window)
+    else if (window == App_main_window)
     {
-        UI_process_input_screen_click();
+        UI_process_input_screen_click((uint8_t)button);
     }
 }
 

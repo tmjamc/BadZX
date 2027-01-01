@@ -179,6 +179,7 @@ typedef struct
     bool tape_archive_info_expanded;
     bool auto_load_media;
     bool kempston_mouse;
+    bool mouse_middle_button_capture; // Instead of a click. The Spectrum doesn't receive that button
     Settings_Joystick joysticks[JOYSTICK_COUNT];
 } Settings_Devices;
 

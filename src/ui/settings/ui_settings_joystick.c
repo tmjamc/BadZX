@@ -20,6 +20,7 @@ static const char* controller_options[GAME_CONTROLLER_MAX_DEVICES + 1];
 static bool is_changed = false; // By the user. Otherwise OK would forget a joystick whose controller isn't connected
 static bool is_list_requested = false;
 static bool has_mouse = false;
+static bool has_middle_capture = false;
 
 static void controller_list_click(void);
 static void interface_list_click(void);
@@ -68,9 +69,15 @@ static void mouse_click(void)
     has_mouse = !has_mouse;
 }
 
+static void middle_capture_click(void)
+{
+    has_middle_capture = !has_middle_capture;
+}
+
 static void apply(void)
 {
     Settings_current.devices.kempston_mouse = has_mouse;
+    Settings_current.devices.mouse_middle_button_capture = has_middle_capture;
 
     if (!is_changed)
     {
@@ -127,8 +134,11 @@ static void render(const UI_Window* window, float x, float y)
     x = left_x;
     if (UI_check_render(window, &(UI_Check){ "Kempston mouse", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, has_mouse, mouse_click }, &x, &y))
     {
-        UI_set_tooltip("Click the screen to use it, and press Esc to release it");
+        UI_set_tooltip(has_middle_capture ? "Press the middle button on the screen to use it, and again or Esc to release it" : "Click the screen to use it, and press Esc to release it");
     }
+
+    x += UI_text_width("Kempston mouse") + UI_theme_current->WINDOW_CLIENT_PADDING;
+    UI_check_render(window, &(UI_Check){ "Capture it with the middle button", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, has_mouse ? 0 : UI_CHECK_DISABLED, has_middle_capture, middle_capture_click }, &x, &y);
 }
 
 static void load(void)
@@ -136,6 +146,7 @@ static void load(void)
     is_changed = false;
     is_list_requested = false;
     has_mouse = Settings_current.devices.kempston_mouse;
+    has_middle_capture = Settings_current.devices.mouse_middle_button_capture;
 
     float width = 200.0f;
     controller_options[0] = "(None)";
@@ -203,8 +214,10 @@ void UI_settings_joystick_refresh(void)
 
     const bool was_requested = is_list_requested;
     const bool had_mouse = has_mouse;
+    const bool had_middle_capture = has_middle_capture;
     load();
     is_list_requested = was_requested;
     has_mouse = had_mouse;
+    has_middle_capture = had_middle_capture;
     UI_window_settings_update_size();
 }

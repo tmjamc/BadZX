@@ -4,7 +4,7 @@ BadZX v0.10.0-alpha - changes since v0.9.0-alpha (1 January 2027)
 Kempston mouse
 --------------
 - New option in Settings, Joysticks. Click the screen to use it, and press Esc to get
-  the pointer back.
+  the pointer back. Another option uses the middle button for both things instead.
 
 
 BadZX v0.9.0-alpha - changes since v0.8.0-alpha (31 December 2026)

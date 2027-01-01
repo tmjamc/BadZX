@@ -174,6 +174,18 @@ void UI_debugger_memory_show(uint16_t address)
     show_address(address);
 }
 
+void UI_debugger_memory_show_ram(int page, uint16_t offset, uint16_t address)
+{
+    if (!Model_current->paging_enabled)
+    {
+        UI_debugger_memory_show(address);
+        return;
+    }
+
+    view = (Memory_Page){ MEMORY_PAGE_RAM, page };
+    show_address(offset);
+}
+
 static void select_view(int index)
 {
     view = views[index];

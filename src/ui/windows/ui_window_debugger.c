@@ -25,6 +25,7 @@
 #include "ui_rect.h"
 #include "ui_scrollbar.h"
 #include "ui_debugger_memory.h"
+#include "ui_window_memory_search.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -832,6 +833,19 @@ static void show_pc_click(void)
     show_address(Z80_registers.pc.w);
 }
 
+// If it's already open, it can be under this window
+static void show_memory_search(void)
+{
+    if (UI_window_find_index(&UI_window_memory_search) != -1)
+    {
+        UI_window_open(&UI_window_memory_search);
+    }
+    else
+    {
+        UI_window_memory_search_open();
+    }
+}
+
 void UI_window_debugger_run(Shortcuts_Action action)
 {
     if (UI_modal_count || !is_open || Main_rzx_seeking)
@@ -924,6 +938,7 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     snprintf(name, sizeof(name), "Remove all the breakpoints: %d", Debugger_breakpoint_count);
     render_button(window, UI_TEXT_ICON_CROSS, name, SHORTCUTS_ACTION_NONE, Debugger_breakpoint_count > 0, Debugger_remove_breakpoints, &x, y);
     render_button(window, UI_TEXT_ICON_MY_LOCATION, "Go to current instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
+    render_button(window, UI_TEXT_ICON_SEARCH, "Memory search", SHORTCUTS_ACTION_NONE, true, show_memory_search, &x, y);
 }
 #pragma endregion
 

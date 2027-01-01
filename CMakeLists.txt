@@ -59,6 +59,7 @@ set(badzx_core_sources
     src/spectrum/debugger/debugger.c
     src/spectrum/debugger/disassembler.c
     src/spectrum/debugger/listing.c
+    src/spectrum/debugger/memory_search.c
     src/spectrum/debugger/rom_names.c
     src/spectrum/devices/sound/ay_3_8912.c
     src/spectrum/devices/sound/dac.c
@@ -196,6 +197,7 @@ WIN32
     src/ui/windows/ui_window_context_menu.c
     src/ui/windows/ui_debugger_memory.c
     src/ui/windows/ui_window_debugger.c
+    src/ui/windows/ui_window_memory_search.c
     src/ui/windows/ui_window_disk_manager.c
     src/ui/windows/ui_window_sound_manager.c
     src/ui/settings/ui_sound_options.c

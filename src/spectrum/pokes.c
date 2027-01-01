@@ -1,5 +1,6 @@
 #include "pokes.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "file.h"
@@ -18,6 +19,7 @@
 #define PAGED_ADDRESS    0xc000 // The bank is only for the addresses from here
 #define PAGE_OFFSET_MASK 0x3fff
 #define UNNAMED_TRAINER  "(No name)"
+#define TRAINER_TEXT_MAX 64 // Besides its name
 
 typedef struct
 {
@@ -287,6 +289,40 @@ void Pokes_clean_up(void)
     Pokes_trainer_count = 0;
     pokes = NULL;
     poke_count = 0;
+}
+
+char* Pokes_make_file(const Pokes_Value* values, int count)
+{
+    size_t size = TRAINER_TEXT_MAX; // The end of the file
+    for (int i = 0; i < count; i++)
+    {
+        size += strlen(values[i].name) + TRAINER_TEXT_MAX;
+    }
+
+    char* text = malloc(size);
+    if (text == NULL)
+    {
+        return NULL;
+    }
+
+    size_t length = 0;
+    for (int i = 0; i < count; i++)
+    {
+        const Pokes_Value* v = &values[i];
+        if (v->name[0])
+        {
+            length += (size_t)snprintf(text + length, size - length, "N%s\r\n", v->name);
+        }
+        else
+        {
+            length += (size_t)snprintf(text + length, size - length, "NPOKE %u,%u\r\n", v->address, v->value);
+        }
+
+        // Its only poke is also the last one. The original value isn't known, as the user can have changed it before
+        length += (size_t)snprintf(text + length, size - length, "Z %d %u %u 0\r\n", v->page == -1 ? BANK_IGNORE : v->page, v->address, v->value);
+    }
+    snprintf(text + length, size - length, "Y\r\n");
+    return text;
 }
 
 // The RAM page of a poke, or -1 if the address is the one that the CPU sees

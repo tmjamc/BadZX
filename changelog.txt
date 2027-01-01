@@ -14,6 +14,9 @@ Debugger
   used, or at each interrupt.
 - The memory, by address or by page, and the registers can be changed while it's
   stopped, but not during an RZX recording or playback.
+- Memory search, in the context menu: find where a game keeps its lives or its energy,
+  by its value or by how it changes while you play. Then change it, freeze it or save
+  it as a .pok file.
 - In the original ROMs, the code has the names of the routines, and the data and texts
   are shown as such.
 

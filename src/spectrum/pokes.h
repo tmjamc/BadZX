@@ -21,12 +21,24 @@ typedef struct
     int value; // With a value: the one to write, or -1 to leave the memory as it is
 } Pokes_Change;
 
+// A byte for a new file
+typedef struct
+{
+    const char* name; // Empty to call it as the POKE of BASIC that does the same
+    int page;         // Of the RAM, only for an address in the last 16K, or -1 for what the CPU sees
+    uint16_t address;
+    uint8_t value;
+} Pokes_Value;
+
 extern Pokes_Trainer* Pokes_trainers;
 extern int Pokes_trainer_count;
 
 // Replaces the trainers with the ones of a file. Returns false, and keeps them, if it can't be read or has none
 bool Pokes_load(const char* file_name);
 void Pokes_clean_up(void);
+
+// The text of a file with a trainer for each value. To be freed with free(). NULL without memory
+char* Pokes_make_file(const Pokes_Value* values, int count);
 
 // Whether all its addresses are RAM in this model
 bool Pokes_is_available(int trainer);

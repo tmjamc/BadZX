@@ -24,6 +24,7 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_debugger.h"
+#include "ui_window_memory_search.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
@@ -840,6 +841,11 @@ void UI_init(void)
         UI_window_debugger_open();
     }
 
+    if (Settings_current.windows.memory_search.open)
+    {
+        UI_window_memory_search_open();
+    }
+
     UI_window_optimal_refresh_rate_check();
 
     last_tick = Platform_get_ticks();
@@ -876,6 +882,9 @@ void UI_clean_up(void)
 
     Settings_current.windows.debugger.open = UI_window_find_index(&UI_window_debugger) != -1;
     UI_window_close(&UI_window_debugger, true);
+
+    Settings_current.windows.memory_search.open = UI_window_find_index(&UI_window_memory_search) != -1;
+    UI_window_close(&UI_window_memory_search, true);
 
     UI_window_close(&UI_window_open_file, true);
     UI_window_close(&UI_window_top_menu, true);

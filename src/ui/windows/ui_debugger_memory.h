@@ -13,6 +13,7 @@
 void UI_debugger_memory_render(const UI_Window* window, float x, float y, float width);
 void UI_debugger_memory_close(void);
 void UI_debugger_memory_show(uint16_t address); // As the CPU sees it
+void UI_debugger_memory_show_ram(int page, uint16_t offset, uint16_t address); // The page, or without paging its address
 
 // The registers and the memory only change while it's stopped, and never in a recording, as it would be another game from there on
 bool UI_debugger_can_edit(void);

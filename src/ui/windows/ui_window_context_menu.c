@@ -125,6 +125,7 @@ static void render(UI_Window* window)
     render_action(window, "      RZX Recording manager", UI_action_rzx_manager, SHORTCUTS_ACTION_RZX_MANAGER, left_x, &y);
     render_action(window, "      Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD, left_x, &y);
     render_action(window, "      Debugger", UI_action_debugger, SHORTCUTS_ACTION_DEBUGGER, left_x, &y);
+    render_item(window, "      Memory search", UI_action_memory_search, NULL, left_x, &y);
 
     render_separator(left_x, &y);
 

@@ -17,6 +17,7 @@
 #include "tape_ear_tracker.h"
 #include "tape_saver.h"
 #include "pokes.h"
+#include "memory_search.h"
 #include "audio.h"
 #include "u_pd_765_a.h"
 #include "floppy_sound.h"
@@ -252,6 +253,7 @@ void Spectrum_clean_up(void)
     Tape_clean_up();
     Tape_saver_clean_up();
     Pokes_clean_up();
+    Memory_search_clean_up();
     WD_clean_up();
     UPD_clean_up();
     Rewind_clear();
@@ -275,6 +277,7 @@ void Spectrum_reset(void)
     Memory_clean_up();
     Memory_init();
     Pokes_forget_changes();
+    Memory_search_machine_replaced();
 
     Z80_init();
 
@@ -364,6 +367,7 @@ bool Spectrum_emulate_frame(void)
     if (!frame_stopped)
     {
         Audio_start_frame();
+        Memory_search_write_frozen();
     }
     frame_stopped = false;
 

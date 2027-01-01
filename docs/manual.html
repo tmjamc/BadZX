@@ -518,6 +518,22 @@ function toggleTheme()
 </ul>
 <p>If the window covers the game, <b>detach the UI</b> to have it apart, even on another monitor.</p>
 
+<h3 id="memory-search">Memory search: find the lives of a game</h3>
+<p>To make your own pokes, choose <b>Memory search</b> in the context menu, or the button with the magnifying glass in the debugger. It works while you play:</p>
+<ol>
+    <li>With <b>Equal to</b>, type the lives you have now and press <kbd>Enter</kbd>. The window lists all the addresses of the RAM with that value.</li>
+    <li>Lose a life, type the new number and search again, or choose <b>Lower</b>. Only the addresses that also match this time stay. Repeat it until there are few left.</li>
+    <li>Click an address to add it to <b>Your values</b>. There, click its value to write another one, or check <b>Freeze</b> so that the game can't change it.</li>
+</ol>
+<ul>
+    <li><b>If you don't know the number,</b> as with an energy bar, start with <b>Any value</b>. Then use <b>Lower</b>, <b>Higher</b>, <b>Changed</b> or <b>Not changed</b>, which compare with the last search.</li>
+    <li><b>If nothing is found,</b> the game may keep the number in another way, as one less than what it shows. Choose <b>New</b> and start with <b>Any value</b>.</li>
+    <li>The numbers go from 0 to 255, one byte. You can also type them in hexadecimal, with <code>$</code>. The addresses are hexadecimal and, in the models with more memory, have the number of their RAM page before them.</li>
+    <li><b>Save your values</b> with the button of the disk, as a <code>.pok</code> file with one trainer for each. Click the name of a value to change how it's called there. A <code>.pok</code> file writes the value once, it doesn't freeze it.</li>
+    <li>A value stays frozen also with the window closed, until you reset the Spectrum, load something else or start or play an RZX recording. During a recording you can search, but not change anything.</li>
+    <li>With the debugger open, click the address of one of your values to see it there. A <b>Write</b> breakpoint on that address finds the code that takes your lives.</li>
+</ul>
+
 <h2 id="rzx">Recording your games (RZX)</h2>
 <p>An RZX recording keeps everything you do in a game, not a video, so it takes little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
 

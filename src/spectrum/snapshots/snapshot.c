@@ -9,6 +9,7 @@
 #include "models.h"
 #include "memory.h"
 #include "pokes.h"
+#include "memory_search.h"
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "ula.h"
@@ -215,6 +216,7 @@ bool Snapshot_z80_apply_beta_disk_boot(int unit)
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
 {
     Model_set(snapshot->model);
+    Memory_search_machine_replaced();
     Snapshot_z80_restore(snapshot);
 }
 

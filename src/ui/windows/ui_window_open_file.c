@@ -154,6 +154,7 @@ static char recording_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char tape_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char beta_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char p3dos_disk_name[UI_EDIT_MAX_LENGTH + 1] = "";
+static char pokes_name[UI_EDIT_MAX_LENGTH + 1] = "";
 static char suggested_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 // What is saved with each filter. The last one is for all the others
@@ -168,6 +169,7 @@ static const struct
     { FILE_TYPE_TAP, "New tape", tape_name },
     { FILE_TYPE_TRD, "Save disk", beta_disk_name },
     { FILE_TYPE_DSK, "Save disk", p3dos_disk_name },
+    { FILE_TYPE_POK, "Save pokes", pokes_name },
     { 0, "Save snapshot", UI_window_open_file_name }
 };
 

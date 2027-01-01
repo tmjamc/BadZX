@@ -37,7 +37,9 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_debugger.h"
+#include "ui_window_memory_search.h"
 #include "debugger.h"
+#include "memory_search.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_confirm.h"
@@ -53,6 +55,9 @@
 #define MESSAGE_RZX_FINISH_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Small copy not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_SAVE_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Recording not saved." UI_TEXT_DETAIL "The path of the file is too long."
 
+#define MESSAGE_POKES_PATH_TOO_LONG    UI_TEXT_ICON_WARNING " Pokes not saved." UI_TEXT_DETAIL "The path of the file is too long."
+#define MESSAGE_POKES_NOT_SAVED        UI_TEXT_ICON_WARNING " Pokes not saved." UI_TEXT_DETAIL "The file could not be written."
+#define MESSAGE_POKES_SAVED            UI_TEXT_ICON_FLASH " Pokes saved."
 #define MESSAGE_POKES_NOT_LOADED       UI_TEXT_ICON_WARNING " Pokes not loaded." UI_TEXT_DETAIL "The file is not a readable .pok, or it has no pokes."
 
 #define MESSAGE_TAPE_NOT_CREATED       UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The file could not be written."
@@ -673,6 +678,64 @@ void UI_action_open_pokes(void)
     UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_POK, on_select_pokes);
 }
 
+typedef struct
+{
+    char path[PATHS_SIZE];
+    char* text;
+    bool written;
+} PokesJob;
+
+static void save_pokes_work(void* data)
+{
+    PokesJob* job = data;
+    job->written = File_write(job->path, job->text, strlen(job->text)) == FILE_WRITE_OK;
+}
+
+static void save_pokes_done(void* data, bool completed)
+{
+    PokesJob* job = data;
+    if (completed)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, job->written ? MESSAGE_POKES_SAVED : MESSAGE_POKES_NOT_SAVED);
+        if (!job->written)
+        {
+            UI_action_save_failed();
+        }
+    }
+    free(job->text);
+    free(job);
+}
+
+static void save_pokes(const char* file_name)
+{
+    PokesJob* job = calloc(1, sizeof(PokesJob));
+    char* text = Memory_search_make_pokes();
+    if (job == NULL || text == NULL)
+    {
+        free(job);
+        free(text);
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_POKES_NOT_SAVED);
+        return;
+    }
+
+    snprintf(job->path, sizeof(job->path), "%s", file_name);
+    job->text = text;
+    Jobs_run_save(save_pokes_work, save_pokes_done, job);
+}
+
+static void on_save_pokes_file(const char* file_name)
+{
+    if (file_name != NULL && file_name[0])
+    {
+        save_file(file_name, Paths_has_file_extension(file_name, "pok") ? "" : ".pok", MESSAGE_POKES_PATH_TOO_LONG, save_pokes);
+    }
+}
+
+void UI_action_save_pokes(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_POK, on_save_pokes_file);
+}
+
 void UI_action_pokes(void)
 {
     close_context();
@@ -1103,6 +1166,11 @@ void UI_action_debugger(void)
         UI_window_debugger_show();
         Main_stop_in_debugger();
     }
+}
+
+void UI_action_memory_search(void)
+{
+    toggle_manager(&UI_window_memory_search, UI_window_memory_search_open);
 }
 
 void UI_action_keyboard(void)

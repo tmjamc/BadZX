@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 #include "z80.h"
 #include "ula.h"
 #include "memory.h"
@@ -19,6 +20,8 @@
 #define PREFIX_ED          0xed
 #define PREFIX_DD          0xdd
 #define PREFIX_FD          0xfd
+
+#define ADDRESS_COUNT      0x10000
 
 typedef enum
 {
@@ -50,6 +53,7 @@ typedef struct
 
 bool Debugger_active = false;
 bool Debugger_stopped = false;
+int Debugger_breakpoint_count = 0;
 
 static Mode mode = MODE_RUN;
 static bool started;            // The order has already seen its first instruction
@@ -64,19 +68,30 @@ static uint16_t call_sp;        // Where the address of its return is
 static bool stack_moved;        // The routine uses SP for something else, as to read data with POP, until it's back in own_sp
 static uint16_t own_sp;
 
+static bool breakpoints[ADDRESS_COUNT];
+static bool breakpoints_enabled = false;
+static bool is_breakpoint_interrupted = false; // An interrupt came before its instruction, or while a block one repeats: going back to it isn't another hit
+static uint16_t interrupted_address;
+static uint16_t interrupted_sp;
+
+static void update_active(void)
+{
+    Debugger_active = Debugger_stopped || mode != MODE_RUN || (breakpoints_enabled && Debugger_breakpoint_count > 0);
+}
+
 static void set_mode(Mode new_mode)
 {
     mode = new_mode;
     started = false;
     Debugger_stopped = false;
-    Debugger_active = new_mode != MODE_RUN;
+    update_active();
 }
 
 void Debugger_stop(void)
 {
     mode = MODE_RUN;
     Debugger_stopped = true;
-    Debugger_active = true;
+    update_active();
 }
 
 void Debugger_continue(void)
@@ -103,6 +118,36 @@ void Debugger_run_to(uint16_t address)
 {
     set_mode(MODE_RUN_TO);
     target_address = address;
+}
+
+bool Debugger_has_order(void)
+{
+    return mode != MODE_RUN;
+}
+
+bool Debugger_has_breakpoint(uint16_t address)
+{
+    return breakpoints[address];
+}
+
+void Debugger_toggle_breakpoint(uint16_t address)
+{
+    breakpoints[address] = !breakpoints[address];
+    Debugger_breakpoint_count += breakpoints[address] ? 1 : -1;
+    update_active();
+}
+
+void Debugger_remove_breakpoints(void)
+{
+    memset(breakpoints, 0, sizeof(breakpoints));
+    Debugger_breakpoint_count = 0;
+    update_active();
+}
+
+void Debugger_enable_breakpoints(bool enabled)
+{
+    breakpoints_enabled = enabled;
+    update_active();
 }
 
 // The stack grows down, and it can go past the end of the memory
@@ -145,12 +190,16 @@ static Kind get_kind(uint16_t address)
     return KIND_OTHER;
 }
 
+static bool is_repeating_block(uint16_t address)
+{
+    return Memory_read(address) == PREFIX_ED && (Memory_read((uint16_t)(address + 1)) & 0xf4) == 0xb0;
+}
+
 // CALL, RST, HALT and the block instructions that repeat
 static bool has_to_be_stepped_over(uint16_t address)
 {
     const uint8_t opcode = Memory_read(address);
-    return is_call(opcode) || opcode == Z80_OPCODE_HALT ||
-           (opcode == PREFIX_ED && (Memory_read((uint16_t)(address + 1)) & 0xf4) == 0xb0);
+    return is_call(opcode) || opcode == Z80_OPCODE_HALT || is_repeating_block(address);
 }
 
 static uint16_t get_next_address(uint16_t address)
@@ -167,7 +216,7 @@ static uint16_t get_next_address(uint16_t address)
 
 static void remember(void)
 {
-    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, Z80_fetch_count, get_kind(Z80_registers.pc.w) };
+    before = (Before){ Z80_registers.pc.w, Z80_registers.sp.w, Z80_registers.iff1, ULA_current_tact, Z80_fetch_count, mode == MODE_STEP_OUT ? get_kind(Z80_registers.pc.w) : KIND_OTHER };
 }
 
 static void start(void)
@@ -287,6 +336,36 @@ static bool is_order_done(void)
     }
 }
 
+// A HALT that waits, or a block instruction that repeats, only stops when the program gets to it
+static bool is_breakpoint_reached(void)
+{
+    if (!breakpoints_enabled || Debugger_breakpoint_count == 0)
+    {
+        return false;
+    }
+
+    const uint16_t pc = Z80_registers.pc.w;
+    if (breakpoints[before.pc] && is_interrupt_taken() && read_word(Z80_registers.sp.w) == before.pc)
+    {
+        is_breakpoint_interrupted = true;
+        interrupted_address = before.pc;
+        interrupted_sp = before.sp;
+    }
+
+    if (!breakpoints[pc] || (pc == before.pc && (Z80_get_internal_state().halted || is_repeating_block(pc))))
+    {
+        return false;
+    }
+
+    if (is_breakpoint_interrupted && pc == interrupted_address && Z80_registers.sp.w == interrupted_sp)
+    {
+        is_breakpoint_interrupted = false;
+        return false;
+    }
+
+    return true;
+}
+
 bool Debugger_check(void)
 {
     if (Debugger_stopped)
@@ -298,10 +377,15 @@ bool Debugger_check(void)
     {
         start();
     }
-    else if (has_run_something() && is_order_done())
+    else if (has_run_something())
     {
-        Debugger_stop();
-        return true;
+        // Both are asked always, as they keep track of the interrupts
+        const bool order_done = is_order_done();
+        if (is_breakpoint_reached() || order_done)
+        {
+            Debugger_stop();
+            return true;
+        }
     }
 
     remember();

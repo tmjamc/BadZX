@@ -30,9 +30,11 @@
 #define BUTTON_GROUP_MARGIN  12.0f
 
 #define CODE_PADDING         4.0f
+#define CODE_GUTTER          14.0f // The breakpoints
+#define BREAKPOINT_SIZE      10.0f
 #define CODE_CHARACTERS      52
 #define INSTRUCTION_COLUMN   19 // After the address and the bytes
-#define CODE_WIDTH           (CODE_CHARACTERS * CHARACTER_WIDTH + CODE_PADDING * 2.0f)
+#define CODE_WIDTH           (CODE_GUTTER + CODE_CHARACTERS * CHARACTER_WIDTH + CODE_PADDING * 2.0f)
 
 #define STATE_CHARACTERS     24
 #define STATE_WIDTH          (STATE_CHARACTERS * CHARACTER_WIDTH)
@@ -68,7 +70,6 @@
 static bool is_open = false; // Also read by the thread of the window
 
 static uint16_t top_address = 0;
-static int selected_address = NO_ADDRESS;
 static int hover_address = NO_ADDRESS;
 static UI_Scrollbar scrollbar = { .orientation = 1, .client_size = 0x10000 };
 
@@ -83,6 +84,11 @@ static bool has_stop = false;
 static int get_pc(void)
 {
     return Main_paused ? Z80_registers.pc.w : LISTING_NO_PC;
+}
+
+static bool can_step(void)
+{
+    return Main_paused && !Main_rzx_seeking;
 }
 
 static int get_code_rows(void)
@@ -145,7 +151,16 @@ static void code_wheel(int16_t delta_x, int16_t delta_y)
 
 static void code_click(void)
 {
-    selected_address = selected_address == hover_address ? NO_ADDRESS : hover_address;
+    Debugger_toggle_breakpoint((uint16_t)hover_address);
+}
+
+static void code_right_click(void)
+{
+    if (can_step())
+    {
+        Debugger_run_to((uint16_t)hover_address);
+        Main_run_debugger();
+    }
 }
 
 static const float* get_kind_color(Rom_NamesKind kind)
@@ -195,6 +210,15 @@ static void render_name(const Listing_Line* line, float x, float y)
     UI_text_render(text, x, y, get_kind_color(line->kind));
 }
 
+static void render_breakpoint(float x, float y, bool is_set)
+{
+    static const float COLOR[] = { 0.90f, 0.25f, 0.25f, 1.00f };
+    static const float HOVER_COLOR[] = { 0.90f, 0.25f, 0.25f, 0.35f }; // Where a click would put it
+
+    const float margin = (ROW_HEIGHT - BREAKPOINT_SIZE) / 2.0f;
+    UI_rect_fill(x + CODE_PADDING, y + margin, BREAKPOINT_SIZE, BREAKPOINT_SIZE, BREAKPOINT_SIZE / 2.0f, is_set ? COLOR : HOVER_COLOR);
+}
+
 static void render_scrollbar(const UI_Window* window, float x, float y, float height)
 {
     scrollbar.x = x;
@@ -233,7 +257,7 @@ static void render_code(const UI_Window* window, float x, float y)
         row += line.starts_block && row > 0 ? 1 : 0;
         if (line.name != NULL && row < rows)
         {
-            render_name(&line, x + CODE_PADDING, y + (float)row * ROW_HEIGHT);
+            render_name(&line, x + CODE_GUTTER + CODE_PADDING, y + (float)row * ROW_HEIGHT);
             row++;
         }
         if (row >= rows)
@@ -248,11 +272,6 @@ static void render_code(const UI_Window* window, float x, float y)
             UI_rect_fill(x, row_y, CODE_WIDTH, ROW_HEIGHT, 0.0f, UI_theme_current->TABLE_ROW_SELECTED_BACKGROUND_COLOR);
         }
 
-        if (address == selected_address)
-        {
-            UI_rect_fill(x, row_y, 2.0f, ROW_HEIGHT, 0.0f, UI_theme_current->LIST_SELECTED_MARK_COLOR);
-        }
-
         if (hover && UI_mouse_y >= row_y && UI_mouse_y < row_y + ROW_HEIGHT)
         {
             hover_address = address;
@@ -262,7 +281,12 @@ static void render_code(const UI_Window* window, float x, float y)
             }
         }
 
-        render_line(&line, is_next, x + CODE_PADDING, row_y);
+        if (Debugger_has_breakpoint(address) || address == hover_address)
+        {
+            render_breakpoint(x, row_y, Debugger_has_breakpoint(address));
+        }
+
+        render_line(&line, is_next, x + CODE_GUTTER + CODE_PADDING, row_y);
         address = (uint16_t)(address + line.length);
     }
 
@@ -272,6 +296,7 @@ static void render_code(const UI_Window* window, float x, float y)
         if (hover_address != NO_ADDRESS)
         {
             UI_set_hover_action(code_click);
+            UI_set_hover_right_action(code_right_click);
         }
     }
 }
@@ -461,11 +486,6 @@ static void render_state(float x, float y)
 #pragma endregion
 
 #pragma region Buttons
-static bool can_step(void)
-{
-    return Main_paused && !Main_rzx_seeking;
-}
-
 static void step_into(void)
 {
     Debugger_step_into();
@@ -489,12 +509,6 @@ static void go_on(void)
 {
     Debugger_continue();
     Main_set_paused(false);
-}
-
-static void run_to_click(void)
-{
-    Debugger_run_to((uint16_t)selected_address);
-    Main_run_debugger();
 }
 
 static void show_pc_click(void)
@@ -568,9 +582,11 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     render_button(window, UI_TEXT_ICON_STEP_INTO, "Step into: one instruction", SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, can_step(), step_into, &x, y);
     render_button(window, UI_TEXT_ICON_STEP_OVER, "Step over: a CALL with its whole routine", SHORTCUTS_ACTION_DEBUGGER_STEP_OVER, can_step(), step_over, &x, y);
     render_button(window, UI_TEXT_ICON_STEP_OUT, "Step out: until the routine returns", SHORTCUTS_ACTION_DEBUGGER_STEP_OUT, can_step(), step_out, &x, y);
-    render_button(window, UI_TEXT_ICON_FORWARD, "Run to the marked line. Click a line to mark it", SHORTCUTS_ACTION_NONE, can_step() && selected_address != NO_ADDRESS, run_to_click, &x, y);
     x += group_margin;
 
+    char name[TOOLTIP_SIZE];
+    snprintf(name, sizeof(name), "Remove all the breakpoints: %d", Debugger_breakpoint_count);
+    render_button(window, UI_TEXT_ICON_CROSS, name, SHORTCUTS_ACTION_NONE, Debugger_breakpoint_count > 0, Debugger_remove_breakpoints, &x, y);
     render_button(window, UI_TEXT_ICON_SEARCH, "Show the next instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
 }
 #pragma endregion
@@ -605,12 +621,13 @@ static void render(UI_Window* window)
     render_state(state_x + STATE_BOX_PADDING, y + STATE_BOX_TOP);
 }
 
-// What it had stopped goes on
+// What it had stopped goes on. The breakpoints stay, but without the window they don't stop
 static void on_close(void)
 {
     is_open = false;
     UI_window_save_layout(&UI_window_debugger, &Settings_current.windows.debugger);
 
+    Debugger_enable_breakpoints(false);
     const bool stopped = Debugger_stopped;
     Debugger_continue();
     if (stopped)
@@ -630,7 +647,7 @@ UI_Window UI_window_debugger =
 void UI_window_debugger_open(void)
 {
     has_stop = false;
-    selected_address = NO_ADDRESS;
+    Debugger_enable_breakpoints(true);
 
     if (!UI_window_restore_layout(&UI_window_debugger, &Settings_current.windows.debugger))
     {
@@ -659,5 +676,5 @@ bool UI_window_debugger_is_stopped(void)
 bool UI_window_debugger_has_keys(void)
 {
     // A step runs without the pause for a moment
-    return is_open && !UI_modal_count && (Main_paused || Debugger_active);
+    return is_open && !UI_modal_count && (Main_paused || Debugger_has_order());
 }

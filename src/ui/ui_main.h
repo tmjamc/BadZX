@@ -60,6 +60,7 @@ bool UI_is_mouse_over(const UI_Window* window, float x, float y, float width, fl
 void UI_set_hover(void* sender, void(*action)(void));
 void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delta_y));
 void UI_set_hover_action(void(*action)(void));
+void UI_set_hover_right_action(void(*action)(void)); // Instead of opening the context menu
 int UI_get_key_row(uint8_t key, int row, int row_count, int page_rows);
 void UI_set_tooltip(const char* tooltip);
 void UI_set_visibility_factor(float visibility_factor);

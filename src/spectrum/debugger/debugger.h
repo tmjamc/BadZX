@@ -9,13 +9,21 @@
 
 extern bool Debugger_active;  // There is a reason to stop, or it's stopped
 extern bool Debugger_stopped;
+extern int Debugger_breakpoint_count;
 
 void Debugger_stop(void);     // At the next instruction
-void Debugger_continue(void); // Without stopping again
+void Debugger_continue(void); // Until a breakpoint
 void Debugger_step_into(void); // One instruction, or the interrupt if it comes before. A HALT ends when its interrupt is taken
 void Debugger_step_over(void); // As one instruction: a CALL or RST with its routine, a block instruction, a HALT, and the interrupts that come meanwhile
 void Debugger_step_out(void);  // Until the current routine returns
 void Debugger_run_to(uint16_t address);
+bool Debugger_has_order(void); // A step, or running to an address, hasn't finished
+
+// By address, whatever page is there. They also stop the steps. They're kept until BadZX is closed, and only stop while they're enabled
+bool Debugger_has_breakpoint(uint16_t address);
+void Debugger_toggle_breakpoint(uint16_t address);
+void Debugger_remove_breakpoints(void);
+void Debugger_enable_breakpoints(bool enabled);
 
 // Before each instruction. Returns true if the machine must stop there
 bool Debugger_check(void);

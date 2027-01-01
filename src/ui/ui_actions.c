@@ -782,7 +782,7 @@ void UI_action_pause_resume(void)
     }
 
     // A step that takes long doesn't go on later
-    if (!Main_paused && Debugger_active)
+    if (!Main_paused && Debugger_has_order())
     {
         Debugger_stop();
     }

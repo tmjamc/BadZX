@@ -114,6 +114,7 @@ void* UI_hover_sender = NULL;
 const char* UI_tooltip = NULL;
 UI_Edit* UI_active_editor = NULL;
 
+static void(*hover_right_action)(void) = NULL;
 static void(*tooltip_action)(void) = NULL;
 static void(*last_tooltip_action)(void) = NULL;
 static const char* last_tooltip = NULL;
@@ -363,7 +364,14 @@ static void process_mouse_button(uint8_t button, bool pressed)
 
     if (button == 1 && pressed)
     {
-        UI_window_context_menu_open();
+        if (hover_right_action != NULL)
+        {
+            hover_right_action();
+        }
+        else
+        {
+            UI_window_context_menu_open();
+        }
     }
 
     if (button != 0)
@@ -873,6 +881,7 @@ void UI_render(void)
 
     UI_hover_sender = NULL;
     UI_hover_action = NULL;
+    hover_right_action = NULL;
     UI_hover_wheel = NULL;
     UI_scrollbar_begin_frame();
 
@@ -1228,6 +1237,11 @@ void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delt
 void UI_set_hover_action(void(*action)(void))
 {
     UI_hover_action = action;
+}
+
+void UI_set_hover_right_action(void(*action)(void))
+{
+    hover_right_action = action;
 }
 
 // Row to select when a key is pressed, or -1 if it's not a navigation key

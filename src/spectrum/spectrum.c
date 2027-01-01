@@ -344,9 +344,13 @@ static NO_INLINE bool emulate_frame_with_debugger(int frame)
             return false;
         }
 
+        // The end of a playback. Only with breakpoints, it's the same as without the debugger
         if (!step_machine())
         {
-            Debugger_stop();
+            if (Debugger_has_order())
+            {
+                Debugger_stop();
+            }
             return false;
         }
     }

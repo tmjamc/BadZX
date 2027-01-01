@@ -13,6 +13,7 @@
 #include "z80.h"
 #include "ula.h"
 #include "debugger.h"
+#include "debug_server.h"
 #include "rewind.h"
 #include "spectrum.h"
 #include "listing.h"
@@ -1065,7 +1066,7 @@ static void on_close(void)
     UI_debugger_memory_close();
 
     Rewind_forget_steps();
-    Debugger_enable_breakpoints(false);
+    Debugger_enable_breakpoints(Debug_server_connected);
     const bool stopped = Debugger_stopped;
     Debugger_continue();
     if (stopped && !Main_paused_before_debugger)
@@ -1104,6 +1105,11 @@ void UI_window_debugger_show(void)
     {
         UI_window_open(&UI_window_debugger);
     }
+}
+
+bool UI_window_debugger_is_open(void)
+{
+    return is_open;
 }
 
 bool UI_window_debugger_is_stopped(void)

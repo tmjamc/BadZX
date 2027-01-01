@@ -69,6 +69,7 @@ static Mode mode = MODE_RUN;
 static bool started;            // The order has already seen its first instruction
 static Before before;
 static uint16_t target_address; // Run to it, or the instruction after the one that is stepped over
+static uint16_t other_address;  // Also run to it: the same one if there is only one
 static uint16_t target_sp;      // With the stack at this height or above: not inside a deeper call of the same routine
 static bool has_target;
 static uint16_t start_address;
@@ -146,8 +147,14 @@ void Debugger_step_out(void)
 
 void Debugger_run_to(uint16_t address)
 {
+    Debugger_run_to_either(address, address);
+}
+
+void Debugger_run_to_either(uint16_t address, uint16_t other)
+{
     set_mode(MODE_RUN_TO);
     target_address = address;
+    other_address = other;
 }
 
 bool Debugger_has_order(void)
@@ -460,7 +467,7 @@ static bool is_order_done(void)
         case MODE_STEP_INTO: return Z80_registers.pc.w != before.pc || !Z80_get_internal_state().halted;
         case MODE_STEP_OVER: return is_step_over_done();
         case MODE_STEP_OUT:  return is_step_out_done();
-        case MODE_RUN_TO:    return Z80_registers.pc.w == target_address;
+        case MODE_RUN_TO:    return Z80_registers.pc.w == target_address || Z80_registers.pc.w == other_address;
         default:             return false;
     }
 }

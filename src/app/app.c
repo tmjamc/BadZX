@@ -16,6 +16,7 @@
 #include "ui_main.h"
 #include "pgo_train.h"
 #include "measure.h"
+#include "debug_server.h"
 #ifdef _WIN32
 #include "window_windows.h"
 #endif
@@ -1213,6 +1214,11 @@ NO_INLINE int App_main(int argument_count, char** arguments)
     if ((argument_count == 2 || argument_count == 3) && strcmp(arguments[1], MEASURE_OPTION) == 0)
     {
         Measure_start(argument_count == 3 ? atoi(arguments[2]) : 0);
+    }
+
+    if ((argument_count == 2 || argument_count == 3) && strcmp(arguments[1], DEBUG_SERVER_OPTION) == 0)
+    {
+        Debug_server_set_port(argument_count == 3 ? atoi(arguments[2]) : 0);
     }
 
     int exit_code = 1;

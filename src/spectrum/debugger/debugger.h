@@ -40,6 +40,7 @@ void Debugger_step_into(void); // One instruction, or the interrupt if it comes 
 void Debugger_step_over(void); // As one instruction: a CALL or RST with its routine, a block instruction, a HALT, and the interrupts that come meanwhile
 void Debugger_step_out(void);  // Until the current routine returns
 void Debugger_run_to(uint16_t address);
+void Debugger_run_to_either(uint16_t address, uint16_t other); // Whichever comes first
 bool Debugger_has_order(void); // A step, or running to an address, hasn't finished
 
 // By address, whatever page is there. They also stop the steps. They're kept until BadZX is closed, and only stop while they're enabled.

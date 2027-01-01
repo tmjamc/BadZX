@@ -37,6 +37,7 @@
 #include "rzx.h"
 #include "rewind.h"
 #include "debugger.h"
+#include "debug_server.h"
 #include "screenshot.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -827,6 +828,8 @@ static inline void wait_for_next_frame(int64_t spin_start_tick)
 {
     while (Platform_atomic_load(&thread_running))
     {
+        Debug_server_update(); // DeZog asks for many things, one after the other
+
         if (Audio_take_next_frame_request())
         {
             break;
@@ -868,6 +871,10 @@ static void thread_run(void* data)
     {
         UI_action_show_rom_error(); // The custom model of the settings, in Spectrum_init
     }
+    if (!Debug_server_init())
+    {
+        UI_window_error_show("The port for DeZog can't be used. Another program may be using it.");
+    }
     Display_unlock();
 
     while (Platform_atomic_load(&thread_running))
@@ -878,6 +885,7 @@ static void thread_run(void* data)
         Spectrum_set_throttle(UI_is_shortcut_held(SHORTCUTS_ACTION_FAST_FORWARD) || Tape_player_is_fast_loading());
 
         process_requests();
+        Debug_server_update();
 
         // Also while paused, so a disconnected controller is still detected and the HID reports don't pile up
         Game_controller_frame();
@@ -1003,6 +1011,8 @@ static void thread_run(void* data)
             wait_for_next_frame(frame_start_spin_tick);
         }
     }
+
+    Debug_server_clean_up();
 
     Display_lock();
     UI_clean_up();

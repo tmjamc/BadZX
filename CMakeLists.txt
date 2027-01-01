@@ -123,9 +123,9 @@ endif()
 add_subdirectory(src/libs/glfw EXCLUDE_FROM_ALL)
 
 if(WIN32)
-    set(badzx_system_sources src/app/entry.c src/input/game_controller.c src/platform/window_windows.c src/platform/http_client_windows.c src/libs/hidapi/windows/hid.c)
+    set(badzx_system_sources src/app/entry.c src/input/game_controller.c src/platform/window_windows.c src/platform/http_client_windows.c src/platform/local_socket_windows.c src/libs/hidapi/windows/hid.c)
 else()
-    set(badzx_system_sources src/app/entry_posix.c src/input/game_controller_glfw.c)
+    set(badzx_system_sources src/app/entry_posix.c src/input/game_controller_glfw.c src/platform/local_socket_posix.c)
 endif()
 
 add_executable(BadZX
@@ -136,6 +136,7 @@ WIN32
     src/app/app.c
     src/app/pgo_train.c
     src/app/measure.c
+    src/app/debug_server.c
     src/video/shaders.c
     src/video/textures.c
     src/video/display.c
@@ -326,7 +327,7 @@ if(NOT MSVC AND NOT BADZX_PGO STREQUAL "OFF")
 endif()
 
 if(WIN32)
-    target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32 winhttp)
+    target_link_libraries(BadZX PRIVATE glfw XInput cfgmgr32 winhttp ws2_32)
     # The C runtime calls main, as on the other systems, instead of the WinMain of the programs without a console
     target_link_options(BadZX PRIVATE /ENTRY:mainCRTStartup)
 else()

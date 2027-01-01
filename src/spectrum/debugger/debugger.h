@@ -21,6 +21,7 @@ bool Debugger_has_order(void); // A step, or running to an address, hasn't finis
 
 // By address, whatever page is there. They also stop the steps. They're kept until BadZX is closed, and only stop while they're enabled
 bool Debugger_has_breakpoint(uint16_t address);
+int Debugger_find_breakpoint(int address); // The first one from there on, or -1
 void Debugger_toggle_breakpoint(uint16_t address);
 void Debugger_remove_breakpoints(void);
 void Debugger_enable_breakpoints(bool enabled);

@@ -73,6 +73,7 @@
 #define UI_TEXT_ICON_STEP_INTO            UI_TEXT_FONT_ICONS "\x43" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_STEP_OVER            UI_TEXT_FONT_ICONS "\x44" UI_TEXT_FONT_NORMAL
 #define UI_TEXT_ICON_STEP_OUT             UI_TEXT_FONT_ICONS "\x45" UI_TEXT_FONT_NORMAL
+#define UI_TEXT_ICON_ADD                  UI_TEXT_FONT_ICONS "\x46" UI_TEXT_FONT_NORMAL
 
 // The texts are UTF-8. The fonts only have the characters of cp1252: the others are drawn as a similar one, or ?
 

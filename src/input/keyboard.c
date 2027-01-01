@@ -81,7 +81,7 @@ void Keyboard_update(void)
 {
     uint8_t rows[KEY_MATRIX_ROWS] = { 0 };
     uint8_t joystick_rows[KEY_MATRIX_ROWS] = { 0 };
-    const bool blocked = UI_modal_count > 0; // The keys are for the modal window, not for the Spectrum
+    const bool blocked = UI_modal_count > 0 || UI_active_editor != NULL; // The keys are for the modal window or the text, not for the Spectrum
 
     if (stroke_count > 0)
     {

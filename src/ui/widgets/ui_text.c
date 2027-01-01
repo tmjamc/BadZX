@@ -692,7 +692,7 @@ static const Glyph glyphs_icons[] =
     /* 43 */ { ATLAS_ICON_ARROW_STEP_IN, -2, 2, 20 },
     /* 44 */ { ATLAS_ICON_ARROW_STEP_OVER, -2, 2, 20 },
     /* 45 */ { ATLAS_ICON_ARROW_STEP_OUT, -2, 2, 20 },
-    /* 46 */ { 0 },
+    /* 46 */ { ATLAS_ICON_ADD, -2, 2, 20 },
     /* 47 */ { 0 },
     /* 48 */ { 0 },
     /* 49 */ { 0 },

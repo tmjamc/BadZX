@@ -130,6 +130,16 @@ bool Debugger_has_breakpoint(uint16_t address)
     return breakpoints[address];
 }
 
+int Debugger_find_breakpoint(int address)
+{
+    while (address < ADDRESS_COUNT && !breakpoints[address])
+    {
+        address++;
+    }
+
+    return address < ADDRESS_COUNT ? address : -1;
+}
+
 void Debugger_toggle_breakpoint(uint16_t address)
 {
     breakpoints[address] = !breakpoints[address];

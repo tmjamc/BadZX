@@ -249,6 +249,10 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
         {
             UI_window_close(NULL, true);
         }
+        else if (UI_active_editor != NULL)
+        {
+            UI_active_editor = NULL;
+        }
         else if (Main_rewinding)
         {
             Main_cancel_rewind();
@@ -301,17 +305,17 @@ static void process_keyboard(uint8_t key, bool pressed, bool repeat, bool shift,
     }
 }
 
-// The windows use some keys, but not the function keys nor the ones with Alt
+// The modal windows and the texts use some keys, but not the function keys nor the ones with Alt
 static bool is_shortcut_allowed(const InputEvent* event)
 {
-    if (!UI_modal_count || event->shortcut == SHORTCUTS_ACTION_FULL_SCREEN)
+    if ((!UI_modal_count && UI_active_editor == NULL) || event->shortcut == SHORTCUTS_ACTION_FULL_SCREEN)
     {
         return true;
     }
 
     const bool is_free_key = (event->code >= KEYBOARD_KEY_F1 && event->code <= KEYBOARD_KEY_F12) || event->code == KEYBOARD_KEY_INSERT || event->alt;
     const bool closes_window = event->shortcut == SHORTCUTS_ACTION_BASIC_KEYS && window_list[window_count - 1] == &UI_window_basic_keys;
-    return is_free_key && (UI_active_editor == NULL || closes_window);
+    return is_free_key && (!UI_modal_count || UI_active_editor == NULL || closes_window);
 }
 
 // Returns true if the key was used
@@ -559,6 +563,13 @@ static void process_input(void)
                 {
                     accept_modal_window();
                 }
+                else if (!UI_modal_count && UI_active_editor != NULL && event->code == KEYBOARD_KEY_RETURN)
+                {
+                    if (event->pressed && UI_active_editor->on_accept != NULL)
+                    {
+                        UI_active_editor->on_accept();
+                    }
+                }
                 else if (process_list_key(event))
                 {
                     break;
@@ -701,7 +712,7 @@ static bool render_windows(void)
 // Fades the UI in while there is something to show, and out when the mouse has been still for a while
 static void update_visibility(int64_t delta_ticks)
 {
-    if (hide_windows_delay_ticks > 0 || UI_window_debugger_is_stopped())
+    if (hide_windows_delay_ticks > 0 || UI_window_debugger_is_stopped() || UI_active_editor != NULL)
     {
         if (UI_visibility_factor < 1.0f)
         {

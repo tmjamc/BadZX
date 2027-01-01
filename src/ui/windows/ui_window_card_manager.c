@@ -47,9 +47,7 @@ static void eject_click(void)
 
 static void read_only_click(void)
 {
-    Settings_current.devices.divmmc_card_read_only = !Settings_current.devices.divmmc_card_read_only;
-    SD_card_set_read_only(Settings_current.devices.divmmc_card_read_only);
-    UI_action_show_card_read_only();
+    UI_action_set_card_read_only(!Settings_current.devices.divmmc_card_read_only);
 }
 
 static void render_name(float x, float y, float width)
@@ -125,7 +123,10 @@ static void render(UI_Window* window)
     x = left_x;
     y += row_height;
     const bool is_folder = SD_card_is_folder();
-    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, is_folder ? UI_CHECK_DISABLED : 0, is_folder || Settings_current.devices.divmmc_card_read_only, read_only_click }, &x, &y);
+    if (UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, is_folder ? UI_CHECK_DISABLED : 0, is_folder || Settings_current.devices.divmmc_card_read_only, read_only_click }, &x, &y))
+    {
+        UI_set_tooltip("Turning it off resets the Spectrum");
+    }
 
     y += row_height;
     render_state(left_x, y);

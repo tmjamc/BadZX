@@ -506,7 +506,7 @@ function toggleTheme()
 <p>Press <kbd>F4</kbd>, or choose <b>NMI button</b> in the context menu, to open the file browser of esxDOS at any moment. Move with the cursor keys, load a program with <kbd>Enter</kbd>, and press <kbd>Space</kbd> to leave.</p>
 <ul>
     <li><b>Saving:</b> what the programs save goes straight to the image, as on a real card, and can't be undone: keep a copy of the images you care about. It can't be rewound either: after a save, the rewind and the <b>Step back</b> of the debugger start again from there.</li>
-    <li><b>Read only,</b> in the same page or in the SD card manager, protects the image: the programs get an error when they try to save.</li>
+    <li><b>Read only,</b> in the same page or in the SD card manager, protects the image: the programs get an error when they try to save. Turning it off resets the Spectrum, because another program may have changed the image in the meantime.</li>
     <li><b>SD card manager:</b> with the DivMMC turned on, it's in the context menu and in the top menu, where a green mark shows that the card is working. It inserts another card, which resets the Spectrum, or ejects the one it has. Don't eject it while the light is on.</li>
     <li>Only one BadZX at a time can write to an image. If another one is using it, or the file is write protected, the card is read only and a message says so.</li>
     <li><b>With a folder,</b> the files that you add, change or delete are noticed when it's inserted again or BadZX starts. Hidden files aren't shown, nor the ones of 4 GB or more. The names that don't have 8 letters and an extension of 3 are shortened, as <code>LONGNA~1.TAP</code>. A folder with more than 200,000 files can't be used.</li>

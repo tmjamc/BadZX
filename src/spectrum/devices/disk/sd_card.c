@@ -474,6 +474,10 @@ void SD_card_set_read_only(bool read_only)
     if (file != NULL)
     {
         open_file(read_only);
+        if (writable)
+        {
+            Rewind_clear(); // In its states, the program remembers the image as it was
+        }
     }
 }
 

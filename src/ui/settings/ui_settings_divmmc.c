@@ -53,18 +53,17 @@ static void apply(void)
     const bool needs_reset = is_connected != devices->divmmc || (is_connected && are_files_changed);
 
     devices->divmmc = is_connected;
-    devices->divmmc_card_read_only = is_card_read_only;
     snprintf(devices->divmmc_rom_path, sizeof(devices->divmmc_rom_path), "%s", rom_path);
     snprintf(devices->divmmc_card_path, sizeof(devices->divmmc_card_path), "%s", card_path);
 
     if (needs_reset)
     {
+        devices->divmmc_card_read_only = is_card_read_only;
         UI_action_restart_divmmc();
     }
     else if (is_read_only_changed)
     {
-        SD_card_set_read_only(is_card_read_only);
-        UI_action_show_card_read_only();
+        UI_action_set_card_read_only(is_card_read_only);
     }
 }
 

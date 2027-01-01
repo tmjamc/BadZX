@@ -973,6 +973,27 @@ void UI_action_show_card_read_only(void)
     }
 }
 
+void UI_action_set_card_read_only(bool read_only)
+{
+    Settings_current.devices.divmmc_card_read_only = read_only;
+    SD_card_set_read_only(read_only);
+    UI_action_show_card_read_only();
+
+    // While it was read only, another program could write to the image. The system of the card still remembers how it was, and would write over
+    // that, so it has to start again
+    if (SD_card_is_writable())
+    {
+        if (DivMMC_connected)
+        {
+            Main_reset();
+        }
+        else
+        {
+            DivMMC_reset(); // Its RAM waits for another model. What is running doesn't use it
+        }
+    }
+}
+
 void UI_action_restart_divmmc(void)
 {
     DivMMC_load();

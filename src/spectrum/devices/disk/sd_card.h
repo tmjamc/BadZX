@@ -35,7 +35,7 @@ void SD_card_eject(void);
 bool SD_card_is_inserted(void);
 bool SD_card_is_folder(void);
 
-void SD_card_set_read_only(bool read_only); // The program that uses the card doesn't notice
+void SD_card_set_read_only(bool read_only); // When it can be written again, the DivMMC needs a reset: the image may have changed
 bool SD_card_is_writable(void); // Also false if the system doesn't allow it, or while another program is writing to the file
 
 uint32_t SD_card_get_sector_count(void);

@@ -120,6 +120,7 @@ static uint32_t table_sectors;
 static uint32_t partition_sectors;
 static FILE* open_file = NULL; // The last one read, as a file is usually read from its start to its end
 static size_t open_item;
+static bool is_file_in_use = false; // Read in this frame
 
 static bool add_item(char* path, uint32_t size, bool folder, uint32_t parent, uint32_t entry)
 {
@@ -581,6 +582,15 @@ static void close_open_file(void)
     }
 }
 
+void Folder_card_end_frame(void)
+{
+    if (!is_file_in_use)
+    {
+        close_open_file();
+    }
+    is_file_in_use = false;
+}
+
 void Folder_card_close(void)
 {
     close_open_file();
@@ -698,6 +708,7 @@ static bool read_item(size_t index, uint64_t position, uint8_t* data)
         open_file = Platform_open_file(item->path, "rb");
         open_item = index;
     }
+    is_file_in_use = true;
     return open_file != NULL && Platform_seek_file(open_file, (int64_t)position) && fread(data, 1, length, open_file) == length;
 }
 

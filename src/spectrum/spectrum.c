@@ -13,6 +13,7 @@
 #include "dac.h"
 #include "wd_1793.h"
 #include "divmmc.h"
+#include "folder_card.h"
 #include "zx_printer.h"
 #include "tape.h"
 #include "tape_player.h"
@@ -423,6 +424,8 @@ bool Spectrum_emulate_frame(void)
 
     // Its window shows the paper while it prints
     ZX_printer_update();
+
+    Folder_card_end_frame();
 
     Audio_end_frame();
     return true;

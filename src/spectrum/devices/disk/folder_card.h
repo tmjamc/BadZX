@@ -10,6 +10,7 @@
 // Returns the sectors of the card, or 0, without a card, if the folder has too many files for one
 uint32_t Folder_card_open(const char* path);
 void Folder_card_close(void);
+void Folder_card_end_frame(void); // Closes the last file if it's no longer being read: while it's open, Windows doesn't let other programs replace it
 
 // Returns false if the file has changed or can't be read
 bool Folder_card_read_sector(uint32_t sector, uint8_t* data);

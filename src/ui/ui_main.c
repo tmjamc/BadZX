@@ -50,9 +50,6 @@
 #define FADE_TICKS                  2000000.0f
 #define INPUT_QUEUE_SIZE            256
 #define CLOSING_WINDOWS_MAX         8
-// Frames without reading the Kempston mouse
-#define MOUSE_CAPTURE_FRAMES        50  // To capture it, the program has to be reading it
-#define MOUSE_RELEASE_FRAMES        150 // It's released if the program no longer reads it
 #define MONITOR_SCALE_MAX           4.0f
 #define MESSAGE_MOUSE_CAPTURED      UI_TEXT_ICON_JOYSTICK " Mouse captured." UI_TEXT_DETAIL "Press Esc to release it."
 #define VIEWPORT_MIN_WIDTH          700.0f
@@ -375,10 +372,11 @@ static bool process_list_key(const InputEvent* event)
     return true;
 }
 
-// A click on the screen gives the mouse to the Spectrum, but only if its program is using it. Otherwise the click would only lose the pointer
+// A click on the screen gives the mouse to the Spectrum until Esc is pressed. Whether its program reads the mouse isn't looked at: some stop
+// reading it for a while, as when they wait for a key
 static void capture_mouse(void)
 {
-    if (!Settings_current.devices.kempston_mouse || UI_modal_count || Main_paused || Main_rewinding || !Kempston_mouse_was_read(MOUSE_CAPTURE_FRAMES))
+    if (!Settings_current.devices.kempston_mouse || UI_modal_count || Main_paused || Main_rewinding)
     {
         return;
     }
@@ -395,7 +393,7 @@ static void update_mouse_capture(void)
     {
         Kempston_mouse_release_buttons();
     }
-    else if (!Settings_current.devices.kempston_mouse || Main_paused || Main_rewinding || !Kempston_mouse_was_read(MOUSE_RELEASE_FRAMES))
+    else if (!Settings_current.devices.kempston_mouse || Main_paused || Main_rewinding)
     {
         App_capture_mouse(false);
     }
@@ -441,7 +439,8 @@ static void process_mouse_button(uint8_t button, bool pressed)
         UI_focus_reset(window_list[window_count - 1]);
     }
 
-    if (UI_window_under_mouse == NULL)
+    // A notification has nothing to click, so it's as the screen under it
+    if (UI_window_under_mouse == NULL || UI_window_under_mouse == &UI_window_notification)
     {
         if (UI_modal_count)
         {

@@ -1,6 +1,5 @@
 #include "kempston_mouse.h"
 
-#include <limits.h>
 #include "compiler.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -39,7 +38,6 @@ static Button buttons[KEMPSTON_MOUSE_BUTTON_COUNT];
 static float pending_x = 0.0f; // Not applied yet, with the fractions left
 static float pending_y = 0.0f;
 static int pending_wheel = 0;
-static int frames_since_read = INT_MAX;
 
 bool Kempston_mouse_is_port(uint16_t addr)
 {
@@ -56,8 +54,6 @@ bool Kempston_mouse_is_port(uint16_t addr)
 
 uint8_t Kempston_mouse_read(uint16_t addr)
 {
-    frames_since_read = 0;
-
     switch (addr & PORT_MASK)
     {
         case PORT_X:
@@ -104,11 +100,6 @@ void Kempston_mouse_frame(void)
             buttons[i].frames_left--;
         }
     }
-
-    if (frames_since_read < INT_MAX)
-    {
-        frames_since_read++;
-    }
 }
 
 void Kempston_mouse_move(float delta_x, float delta_y)
@@ -137,9 +128,4 @@ void Kempston_mouse_release_buttons(void)
 void Kempston_mouse_turn_wheel(int delta)
 {
     pending_wheel += delta;
-}
-
-bool Kempston_mouse_was_read(int frames)
-{
-    return frames_since_read <= frames;
 }

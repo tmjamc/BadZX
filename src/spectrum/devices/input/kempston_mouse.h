@@ -21,6 +21,5 @@ void Kempston_mouse_move(float delta_x, float delta_y); // In pixels of the Spec
 void Kempston_mouse_set_button(Kempston_Mouse_Button button, bool pressed);
 void Kempston_mouse_release_buttons(void);
 void Kempston_mouse_turn_wheel(int delta); // In units of the wheel, positive upwards
-bool Kempston_mouse_was_read(int frames); // Whether the program has read it in the last frames
 
 #endif

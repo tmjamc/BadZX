@@ -138,7 +138,7 @@ What a program saves with the routine of the ROM (`SAVE`) goes to the inserted t
   - Sinclair
   - Cursor
   - Fuller
-- **Kempston mouse**, with its three buttons and its wheel. The PC mouse is only captured while the program uses it.
+- **Kempston mouse**, with its three buttons and its wheel. A click on the screen captures the PC mouse, and Esc releases it.
 
 ### Implementation and libraries
 

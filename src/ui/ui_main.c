@@ -1261,7 +1261,11 @@ void UI_set_hover(void* sender, void(*action)(void))
 
 void UI_set_hover_wheel(void* sender, void(*wheel)(int16_t delta_x, int16_t delta_y))
 {
-    UI_hover_sender = sender;
+    // Without one, what is under the mouse inside that area keeps its own for its click
+    if (sender != NULL)
+    {
+        UI_hover_sender = sender;
+    }
     UI_hover_wheel = wheel;
 }
 

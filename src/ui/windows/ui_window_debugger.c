@@ -63,6 +63,7 @@
 
 // The memory, in another box under the code
 #define MEMORY_PADDING       8.0f
+#define MEMORY_BOX_RIGHT     6.0f // After the scroll bar, as in the code
 #define MEMORY_BOX_HEIGHT    (MEMORY_PADDING * 2.0f + UI_DEBUGGER_MEMORY_HEIGHT)
 
 // The breakpoints, in another box under the state
@@ -776,7 +777,7 @@ static void render_breakpoints(const UI_Window* window, float x, float y, float 
     const int rows = (int)((height - LIST_TOP - STATE_BOX_TOP) / ROW_HEIGHT);
     if (Debugger_breakpoint_count == 0)
     {
-        UI_text_render("Breakpoints: click a line", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+        UI_text_render("(No breakpoints)", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
         return;
     }
 
@@ -922,7 +923,7 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     char name[TOOLTIP_SIZE];
     snprintf(name, sizeof(name), "Remove all the breakpoints: %d", Debugger_breakpoint_count);
     render_button(window, UI_TEXT_ICON_CROSS, name, SHORTCUTS_ACTION_NONE, Debugger_breakpoint_count > 0, Debugger_remove_breakpoints, &x, y);
-    render_button(window, UI_TEXT_ICON_SEARCH, "Show the next instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
+    render_button(window, UI_TEXT_ICON_MY_LOCATION, "Go to current instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
 }
 #pragma endregion
 
@@ -959,7 +960,7 @@ static void render(UI_Window* window)
     render_box(state_x, list_y, STATE_BOX_WIDTH, list_height);
 
     render_code(window, x + CODE_BOX_PADDING, y + CODE_BOX_PADDING);
-    UI_debugger_memory_render(window, x + MEMORY_PADDING, memory_y + MEMORY_PADDING, CODE_BOX_WIDTH - MEMORY_PADDING - 2.0f);
+    UI_debugger_memory_render(window, x + MEMORY_PADDING, memory_y + MEMORY_PADDING, CODE_BOX_WIDTH - MEMORY_PADDING - MEMORY_BOX_RIGHT);
     render_state(window, state_x + STATE_BOX_PADDING, y + STATE_BOX_TOP);
     render_breakpoints(window, state_x + STATE_BOX_PADDING, list_y, list_height);
 }

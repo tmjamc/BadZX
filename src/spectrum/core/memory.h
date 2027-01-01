@@ -11,6 +11,7 @@
 
 #define MEMORY_SLOT_SHIFT 13 // 8K
 #define MEMORY_SLOT_COUNT 8
+#define MEMORY_SLOT_SIZE  (1 << MEMORY_SLOT_SHIFT)
 
 // Memory map used by the inline accessors below, one pointer per slot of 8K. The models page banks of 16K, some devices only 8K.
 // The pointers are pre-biased by the start address of their slot, so a slot is indexed with the whole
@@ -29,7 +30,8 @@ typedef enum
     MEMORY_PAGE_NONE      = 0,
     MEMORY_PAGE_ROM       = 1,
     MEMORY_PAGE_RAM       = 2,
-    MEMORY_PAGE_BETA_DISK = 3
+    MEMORY_PAGE_BETA_DISK = 3,
+    MEMORY_PAGE_DEVICE    = 4 // See Memory_set_device_pages
 } Memory_PageType;
 
 typedef struct
@@ -41,6 +43,7 @@ typedef struct
 extern uint8_t* Memory_screen;
 extern int Memory_active_rom_page;
 extern bool Memory_beta_disk_rom_enabled;
+extern bool Memory_device_paged;
 extern bool Memory_contended_bank[4];
 
 void Memory_init(void);
@@ -56,6 +59,10 @@ const uint8_t* Memory_get_beta_disk_rom(void); // NULL without the Beta disk
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
 bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back
 void Memory_set_beta_disk_rom(bool enable);
+
+// Two pages of 8K of a device over the ROM of the model, which stay there until it changes them, or NULL for the ROM. The low one can't be
+// written. They aren't seen with RAM at 0 (the special paging of the +2A and +3), as a device can only turn off the ROM
+void Memory_set_device_pages(uint8_t* low_page, uint8_t* high_page, bool is_high_page_writable);
 bool Memory_is_ld_bytes_paged(void); // The 48K BASIC ROM, with the original tape loading routine
 bool Memory_is_sa_bytes_paged(void); // The same with the saving routine
 bool Memory_is_paging_locked(void);
@@ -79,10 +86,6 @@ static FORCE_INLINE void Memory_write(uint16_t addr, uint8_t data)
     *ptr = data;
 }
 
-// RAM at any address in the Inves, also under the ROM
-static FORCE_INLINE uint8_t Memory_read_inves_ram(uint16_t addr)
-{
-    return Memory_map.write[addr >> MEMORY_SLOT_SHIFT][addr];
-}
+uint8_t Memory_read_inves_ram(uint16_t addr); // RAM at any address in the Inves, also under the ROM
 
 #endif

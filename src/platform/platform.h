@@ -136,6 +136,10 @@ FILE* Platform_open_file(const char* path, const char* mode);
 // Doesn't return until what was written to the file is on the disk, also if the power goes off. Returns false if it could not be written
 bool Platform_flush_file(FILE* file);
 
+// Also with files of more than 2 GB. The length is -1 if it can't be known
+bool Platform_seek_file(FILE* file, int64_t position);
+int64_t Platform_get_file_length(FILE* file);
+
 // Puts a file in the place of another one of the same folder, or gives it that name if there is none. The new file keeps the permissions of the
 // old one, which is never left half written. Returns false (and nothing changes) if it can't, or if that would replace more than the
 // contents: a link, or a file of another user

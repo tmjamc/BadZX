@@ -41,6 +41,7 @@ static const ActionInfo ACTIONS[SHORTCUTS_ACTION_COUNT] =
     [SHORTCUTS_ACTION_REWIND]                = { "Rewind (hold)", "rewind", KEYBOARD_KEY_F6 },
     [SHORTCUTS_ACTION_SCREENSHOT]            = { "Take screenshot", "screenshot", KEYBOARD_KEY_F10 },
     [SHORTCUTS_ACTION_RESET]                 = { "Reset", "reset", KEYBOARD_KEY_F5 },
+    [SHORTCUTS_ACTION_NMI]                   = { "NMI button (DivMMC)", "nmi", KEYBOARD_KEY_F4 },
     [SHORTCUTS_ACTION_SELECT_MODEL]          = { "Select model", "selectModel", KEYBOARD_KEY_F9 },
     [SHORTCUTS_ACTION_PAUSE]                 = { "Pause / Resume", "pause", 0 },
     [SHORTCUTS_ACTION_FAST_FORWARD]          = { "Fast forward (hold)", "fastForward", KEYBOARD_KEY_F7 },

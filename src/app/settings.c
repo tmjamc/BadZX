@@ -83,6 +83,9 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.auto_load_media = true;
     Settings_current.devices.kempston_mouse = false;
     Settings_current.devices.mouse_middle_button_capture = false;
+    Settings_current.devices.divmmc = false;
+    Settings_current.devices.divmmc_rom_path[0] = '\0';
+    Settings_current.devices.divmmc_card_path[0] = '\0';
     Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
@@ -460,6 +463,9 @@ void Settings_init(void)
             read_bool(devices, "autoLoadMedia", &d->auto_load_media);
             read_bool(devices, "kempstonMouse", &d->kempston_mouse);
             read_bool(devices, "mouseMiddleButtonCapture", &d->mouse_middle_button_capture);
+            read_bool(devices, "divmmc", &d->divmmc);
+            read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcRomPath"), d->divmmc_rom_path, sizeof(d->divmmc_rom_path));
+            read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcCardPath"), d->divmmc_card_path, sizeof(d->divmmc_card_path));
             read_int(devices, "joystick1Type", (int*)&d->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_int(devices, "joystick2Type", (int*)&d->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joysticks[0].path, sizeof(d->joysticks[0].path));
@@ -581,6 +587,9 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
     cJSON_AddBoolToObject(devices, "kempstonMouse", Settings_current.devices.kempston_mouse);
     cJSON_AddBoolToObject(devices, "mouseMiddleButtonCapture", Settings_current.devices.mouse_middle_button_capture);
+    cJSON_AddBoolToObject(devices, "divmmc", Settings_current.devices.divmmc);
+    cJSON_AddStringToObject(devices, "divmmcRomPath", Settings_current.devices.divmmc_rom_path);
+    cJSON_AddStringToObject(devices, "divmmcCardPath", Settings_current.devices.divmmc_card_path);
     cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joysticks[0].type);
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joysticks[1].type);
     cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joysticks[0].path);

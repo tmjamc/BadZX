@@ -28,7 +28,9 @@ static const struct
     { "rzx", FILE_TYPE_RZX },
     { "pok", FILE_TYPE_POK },
     { "rom", FILE_TYPE_ROM },
-    { "bin", FILE_TYPE_ROM }
+    { "bin", FILE_TYPE_ROM },
+    { "img", FILE_TYPE_CARD },
+    { "mmc", FILE_TYPE_CARD }
 };
 
 uint16_t File_type_get(const char* file_name)

@@ -37,6 +37,7 @@ The following features are implemented in the current version.
 - Inves Spectrum+
 - Pentagon 128K
 - Custom models based on any of these, with other ROMs, and with or without the AY and the Beta Disk
+- **DivMMC**, with the image of an SD card, read only for now. It needs the ROM of esxDOS, which isn't included.
 
 ### Emulation accuracy
 

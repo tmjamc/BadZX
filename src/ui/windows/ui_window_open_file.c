@@ -251,6 +251,10 @@ static char* file_icon(const char* name, uint16_t filter)
     {
         return UI_TEXT_ICON_FLASH;
     }
+    if (type & FILE_TYPE_CARD)
+    {
+        return UI_TEXT_ICON_HARD_DISK;
+    }
     return NULL;
 }
 
@@ -753,10 +757,16 @@ static void button_cancel_click(void)
     UI_window_close(&UI_window_open_file, true);
 }
 
+// The files that are chosen from another window, which aren't games
+static bool is_part_filter(uint16_t filter)
+{
+    return filter == FILE_TYPE_ROM || filter == FILE_TYPE_POK || filter == FILE_TYPE_CARD;
+}
+
 // The dialog has the panel with the information of the game
 static bool shows_game(void)
 {
-    return mode == UI_OPEN_FILE_MODE_OPEN && file_filter != FILE_TYPE_ROM && file_filter != FILE_TYPE_POK;
+    return mode == UI_OPEN_FILE_MODE_OPEN && !is_part_filter(file_filter);
 }
 
 static void game_zip_done(void* data, bool completed)
@@ -1294,14 +1304,14 @@ void UI_window_open_file_suggest_name(const char* title, const char* name)
 
 void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
 {
-    if (UI_modal_count && filter != FILE_TYPE_ROM && filter != FILE_TYPE_POK)
+    if (UI_modal_count && !is_part_filter(filter))
     {
         return;
     }
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == FILE_TYPE_TAPES ? "Open tape file" : (filter == FILE_TYPE_RZX ? "Open recording" : (filter == FILE_TYPE_ROM ? "Open ROM file" : (filter == FILE_TYPE_POK ? "Open pokes" : "Open media")));
+        UI_window_open_file.title = filter == FILE_TYPE_TAPES ? "Open tape file" : (filter == FILE_TYPE_RZX ? "Open recording" : (filter == FILE_TYPE_ROM ? "Open ROM file" : (filter == FILE_TYPE_POK ? "Open pokes" : (filter == FILE_TYPE_CARD ? "Open card image" : "Open media"))));
     }
     else
     {

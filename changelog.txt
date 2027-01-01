@@ -1,6 +1,13 @@
 BadZX v0.10.0-alpha - changes since v0.9.0-alpha (1 January 2027)
 =================================================================
 
+SD cards: DivMMC
+----------------
+- New page in Settings: an interface that loads programs from the image of an SD card,
+  with a system as esxDOS. Its ROM isn't included: choose its file, also inside its zip.
+- F4 presses its NMI button, which opens the file browser of esxDOS.
+- For now the card can only be read. Not on the Pentagon, nor in RZX recordings.
+
 Kempston mouse
 --------------
 - New option in Settings, Joysticks. Click the screen to use it, and press Esc to get

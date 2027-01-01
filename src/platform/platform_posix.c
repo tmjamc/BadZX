@@ -213,6 +213,16 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return fopen(path, mode);
 }
 
+bool Platform_seek_file(FILE* file, int64_t position)
+{
+    return fseeko(file, (off_t)position, SEEK_SET) == 0;
+}
+
+int64_t Platform_get_file_length(FILE* file)
+{
+    return fseeko(file, 0, SEEK_END) == 0 ? (int64_t)ftello(file) : -1;
+}
+
 bool Platform_flush_file(FILE* file)
 {
     // Some file systems can't do it

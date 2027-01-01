@@ -59,6 +59,7 @@ static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
 uint8_t* Memory_screen;
 int Memory_active_rom_page;
 bool Memory_beta_disk_rom_enabled;
+bool Memory_device_paged = false;
 bool Memory_contended_bank[BANK_COUNT];
 
 static bool paging_enabled = false;
@@ -80,6 +81,10 @@ static uint8_t* ram;
 static int ram_count = 0;
 
 static int beta_disk_rom_page;
+
+static uint8_t* device_low_page = NULL;
+static uint8_t* device_high_page = NULL;
+static bool is_device_high_page_writable = false;
 
 // ROMs are embedded in the executable (see resources.rc). A resource that can't be found leaves the page filled
 // with 0xff (RST 38h), which can only happen if resources.rc and the model tables are out of step.
@@ -146,6 +151,18 @@ static void map_device(void)
     if (Memory_beta_disk_rom_enabled)
     {
         map_bank(Memory_map.read, 0, rom + beta_disk_rom_page * PAGE_SIZE);
+    }
+
+    Memory_device_paged = device_low_page != NULL && bank_ram_pages[0] == READ_ONLY_PAGE;
+    if (Memory_device_paged)
+    {
+        uint8_t* high_page = (uint8_t*)((uintptr_t)device_high_page - MEMORY_SLOT_SIZE);
+        Memory_map.read[0] = device_low_page;
+        Memory_map.read[1] = high_page;
+        if (is_device_high_page_writable)
+        {
+            Memory_map.write[1] = high_page;
+        }
     }
 }
 
@@ -280,6 +297,8 @@ void Memory_init(void)
     port_7ffd = 0;
     port_1ffd = 0;
     Memory_beta_disk_rom_enabled = false;
+    device_low_page = NULL;
+    Memory_device_paged = false;
 
     if (paging_enabled)
     {
@@ -363,6 +382,11 @@ Memory_Page Memory_get_page(int bank)
         return (Memory_Page){ MEMORY_PAGE_BETA_DISK, 0 };
     }
 
+    if (bank == 0 && Memory_device_paged)
+    {
+        return (Memory_Page){ MEMORY_PAGE_DEVICE, 0 };
+    }
+
     if (bank_ram_pages[bank] != READ_ONLY_PAGE)
     {
         return (Memory_Page){ MEMORY_PAGE_RAM, bank_ram_pages[bank] };
@@ -415,9 +439,27 @@ void Memory_set_beta_disk_rom(bool enable)
     map_device();
 }
 
+void Memory_set_device_pages(uint8_t* low_page, uint8_t* high_page, bool is_high_page_writable)
+{
+    device_low_page = low_page;
+    device_high_page = high_page;
+    is_device_high_page_writable = is_high_page_writable;
+
+    if (bank_ram_pages[0] == READ_ONLY_PAGE)
+    {
+        set_rom_bank(Memory_active_rom_page);
+        map_device();
+    }
+}
+
+uint8_t Memory_read_inves_ram(uint16_t addr)
+{
+    return addr < PAGE_SIZE ? ram[INVES_UNDER_ROM_PAGE * PAGE_SIZE + addr] : Memory_read(addr);
+}
+
 static bool is_basic_rom_paged(void)
 {
-    return !Memory_beta_disk_rom_enabled && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
+    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
 }
 
 bool Memory_is_ld_bytes_paged(void)

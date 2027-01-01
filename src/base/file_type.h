@@ -19,6 +19,7 @@
 #define FILE_TYPE_RZX       0x1000
 #define FILE_TYPE_POK       0x2000
 #define FILE_TYPE_ROM       0x4000
+#define FILE_TYPE_CARD      0x8000 // The image of an SD card
 
 #define FILE_TYPE_TAPES       (FILE_TYPE_TAP | FILE_TYPE_TZX | FILE_TYPE_PZX | FILE_TYPE_WAV)
 #define FILE_TYPE_BETA_DISKS  (FILE_TYPE_TRD | FILE_TYPE_SCL)

@@ -9,6 +9,7 @@
 #include "ui_text.h"
 #include "settings.h"
 #include "rzx.h"
+#include "divmmc.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -16,10 +17,10 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               19     // Without the one that stops a playback
+#define ITEM_COUNT               20     // Without the one that stops a playback nor the one of the DivMMC
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
-#define COMPACT_ITEM_HEIGHT      24.0f
+#define COMPACT_ITEM_HEIGHT      22.0f
 #define COMPACT_SEPARATOR_MARGIN 4.0f
 
 #ifdef __APPLE__
@@ -50,7 +51,7 @@ static float get_separator_margin(void)
 
 static float get_menu_height(void)
 {
-    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0);
+    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0) + (DivMMC_connected ? 1 : 0);
     return get_item_height() * (float)item_count + (get_separator_margin() * 2.0f + ITEM_GAP) * SEPARATOR_COUNT + UI_theme_current->CONTROLS_MARGIN * 2.0f;
 }
 
@@ -109,6 +110,10 @@ static void render(UI_Window* window)
     render_action(window, "      Rewind", UI_action_rewind, SHORTCUTS_ACTION_REWIND, left_x, &y);
     render_action(window, "      Take screenshot", UI_action_screenshot, SHORTCUTS_ACTION_SCREENSHOT, left_x, &y);
     render_action(window, "      Reset", UI_action_reset, SHORTCUTS_ACTION_RESET, left_x, &y);
+    if (DivMMC_connected)
+    {
+        render_action(window, "      NMI button", UI_action_nmi, SHORTCUTS_ACTION_NMI, left_x, &y);
+    }
     render_action(window, "      Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES, left_x, &y);
 
     // Only while a recording plays (the menu is taller then)

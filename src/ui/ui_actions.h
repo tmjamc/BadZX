@@ -7,6 +7,7 @@
 // Why a recording can't go on after a change (reason of UI_action_ask_recording)
 #define UI_RECORDING_ENDS_INVES  "The Inves Spectrum+ can't be recorded."
 #define UI_RECORDING_ENDS_CUSTOM "The custom models can't be recorded."
+#define UI_RECORDING_ENDS_DIVMMC "The Spectrum can't be recorded with the DivMMC."
 
 // The one of a model, NULL if it can be recorded
 const char* UI_action_recording_end_reason(const Model_Info* model);
@@ -35,6 +36,8 @@ void UI_action_pokes(void);
 void UI_action_open_pokes(void); // Also over the window of the pokes
 void UI_action_pause_resume(void);
 void UI_action_reset(void);
+void UI_action_nmi(void);
+void UI_action_show_divmmc_error(void); // Of the last DivMMC_load
 void UI_action_select_model(void);
 void UI_action_record_rzx(void);
 void UI_action_save_rzx(void); // The recording that could not be written, with another name

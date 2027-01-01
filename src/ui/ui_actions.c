@@ -15,6 +15,7 @@
 #include "rzx.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "divmmc.h"
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_saver.h"
@@ -74,6 +75,8 @@
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
 #define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
+#define MESSAGE_NMI_NOT_AVAILABLE UI_TEXT_ICON_WARNING " No NMI button." UI_TEXT_DETAIL "It's on the DivMMC, which isn't connected."
+#define MESSAGE_NMI_NOT_STARTED UI_TEXT_ICON_WARNING " The DivMMC hasn't started." UI_TEXT_DETAIL "Reset the Spectrum to start it."
 #define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "The system could not open manual.html."
 
 // What waits for the answer about the recording in progress
@@ -92,7 +95,7 @@ const char* UI_action_recording_end_reason(const Model_Info* model)
         return NULL;
     }
 
-    return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : UI_RECORDING_ENDS_INVES;
+    return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? UI_RECORDING_ENDS_INVES : UI_RECORDING_ENDS_DIVMMC;
 }
 
 const char* UI_action_choice_recording_end_reason(int choice)
@@ -875,12 +878,31 @@ void UI_action_reset(void)
     }
 }
 
-void UI_action_show_rom_file_error(const char* first_line, Model_RomResult result, const char* path)
+void UI_action_nmi(void)
 {
-    const char* reason = result == MODEL_ROM_ERR_SIZE
-        ? "This ROM file doesn't have 16K, nor all the ROMs of the model:"
-        : "This ROM file can't be read:";
+    close_context();
 
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (!DivMMC_connected || Rzx_playing)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NMI_NOT_AVAILABLE);
+    }
+    else if (!DivMMC_has_started())
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NMI_NOT_STARTED);
+    }
+    else
+    {
+        DivMMC_press_nmi_button();
+    }
+}
+
+static void show_file_error(const char* first_line, const char* reason, const char* path)
+{
     // The name in its own line, as the folder can be wider than the window
     char folder[PATHS_SIZE];
     snprintf(folder, sizeof(folder), "%s", path);
@@ -891,6 +913,42 @@ void UI_action_show_rom_file_error(const char* first_line, Model_RomResult resul
     {
         UI_window_error_show(text);
         free(text);
+    }
+}
+
+void UI_action_show_rom_file_error(const char* first_line, Model_RomResult result, const char* path)
+{
+    show_file_error(first_line, result == MODEL_ROM_ERR_SIZE
+        ? "This ROM file doesn't have 16K, nor all the ROMs of the model:"
+        : "This ROM file can't be read:", path);
+}
+
+void UI_action_show_divmmc_error(void)
+{
+    const Settings_Devices* devices = &Settings_current.devices;
+    switch (DivMMC_load_result)
+    {
+        case DIVMMC_OK:
+            break;
+
+        case DIVMMC_ERR_ROM_READ:
+            if (devices->divmmc_rom_path[0] != '\0')
+            {
+                show_file_error("The DivMMC isn't connected.", "This ROM file can't be read:", devices->divmmc_rom_path);
+            }
+            else
+            {
+                UI_window_error_show("The DivMMC isn't connected.\nIt needs a ROM file, as the one of esxDOS.");
+            }
+            break;
+
+        case DIVMMC_ERR_ROM_SIZE:
+            show_file_error("The DivMMC isn't connected.", "This ROM file doesn't have 8K:", devices->divmmc_rom_path);
+            break;
+
+        case DIVMMC_ERR_CARD:
+            show_file_error("The DivMMC has no card.", "This image can't be read:", devices->divmmc_card_path);
+            break;
     }
 }
 
@@ -1421,6 +1479,7 @@ void UI_action_run(Shortcuts_Action action)
         [SHORTCUTS_ACTION_REWIND]        = UI_action_rewind, // main.c looks at whether it's still held
         [SHORTCUTS_ACTION_SCREENSHOT]    = UI_action_screenshot,
         [SHORTCUTS_ACTION_RESET]         = UI_action_reset,
+        [SHORTCUTS_ACTION_NMI]           = UI_action_nmi,
         [SHORTCUTS_ACTION_SELECT_MODEL]  = UI_action_select_model,
         [SHORTCUTS_ACTION_PAUSE]         = UI_action_pause_resume,
         [SHORTCUTS_ACTION_FAST_FORWARD]  = NULL, // main.c looks at whether it's held

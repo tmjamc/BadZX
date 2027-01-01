@@ -5,6 +5,7 @@
 #include "memory.h"
 #include "beeper.h"
 #include "dac.h"
+#include "rzx.h"
 #include "settings.h"
 #include "models.h"
 
@@ -40,6 +41,7 @@ Machine_State* Machine_state_capture(void)
     ULA_get_internal_state(&state->ula);
     AY_get_state(&state->ay);
     state->dac_sample = DAC_sample;
+    state->divmmc = Rzx_playing ? NULL : DivMMC_get_state();
     return state;
 }
 
@@ -69,6 +71,8 @@ void Machine_state_apply(const Machine_State* state)
         Memory_set_beta_disk_rom(true);
     }
 
+    DivMMC_set_state(state->divmmc);
+
     Z80_set_internal_state(&state->z80);
     ULA_set_internal_state(&state->ula);
     Beeper_init(); // It measures from the clock, which has changed
@@ -81,6 +85,7 @@ void Machine_state_free(Machine_State* state)
     if (state != NULL)
     {
         Snapshot_z80_free(state->snapshot);
+        free(state->divmmc);
         free(state);
     }
 }

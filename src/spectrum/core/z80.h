@@ -47,6 +47,7 @@ void Z80_init(void);
 void Z80_set_halted(bool halt);
 void Z80_execute_instruction(void);
 bool Z80_request_interrupt(void);
+bool Z80_request_nmi(void); // Returns false if it has to wait, in the middle of an instruction
 // RZX playback: an interrupt that the recording places right after an EI
 bool Z80_request_interrupt_after_ei(void);
 bool Z80_is_interrupt_delayed_by_ei(void);

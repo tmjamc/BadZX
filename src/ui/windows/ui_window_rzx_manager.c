@@ -595,7 +595,7 @@ static void render_buttons(const UI_Window* window, float x, float y)
 
     if (!Rzx_can_record_model(Model_current) && UI_is_mouse_over(window, x, y, UI_theme_current->TOOL_BUTTON_SIZE, UI_theme_current->TOOL_BUTTON_SIZE))
     {
-        UI_set_tooltip(Model_is_custom(Model_current) ? "The custom models can't be recorded" : "The Inves Spectrum+ can't be recorded");
+        UI_set_tooltip(Model_is_custom(Model_current) ? "The custom models can't be recorded" : Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? "The Inves Spectrum+ can't be recorded" : "The Spectrum can't be recorded with the DivMMC");
     }
     render_button(window, UI_TEXT_ICON_RECORD, Rzx_playing ? "Record from this point" : "Record", SHORTCUTS_ACTION_RZX_RECORD, &x, y);
     render_button(window, UI_TEXT_ICON_STOP, Rzx_recording ? "Stop and save the recording" : Rzx_reviewing ? (Rzx_review_modified ? "Save the recording" : "Close the recording") : "Stop", SHORTCUTS_ACTION_RZX_STOP, &x, y);

@@ -12,6 +12,7 @@
 #include "ay_3_8912.h"
 #include "dac.h"
 #include "wd_1793.h"
+#include "divmmc.h"
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_ear_tracker.h"
@@ -158,8 +159,7 @@ static NO_INLINE bool step_tape_routines(void)
     return true;
 }
 
-// Inlined by force in the loop of the frames, as it has several callers. The RZX ones are kept out of that loop
-static FORCE_INLINE void step(void)
+static FORCE_INLINE void step_cpu(void)
 {
     if (Settings_current.devices.beta_disk)
     {
@@ -178,6 +178,30 @@ static FORCE_INLINE void step(void)
     }
 
     Z80_execute_instruction();
+}
+
+static NO_INLINE void step_divmmc(void)
+{
+    const uint16_t pc = Z80_registers.pc.w;
+    if (!DivMMC_before_fetch(pc))
+    {
+        return;
+    }
+
+    step_cpu();
+    DivMMC_after_fetch(pc);
+}
+
+// Inlined by force in the loop of the frames, as it has several callers. The RZX ones are kept out of that loop
+static FORCE_INLINE void step(void)
+{
+    if (DivMMC_connected && !Rzx_playing)
+    {
+        step_divmmc();
+        return;
+    }
+
+    step_cpu();
 }
 
 // RZX playback: the interrupts come from the recording, at the end of each frame's count of fetches
@@ -234,6 +258,8 @@ void Spectrum_init(void)
     }
 
     Memory_init();
+    DivMMC_load();
+    DivMMC_reset();
     Z80_init();
     ULA_init();
     Beeper_init();
@@ -258,6 +284,7 @@ void Spectrum_clean_up(void)
     UPD_clean_up();
     Rewind_clear();
     ULA_clean_up();
+    DivMMC_clean_up();
     Memory_clean_up();
 }
 
@@ -276,6 +303,7 @@ void Spectrum_reset(void)
 
     Memory_clean_up();
     Memory_init();
+    DivMMC_reset();
     Pokes_forget_changes();
     Memory_search_machine_replaced();
 

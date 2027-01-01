@@ -1784,6 +1784,38 @@ bool Z80_request_interrupt(void)
     return true;
 }
 
+// The opcode at PC is fetched, but it isn't used. IFF2 keeps the interrupts as they were, for the RETN
+bool Z80_request_nmi(void)
+{
+    if (retry_opcode)
+    {
+        return false;
+    }
+
+    if (halted)
+    {
+        ++PC;
+        halted = false;
+    }
+
+    ULA_m1_t4_tact(PC);
+    ULA_internal_tacts(IR, 1);
+    ++R;
+
+    IFF1 = false;
+    iff2_read = false;
+    interrupt_just_enabled = false;
+
+    write_byte(--SP, PCH);
+    write_byte(--SP, PCL);
+
+    PC = 0x0066;
+    MP = PC;
+    Q = 0;
+
+    return true;
+}
+
 bool Z80_request_interrupt_after_ei(void)
 {
     interrupt_just_enabled = false;

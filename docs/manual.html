@@ -119,6 +119,7 @@ function toggleTheme()
             <li><a href="#disk-manager">Floppy disk manager</a></li>
             <li><a href="#sound-manager">Sound manager</a></li>
         </ul></li>
+    <li><a href="#divmmc">SD cards (DivMMC)</a></li>
     <li><a href="#debugger">Debugger</a></li>
     <li><a href="#rzx">Recording your games (RZX)</a>
         <ul>
@@ -492,6 +493,23 @@ function toggleTheme()
     <li><b>Waves</b> of the beeper, the three AY channels and the DAC, if there is one, drawn live.</li>
 </ul>
 
+<h2 id="divmmc">SD cards (DivMMC)</h2>
+<p>The DivMMC is a modern interface that loads programs from an SD card. BadZX uses the image of a card, a file with everything in it. For now it only reads the card: programs can't save anything to it.</p>
+<p>It needs two files, which BadZX doesn't include:</p>
+<ul>
+    <li><b>The ROM of its system</b>, usually <a href="https://www.esxdos.org">esxDOS</a>. Download the version for DivMMC. Its ROM is <code>ESXMMC.BIN</code>, and you can choose it without unzipping the download.</li>
+    <li><b>The image of a card</b>, <code>.img</code> or <code>.mmc</code>, in FAT16 or FAT32 format. It must contain the <code>BIN</code> and <code>SYS</code> folders of the same version of esxDOS, and your programs. You can make it from a real card, with any program that copies a whole card to a file. The <code>.hdf</code> images don't work.</li>
+</ul>
+<p>To connect it, open <b>Settings</b>, choose <b>DivMMC</b>, check <b>DivMMC interface</b> and choose both files. The Spectrum restarts and esxDOS starts. An error beside <code>RTC.SYS</code> is normal: it looks for a clock that the interface doesn't have.</p>
+<p>Press <kbd>F4</kbd>, or choose <b>NMI button</b> in the context menu, to open the file browser of esxDOS at any moment. Move with the cursor keys, load a program with <kbd>Enter</kbd>, and press <kbd>Space</kbd> to leave.</p>
+<ul>
+    <li>If esxDOS shows an error beside <code>NMI.SYS</code> and <kbd>F4</kbd> does nothing, the card may be prepared for an interface with a Z80 DMA, as the MB03+. In its file <code>SYS\CONFIG\ESXDOS.CFG</code>, change <code>DMA=1</code> to <code>DMA=0</code>.</li>
+    <li>If you open a tape or a snapshot before esxDOS has started, the button doesn't work until you reset the Spectrum.</li>
+    <li>It isn't connected on the models with a Beta Disk, such as the Pentagon, because both use the same addresses.</li>
+    <li>You can't make an RZX recording while it's connected. You can play one: the interface does nothing meanwhile.</li>
+    <li>A snapshot saved while the file browser is open won't work. Leave the browser first.</li>
+</ul>
+
 <h2 id="debugger">Debugger</h2>
 <p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>
 <div class="scroll">
@@ -593,6 +611,7 @@ function toggleTheme()
     <tr><td><kbd>F1</kbd></td><td>Help: open this manual</td></tr>
     <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
     <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
+    <tr><td><kbd>F4</kbd></td><td>NMI button of the <a href="#divmmc">DivMMC</a></td></tr>
     <tr><td><kbd>F5</kbd></td><td>Reset</td></tr>
     <tr><td><kbd>F6</kbd> (hold)</td><td><a href="#rewind">Go back</a> in the last minute</td></tr>
     <tr><td><kbd>F7</kbd> (hold)</td><td>Fast forward</td></tr>

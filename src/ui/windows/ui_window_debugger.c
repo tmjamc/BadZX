@@ -575,6 +575,7 @@ static void get_page_text(int bank, char* text, size_t size)
         case MEMORY_PAGE_ROM:       snprintf(text, size, format, "ROM", page.number); break;
         case MEMORY_PAGE_RAM:       snprintf(text, size, format, "RAM", page.number); break;
         case MEMORY_PAGE_BETA_DISK: snprintf(text, size, "TR-DOS"); break;
+        case MEMORY_PAGE_DEVICE:    snprintf(text, size, "DivMMC"); break;
         default:                    snprintf(text, size, "-"); break;
     }
 }

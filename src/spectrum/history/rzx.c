@@ -12,6 +12,7 @@
 #include "ula.h"
 #include "models.h"
 #include "memory.h"
+#include "divmmc.h"
 #include "spectrum.h"
 #include "str.h"
 #include "platform.h"
@@ -1604,7 +1605,7 @@ static Rzx_Result begin_record_block(Rzx_BookmarkType type)
 
 bool Rzx_can_record_model(const Model_Info* model)
 {
-    return !Model_is_custom(model) && model->id != MODEL_INVES_SPECTRUM_PLUS_ID;
+    return !Model_is_custom(model) && model->id != MODEL_INVES_SPECTRUM_PLUS_ID && !DivMMC_is_for_model(model);
 }
 
 static void set_creator(void)

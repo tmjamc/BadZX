@@ -61,7 +61,7 @@ const int Basic_keys_count = sizeof(Basic_keys) / sizeof(Basic_keys[0]);
 // Not in a program with its own interrupts, whose memory can have anything in the variables
 static bool is_rom_running(void)
 {
-    return !Memory_beta_disk_rom_enabled && Z80_registers.im == 1 && Z80_registers.iy.w == ROM_IY;
+    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && Z80_registers.im == 1 && Z80_registers.iy.w == ROM_IY;
 }
 
 // Its editor also calls the 48K ROM. The option 48 BASIC of its menu clears the flag

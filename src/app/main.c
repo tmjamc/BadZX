@@ -370,7 +370,8 @@ static void start_rzx_recording(void)
     if (result != RZX_OK)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_UNSUPPORTED_MODEL ?
-            (Model_is_custom(Model_current) ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_CUSTOM : MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_INVES) :
+            (Model_is_custom(Model_current) ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_CUSTOM :
+                Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_INVES : MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL UI_RECORDING_ENDS_DIVMMC) :
             MESSAGE_RZX_NOT_STARTED UI_TEXT_DETAIL "Not enough memory.");
         return;
     }
@@ -872,6 +873,7 @@ static void thread_run(void* data)
     {
         UI_action_show_rom_error(); // The custom model of the settings, in Spectrum_init
     }
+    UI_action_show_divmmc_error();
     if (!Debug_server_init())
     {
         UI_window_error_show("The port for DeZog can't be used. Another program may be using it.");

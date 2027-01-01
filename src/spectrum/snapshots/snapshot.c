@@ -18,6 +18,7 @@
 #include "ay_3_8912.h"
 #include "dac.h"
 #include "wd_1793.h"
+#include "divmmc.h"
 #include "u_pd_765_a.h"
 #include "file.h"
 #include "paths.h"
@@ -227,6 +228,7 @@ void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
 
     Memory_clean_up();
     Memory_init();
+    DivMMC_machine_replaced();
     Pokes_forget_changes();
 
     if (snapshot->model->paging_enabled)

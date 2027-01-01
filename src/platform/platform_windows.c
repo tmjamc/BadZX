@@ -172,6 +172,16 @@ FILE* Platform_open_file(const char* path, const char* mode)
     return file;
 }
 
+bool Platform_seek_file(FILE* file, int64_t position)
+{
+    return _fseeki64(file, position, SEEK_SET) == 0;
+}
+
+int64_t Platform_get_file_length(FILE* file)
+{
+    return _fseeki64(file, 0, SEEK_END) == 0 ? _ftelli64(file) : -1;
+}
+
 // Of <io.h>, which can't be included: the compiler finds the io.h of BadZX
 intptr_t __cdecl _get_osfhandle(int file);
 

@@ -66,6 +66,8 @@ set(badzx_core_sources
     src/spectrum/devices/disk/wd_1793.c
     src/spectrum/devices/disk/u_pd_765_a.c
     src/spectrum/devices/disk/floppy_sound.c
+    src/spectrum/devices/disk/divmmc.c
+    src/spectrum/devices/disk/sd_card.c
     src/spectrum/devices/tape/tape.c
     src/spectrum/devices/tape/tape_player.c
     src/spectrum/devices/tape/tape_saver.c
@@ -179,6 +181,7 @@ WIN32
     src/ui/windows/ui_window_top_menu.c
     src/ui/windows/ui_window_settings.c
     src/ui/settings/ui_settings_model.c
+    src/ui/settings/ui_settings_divmmc.c
     src/ui/settings/ui_settings_display.c
     src/ui/settings/ui_settings_online.c
     src/ui/settings/ui_settings_quirks.c

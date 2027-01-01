@@ -11,6 +11,7 @@
 #include "u_pd_765_a.h"
 #include "game_controller.h"
 #include "kempston_mouse.h"
+#include "divmmc.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -88,6 +89,11 @@ static uint8_t device_io_read(uint16_t addr)
     if (Settings_current.devices.ay_3_8912 && (addr & AY_PORT_MASK) == AY_PORT_SELECT)
     {
         return AY_get_register_value();
+    }
+
+    if (DivMMC_connected && !Rzx_playing && DivMMC_is_port(addr))
+    {
+        return DivMMC_io_read(addr);
     }
 
     // Before the Kempston joystick, which also answers in these ports
@@ -197,6 +203,12 @@ static void device_io_write(uint16_t addr, uint8_t data)
     if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))
     {
         WD_io_write(addr, data);
+        return;
+    }
+
+    if (DivMMC_connected && !Rzx_playing && DivMMC_is_port(addr))
+    {
+        DivMMC_io_write(addr, data);
         return;
     }
 

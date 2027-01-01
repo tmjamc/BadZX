@@ -92,7 +92,7 @@ static void beta_auto_load(void)
 {
     if (Snapshot_z80_apply_beta_disk_boot(0))
     {
-        Main_set_paused(false);
+        Main_run_new_machine();
     }
 }
 
@@ -111,7 +111,7 @@ static void p3dos_auto_load(void)
 {
     if (Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL))
     {
-        Main_set_paused(false);
+        Main_run_new_machine();
     }
 }
 

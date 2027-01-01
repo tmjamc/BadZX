@@ -430,7 +430,7 @@ static void apply_auto_load(void)
     }
 
     Tape_player_play(true);
-    Main_set_paused(false);
+    Main_run_new_machine();
 }
 
 // The snapshots are of the original ROMs, running, so a model with other ROMs only starts, with the tape inserted
@@ -462,7 +462,7 @@ static void load_snapshot_before_wav(void)
     Tape_eject(); // Or it would load the previous tape
     Tape_saver_set_file("", false);
     fill_table();
-    Main_set_paused(false);
+    Main_run_new_machine();
     waiting_for_wav = true;
 }
 

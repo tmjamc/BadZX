@@ -24,6 +24,7 @@
 #include "ui_window_sound_manager.h"
 #include "ui_window_rzx_manager.h"
 #include "ui_window_debugger.h"
+#include "debugger.h"
 #include "ui_window_memory_search.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
@@ -724,7 +725,7 @@ static bool render_windows(void)
 // Fades the UI in while there is something to show, and out when the mouse has been still for a while
 static void update_visibility(int64_t delta_ticks)
 {
-    if (hide_windows_delay_ticks > 0 || UI_window_debugger_is_stopped() || UI_active_editor != NULL)
+    if (hide_windows_delay_ticks > 0 || UI_window_debugger_is_stopped() || Debugger_has_order() || UI_active_editor != NULL)
     {
         if (UI_visibility_factor < 1.0f)
         {

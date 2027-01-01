@@ -1047,7 +1047,7 @@ static void render(UI_Window* window)
     render_breakpoints(window, state_x + STATE_BOX_PADDING, list_y, list_height);
 }
 
-// What it had stopped goes on. The breakpoints stay, but without the window they don't stop
+// What it had stopped goes on, unless it was already paused. The breakpoints stay, but without the window they don't stop
 static void on_close(void)
 {
     is_open = false;
@@ -1063,7 +1063,7 @@ static void on_close(void)
     Debugger_enable_breakpoints(false);
     const bool stopped = Debugger_stopped;
     Debugger_continue();
-    if (stopped)
+    if (stopped && !Main_paused_before_debugger)
     {
         Main_set_paused(false);
     }

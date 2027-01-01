@@ -73,6 +73,7 @@ typedef struct
 } FileJob;
 
 bool Main_paused = false;
+bool Main_paused_before_debugger = false;
 float Main_frame_time = 0.0f;
 char Main_rzx_name[PATHS_SIZE] = "";
 char Main_rzx_path[PATHS_SIZE] = "";
@@ -757,7 +758,7 @@ static inline void process_requests(void)
         Main_rzx_waiting_key = false; // It was for the one before
         Rzx_playback_start(rzx_ready);
         rzx_ready = NULL;
-        Main_set_paused(false);
+        Main_run_new_machine();
 
         if (Rzx_playing)
         {
@@ -772,13 +773,13 @@ static inline void process_requests(void)
         Snapshot_z80_apply(snapshot_ready);
         Snapshot_z80_free(snapshot_ready);
         snapshot_ready = NULL;
-        Main_set_paused(false);
+        Main_run_new_machine();
     }
 
     if (reset_request)
     {
         Spectrum_reset();
-        Main_set_paused(false);
+        Main_run_new_machine();
         reset_request = false;
     }
 }
@@ -1183,7 +1184,20 @@ void Main_set_paused(bool paused)
         Debugger_continue();
     }
 
+    // The stops of the debugger that come after another pause don't change whose it was
+    if (!paused || !Debugger_stopped)
+    {
+        Main_paused_before_debugger = paused;
+    }
+
     sound_waits_for_frame = false;
     Main_paused = paused;
     Audio_set_paused(paused);
+}
+
+void Main_run_new_machine(void)
+{
+    Rewind_forget_steps();
+    Debugger_continue();
+    Main_set_paused(false);
 }

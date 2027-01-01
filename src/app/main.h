@@ -6,6 +6,7 @@
 #include "paths.h"
 
 extern bool Main_paused;
+extern bool Main_paused_before_debugger; // By the user, and the debugger has only made steps since then
 extern float Main_frame_time;
 extern char Main_rzx_name[PATHS_SIZE]; // The last recording played or recorded, without its path. Empty if there is none
 extern char Main_rzx_path[PATHS_SIZE];
@@ -49,5 +50,6 @@ void Main_run_debugger(void);
 bool Main_start(void);
 void Main_stop(void);
 void Main_set_paused(bool paused);
+void Main_run_new_machine(void); // After a reset or loading something: the debugger can't step back to what was before
 
 #endif

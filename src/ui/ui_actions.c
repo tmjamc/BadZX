@@ -844,6 +844,13 @@ void UI_action_pause_resume(void)
         return;
     }
 
+    // As its button, so it can also be undone
+    if (UI_window_debugger_is_stopped() && !Main_rewinding)
+    {
+        UI_window_debugger_run(SHORTCUTS_ACTION_DEBUGGER_CONTINUE);
+        return;
+    }
+
     // A step that takes long doesn't go on later
     if (!Main_paused && Debugger_has_order())
     {

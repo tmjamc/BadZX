@@ -9,6 +9,7 @@
 #include "main.h"
 #include "memory.h"
 #include "models.h"
+#include "platform.h"
 #include "rewind.h"
 #include "ui_text.h"
 #include "ui_window_debugger.h"
@@ -29,6 +30,7 @@
 #define ANSWER_HEADER_SIZE    5
 #define ANSWER_DATA_MAX       0x20000
 #define NOTIFICATION_SEQUENCE 0
+#define START_SECONDS         1 // For the first command. Meanwhile, no other program can connect
 
 #define BANK_SIZE             0x4000
 #define RAM_START             0x4000
@@ -92,6 +94,7 @@ static size_t input_length;
 static uint8_t output[ANSWER_HEADER_SIZE + ANSWER_DATA_MAX];
 static size_t output_length;
 static bool has_started; // The first command has come
+static int64_t connection_tick;
 static bool is_closing;
 
 static bool is_running;   // DeZog waits to know when it stops
@@ -429,6 +432,7 @@ static void start_connection(void)
     Debug_server_connected = true;
     input_length = 0;
     has_started = false;
+    connection_tick = Platform_get_ticks();
     is_closing = false;
     is_running = false;
     memset(breakpoints, 0, sizeof(breakpoints));
@@ -607,7 +611,7 @@ void Debug_server_update(void)
         start_connection();
     }
 
-    bool ok = read_commands();
+    bool ok = read_commands() && (has_started || Platform_get_ticks() - connection_tick < (int64_t)PLATFORM_TICKS_PER_SECOND * START_SECONDS);
     if (ok && is_running && Debugger_stopped)
     {
         is_running = false;

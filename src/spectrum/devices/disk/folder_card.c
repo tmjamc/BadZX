@@ -330,7 +330,7 @@ static int get_long_name(const char* name, uint16_t* long_name)
     {
         uint32_t character;
         name += Code_page_read_utf8(name, &character);
-        if (length + 2 > LONG_NAME_MAX)
+        if (length + (character >= 0x10000 ? 2 : 1) > LONG_NAME_MAX)
         {
             return 0;
         }

@@ -33,7 +33,6 @@
 #define CODE_CHARACTERS      52
 #define INSTRUCTION_COLUMN   19 // After the address and the bytes
 #define CODE_WIDTH           (CODE_CHARACTERS * CHARACTER_WIDTH + CODE_PADDING * 2.0f)
-#define CODE_MARGIN          20.0f // With the scroll bar
 
 #define STATE_CHARACTERS     24
 #define STATE_WIDTH          (STATE_CHARACTERS * CHARACTER_WIDTH)
@@ -42,15 +41,24 @@
 #define STATE_GROUPS         4
 #define STATE_HEIGHT         (STATE_ROWS * ROW_HEIGHT + (STATE_GROUPS - 1) * GROUP_MARGIN)
 
+// Each half is in a box
+#define BOX_MARGIN           8.0f
+#define CODE_BOX_PADDING     4.0f
+#define CODE_BOX_SCROLLBAR   10.0f
+#define CODE_BOX_WIDTH       (CODE_BOX_PADDING * 2.0f + CODE_WIDTH + CODE_BOX_SCROLLBAR)
+#define STATE_BOX_PADDING    12.0f
+#define STATE_BOX_TOP        8.0f
+#define STATE_BOX_WIDTH      (STATE_BOX_PADDING * 2.0f + STATE_WIDTH)
+
 #define STACK_WORDS          6
 #define BANK_COUNT           4
 #define BANK_SIZE            0x4000
 
 // The theme: title bar, margins and buttons
 #define FRAME_HEIGHT         (29.0f + 16.0f + 24.0f + 8.0f + 16.0f)
-#define WINDOW_WIDTH         (16.0f + CODE_WIDTH + CODE_MARGIN + STATE_WIDTH + 16.0f)
-#define WINDOW_MIN_HEIGHT    (FRAME_HEIGHT + STATE_HEIGHT)
-#define WINDOW_HEIGHT        (FRAME_HEIGHT + 24.0f * ROW_HEIGHT)
+#define WINDOW_WIDTH         (16.0f + CODE_BOX_WIDTH + BOX_MARGIN + STATE_BOX_WIDTH + 16.0f)
+#define WINDOW_MIN_HEIGHT    (FRAME_HEIGHT + STATE_BOX_TOP * 2.0f + STATE_HEIGHT)
+#define WINDOW_HEIGHT        (FRAME_HEIGHT + CODE_BOX_PADDING * 2.0f + 24.0f * ROW_HEIGHT)
 #define WINDOW_MAX_HEIGHT    2000.0f
 
 #define WHEEL_LINE           40 // Three lines in each step of the wheel
@@ -79,7 +87,7 @@ static int get_pc(void)
 
 static int get_code_rows(void)
 {
-    return (int)((UI_window_debugger.height - FRAME_HEIGHT) / ROW_HEIGHT);
+    return (int)((UI_window_debugger.height - FRAME_HEIGHT - CODE_BOX_PADDING * 2.0f) / ROW_HEIGHT);
 }
 
 static void scroll_code(int lines)
@@ -557,15 +565,20 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     }
     x += group_margin;
 
-    render_button(window, UI_TEXT_ICON_DOWN_ARROW, "Step into: one instruction", SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, can_step(), step_into, &x, y);
-    render_button(window, UI_TEXT_ICON_NEXT_FRAME, "Step over: a CALL with its whole routine", SHORTCUTS_ACTION_DEBUGGER_STEP_OVER, can_step(), step_over, &x, y);
-    render_button(window, UI_TEXT_ICON_UP_ARROW, "Step out: until the routine returns", SHORTCUTS_ACTION_DEBUGGER_STEP_OUT, can_step(), step_out, &x, y);
+    render_button(window, UI_TEXT_ICON_STEP_INTO, "Step into: one instruction", SHORTCUTS_ACTION_DEBUGGER_STEP_INTO, can_step(), step_into, &x, y);
+    render_button(window, UI_TEXT_ICON_STEP_OVER, "Step over: a CALL with its whole routine", SHORTCUTS_ACTION_DEBUGGER_STEP_OVER, can_step(), step_over, &x, y);
+    render_button(window, UI_TEXT_ICON_STEP_OUT, "Step out: until the routine returns", SHORTCUTS_ACTION_DEBUGGER_STEP_OUT, can_step(), step_out, &x, y);
     render_button(window, UI_TEXT_ICON_FORWARD, "Run to the marked line. Click a line to mark it", SHORTCUTS_ACTION_NONE, can_step() && selected_address != NO_ADDRESS, run_to_click, &x, y);
     x += group_margin;
 
     render_button(window, UI_TEXT_ICON_SEARCH, "Show the next instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
 }
 #pragma endregion
+
+static void render_box(float x, float y, float width, float height)
+{
+    UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
+}
 
 static void render(UI_Window* window)
 {
@@ -583,8 +596,13 @@ static void render(UI_Window* window)
     render_buttons(window, x, y, window->width - padding * 2.0f);
     y += UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->CONTROLS_MARGIN;
 
-    render_code(window, x, y);
-    render_state(x + CODE_WIDTH + CODE_MARGIN, y);
+    const float box_height = window->y + window->height - padding - y;
+    const float state_x = x + CODE_BOX_WIDTH + BOX_MARGIN;
+    render_box(x, y, CODE_BOX_WIDTH, box_height);
+    render_box(state_x, y, STATE_BOX_WIDTH, box_height);
+
+    render_code(window, x + CODE_BOX_PADDING, y + CODE_BOX_PADDING);
+    render_state(state_x + STATE_BOX_PADDING, y + STATE_BOX_TOP);
 }
 
 // What it had stopped goes on

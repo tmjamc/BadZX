@@ -2,12 +2,14 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <locale.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -211,6 +213,25 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits)
 FILE* Platform_open_file(const char* path, const char* mode)
 {
     return fopen(path, mode);
+}
+
+FILE* Platform_open_file_to_change(const char* path)
+{
+    FILE* file = fopen(path, "r+b");
+    if (file == NULL)
+    {
+        return NULL;
+    }
+
+    // The programs started from here, as the browser, would keep the lock. Some network folders have no locks
+    fcntl(fileno(file), F_SETFD, FD_CLOEXEC);
+    if (flock(fileno(file), LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK)
+    {
+        fclose(file);
+        return NULL;
+    }
+
+    return file;
 }
 
 bool Platform_seek_file(FILE* file, int64_t position)

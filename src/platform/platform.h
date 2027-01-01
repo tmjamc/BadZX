@@ -133,6 +133,10 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits);
 // As fopen
 FILE* Platform_open_file(const char* path, const char* mode);
 
+// To read and write parts of a file that exists. Meanwhile, no other BadZX can open it with this function, nor write to it any program of Windows.
+// Returns NULL if it can't be written, or if another one got it before
+FILE* Platform_open_file_to_change(const char* path);
+
 // Doesn't return until what was written to the file is on the disk, also if the power goes off. Returns false if it could not be written
 bool Platform_flush_file(FILE* file);
 

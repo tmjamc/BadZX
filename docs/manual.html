@@ -494,7 +494,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="divmmc">SD cards (DivMMC)</h2>
-<p>The DivMMC is a modern interface that loads programs from an SD card. BadZX uses the image of a card, a file with everything in it. For now it only reads the card: programs can't save anything to it.</p>
+<p>The DivMMC is a modern interface that loads programs from an SD card. BadZX uses the image of a card, a file with everything in it.</p>
 <p>It needs two files, which BadZX doesn't include:</p>
 <ul>
     <li><b>The ROM of its system</b>, usually <a href="https://www.esxdos.org">esxDOS</a>. Download the version for DivMMC. Its ROM is <code>ESXMMC.BIN</code>, and you can choose it without unzipping the download.</li>
@@ -503,6 +503,10 @@ function toggleTheme()
 <p>To connect it, open <b>Settings</b>, choose <b>DivMMC</b>, check <b>DivMMC interface</b> and choose both files. The Spectrum restarts and esxDOS starts. An error beside <code>RTC.SYS</code> is normal: it looks for a clock that the interface doesn't have.</p>
 <p>Press <kbd>F4</kbd>, or choose <b>NMI button</b> in the context menu, to open the file browser of esxDOS at any moment. Move with the cursor keys, load a program with <kbd>Enter</kbd>, and press <kbd>Space</kbd> to leave.</p>
 <ul>
+    <li><b>Saving:</b> what the programs save goes straight to the image, as on a real card, and can't be undone: keep a copy of the images you care about. It can't be rewound either: after a save, the rewind and the <b>Step back</b> of the debugger start again from there.</li>
+    <li><b>Read only,</b> in the same page or in the SD card manager, protects the image: the programs get an error when they try to save.</li>
+    <li><b>SD card manager:</b> with the DivMMC turned on, it's in the context menu and in the top menu, where a green mark shows that the card is working. It inserts another card, which resets the Spectrum, or ejects the one it has. Don't eject it while the light is on.</li>
+    <li>Only one BadZX at a time can write to an image. If another one is using it, or the file is write protected, the card is read only and a message says so.</li>
     <li>If esxDOS shows an error beside <code>NMI.SYS</code> and <kbd>F4</kbd> does nothing, the card may be prepared for an interface with a Z80 DMA, as the MB03+. In its file <code>SYS\CONFIG\ESXDOS.CFG</code>, change <code>DMA=1</code> to <code>DMA=0</code>.</li>
     <li>If you open a tape or a snapshot before esxDOS has started, the button doesn't work until you reset the Spectrum.</li>
     <li>It isn't connected on the models with a Beta Disk, such as the Pentagon, because both use the same addresses.</li>

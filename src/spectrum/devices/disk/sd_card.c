@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "platform.h"
+#include "paths.h"
+#include "rewind.h"
+#include "ula.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -40,7 +43,14 @@
 #define TOKEN_WRITE_BLOCKS          0xfc
 #define TOKEN_STOP_WRITING          0xfd
 #define TOKEN_READ_ERROR            0x01
+#define DATA_ACCEPTED               0x05
 #define DATA_WRITE_ERROR            0x0d
+#define BUSY                        0x00
+
+// The second byte of the status
+#define WRITE_ERROR_FAILED          0x04
+#define WRITE_ERROR_PROTECTED       0x20
+#define WRITE_ERROR_OUT_OF_RANGE    0x80
 
 #define OCR_POWERED_UP              0x80
 #define OCR_HIGH_CAPACITY           0x40
@@ -50,12 +60,18 @@
 #define REGISTER_SIZE               16
 #define CSD_UNIT_SECTORS            1024 // The size of a card of high capacity is a count of 512K
 #define CSD_UNITS_MAX               0x400000
+#define CSD_WRITE_PROTECTED         0x10
+
+#define LIGHT_FRAMES                5
 
 static const uint8_t CID[REGISTER_SIZE - 1] = { 0x00, 'B', 'Z', 'B', 'a', 'd', 'Z', 'X', 0x10, 0x00, 0x00, 0x00, 0x01, 0x01, 0xa1 };
 
 static FILE* file = NULL;
+static char path[PATHS_SIZE];
+static bool writable = false;
 static uint32_t sector_count = 0;
 static SD_Card_State card;
+static int active_frame = -LIGHT_FRAMES;
 
 static uint8_t get_crc7(const uint8_t* data, int length)
 {
@@ -92,6 +108,29 @@ static bool read_sector(uint32_t sector, uint8_t* data)
     return sector < sector_count && Platform_seek_file(file, (int64_t)sector * SD_CARD_SECTOR_SIZE) && fread(data, 1, SD_CARD_SECTOR_SIZE, file) == SD_CARD_SECTOR_SIZE;
 }
 
+// Returns 0, or the bit of the error
+static uint8_t write_sector(uint32_t sector, const uint8_t* data)
+{
+    if (!writable)
+    {
+        return WRITE_ERROR_PROTECTED;
+    }
+
+    if (sector >= sector_count)
+    {
+        return WRITE_ERROR_OUT_OF_RANGE;
+    }
+
+    // The frames that only draw a state of the rewind are going to be forgotten
+    if (Rewind_previewing)
+    {
+        return 0;
+    }
+
+    Rewind_clear();
+    return Platform_seek_file(file, (int64_t)sector * SD_CARD_SECTOR_SIZE) && fwrite(data, 1, SD_CARD_SECTOR_SIZE, file) == SD_CARD_SECTOR_SIZE ? 0 : WRITE_ERROR_FAILED;
+}
+
 static void put(uint8_t data)
 {
     card.reply[card.reply_length++] = data;
@@ -108,6 +147,7 @@ static void put_block_end(int length)
 
 static void put_sector(uint32_t sector)
 {
+    active_frame = ULA_current_frame;
     put(NO_DATA);
 
     if (!read_sector(sector, card.reply + card.reply_length + 1))
@@ -136,10 +176,10 @@ static void put_csd(void)
     uint32_t units = sector_count / CSD_UNIT_SECTORS;
     units = units == 0 ? 0 : units > CSD_UNITS_MAX ? CSD_UNITS_MAX - 1 : units - 1;
 
-    // Version 2, 25 MHz, blocks of 512 bytes, and the bit of the write protection
+    // Version 2, 25 MHz and blocks of 512 bytes
     const uint8_t csd[REGISTER_SIZE - 1] =
     {
-        0x40, 0x0e, 0x00, 0x32, 0x5b, 0x59, 0x00, (uint8_t)(units >> 16), (uint8_t)(units >> 8), (uint8_t)units, 0x7f, 0x80, 0x0a, 0x40, 0x10
+        0x40, 0x0e, 0x00, 0x32, 0x5b, 0x59, 0x00, (uint8_t)(units >> 16), (uint8_t)(units >> 8), (uint8_t)units, 0x7f, 0x80, 0x0a, 0x40, writable ? 0x00 : CSD_WRITE_PROTECTED
     };
     put_register(csd);
 }
@@ -225,7 +265,8 @@ static void run_command(void)
 
         case COMMAND_SEND_STATUS:
             put(get_status());
-            put(0);
+            put(card.write_error);
+            card.write_error = 0;
             break;
 
         case COMMAND_STOP_TRANSMISSION:
@@ -249,7 +290,14 @@ static void run_command(void)
 
         case COMMAND_WRITE_BLOCK:
         case COMMAND_WRITE_BLOCKS:
+            if (argument >= sector_count)
+            {
+                put(STATUS_PARAMETER_ERROR);
+                break;
+            }
             put(get_status());
+            card.next_sector = argument;
+            card.write_error = 0;
             card.receiving_blocks = number == COMMAND_WRITE_BLOCKS;
             card.write_tokens_left = 1;
             break;
@@ -273,17 +321,40 @@ static void run_command(void)
     }
 }
 
-// Returns true if the byte is of a block to write. The whole block is taken, and then refused
+static void start_reply(void)
+{
+    card.reply_index = 0;
+    card.reply_length = 0;
+}
+
+// The CRC isn't checked, as in any card until the computer asks for it
+static void finish_block(void)
+{
+    active_frame = ULA_current_frame;
+
+    const uint8_t error = write_sector(card.next_sector++, card.block);
+    card.write_error |= error;
+
+    start_reply();
+    put(error == 0 ? DATA_ACCEPTED : DATA_WRITE_ERROR);
+    put(BUSY);
+    card.write_tokens_left = card.receiving_blocks ? 1 : 0;
+}
+
+// Returns true if the byte is of a block to write
 static bool receive_block(uint8_t data)
 {
     if (card.write_bytes_left > 0)
     {
+        const int index = SD_CARD_SECTOR_SIZE + CRC_SIZE - card.write_bytes_left;
+        if (index < SD_CARD_SECTOR_SIZE)
+        {
+            card.block[index] = data;
+        }
+
         if (--card.write_bytes_left == 0)
         {
-            card.reply_index = 0;
-            card.reply_length = 0;
-            put(DATA_WRITE_ERROR);
-            card.write_tokens_left = card.receiving_blocks ? 1 : 0;
+            finish_block();
         }
         return true;
     }
@@ -302,21 +373,45 @@ static bool receive_block(uint8_t data)
     if (card.receiving_blocks && data == TOKEN_STOP_WRITING)
     {
         card.write_tokens_left = 0;
+        card.receiving_blocks = false;
+        start_reply();
+        put(NO_DATA);
+        put(BUSY);
         return true;
     }
 
     return false;
 }
 
-bool SD_card_insert(const char* file_name)
+static void close_file(void)
 {
-    SD_card_eject();
+    if (file != NULL)
+    {
+        fclose(file);
+        file = NULL;
+    }
+    writable = false;
+    sector_count = 0;
+}
 
-    file = Platform_open_file(file_name, "rb");
+static bool open_file(bool read_only)
+{
+    close_file();
+
+    file = read_only ? NULL : Platform_open_file_to_change(path);
+    writable = file != NULL;
+    if (file == NULL)
+    {
+        file = Platform_open_file(path, "rb");
+    }
+
     if (file == NULL)
     {
         return false;
     }
+
+    // Each sector goes to the system at once: nothing is lost if BadZX ends, and what another program sees is right
+    setvbuf(file, NULL, _IONBF, 0);
 
     const int64_t count = Platform_get_file_length(file) / SD_CARD_SECTOR_SIZE;
     sector_count = count > UINT32_MAX ? UINT32_MAX : count < 0 ? 0 : (uint32_t)count;
@@ -324,27 +419,57 @@ bool SD_card_insert(const char* file_name)
     uint8_t data[SD_CARD_SECTOR_SIZE];
     if (!read_sector(0, data))
     {
-        SD_card_eject();
+        close_file();
         return false;
     }
 
-    SD_card_reset();
     return true;
+}
+
+bool SD_card_insert(const char* file_name, bool read_only)
+{
+    SD_card_eject();
+    snprintf(path, sizeof(path), "%s", file_name);
+    SD_card_reset();
+    return open_file(read_only);
 }
 
 void SD_card_eject(void)
 {
     if (file != NULL)
     {
-        fclose(file);
-        file = NULL;
+        Rewind_clear(); // Its states are of a program that had this card
     }
-    sector_count = 0;
+    close_file();
 }
 
 bool SD_card_is_inserted(void)
 {
     return file != NULL;
+}
+
+void SD_card_set_read_only(bool read_only)
+{
+    if (file != NULL)
+    {
+        open_file(read_only);
+    }
+}
+
+bool SD_card_is_writable(void)
+{
+    return writable;
+}
+
+uint32_t SD_card_get_sector_count(void)
+{
+    return sector_count;
+}
+
+bool SD_card_is_active(void)
+{
+    const int frames = ULA_current_frame - active_frame;
+    return file != NULL && frames >= 0 && frames < LIGHT_FRAMES;
 }
 
 void SD_card_reset(void)
@@ -354,9 +479,14 @@ void SD_card_reset(void)
 
 void SD_card_deselect(void)
 {
-    const bool idle = card.idle;
-    const bool application_command = card.application_command;
-    card = (SD_Card_State){ .idle = idle, .application_command = application_command };
+    SD_Card_State state = { .idle = card.idle, .application_command = card.application_command, .write_error = card.write_error };
+    if (card.receiving_blocks && card.write_bytes_left == 0) // Between two blocks
+    {
+        state.receiving_blocks = true;
+        state.write_tokens_left = 1;
+        state.next_sector = card.next_sector;
+    }
+    card = state;
 }
 
 uint8_t SD_card_transfer(uint8_t data)

@@ -45,6 +45,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.windows.keyboard = (Settings_WindowLayout){ 0 };
     Settings_current.windows.debugger = (Settings_WindowLayout){ 0 };
     Settings_current.windows.memory_search = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.card_manager = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
     Settings_current.windows.open_file_path[0] = '\0';
     for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
@@ -86,6 +87,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.devices.divmmc = false;
     Settings_current.devices.divmmc_rom_path[0] = '\0';
     Settings_current.devices.divmmc_card_path[0] = '\0';
+    Settings_current.devices.divmmc_card_read_only = false;
     Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
@@ -404,6 +406,7 @@ void Settings_init(void)
             read_layout(windows, "keyboard", &w->keyboard, LAYOUT_STATE);
             read_layout(windows, "debugger", &w->debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
             read_layout(windows, "memorySearch", &w->memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
+            read_layout(windows, "cardManager", &w->card_manager, LAYOUT_STATE);
             read_layout(windows, "openFile", &w->open_file, LAYOUT_HEIGHT);
             read_string(cJSON_GetObjectItemCaseSensitive(windows, "openFilePath"), w->open_file_path, sizeof(w->open_file_path));
 
@@ -466,6 +469,7 @@ void Settings_init(void)
             read_bool(devices, "divmmc", &d->divmmc);
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcRomPath"), d->divmmc_rom_path, sizeof(d->divmmc_rom_path));
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcCardPath"), d->divmmc_card_path, sizeof(d->divmmc_card_path));
+            read_bool(devices, "divmmcCardReadOnly", &d->divmmc_card_read_only);
             read_int(devices, "joystick1Type", (int*)&d->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_int(devices, "joystick2Type", (int*)&d->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
             read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joysticks[0].path, sizeof(d->joysticks[0].path));
@@ -545,6 +549,7 @@ bool Settings_save(void)
     write_layout(windows, "keyboard", &Settings_current.windows.keyboard, LAYOUT_STATE);
     write_layout(windows, "debugger", &Settings_current.windows.debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
     write_layout(windows, "memorySearch", &Settings_current.windows.memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(windows, "cardManager", &Settings_current.windows.card_manager, LAYOUT_STATE);
     write_layout(windows, "openFile", &Settings_current.windows.open_file, LAYOUT_HEIGHT);
     cJSON_AddStringToObject(windows, "openFilePath", Settings_current.windows.open_file_path);
 
@@ -590,6 +595,7 @@ bool Settings_save(void)
     cJSON_AddBoolToObject(devices, "divmmc", Settings_current.devices.divmmc);
     cJSON_AddStringToObject(devices, "divmmcRomPath", Settings_current.devices.divmmc_rom_path);
     cJSON_AddStringToObject(devices, "divmmcCardPath", Settings_current.devices.divmmc_card_path);
+    cJSON_AddBoolToObject(devices, "divmmcCardReadOnly", Settings_current.devices.divmmc_card_read_only);
     cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joysticks[0].type);
     cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joysticks[1].type);
     cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joysticks[0].path);

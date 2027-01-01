@@ -1,5 +1,6 @@
 #include "platform.h"
 
+#include <share.h>
 #include <stdlib.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -169,6 +170,14 @@ FILE* Platform_open_file(const char* path, const char* mode)
     FILE* file = wide_path != NULL && wide_mode != NULL ? _wfopen(wide_path, wide_mode) : NULL;
     free(wide_path);
     free(wide_mode);
+    return file;
+}
+
+FILE* Platform_open_file_to_change(const char* path)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    FILE* file = wide_path != NULL ? _wfsopen(wide_path, L"r+b", _SH_DENYWR) : NULL;
+    free(wide_path);
     return file;
 }
 

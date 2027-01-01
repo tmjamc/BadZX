@@ -190,6 +190,7 @@ WIN32
     src/ui/windows/ui_window_optimal_refresh_rate.c
     src/ui/windows/ui_window_edit_model.c
     src/ui/windows/ui_window_error.c
+    src/ui/windows/ui_window_card_manager.c
     src/ui/windows/ui_window_choose_game.c
     src/ui/windows/ui_window_confirm.c
     src/ui/windows/ui_window_about.c

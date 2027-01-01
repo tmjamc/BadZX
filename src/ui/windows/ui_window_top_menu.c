@@ -9,6 +9,7 @@
 #include "main.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
+#include "sd_card.h"
 #include "tape_player.h"
 #include "ui_main.h"
 #include "settings.h"
@@ -16,6 +17,8 @@
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
 #endif
+
+#define WIDTH 452.0f // Without the button of the SD card
 
 static void button_pin_toggle(void)
 {
@@ -51,6 +54,7 @@ static void render_divider(float* x, float y)
 
 static void render(UI_Window* window)
 {
+    window->width = WIDTH + (Settings_current.devices.divmmc ? UI_theme_current->TOOL_BUTTON_SIZE + UI_theme_current->TOOL_BUTTON_MARGIN : 0.0f);
     window->y = window->flags & UI_WINDOW_PINNED ? -10.0f : roundf(30.0f * UI_visibility_factor) - 40.0f;
 
     if (!UI_window_render(window))
@@ -74,6 +78,10 @@ static void render(UI_Window* window)
 
     render_tool_button(window, UI_TEXT_ICON_TAPE, UI_action_tape_manager, "Tape manager", Tape_player_is_playing, &x, y);
     render_tool_button(window, UI_TEXT_ICON_FLOPPY, UI_action_disk_manager, "Floppy disk manager", WD_led || UPD_led, &x, y);
+    if (Settings_current.devices.divmmc)
+    {
+        render_tool_button(window, UI_TEXT_ICON_HARD_DISK, UI_action_card_manager, "SD card manager", SD_card_is_active(), &x, y);
+    }
     render_tool_button(window, UI_TEXT_ICON_SPEAKER, UI_action_sound_manager, "Sound manager", false, &x, y);
     render_tool_button(window, UI_TEXT_ICON_KEYBOARD, UI_action_keyboard, "Keyboard", false, &x, y);
 
@@ -104,7 +112,7 @@ static void on_close(void)
 
 UI_Window UI_window_top_menu =
 {
-    NULL, 0.0f, 0.0f, 452.0f, 42.0f,
+    NULL, 0.0f, 0.0f, WIDTH, 42.0f,
     UI_WINDOW_STAY_ON_TOP | UI_WINDOW_NO_TITLE_BAR | UI_WINDOW_FIXED_POSITION | UI_WINDOW_FIXED_SIZE | UI_WINDOW_FIXED_CENTER_X,
     render, on_close
 };

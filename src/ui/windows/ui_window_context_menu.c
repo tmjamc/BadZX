@@ -17,7 +17,7 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               20     // Without the one that stops a playback nor the one of the DivMMC
+#define ITEM_COUNT               20     // Without the one that stops a playback nor the ones of the DivMMC
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
 #define COMPACT_ITEM_HEIGHT      22.0f
@@ -51,7 +51,7 @@ static float get_separator_margin(void)
 
 static float get_menu_height(void)
 {
-    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0) + (DivMMC_connected ? 1 : 0);
+    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0) + (DivMMC_connected ? 1 : 0) + (Settings_current.devices.divmmc ? 1 : 0);
     return get_item_height() * (float)item_count + (get_separator_margin() * 2.0f + ITEM_GAP) * SEPARATOR_COUNT + UI_theme_current->CONTROLS_MARGIN * 2.0f;
 }
 
@@ -126,6 +126,10 @@ static void render(UI_Window* window)
 
     render_action(window, "      Tape manager", UI_action_tape_manager, SHORTCUTS_ACTION_TAPE_MANAGER, left_x, &y);
     render_action(window, "      Floppy disk manager", UI_action_disk_manager, SHORTCUTS_ACTION_DISK_MANAGER, left_x, &y);
+    if (Settings_current.devices.divmmc)
+    {
+        render_item(window, "      SD card manager", UI_action_card_manager, NULL, left_x, &y);
+    }
     render_action(window, "      Sound manager", UI_action_sound_manager, SHORTCUTS_ACTION_SOUND_MANAGER, left_x, &y);
     render_action(window, "      RZX Recording manager", UI_action_rzx_manager, SHORTCUTS_ACTION_RZX_MANAGER, left_x, &y);
     render_action(window, "      Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD, left_x, &y);

@@ -16,6 +16,8 @@
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "divmmc.h"
+#include "sd_card.h"
+#include "ui_window_card_manager.h"
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_saver.h"
@@ -75,6 +77,7 @@
 #define MANUAL_FILE_NAME       "manual.html" // Next to the exe
 #define MESSAGE_KEYS_RZX_PLAYING UI_TEXT_ICON_KEYBOARD " Keyboard not available." UI_TEXT_DETAIL "The recording controls the Spectrum."
 #define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
+#define MESSAGE_CARD_READ_ONLY UI_TEXT_ICON_WARNING " The SD card is read only." UI_TEXT_DETAIL "Its file is write protected, or in use."
 #define MESSAGE_NMI_NOT_AVAILABLE UI_TEXT_ICON_WARNING " No NMI button." UI_TEXT_DETAIL "It's on the DivMMC, which isn't connected."
 #define MESSAGE_NMI_NOT_STARTED UI_TEXT_ICON_WARNING " The DivMMC hasn't started." UI_TEXT_DETAIL "Reset the Spectrum to start it."
 #define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "The system could not open manual.html."
@@ -929,6 +932,7 @@ void UI_action_show_divmmc_error(void)
     switch (DivMMC_load_result)
     {
         case DIVMMC_OK:
+            UI_action_show_card_read_only();
             break;
 
         case DIVMMC_ERR_ROM_READ:
@@ -950,6 +954,21 @@ void UI_action_show_divmmc_error(void)
             show_file_error("The DivMMC has no card.", "This image can't be read:", devices->divmmc_card_path);
             break;
     }
+}
+
+void UI_action_show_card_read_only(void)
+{
+    if (SD_card_is_inserted() && !SD_card_is_writable() && !Settings_current.devices.divmmc_card_read_only)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_CARD_READ_ONLY);
+    }
+}
+
+void UI_action_restart_divmmc(void)
+{
+    DivMMC_load();
+    UI_action_show_divmmc_error();
+    Main_reset();
 }
 
 void UI_action_show_rom_error(void)
@@ -1232,6 +1251,11 @@ void UI_action_debugger(void)
         UI_window_debugger_show();
         Main_stop_in_debugger();
     }
+}
+
+void UI_action_card_manager(void)
+{
+    toggle_manager(&UI_window_card_manager, UI_window_card_manager_open);
 }
 
 void UI_action_memory_search(void)

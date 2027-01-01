@@ -12,7 +12,7 @@
 #include "ui_window_open_file.h"
 #include "file_type.h"
 #include "divmmc.h"
-#include "main.h"
+#include "sd_card.h"
 #include "paths.h"
 #include "rzx.h"
 #include "settings.h"
@@ -27,35 +27,47 @@
 static bool is_connected;
 static char rom_path[PATHS_SIZE];
 static char card_path[PATHS_SIZE];
+static bool is_card_read_only;
 
 static void load(void)
 {
     is_connected = Settings_current.devices.divmmc;
     snprintf(rom_path, sizeof(rom_path), "%s", Settings_current.devices.divmmc_rom_path);
     snprintf(card_path, sizeof(card_path), "%s", Settings_current.devices.divmmc_card_path);
+    is_card_read_only = Settings_current.devices.divmmc_card_read_only;
 }
 
 static void apply(void)
 {
     Settings_Devices* devices = &Settings_current.devices;
     const bool are_files_changed = strcmp(rom_path, devices->divmmc_rom_path) != 0 || strcmp(card_path, devices->divmmc_card_path) != 0;
+    const bool is_read_only_changed = is_card_read_only != devices->divmmc_card_read_only;
     const bool needs_reset = is_connected != devices->divmmc || (is_connected && are_files_changed);
 
     devices->divmmc = is_connected;
+    devices->divmmc_card_read_only = is_card_read_only;
     snprintf(devices->divmmc_rom_path, sizeof(devices->divmmc_rom_path), "%s", rom_path);
     snprintf(devices->divmmc_card_path, sizeof(devices->divmmc_card_path), "%s", card_path);
 
     if (needs_reset)
     {
-        DivMMC_load();
-        UI_action_show_divmmc_error();
-        Main_reset();
+        UI_action_restart_divmmc();
+    }
+    else if (is_read_only_changed)
+    {
+        SD_card_set_read_only(is_card_read_only);
+        UI_action_show_card_read_only();
     }
 }
 
 static void connected_click(void)
 {
     is_connected = !is_connected;
+}
+
+static void read_only_click(void)
+{
+    is_card_read_only = !is_card_read_only;
 }
 
 static void on_select_rom(const char* file_name)
@@ -129,11 +141,15 @@ static void render(const UI_Window* window, float x, float y)
         &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = get_button_flags(enabled), .click = open_card_click }, "Open the image of a card (.img or .mmc)",
         &(UI_Button){ .text = UI_TEXT_ICON_CROSS, .flags = get_button_flags(enabled && card_path[0] != '\0'), .click = remove_card_click }, "Remove the card", left_x, y);
 
+    x = left_x + LABEL_WIDTH;
+    y += row_height;
+    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, is_card_read_only, read_only_click }, &x, &y);
+
     y += row_height;
     UI_text_render(
         "It loads programs from an SD card, with a system as esxDOS, whose\n"
         "ROM isn't included. The card needs the files of the same version.\n"
-        "For now the card can't be written.\n"
+        "What the programs save goes straight to the image: keep a copy.\n"
         "\n"
         "Its NMI button opens the menu of esxDOS. The Spectrum is reset when\n"
         "these options change. It isn't connected in the models with a Beta\n"
@@ -147,5 +163,5 @@ static void render(const UI_Window* window, float x, float y)
 
 UI_SettingsPage UI_settings_divmmc =
 {
-    UI_TEXT_ICON_HARD_DISK " DivMMC", PAGE_WIDTH, 316.0f, load, NULL, render, NULL, NULL, apply
+    UI_TEXT_ICON_HARD_DISK " DivMMC", PAGE_WIDTH, 348.0f, load, NULL, render, NULL, NULL, apply
 };

@@ -121,7 +121,7 @@ DivMMC_Result DivMMC_load(void)
     {
         const char* card_path = Settings_current.devices.divmmc_card_path;
         DivMMC_load_result = load_rom();
-        if (DivMMC_load_result == DIVMMC_OK && card_path[0] != '\0' && !SD_card_insert(card_path))
+        if (DivMMC_load_result == DIVMMC_OK && card_path[0] != '\0' && !SD_card_insert(card_path, Settings_current.devices.divmmc_card_read_only))
         {
             DivMMC_load_result = DIVMMC_ERR_CARD;
         }

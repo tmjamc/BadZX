@@ -6,7 +6,11 @@ SD cards: DivMMC
 - New page in Settings: an interface that loads programs from the image of an SD card,
   with a system as esxDOS. Its ROM isn't included: choose its file, also inside its zip.
 - F4 presses its NMI button, which opens the file browser of esxDOS.
-- For now the card can only be read. Not on the Pentagon, nor in RZX recordings.
+- What the programs save goes straight to the image, so keep a copy of it. The option
+  Read only protects it. A save can't be undone with the rewind.
+- SD card manager, in the context menu and the top menu while the interface is on, to
+  insert or eject a card.
+- Not on the Pentagon, nor in RZX recordings.
 
 Kempston mouse
 --------------

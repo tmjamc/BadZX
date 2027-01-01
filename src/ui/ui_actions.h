@@ -38,6 +38,8 @@ void UI_action_pause_resume(void);
 void UI_action_reset(void);
 void UI_action_nmi(void);
 void UI_action_show_divmmc_error(void); // Of the last DivMMC_load
+void UI_action_show_card_read_only(void); // If the card should be written and can't
+void UI_action_restart_divmmc(void); // After a change of its settings
 void UI_action_select_model(void);
 void UI_action_record_rzx(void);
 void UI_action_save_rzx(void); // The recording that could not be written, with another name
@@ -59,6 +61,7 @@ void UI_action_sound_manager(void);
 void UI_action_rzx_manager(void);
 void UI_action_debugger(void);
 void UI_action_memory_search(void);
+void UI_action_card_manager(void);
 void UI_action_save_pokes(void); // The values of the memory search, as a .pok file
 void UI_action_keyboard(void);
 void UI_action_basic_keys(void); // Opens or closes its window

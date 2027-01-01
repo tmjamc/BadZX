@@ -28,6 +28,7 @@
 #include "ui_window_debugger.h"
 #include "debugger.h"
 #include "ui_window_memory_search.h"
+#include "ui_window_card_manager.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
@@ -937,6 +938,11 @@ void UI_init(void)
         UI_window_debugger_open();
     }
 
+    if (Settings_current.windows.card_manager.open)
+    {
+        UI_window_card_manager_open();
+    }
+
     if (Settings_current.windows.memory_search.open)
     {
         UI_window_memory_search_open();
@@ -979,6 +985,8 @@ void UI_clean_up(void)
     Settings_current.windows.debugger.open = UI_window_find_index(&UI_window_debugger) != -1;
     UI_window_close(&UI_window_debugger, true);
 
+    Settings_current.windows.card_manager.open = UI_window_find_index(&UI_window_card_manager) != -1;
+    UI_window_close(&UI_window_card_manager, true);
     Settings_current.windows.memory_search.open = UI_window_find_index(&UI_window_memory_search) != -1;
     UI_window_close(&UI_window_memory_search, true);
 

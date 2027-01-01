@@ -952,14 +952,22 @@ void UI_action_show_divmmc_error(void)
             break;
 
         case DIVMMC_ERR_CARD:
-            show_file_error("The DivMMC has no card.", "This image can't be read:", devices->divmmc_card_path);
+            show_file_error("The DivMMC has no card.", Platform_is_folder(devices->divmmc_card_path)
+                ? "This folder has too many files for a card:"
+                : "This image or folder can't be read:", devices->divmmc_card_path);
             break;
     }
 }
 
+const char* UI_action_get_card_name(const char* path)
+{
+    const char* name = Paths_get_file_name(path);
+    return name[0] != '\0' ? name : path;
+}
+
 void UI_action_show_card_read_only(void)
 {
-    if (SD_card_is_inserted() && !SD_card_is_writable() && !Settings_current.devices.divmmc_card_read_only)
+    if (SD_card_is_inserted() && !SD_card_is_folder() && !SD_card_is_writable() && !Settings_current.devices.divmmc_card_read_only)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_CARD_READ_ONLY);
     }

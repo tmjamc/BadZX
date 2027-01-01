@@ -5,7 +5,8 @@
 #include <stdbool.h>
 
 // An SD card of high capacity (SDHC), as it's seen through its SPI bus. Its contents are the image of a whole card, which is read and written by
-// sectors, as it can have many GB. What is written goes straight to the file and can't be undone: it forgets the states of the rewind
+// sectors, as it can have many GB. What is written goes straight to the file and can't be undone: it forgets the states of the rewind.
+// It can also be a folder of the PC, always read only (folder_card.h)
 
 #define SD_CARD_SECTOR_SIZE 512
 #define SD_CARD_REPLY_SIZE  (SD_CARD_SECTOR_SIZE + 8)
@@ -29,9 +30,10 @@ typedef struct
     uint8_t block[SD_CARD_SECTOR_SIZE]; // The one that is being received
 } SD_Card_State;
 
-bool SD_card_insert(const char* file_name, bool read_only); // Returns false, without a card, if the file can't be read
+bool SD_card_insert(const char* file_name, bool read_only); // Returns false, without a card, if the file can't be read, or the folder has too many
 void SD_card_eject(void);
 bool SD_card_is_inserted(void);
+bool SD_card_is_folder(void);
 
 void SD_card_set_read_only(bool read_only); // The program that uses the card doesn't notice
 bool SD_card_is_writable(void); // Also false if the system doesn't allow it, or while another program is writing to the file

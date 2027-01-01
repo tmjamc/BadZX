@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "folder_card.h"
 #include "platform.h"
 #include "paths.h"
 #include "rewind.h"
@@ -68,6 +69,7 @@ static const uint8_t CID[REGISTER_SIZE - 1] = { 0x00, 'B', 'Z', 'B', 'a', 'd', '
 
 static FILE* file = NULL;
 static char path[PATHS_SIZE];
+static bool is_folder = false; // Instead of the file
 static bool writable = false;
 static uint32_t sector_count = 0;
 static SD_Card_State card;
@@ -105,6 +107,11 @@ static uint16_t get_crc16(const uint8_t* data, int length)
 
 static bool read_sector(uint32_t sector, uint8_t* data)
 {
+    if (is_folder)
+    {
+        return sector < sector_count && Folder_card_read_sector(sector, data);
+    }
+
     return sector < sector_count && Platform_seek_file(file, (int64_t)sector * SD_CARD_SECTOR_SIZE) && fread(data, 1, SD_CARD_SECTOR_SIZE, file) == SD_CARD_SECTOR_SIZE;
 }
 
@@ -385,6 +392,8 @@ static bool receive_block(uint8_t data)
 
 static void close_file(void)
 {
+    Folder_card_close();
+    is_folder = false;
     if (file != NULL)
     {
         fclose(file);
@@ -397,6 +406,13 @@ static void close_file(void)
 static bool open_file(bool read_only)
 {
     close_file();
+
+    if (Platform_is_folder(path))
+    {
+        sector_count = Folder_card_open(path);
+        is_folder = sector_count != 0;
+        return is_folder;
+    }
 
     file = read_only ? NULL : Platform_open_file_to_change(path);
     writable = file != NULL;
@@ -436,7 +452,7 @@ bool SD_card_insert(const char* file_name, bool read_only)
 
 void SD_card_eject(void)
 {
-    if (file != NULL)
+    if (SD_card_is_inserted())
     {
         Rewind_clear(); // Its states are of a program that had this card
     }
@@ -445,7 +461,12 @@ void SD_card_eject(void)
 
 bool SD_card_is_inserted(void)
 {
-    return file != NULL;
+    return file != NULL || is_folder;
+}
+
+bool SD_card_is_folder(void)
+{
+    return is_folder;
 }
 
 void SD_card_set_read_only(bool read_only)
@@ -469,7 +490,7 @@ uint32_t SD_card_get_sector_count(void)
 bool SD_card_is_active(void)
 {
     const int frames = ULA_current_frame - active_frame;
-    return file != NULL && frames >= 0 && frames < LIGHT_FRAMES;
+    return SD_card_is_inserted() && frames >= 0 && frames < LIGHT_FRAMES;
 }
 
 void SD_card_reset(void)
@@ -491,7 +512,7 @@ void SD_card_deselect(void)
 
 uint8_t SD_card_transfer(uint8_t data)
 {
-    if (file == NULL)
+    if (!SD_card_is_inserted())
     {
         return NO_DATA;
     }

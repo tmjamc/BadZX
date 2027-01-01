@@ -38,6 +38,7 @@ void UI_action_pause_resume(void);
 void UI_action_reset(void);
 void UI_action_nmi(void);
 void UI_action_show_divmmc_error(void); // Of the last DivMMC_load
+const char* UI_action_get_card_name(const char* path); // Of an image, a folder or a drive
 void UI_action_show_card_read_only(void); // If the card should be written and can't
 void UI_action_restart_divmmc(void); // After a change of its settings
 void UI_action_select_model(void);

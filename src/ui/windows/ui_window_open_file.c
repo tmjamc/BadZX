@@ -23,6 +23,7 @@
 #include "ui_button.h"
 #include "ui_main.h"
 #include "ui_focus.h"
+#include "ui_actions.h"
 #include "ui_check.h"
 #include "ui_dropdown.h"
 #include "ui_game_pictures.h"
@@ -40,6 +41,7 @@
 #define DEFAULT_WIDTH       800.0f
 #define DEFAULT_HEIGHT      560.0f
 #define AUTO_LOAD_WIDTH     312.0f // The check and the model
+#define CARD_FOLDER_BUTTON_WIDTH 110.0f
 #define SIZE_COLUMN_WIDTH   60.0f
 #define DATE_COLUMN_WIDTH   107.0f
 #define MAX_VOLUMES         26
@@ -752,6 +754,47 @@ static void button_ok_click(void)
     free(path);
 }
 
+// The selected folder, or the one that is shown if none is. NULL inside a zip. The caller frees it
+static char* get_card_folder(void)
+{
+    const int row = files_table.selected_row_id;
+    const char* name = !listing_pending && row >= 0 && row < files_table.row_count ? files_table.rows[row].column_values[COLUMN_NAME] : NULL;
+
+    char folder[PATHS_SIZE];
+    strcpy(folder, current_path);
+    leave_zip(folder);
+    if (strcmp(folder, current_path) != 0)
+    {
+        return NULL;
+    }
+
+    return name != NULL && name[1] == UI_TEXT_ICON_CLOSED_FOLDER[1] ? Paths_join(current_path, name + ICON_LENGTH) : string_copy(current_path);
+}
+
+static void button_card_folder_click(void)
+{
+    char* path = get_card_folder();
+    if (path != NULL)
+    {
+        select_file(path);
+        free(path);
+    }
+}
+
+static void render_card_folder_button(const UI_Window* window, float x, float y)
+{
+    static char tooltip[PATHS_SIZE + 40];
+
+    char* path = get_card_folder();
+    if (UI_button_render(window, &(UI_Button){ .text = "Use this folder", .width = CARD_FOLDER_BUTTON_WIDTH, .height = UI_theme_current->BUTTON_HEIGHT,
+        .flags = (uint16_t)(UI_BUTTON_TEXT_CENTER | (path != NULL && path[0] != '\0' ? 0 : UI_BUTTON_DISABLED)), .click = button_card_folder_click }, &x, &y) && path != NULL)
+    {
+        snprintf(tooltip, sizeof(tooltip), "Use \"%s\" as the card, read only", UI_action_get_card_name(path));
+        UI_set_tooltip(tooltip);
+    }
+    free(path);
+}
+
 static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_open_file, true);
@@ -1131,6 +1174,10 @@ static void render(UI_Window* window)
         UI_edit_render(window, &edit_file_name, &x, &y);
         y += 2.0f;
     }
+    else if (file_filter == FILE_TYPE_CARD)
+    {
+        render_card_folder_button(window, left_x, y - 2.0f);
+    }
 
     UI_button_row_render(window, (UI_Button[])
     {
@@ -1311,7 +1358,7 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
 
     if (file_mode == UI_OPEN_FILE_MODE_OPEN)
     {
-        UI_window_open_file.title = filter == FILE_TYPE_TAPES ? "Open tape file" : (filter == FILE_TYPE_RZX ? "Open recording" : (filter == FILE_TYPE_ROM ? "Open ROM file" : (filter == FILE_TYPE_POK ? "Open pokes" : (filter == FILE_TYPE_CARD ? "Open card image" : "Open media"))));
+        UI_window_open_file.title = filter == FILE_TYPE_TAPES ? "Open tape file" : (filter == FILE_TYPE_RZX ? "Open recording" : (filter == FILE_TYPE_ROM ? "Open ROM file" : (filter == FILE_TYPE_POK ? "Open pokes" : (filter == FILE_TYPE_CARD ? "Open card" : "Open media"))));
     }
     else
     {

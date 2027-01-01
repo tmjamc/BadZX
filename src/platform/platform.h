@@ -159,6 +159,7 @@ bool Platform_is_path_length_valid(const char* path);
 
 // False for a folder
 bool Platform_is_file(const char* path);
+bool Platform_is_folder(const char* path);
 
 // Does nothing if it already exists
 void Platform_create_folder(const char* path);

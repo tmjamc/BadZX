@@ -268,6 +268,14 @@ bool Platform_is_file(const char* path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+bool Platform_is_folder(const char* path)
+{
+    wchar_t* wide_path = Code_page_utf8_to_wide(path);
+    const DWORD attributes = wide_path != NULL ? GetFileAttributesW(wide_path) : INVALID_FILE_ATTRIBUTES;
+    free(wide_path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 void Platform_create_folder(const char* path)
 {
     wchar_t* wide_path = Code_page_utf8_to_wide(path);

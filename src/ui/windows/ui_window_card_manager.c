@@ -13,7 +13,6 @@
 #include "divmmc.h"
 #include "sd_card.h"
 #include "file_type.h"
-#include "paths.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -60,7 +59,7 @@ static void render_name(float x, float y, float width)
     const bool inserted = SD_card_is_inserted();
 
     UI_rect_render(x, y, width, size, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->CONTROLS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->CONTROLS_BORDER_COLOR, false);
-    UI_text_render_trim(path[0] != '\0' ? Paths_get_file_name(path) : "(Empty)", x + NAME_PADDING, y,
+    UI_text_render_trim(path[0] != '\0' ? UI_action_get_card_name(path) : "(Empty)", x + NAME_PADDING, y,
         inserted ? UI_theme_current->CONTROLS_TEXT_COLOR : UI_theme_current->CONTROLS_DIM_TEXT_COLOR, width - NAME_PADDING * 3.0f - LIGHT_SIZE);
 
     if (SD_card_is_active())
@@ -84,7 +83,11 @@ static void render_state(float x, float y)
     }
     else if (!SD_card_is_inserted())
     {
-        snprintf(text, sizeof(text), "%s", Settings_current.devices.divmmc_card_path[0] != '\0' ? "The image can't be read." : "No card.");
+        snprintf(text, sizeof(text), "%s", Settings_current.devices.divmmc_card_path[0] != '\0' ? "The image or folder can't be read." : "No card.");
+    }
+    else if (SD_card_is_folder())
+    {
+        snprintf(text, sizeof(text), "A folder of this computer, always read only.");
     }
     else
     {
@@ -112,7 +115,7 @@ static void render(UI_Window* window)
     float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
 
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = (uint16_t)(UI_SMALL_BUTTON | (enabled ? 0 : UI_BUTTON_DISABLED)), .click = open_click },
-        "Insert the image of a card. The Spectrum is reset", &x, &y);
+        "Insert the image of a card, or a folder. The Spectrum is reset", &x, &y);
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_EJECT, .flags = (uint16_t)(UI_SMALL_BUTTON | (enabled && has_card ? 0 : UI_BUTTON_DISABLED)), .click = eject_click },
         "Eject the card", &x, &y);
@@ -121,7 +124,8 @@ static void render(UI_Window* window)
 
     x = left_x;
     y += row_height;
-    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, Settings_current.devices.divmmc_card_read_only, read_only_click }, &x, &y);
+    const bool is_folder = SD_card_is_folder();
+    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, is_folder ? UI_CHECK_DISABLED : 0, is_folder || Settings_current.devices.divmmc_card_read_only, read_only_click }, &x, &y);
 
     y += row_height;
     render_state(left_x, y);

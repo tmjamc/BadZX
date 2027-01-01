@@ -306,7 +306,7 @@ char* Platform_get_app_data_folder(void)
     return string_format("%s/" SETTINGS_FOLDER, home != NULL ? home : "");
 }
 
-static bool is_folder(const char* path)
+bool Platform_is_folder(const char* path)
 {
     struct stat status;
     return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
@@ -628,7 +628,7 @@ int Platform_get_volumes(Platform_Volume* volumes, int max_count)
 
             // A file can be mounted too. A network disk isn't asked, because it doesn't answer if it's disconnected
             const Platform_VolumeKind kind = get_volume_kind(&mount);
-            if (kind == PLATFORM_VOLUME_NETWORK || is_folder(mount.mnt_dir))
+            if (kind == PLATFORM_VOLUME_NETWORK || Platform_is_folder(mount.mnt_dir))
             {
                 more = add_volume(volumes, &count, max_count, mount.mnt_dir, get_last_name(mount.mnt_dir), kind);
             }
@@ -740,7 +740,7 @@ char* Platform_get_user_folder(Platform_UserFolder folder)
         path = string_format("%s%s", home, NAMES[folder]);
     }
 
-    if (path != NULL && !is_folder(path))
+    if (path != NULL && !Platform_is_folder(path))
     {
         free(path);
         path = NULL;

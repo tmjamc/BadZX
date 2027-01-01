@@ -14,6 +14,7 @@
 #include "divmmc.h"
 #include "sd_card.h"
 #include "paths.h"
+#include "platform.h"
 #include "rzx.h"
 #include "settings.h"
 
@@ -27,13 +28,20 @@
 static bool is_connected;
 static char rom_path[PATHS_SIZE];
 static char card_path[PATHS_SIZE];
+static bool is_card_folder;
 static bool is_card_read_only;
+
+static void set_card(const char* path)
+{
+    snprintf(card_path, sizeof(card_path), "%s", path);
+    is_card_folder = Platform_is_folder(path);
+}
 
 static void load(void)
 {
     is_connected = Settings_current.devices.divmmc;
     snprintf(rom_path, sizeof(rom_path), "%s", Settings_current.devices.divmmc_rom_path);
-    snprintf(card_path, sizeof(card_path), "%s", Settings_current.devices.divmmc_card_path);
+    set_card(Settings_current.devices.divmmc_card_path);
     is_card_read_only = Settings_current.devices.divmmc_card_read_only;
 }
 
@@ -77,7 +85,7 @@ static void on_select_rom(const char* file_name)
 
 static void on_select_card(const char* file_name)
 {
-    snprintf(card_path, sizeof(card_path), "%s", file_name);
+    set_card(file_name);
 }
 
 static void open_rom_click(void)
@@ -97,7 +105,7 @@ static void remove_rom_click(void)
 
 static void remove_card_click(void)
 {
-    card_path[0] = '\0';
+    set_card("");
 }
 
 static void render_file(const UI_Window* window, const char* label, const char* path, UI_Button* open, const char* open_tooltip, UI_Button* remove, const char* remove_tooltip, float left_x, float y)
@@ -108,7 +116,7 @@ static void render_file(const UI_Window* window, const char* label, const char* 
     UI_text_render(label, left_x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
 
     float x = left_x + LABEL_WIDTH;
-    UI_text_render_trim(empty ? "(None)" : Paths_get_file_name(path), x, y,
+    UI_text_render_trim(empty ? "(None)" : UI_action_get_card_name(path), x, y,
         empty ? UI_theme_current->CONTROLS_DIM_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR, buttons_x - UI_theme_current->CONTROLS_MARGIN - x);
 
     x = buttons_x;
@@ -138,18 +146,19 @@ static void render(const UI_Window* window, float x, float y)
 
     y += row_height;
     render_file(window, "SD card", card_path,
-        &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = get_button_flags(enabled), .click = open_card_click }, "Open the image of a card (.img or .mmc)",
+        &(UI_Button){ .text = UI_TEXT_ICON_FOLDER_OPEN, .flags = get_button_flags(enabled), .click = open_card_click }, "Open the image of a card (.img or .mmc), or a folder",
         &(UI_Button){ .text = UI_TEXT_ICON_CROSS, .flags = get_button_flags(enabled && card_path[0] != '\0'), .click = remove_card_click }, "Remove the card", left_x, y);
 
     x = left_x + LABEL_WIDTH;
     y += row_height;
-    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, is_card_read_only, read_only_click }, &x, &y);
+    UI_check_render(window, &(UI_Check){ "Read only", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, is_card_folder ? UI_CHECK_DISABLED : 0, is_card_folder || is_card_read_only, read_only_click }, &x, &y);
 
     y += row_height;
     UI_text_render(
         "It loads programs from an SD card, with a system as esxDOS, whose\n"
         "ROM isn't included. The card needs the files of the same version.\n"
-        "What the programs save goes straight to the image: keep a copy.\n"
+        "What the programs save goes straight to the image: keep a copy. A\n"
+        "folder of this computer can also be the card, always read only.\n"
         "\n"
         "Its NMI button opens the menu of esxDOS. The Spectrum is reset when\n"
         "these options change. It isn't connected in the models with a Beta\n"
@@ -157,7 +166,7 @@ static void render(const UI_Window* window, float x, float y)
 
     if (!enabled)
     {
-        UI_text_render(UI_TEXT_ICON_WARNING " It can't be changed while recording.", left_x, y + UI_theme_current->TOOL_BUTTON_SIZE * 7.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
+        UI_text_render(UI_TEXT_ICON_WARNING " It can't be changed while recording.", left_x, y + UI_theme_current->TOOL_BUTTON_SIZE * 8.0f, UI_theme_current->CONTROLS_TEXT_COLOR);
     }
 }
 

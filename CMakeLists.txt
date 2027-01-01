@@ -67,6 +67,7 @@ set(badzx_core_sources
     src/spectrum/devices/disk/u_pd_765_a.c
     src/spectrum/devices/disk/floppy_sound.c
     src/spectrum/devices/disk/divmmc.c
+    src/spectrum/devices/disk/folder_card.c
     src/spectrum/devices/disk/sd_card.c
     src/spectrum/devices/tape/tape.c
     src/spectrum/devices/tape/tape_player.c

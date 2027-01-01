@@ -2,6 +2,7 @@
 #define SCREENSHOT_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 // Takes the picture of the next frame that is drawn, and opens the window that asks how to save it (ui_window_screenshot.c). It's saved as a .png in the
 // folder BadZX of the pictures of the user, and a notification tells its name. Two pictures are taken:
@@ -17,5 +18,8 @@ void Screenshot_frame(void); // After drawing each frame, before the UI
 void Screenshot_get_raw_size(bool border, int* width, int* height);
 void Screenshot_save(bool raw, bool border, bool disable_gigascreen); // Of the picture taken, once. The last two are only for the raw one
 void Screenshot_discard(void);
+// Saves another picture in the same way, in the background. The pixels go from the bottom row to the top one, and they are freed. The title starts
+// the name of the file, and what names it in the notification: both are kept as pointers
+void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what);
 
 #endif

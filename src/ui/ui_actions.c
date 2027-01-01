@@ -18,6 +18,7 @@
 #include "divmmc.h"
 #include "sd_card.h"
 #include "ui_window_card_manager.h"
+#include "ui_window_printer.h"
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_saver.h"
@@ -1256,6 +1257,11 @@ void UI_action_debugger(void)
 void UI_action_card_manager(void)
 {
     toggle_manager(&UI_window_card_manager, UI_window_card_manager_open);
+}
+
+void UI_action_printer(void)
+{
+    toggle_manager(&UI_window_printer, UI_window_printer_open);
 }
 
 void UI_action_memory_search(void)

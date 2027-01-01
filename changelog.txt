@@ -12,6 +12,13 @@ SD cards: DivMMC
   insert or eject a card.
 - Not on the Pentagon, nor in RZX recordings.
 
+ZX Printer
+----------
+- New window in the context menu, with the paper of Sinclair's printer. It works with
+  LPRINT, LLIST and COPY, from 48 BASIC, at the speed of the real one.
+- The paper can be saved as a picture, beside the screenshots. It's lost on exit.
+- The Covox is silent while the printer is connected: both use the same port.
+
 Kempston mouse
 --------------
 - New option in Settings, Joysticks. Click the screen to use it, and press Esc to get

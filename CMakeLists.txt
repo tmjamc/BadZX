@@ -78,6 +78,7 @@ set(badzx_core_sources
     src/spectrum/devices/input/joystick.c
     src/spectrum/devices/input/kempston_mouse.c
     src/spectrum/devices/input/key_matrix.c
+    src/spectrum/devices/printer/zx_printer.c
 )
 
 if(WIN32)
@@ -191,6 +192,7 @@ WIN32
     src/ui/windows/ui_window_edit_model.c
     src/ui/windows/ui_window_error.c
     src/ui/windows/ui_window_card_manager.c
+    src/ui/windows/ui_window_printer.c
     src/ui/windows/ui_window_choose_game.c
     src/ui/windows/ui_window_confirm.c
     src/ui/windows/ui_window_about.c
@@ -245,6 +247,7 @@ set(badzx_include_directories
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/disk
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/sound
     ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/input
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/spectrum/devices/printer
 )
 
 target_include_directories(BadZX PRIVATE ${badzx_include_directories})

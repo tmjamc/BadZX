@@ -27,13 +27,15 @@
 #define COMPRESSION_LEVEL 6
 #define SAME_SECOND_MAX   100
 
-#define MESSAGE_NOT_SAVED UI_TEXT_ICON_WARNING " Screenshot not saved."
+#define MESSAGE_NOT_SAVED UI_TEXT_ICON_WARNING " %s not saved."
 
 typedef struct
 {
     uint8_t* pixels; // From the bottom row to the top one
     int width;
     int height;
+    int channels;
+    const char* what;
     char name[64];
     char* path;
     File_WriteResult result;
@@ -88,7 +90,7 @@ static void save_work(void* data)
     ScreenshotJob* job = data;
 
     size_t length = 0;
-    void* png = tdefl_write_image_to_png_file_in_memory_ex(job->pixels, job->width, job->height, CHANNELS, &length, COMPRESSION_LEVEL, MZ_TRUE);
+    void* png = tdefl_write_image_to_png_file_in_memory_ex(job->pixels, job->width, job->height, job->channels, &length, COMPRESSION_LEVEL, MZ_TRUE);
     job->path = make_path(job->name, &job->in_user_folder);
     job->no_memory = png == NULL || job->path == NULL;
 
@@ -109,15 +111,15 @@ static void save_done(void* data, bool completed)
     {
         if (job->no_memory)
         {
-            snprintf(message, sizeof(message), MESSAGE_NOT_SAVED UI_TEXT_DETAIL "Not enough memory.");
+            snprintf(message, sizeof(message), MESSAGE_NOT_SAVED UI_TEXT_DETAIL "Not enough memory.", job->what);
         }
         else if (job->result != FILE_WRITE_OK)
         {
-            snprintf(message, sizeof(message), MESSAGE_NOT_SAVED UI_TEXT_DETAIL "The file could not be written.");
+            snprintf(message, sizeof(message), MESSAGE_NOT_SAVED UI_TEXT_DETAIL "The file could not be written.", job->what);
         }
         else
         {
-            snprintf(message, sizeof(message), UI_TEXT_ICON_DISPLAY " Screenshot saved in your %s." UI_TEXT_DETAIL "%s", job->in_user_folder ? "home folder" : "pictures", Paths_get_file_name(job->path));
+            snprintf(message, sizeof(message), UI_TEXT_ICON_DISPLAY " %s saved in your %s." UI_TEXT_DETAIL "%s", job->what, job->in_user_folder ? "home folder" : "pictures", Paths_get_file_name(job->path));
         }
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, message);
 
@@ -211,6 +213,31 @@ static uint8_t* make_raw_pixels(const uint32_t* frame, bool border, int* width, 
     return pixels;
 }
 
+void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what)
+{
+    ScreenshotJob* job = calloc(1, sizeof(ScreenshotJob));
+    if (job == NULL)
+    {
+        free(pixels);
+        return;
+    }
+
+    job->pixels = pixels;
+    job->width = width;
+    job->height = height;
+    job->channels = channels;
+    job->what = what;
+
+    // Without colons, which Windows doesn't allow in a name
+    char date[32];
+    const time_t now = time(NULL);
+    const struct tm* local = localtime(&now);
+    const bool has_date = local != NULL && strftime(date, sizeof(date), " %Y-%m-%d %H.%M.%S", local) != 0;
+    snprintf(job->name, sizeof(job->name), "%s%s", title, has_date ? date : "");
+
+    Jobs_run_save(save_work, save_done, job);
+}
+
 void Screenshot_save(bool raw, bool border, bool disable_gigascreen)
 {
     if (raw_frame == NULL || unmixed_frame == NULL || shown_pixels == NULL)
@@ -218,38 +245,24 @@ void Screenshot_save(bool raw, bool border, bool disable_gigascreen)
         return;
     }
 
-    ScreenshotJob* job = calloc(1, sizeof(ScreenshotJob));
-    if (job == NULL)
-    {
-        return;
-    }
+    uint8_t* pixels = shown_pixels;
+    int width = Screenshot_shown_width;
+    int height = Screenshot_shown_height;
 
     if (raw)
     {
-        job->pixels = make_raw_pixels(disable_gigascreen ? unmixed_frame : raw_frame, border, &job->width, &job->height);
-        if (job->pixels == NULL)
+        pixels = make_raw_pixels(disable_gigascreen ? unmixed_frame : raw_frame, border, &width, &height);
+        if (pixels == NULL)
         {
-            free_job(job);
             return;
         }
     }
     else
     {
-        job->pixels = shown_pixels;
-        job->width = Screenshot_shown_width;
-        job->height = Screenshot_shown_height;
         shown_pixels = NULL;
     }
 
-    // Without colons, which Windows doesn't allow in a name
-    const time_t now = time(NULL);
-    const struct tm* local = localtime(&now);
-    if (local == NULL || strftime(job->name, sizeof(job->name), "BadZX %Y-%m-%d %H.%M.%S", local) == 0)
-    {
-        snprintf(job->name, sizeof(job->name), "BadZX");
-    }
-
-    Jobs_run_save(save_work, save_done, job);
+    Screenshot_save_picture(pixels, width, height, CHANNELS, "BadZX", "Screenshot");
     Screenshot_discard();
 }
 

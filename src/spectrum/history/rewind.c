@@ -5,6 +5,7 @@
 #include "machine_state.h"
 #include "ula.h"
 #include "beeper.h"
+#include "zx_printer.h"
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "wd_1793.h"
@@ -186,6 +187,7 @@ static void restore(const State* state)
     Machine_state_apply(state->machine);
     ULA_tacts = state->tacts;
     Beeper_init(); // It measures from the clock
+    ZX_printer_sync_clock();
     Tape_player_set_state(&state->tape);
     WD_set_state(state->wd);
     UPD_set_state(state->upd);

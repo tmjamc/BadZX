@@ -120,6 +120,7 @@ function toggleTheme()
             <li><a href="#sound-manager">Sound manager</a></li>
         </ul></li>
     <li><a href="#divmmc">SD cards (DivMMC)</a></li>
+    <li><a href="#printer">ZX Printer</a></li>
     <li><a href="#debugger">Debugger</a></li>
     <li><a href="#rzx">Recording your games (RZX)</a>
         <ul>
@@ -513,6 +514,16 @@ function toggleTheme()
     <li>You can't make an RZX recording while it's connected. You can play one: the interface does nothing meanwhile.</li>
     <li>A snapshot saved while the file browser is open won't work. Leave the browser first.</li>
 </ul>
+
+<h2 id="printer">ZX Printer</h2>
+<p>The small printer of Sinclair, which burned the dots on a silver paper. Choose <b>ZX Printer</b> in the context menu to open its window, and check <b>Connected</b>. The paper appears there while the Spectrum prints.</p>
+<ul>
+    <li><b>From BASIC,</b> use <code>LPRINT</code>, <code>LLIST</code> and <code>COPY</code>, which prints the screen. In the 128K models, choose 48 BASIC first: the 128 BASIC prints through another port. <b>BREAK</b> stops it.</li>
+    <li><b>Speed:</b> it prints as slowly as the real one. A <code>COPY</code> takes about 14 seconds; <kbd>F7</kbd> makes it faster.</li>
+    <li><b>Save</b> keeps the paper as a <code>.png</code>, in the same folder as the <a href="#screenshots">screenshots</a>. <b>The paper is lost when you close BadZX,</b> so save it before.</li>
+    <li><b>Cut</b> throws the paper away and starts with a new roll. A roll has 20 metres.</li>
+</ul>
+<p>Going back with the rewind doesn't erase what was printed, and nothing is printed while an RZX recording plays. The Covox uses the same port, so it's silent while the printer is connected.</p>
 
 <h2 id="debugger">Debugger</h2>
 <p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>

@@ -13,6 +13,7 @@
 #include "dac.h"
 #include "wd_1793.h"
 #include "divmmc.h"
+#include "zx_printer.h"
 #include "tape.h"
 #include "tape_player.h"
 #include "tape_ear_tracker.h"
@@ -265,6 +266,7 @@ void Spectrum_init(void)
     Beeper_init();
     AY_init();
     DAC_init();
+    ZX_printer_reset();
     WD_reset();
     UPD_reset();
     Floppy_sound_init();
@@ -285,6 +287,7 @@ void Spectrum_clean_up(void)
     Rewind_clear();
     ULA_clean_up();
     DivMMC_clean_up();
+    ZX_printer_clean_up();
     Memory_clean_up();
 }
 
@@ -316,6 +319,7 @@ void Spectrum_reset(void)
 
     AY_init();
     DAC_init();
+    ZX_printer_reset();
 
     WD_reset();
     UPD_reset();
@@ -416,6 +420,9 @@ bool Spectrum_emulate_frame(void)
             }
         }
     }
+
+    // Its window shows the paper while it prints
+    ZX_printer_update();
 
     Audio_end_frame();
     return true;

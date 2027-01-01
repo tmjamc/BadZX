@@ -120,6 +120,7 @@ typedef struct
     Settings_WindowLayout debugger;
     Settings_WindowLayout memory_search;
     Settings_WindowLayout card_manager;
+    Settings_WindowLayout printer;
     Settings_WindowLayout open_file;
     char open_file_path[PATHS_SIZE];
     char open_file_recent_paths[SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES][PATHS_SIZE];
@@ -185,6 +186,7 @@ typedef struct
     char divmmc_rom_path[PATHS_SIZE];
     char divmmc_card_path[PATHS_SIZE]; // Empty for none
     bool divmmc_card_read_only;
+    bool zx_printer;
     Settings_Joystick joysticks[JOYSTICK_COUNT];
 } Settings_Devices;
 

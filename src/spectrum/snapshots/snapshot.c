@@ -19,6 +19,7 @@
 #include "dac.h"
 #include "wd_1793.h"
 #include "divmmc.h"
+#include "zx_printer.h"
 #include "u_pd_765_a.h"
 #include "file.h"
 #include "paths.h"
@@ -274,6 +275,7 @@ void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
 
     AY_init();
     DAC_init();
+    ZX_printer_reset();
 
     if (snapshot->model->ay_3_8912)
     {

@@ -41,6 +41,7 @@ Machine_State* Machine_state_capture(void)
     ULA_get_internal_state(&state->ula);
     AY_get_state(&state->ay);
     state->dac_sample = DAC_sample;
+    ZX_printer_get_state(&state->printer);
     state->divmmc = Rzx_playing ? NULL : DivMMC_get_state();
     return state;
 }
@@ -78,6 +79,7 @@ void Machine_state_apply(const Machine_State* state)
     Beeper_init(); // It measures from the clock, which has changed
     AY_set_state(&state->ay);
     DAC_sample = state->dac_sample;
+    ZX_printer_set_state(&state->printer);
 }
 
 void Machine_state_free(Machine_State* state)

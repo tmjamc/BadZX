@@ -17,10 +17,10 @@
 
 #define MIN_BUTTON_WIDTH         250.0f
 #define ITEM_WIDTH               200.0f // Of the longest item, with its space before the shortcut
-#define ITEM_COUNT               20     // Without the one that stops a playback nor the ones of the DivMMC
+#define ITEM_COUNT               21     // Without the one that stops a playback nor the ones of the DivMMC
 #define SEPARATOR_COUNT          4
 #define ITEM_GAP                 2.0f
-#define COMPACT_ITEM_HEIGHT      22.0f
+#define COMPACT_ITEM_HEIGHT      21.0f
 #define COMPACT_SEPARATOR_MARGIN 4.0f
 
 #ifdef __APPLE__
@@ -132,6 +132,7 @@ static void render(UI_Window* window)
     }
     render_action(window, "      Sound manager", UI_action_sound_manager, SHORTCUTS_ACTION_SOUND_MANAGER, left_x, &y);
     render_action(window, "      RZX Recording manager", UI_action_rzx_manager, SHORTCUTS_ACTION_RZX_MANAGER, left_x, &y);
+    render_item(window, "      ZX Printer", UI_action_printer, NULL, left_x, &y);
     render_action(window, "      Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD, left_x, &y);
     render_action(window, "      Debugger", UI_action_debugger, SHORTCUTS_ACTION_DEBUGGER, left_x, &y);
     render_item(window, "      Memory search", UI_action_memory_search, NULL, left_x, &y);

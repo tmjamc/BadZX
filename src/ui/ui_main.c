@@ -29,6 +29,7 @@
 #include "debugger.h"
 #include "ui_window_memory_search.h"
 #include "ui_window_card_manager.h"
+#include "ui_window_printer.h"
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
@@ -943,6 +944,11 @@ void UI_init(void)
         UI_window_card_manager_open();
     }
 
+    if (Settings_current.windows.printer.open)
+    {
+        UI_window_printer_open();
+    }
+
     if (Settings_current.windows.memory_search.open)
     {
         UI_window_memory_search_open();
@@ -987,6 +993,10 @@ void UI_clean_up(void)
 
     Settings_current.windows.card_manager.open = UI_window_find_index(&UI_window_card_manager) != -1;
     UI_window_close(&UI_window_card_manager, true);
+
+    Settings_current.windows.printer.open = UI_window_find_index(&UI_window_printer) != -1;
+    UI_window_close(&UI_window_printer, true);
+
     Settings_current.windows.memory_search.open = UI_window_find_index(&UI_window_memory_search) != -1;
     UI_window_close(&UI_window_memory_search, true);
 
@@ -998,6 +1008,7 @@ void UI_clean_up(void)
 
     UI_window_tape_manager_clean_up();
     UI_window_rzx_manager_clean_up();
+    UI_window_printer_clean_up();
     UI_window_rewind_clean_up();
     UI_window_open_file_clean_up();
 

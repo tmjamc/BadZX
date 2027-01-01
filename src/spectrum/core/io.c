@@ -12,6 +12,7 @@
 #include "game_controller.h"
 #include "kempston_mouse.h"
 #include "divmmc.h"
+#include "zx_printer.h"
 #include "rzx.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -94,6 +95,11 @@ static uint8_t device_io_read(uint16_t addr)
     if (DivMMC_connected && !Rzx_playing && DivMMC_is_port(addr))
     {
         return DivMMC_io_read(addr);
+    }
+
+    if (ZX_printer_is_port(addr))
+    {
+        return ZX_printer_io_read();
     }
 
     // Before the Kempston joystick, which also answers in these ports
@@ -209,6 +215,13 @@ static void device_io_write(uint16_t addr, uint8_t data)
     if (DivMMC_connected && !Rzx_playing && DivMMC_is_port(addr))
     {
         DivMMC_io_write(addr, data);
+        return;
+    }
+
+    // Before the Covox, which has the same port
+    if (ZX_printer_is_port(addr))
+    {
+        ZX_printer_io_write(data);
         return;
     }
 

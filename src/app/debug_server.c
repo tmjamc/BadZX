@@ -39,7 +39,7 @@
 #define SLOTS_MAX             4
 
 // The machines that DeZog knows, with the numbers that it gives to their banks: in the 128K, the RAM from 0 and the two ROMs after it. In the
-// 16K and the 48K, the ROM and the whole RAM
+// 16K and the 48K, the ROM and the whole RAM. The Scorpion goes as a 48K, what the CPU sees, as its RAM pages from 8 have no number there
 #define MACHINE_16K           1
 #define MACHINE_48K           2
 #define MACHINE_128K          3
@@ -136,7 +136,12 @@ static bool send_message(void)
 #pragma region Memory banks
 static uint8_t get_machine(void)
 {
-    return Model_current->paging_enabled ? MACHINE_128K : Model_current->id == MODEL_ZX_SPECTRUM_16K_ID ? MACHINE_16K : MACHINE_48K;
+    if (Model_current->paging_enabled && Model_current->ram_pages_count <= BANK_128K_ROM)
+    {
+        return MACHINE_128K;
+    }
+
+    return Model_current->id == MODEL_ZX_SPECTRUM_16K_ID ? MACHINE_16K : MACHINE_48K;
 }
 
 static int get_slots(uint8_t slots[SLOTS_MAX])

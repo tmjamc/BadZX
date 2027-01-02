@@ -45,7 +45,7 @@
 #define ATLAS_ICON_GIGA_LOW               590, 417, 20, 20
 #define ATLAS_ICON_GIGA_OFF               611, 417, 20, 20
 #define ATLAS_ICON_HARD_DISK              632, 417, 20, 20
-#define ATLAS_ICON_HORIZONTAL_MARK        306, 501, 16, 3
+#define ATLAS_ICON_HORIZONTAL_MARK        327, 501, 16, 3
 #define ATLAS_ICON_JOYSTICK               653, 417, 20, 20
 #define ATLAS_ICON_KEYBOARD               674, 417, 20, 20
 #define ATLAS_ICON_LARGE_RIGHT_ARROW      695, 417, 20, 20
@@ -66,22 +66,23 @@
 #define ATLAS_ICON_RAINBOW                0, 417, 40, 30
 #define ATLAS_ICON_RECORD                 947, 417, 20, 20
 #define ATLAS_ICON_REFRESH                968, 417, 20, 20
-#define ATLAS_ICON_RESIZE_CORNER          294, 501, 11, 11
+#define ATLAS_ICON_RESIZE_CORNER          315, 501, 11, 11
 #define ATLAS_ICON_REWIND                 989, 417, 20, 20
-#define ATLAS_ICON_SAVE                   0, 501, 20, 20
-#define ATLAS_ICON_SEARCH                 21, 501, 20, 20
-#define ATLAS_ICON_SELECT_MODEL_RESET     42, 501, 20, 20
-#define ATLAS_ICON_SETTINGS               63, 501, 20, 20
-#define ATLAS_ICON_SPEAKER                84, 501, 20, 20
-#define ATLAS_ICON_STOP                   105, 501, 20, 20
-#define ATLAS_ICON_TAPE                   126, 501, 20, 20
-#define ATLAS_ICON_UI_ATTACH              147, 501, 20, 20
-#define ATLAS_ICON_UI_DETACH              168, 501, 20, 20
-#define ATLAS_ICON_UNDO                   189, 501, 20, 20
-#define ATLAS_ICON_UP_ARROW               210, 501, 20, 20
-#define ATLAS_ICON_USB_STICK              231, 501, 20, 20
+#define ATLAS_ICON_RIGHT_ARROW            0, 501, 20, 20
+#define ATLAS_ICON_SAVE                   21, 501, 20, 20
+#define ATLAS_ICON_SEARCH                 42, 501, 20, 20
+#define ATLAS_ICON_SELECT_MODEL_RESET     63, 501, 20, 20
+#define ATLAS_ICON_SETTINGS               84, 501, 20, 20
+#define ATLAS_ICON_SPEAKER                105, 501, 20, 20
+#define ATLAS_ICON_STOP                   126, 501, 20, 20
+#define ATLAS_ICON_TAPE                   147, 501, 20, 20
+#define ATLAS_ICON_UI_ATTACH              168, 501, 20, 20
+#define ATLAS_ICON_UI_DETACH              189, 501, 20, 20
+#define ATLAS_ICON_UNDO                   210, 501, 20, 20
+#define ATLAS_ICON_UP_ARROW               231, 501, 20, 20
+#define ATLAS_ICON_USB_STICK              252, 501, 20, 20
 #define ATLAS_ICON_VERTICAL_MARK          1010, 417, 3, 20
-#define ATLAS_ICON_WARNING                252, 501, 20, 20
-#define ATLAS_ICON_WINDOWED               273, 501, 20, 20
+#define ATLAS_ICON_WARNING                273, 501, 20, 20
+#define ATLAS_ICON_WINDOWED               294, 501, 20, 20
 
 #endif

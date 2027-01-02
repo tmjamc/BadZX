@@ -9,7 +9,6 @@
 #include "ui_button.h"
 #include "ui_focus.h"
 #include "ui_line.h"
-#include "ui_rect.h"
 #include "ui_text.h"
 #include "settings.h"
 #include "rzx.h"
@@ -23,7 +22,7 @@
 #define ITEMS_MAX     16
 #define ITEM_GAP      2.0f
 #define SHORTCUT_GAP  30.0f // At least, between a text and its shortcut
-#define SUBMENU_MARK  "\u203a"
+#define SUBMENU_MARK  UI_TEXT_ICON_RIGHT_ARROW
 #define NO_ITEM       (-1)
 #define SUBMENU_DELAY (PLATFORM_TICKS_PER_SECOND / 4) // With the mouse over another item, so it can cross them on its way to the submenu
 
@@ -222,8 +221,8 @@ static void place_window(UI_Window* window, const Menu* menu, float x, float y)
     window->y = max(min(y, UI_viewport_height - window->height), 0.0f);
 }
 
-// Returns the item under the mouse. The one of the open submenu is highlighted
-static int render_items(const UI_Window* window, const Menu* menu, int highlighted_item)
+// Returns the item under the mouse
+static int render_items(const UI_Window* window, const Menu* menu)
 {
     const float left_x = window->x + UI_theme_current->CONTROLS_MARGIN;
     const float width = window->width - UI_theme_current->CONTROLS_MARGIN * 2.0f;
@@ -240,11 +239,6 @@ static int render_items(const UI_Window* window, const Menu* menu, int highlight
         }
         else
         {
-            if (i == highlighted_item)
-            {
-                UI_rect_fill(left_x, y, width, UI_theme_current->BUTTON_HEIGHT, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, UI_theme_current->CONTROLS_HOVER_BACKGROUND_COLOR);
-            }
-
             if (window == &UI_window_context_menu && UI_focus_is_next_marked(window))
             {
                 focused_item = i;
@@ -256,8 +250,15 @@ static int render_items(const UI_Window* window, const Menu* menu, int highlight
                 item_under_mouse = i;
             }
 
-            const char* shortcut = item->is_submenu ? SUBMENU_MARK : item->shortcut;
-            UI_text_render(shortcut, left_x + width - UI_text_width(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y + UI_theme_current->BUTTON_TOP_PADDING, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+            const char* shortcut = item->shortcut;
+            const float* color = UI_theme_current->CONTROLS_DIM_TEXT_COLOR;
+            if (item->is_submenu)
+            {
+                shortcut = SUBMENU_MARK;
+                color = item_under_mouse == i ? UI_theme_current->CONTROLS_HOVER_TEXT_COLOR : UI_theme_current->CONTROLS_TEXT_COLOR;
+            }
+
+            UI_text_render(shortcut, left_x + width - UI_text_width(shortcut) - UI_theme_current->BUTTON_LEFT_PADDING, y + UI_theme_current->BUTTON_TOP_PADDING, color);
         }
 
         y += get_item_height(item);
@@ -379,7 +380,7 @@ static void render(UI_Window* window)
     focused_item = NO_ITEM;
     if (UI_window_render(window))
     {
-        update_hover(&menu, render_items(window, &menu, submenu_item));
+        update_hover(&menu, render_items(window, &menu));
     }
 }
 
@@ -404,7 +405,7 @@ static void render_submenu(UI_Window* window)
     {
         Menu menu;
         fill_submenu(&menu);
-        render_items(window, &menu, NO_ITEM);
+        render_items(window, &menu);
     }
 }
 

@@ -614,7 +614,7 @@ const UI_TextGlyph UI_text_glyphs_icons[256] =
     /* 46 */ { ATLAS_ICON_ADD, -2, 2, 20 },
     /* 47 */ { ATLAS_ICON_MY_LOCATION, -2, 2, 20 },
     /* 48 */ { ATLAS_ICON_ARROW_STEP_BACK, -2, 2, 20 },
-    /* 49 */ { 0 },
+    /* 49 */ { ATLAS_ICON_RIGHT_ARROW, 0, 2, 16 },
     /* 4a */ { 0 },
     /* 4b */ { 0 },
     /* 4c */ { 0 },

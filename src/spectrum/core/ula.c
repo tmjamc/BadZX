@@ -143,6 +143,7 @@ static uint32_t attr_paper_edge[0x100];
 static uint32_t border_edge[0x08];
 static int disable_render_counter = 0;
 static bool non_mreq_contention;
+static bool even_m1;
 static int snow_pixel_addr;
 static int snow_attr_addr;
 static int snow_active_phase = 0;
@@ -752,6 +753,7 @@ void ULA_init(void)
     update_quirks();
     last_cell_attr = 0x00;
     last_cell_ink_pixels = 0x00;
+    even_m1 = Model_current->even_m1;
     non_mreq_contention = Model_current->contended_memory && !Model_current->contends_mreq_only;
 
     ulaplus_reset();
@@ -837,6 +839,13 @@ void ULA_memory_access_tacts(uint16_t addr, int tacts)
 
 void ULA_m1_t4_tact(uint16_t addr)
 {
+    // The opcode after a prefix doesn't come here, but it always starts at an even T-state: the prefix takes 4
+    if (even_m1 && (ULA_current_tact & 1))
+    {
+        ++ULA_contended_tacts;
+        advance(1);
+    }
+
     ULA_memory_access_tacts(addr, 2);
 
     // Snow when the refresh address (I) points to contended memory: 0x40-0x7f, or on the 128K also 0xc0-0xff with bank 1, 3, 5 or 7 paged

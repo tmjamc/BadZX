@@ -42,6 +42,7 @@ typedef struct
     const uint8_t* contention_pattern;
     int contention_line_tacts;
     bool contends_mreq_only;
+    bool even_m1;                // The fetch of an instruction waits for an even T-state, counted from the interrupt
     bool floating_bus;
     int banks_count;
     int ram_pages_count;

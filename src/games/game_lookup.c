@@ -30,6 +30,7 @@
 #define ANSWER_MAX_LENGTH   (2 * 1024 * 1024)
 #define PICTURE_MAX_LENGTH  (512 * 1024)
 #define SEARCH_SIZE         "30"
+#define SEARCH_TITLE_MAX    200 // The server accepts no more
 #define ONLINE_DELAY        (PLATFORM_TICKS_PER_SECOND / 2)
 #define LOOK_AGAIN_SECONDS  (30 * 24 * 60 * 60) // The games that aren't there today can be there another day
 #define STOP_WAIT_MS        1000
@@ -182,7 +183,7 @@ static int get_json(const char* address, cJSON** json)
     int status = Http_client_get(address, ANSWER_MAX_LENGTH, &data, &length);
 
     *json = NULL;
-    if (status == 200)
+    if (status == HTTP_CLIENT_OK)
     {
         *json = data != NULL ? cJSON_ParseWithLength((const char*)data, length) : NULL;
         if (*json == NULL)
@@ -218,7 +219,7 @@ static cJSON* get_entry(int game_id, Game_Info* game)
     snprintf(address, sizeof(address), "%s/entries/%07d?mode=compact", GAME_LOOKUP_SERVER, game_id);
 
     cJSON* entry;
-    if (get_json(address, &entry) != 200 || !read_game(entry, game))
+    if (get_json(address, &entry) != HTTP_CLIENT_OK || !read_game(entry, game))
     {
         cJSON_Delete(entry);
         return NULL;
@@ -287,14 +288,14 @@ static bool download_picture(const cJSON* path, Game_Picture* picture)
     }
 
     const int status = Http_client_get(address, PICTURE_MAX_LENGTH, &picture->data, &picture->length);
-    if (status == 200 && picture->data != NULL && is_picture(picture->data, picture->length))
+    if (status == HTTP_CLIENT_OK && picture->data != NULL && is_picture(picture->data, picture->length))
     {
         return true;
     }
 
     free(picture->data);
     *picture = (Game_Picture){ 0 };
-    return status == 200 || status == 404;
+    return status == HTTP_CLIENT_OK || status == HTTP_CLIENT_NOT_FOUND;
 }
 
 // The first one of that type, or NULL
@@ -376,8 +377,7 @@ static void write_search_address(const char* title, char address[ADDRESS_SIZE])
 {
     int length = snprintf(address, ADDRESS_SIZE, "%s/search/", GAME_LOOKUP_SERVER);
 
-    // It accepts 200 characters
-    for (int i = 0; title[i] != '\0' && i < 200; i++)
+    for (int i = 0; title[i] != '\0' && i < SEARCH_TITLE_MAX; i++)
     {
         length += snprintf(address + length, (size_t)(ADDRESS_SIZE - length), "%%%02X", (uint8_t)title[i]);
     }
@@ -414,7 +414,7 @@ static Game_LookupState search_by_name(const Request* request, Game_Lookup* foun
         write_search_address(title, address);
 
         cJSON* json;
-        if (get_json(address, &json) != 200)
+        if (get_json(address, &json) != HTTP_CLIENT_OK)
         {
             cJSON_Delete(json);
             return GAME_LOOKUP_NO_ANSWER;
@@ -478,7 +478,7 @@ static void search_games(const char* text, Game_Search* found)
         }
     }
 
-    found->state = found->count > 0 ? GAME_LOOKUP_SEVERAL : (status == 200 ? GAME_LOOKUP_NOT_FOUND : GAME_LOOKUP_NO_ANSWER);
+    found->state = found->count > 0 ? GAME_LOOKUP_SEVERAL : (status == HTTP_CLIENT_OK ? GAME_LOOKUP_NOT_FOUND : GAME_LOOKUP_NO_ANSWER);
 }
 #pragma endregion
 
@@ -503,12 +503,12 @@ static Game_LookupState look_online(const Request* request, Game_Lookup* found, 
         return GAME_LOOKUP_NO_ANSWER;
     }
 
-    if (status == 200 && game_id > 0)
+    if (status == HTTP_CLIENT_OK && game_id > 0)
     {
         return save_game_of_file(request->md5, game_id, &found->game, entry);
     }
 
-    return status == 404 ? search_by_name(request, found, entry) : GAME_LOOKUP_NO_ANSWER;
+    return status == HTTP_CLIENT_NOT_FOUND ? search_by_name(request, found, entry) : GAME_LOOKUP_NO_ANSWER;
 }
 
 static void get_screens(const cJSON* entry, Answer* found)

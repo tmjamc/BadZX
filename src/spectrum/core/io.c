@@ -38,16 +38,6 @@
 #define AY_PORT_MASK                0xc007
 #define AY_PORT_SELECT              0xc005
 #define AY_PORT_WRITE               0x8005
-#define BETA_DISK_PORT_MASK         0x00ff
-#define BETA_DISK_PORT_STATUS       0x001f
-#define BETA_DISK_PORT_TRACK        0x003f
-#define BETA_DISK_PORT_SECTOR       0x005f
-#define BETA_DISK_PORT_DATA         0x007f
-#define BETA_DISK_PORT_SYSTEM       0x00ff
-#define PLUS3_DOS_PORT_MASK         0xf002
-#define PLUS3_DOS_PORT_STATUS       0x3000
-#define PLUS3_DOS_PORT_DATA         0x2000
-#define PLUS3_DOS_PORT_MOTOR        0x1000
 #define KEMPSTON_PORT_MASK          0x0020
 #define KEMPSTON_PORT               0x0000
 #define FULLER_PORT_MASK            0x00ff

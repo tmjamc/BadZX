@@ -26,6 +26,8 @@
 #define NO_FLAG_BYTE           0x40
 #define LAST_EAR_LEVEL         0x20
 #define NO_EDGE_TACT           (INT64_MAX / 2)
+#define LD_BYTES_RET_ADDRESS   0x05e2 // The last instruction of LD-BYTES
+#define LD_BYTES_FINAL_AF_     0x0145 // What the ROM leaves in AF'
 
 typedef struct
 {
@@ -611,7 +613,7 @@ bool Tape_player_instant_load(void)
         return false;
     }
 
-    Z80_registers.pc.w = 0x05e2;
+    Z80_registers.pc.w = LD_BYTES_RET_ADDRESS;
 
     const uint8_t* data_ptr = block->data;
     int length = block->data_length;
@@ -643,7 +645,7 @@ bool Tape_player_instant_load(void)
         return play_rest_of_block(1);
     }
 
-    Z80_registers.af_.w = 0x0145;
+    Z80_registers.af_.w = LD_BYTES_FINAL_AF_;
 
     Z80_registers.af.b.h = requested_flag;
     Z80_xor_byte(parity);

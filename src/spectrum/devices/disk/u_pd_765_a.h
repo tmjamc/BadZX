@@ -8,6 +8,11 @@
 #define UPD_MAX_SIDES    2
 #define UPD_MAX_SECTORS  29
 
+#define PLUS3_DOS_PORT_MASK   0xf002
+#define PLUS3_DOS_PORT_MOTOR  0x1000 // The port 1ffd, also of the paging
+#define PLUS3_DOS_PORT_STATUS 0x2000
+#define PLUS3_DOS_PORT_DATA   0x3000
+
 typedef struct
 {
     uint8_t c, h, r, n;

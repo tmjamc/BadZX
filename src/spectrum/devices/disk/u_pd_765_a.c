@@ -25,6 +25,7 @@
 #define UPD_RECALIBRATE_STEPS      77
 #define UPD_UNREADABLE_THRESHOLD   10
 #define UPD_UNIT_MASK              1
+#define PORT_1FFD_MOTOR            0x08
 #define UPD_MAX_JUMP_TACTS         (10 * 3547000LL)
 
 // Parameters of the SPECIFY command sent by the +3 ROM: step rate of 12 ms, head unload 480 ms, head load 4 ms, no DMA
@@ -1976,11 +1977,11 @@ uint8_t UPD_io_read(uint16_t port)
 {
     sync_to_source();
 
-    switch (port & 0xf002)
+    switch (port & PLUS3_DOS_PORT_MASK)
     {
-        case 0x2000:
+        case PLUS3_DOS_PORT_STATUS:
             return read_status();
-        case 0x3000:
+        case PLUS3_DOS_PORT_DATA:
             return read_data();
     }
 
@@ -1991,12 +1992,12 @@ void UPD_io_write(uint16_t port, uint8_t value)
 {
     sync_to_source();
 
-    switch (port & 0xf002)
+    switch (port & PLUS3_DOS_PORT_MASK)
     {
-        case 0x1000:
-            UPD_set_motor((value & 0x08) != 0);
+        case PLUS3_DOS_PORT_MOTOR:
+            UPD_set_motor((value & PORT_1FFD_MOTOR) != 0);
             break;
-        case 0x3000:
+        case PLUS3_DOS_PORT_DATA:
             write_data(value);
             break;
     }

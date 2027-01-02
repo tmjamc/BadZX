@@ -20,28 +20,41 @@
 #define WD_MAX_FILE_SIZE           (16 * 1024 * 1024)
 
 #define SECTOR_SIZE                256
-#define TRACK_SIZE                 (16 * SECTOR_SIZE)
+#define SECTORS_PER_TRACK          16
+#define TRACK_SIZE                 (SECTORS_PER_TRACK * SECTOR_SIZE)
+#define TRACKS_MAX                 83
 
 // The disk information, in sector 9 of track 0
 #define TRD_INFO_OFFSET            0x800
+#define TRD_FIRST_FREE_SECTOR      (TRD_INFO_OFFSET + 225)
 #define TRD_FIRST_FREE_TRACK       (TRD_INFO_OFFSET + 226)
 #define TRD_DISK_TYPE              (TRD_INFO_OFFSET + 227)
+#define TRD_FILE_COUNT             (TRD_INFO_OFFSET + 228)
 #define TRD_FREE_SECTORS           (TRD_INFO_OFFSET + 229)
 #define TRD_SIGNATURE              (TRD_INFO_OFFSET + 231)
+#define TRD_SIGNATURE_VALUE        0x10
 #define TRD_PASSWORD               (TRD_INFO_OFFSET + 234)
 #define TRD_PASSWORD_LENGTH        9
 #define TRD_LABEL                  (TRD_INFO_OFFSET + 245)
 #define TRD_LABEL_LENGTH           8
 
-#define EMPTY_DISK_TYPE            0x16    // 80 tracks, 2 sides
-#define EMPTY_DISK_TRACKS          160
+#define TRD_TYPE_80_TRACKS_2_SIDES 0x16
+#define TRD_TYPE_40_TRACKS_2_SIDES 0x17
+#define TRD_TYPE_80_TRACKS_1_SIDE  0x18
+#define TRD_TYPE_40_TRACKS_1_SIDE  0x19
+
+#define EMPTY_DISK_TRACKS          160     // Of the two sides
 
 #define CATALOG_MAX_FILES          128
+#define CATALOG_SECTORS            9       // With the one of the disk information
 #define TRD_ENTRY_LENGTH           16
 #define SCL_FILE_COUNT_OFFSET      8
 #define SCL_ENTRIES_OFFSET         9
 #define SCL_ENTRY_LENGTH           14
 #define ENTRY_TYPE_OFFSET          8       // 'B' for a BASIC program
+#define ENTRY_LENGTH_IN_SECTORS    13      // The last byte of an entry of a .scl
+#define ENTRY_FIRST_SECTOR         14
+#define ENTRY_FIRST_TRACK          15
 #define ENTRY_END                  0x00    // First byte of the name
 #define ENTRY_DELETED              0x01
 
@@ -104,6 +117,38 @@
                                    0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e, \
                                    0x4e, 0x4e, 0x4e, 0x4e, 0x4e, 0x4e
 
+// The positions in a track, as WD_SYSTEM_34_TRACK has it
+#define TRACK_LAST_INDEX           6663
+#define INDEX_BEFORE_TRACK         0xffffffff // The next one is 0
+#define FIRST_SECTOR_INDEX         146
+#define SECTOR_LAYOUT_LENGTH       392     // Of a sector with its ID and its gaps
+#define ID_TO_DATA                 44      // From the track number of the ID to the first byte of the data
+#define INDEX_PULSE_STEPS          25
+#define SECTOR_BUFFER_LAST         (SECTOR_SIZE - 1) // Also when no sector is under the head
+
+// What is stored of an ID
+#define HEADER_MARK                0
+#define HEADER_TRACK               1
+#define HEADER_SIDE                2
+#define HEADER_SECTOR              3
+#define HEADER_LENGTH              7
+#define HEADER_NOT_STARTED         0xff    // The next one is 0
+
+#define ID_MARK                    0xfe
+#define DATA_MARK                  0xfb
+#define DELETED_DATA_MARK          0xf8
+
+// What the program sends to format a track: these bytes write a mark and the CRC
+#define FORMAT_SECTOR_MARK         0xf5
+#define FORMAT_CRC                 0xf7
+#define FORMAT_MARK_COUNT          3       // Before an ID or the data
+#define FORMAT_IN_ID               0x100   // In write_track_mark, plus the bytes of the ID that have come
+
+#define WD_LED_TIME                40000
+#define WD_SEARCH_REVOLUTIONS      5       // Without finding the sector
+#define WD_IDLE_REVOLUTIONS        15      // Until the head is unloaded
+#define WD_HEAD_SETTLE_STEPS       937     // 30 ms
+
 #define WD_DISK_CONTROL_READ       0x0000
 #define WD_DISK_CONTROL_SEEK_UP    0x0100
 #define WD_DISK_CONTROL_SEEK_DOWN  0x0300
@@ -160,6 +205,30 @@
 #define WD_VERIFY_BIT              0x04
 #define WD_STEP_IN_OUT             0x40
 #define WD_TYPE_I                  0x80
+#define WD_SEEK_BIT                0x10    // Seek, not Restore
+#define WD_STEP_BIT                0x20    // Step, without changing the direction
+#define WD_STEP_OUT_BIT            0x20    // With WD_STEP_IN_OUT
+#define WD_WRITE_SECTOR_BIT        0x20    // Write Sector, not Read Sector
+#define WD_MULTIPLE_BIT            0x10
+#define WD_COMPARE_SIDE_BIT        0x02
+#define WD_DELETED_BIT             0x01
+
+#define WD_COMMAND_MASK            0xf0
+#define WD_COMMAND_READ_ADDRESS    0xc0
+#define WD_COMMAND_FORCE_INTERRUPT 0xd0
+#define WD_COMMAND_READ_TRACK      0xe0
+#define WD_COMMAND_WRITE_TRACK     0xf0
+#define WD_COMMAND_SECTOR_MASK     0xc0    // Read Sector and Write Sector
+#define WD_COMMAND_SECTOR          0x80
+
+// The port of the interface
+#define SYSTEM_DRIVE_MASK          0x03
+#define SYSTEM_NO_RESET            0x04
+#define SYSTEM_TEST                0x08
+#define SYSTEM_SIDE_0              0x10
+#define SYSTEM_DOUBLE_DENSITY      0x40
+#define SYSTEM_READ_DRQ            0x40
+#define SYSTEM_READ_INTRQ          0x80
 
 #define WD_MARK                    0xa1a1a1
 #define WD_INDEX_MARK              0xc2
@@ -265,7 +334,8 @@ static const uint32_t WD_RATES[8][4] =
     {  46,   47,   49,   52}
 };
 
-static const uint16_t WD_SECTOR_DATA_POSITION[] = {162, 554, 946, 1338, 1730, 2122, 2514, 2906, 3298, 3690, 4082, 4474, 4866, 5258, 5650, 6042};
+// Of the track number in the ID of each sector
+static const uint16_t WD_SECTOR_ID_POSITION[] = {162, 554, 946, 1338, 1730, 2122, 2514, 2906, 3298, 3690, 4082, 4474, 4866, 5258, 5650, 6042};
 
 static State state;
 static StepState step_state;
@@ -280,7 +350,7 @@ static uint8_t data;
 static uint8_t data_seek_register;
 static uint16_t status;
 
-static uint8_t header[7];
+static uint8_t header[HEADER_LENGTH];
 static uint8_t header_index;
 
 static int selected_disk_index;
@@ -297,7 +367,7 @@ static uint8_t byte_to_write;
 static int side;
 
 static bool scl_converted;
-static uint8_t track_0[2304];
+static uint8_t track_0[CATALOG_SECTORS * SECTOR_SIZE];
 
 static int write_track_mark;
 static int write_track_sector;
@@ -351,7 +421,7 @@ static void led_on(int value)
     }
     WD_side = (uint8_t)side;
     WD_sector = sector;
-    led_off_count = 40000;
+    led_off_count = WD_LED_TIME;
 }
 
 static void read_disk_data(WD_Disk* disk, uint8_t* buffer, int count)
@@ -395,14 +465,14 @@ static void scl_to_trd(WD_Disk* disk, uint8_t* trd_track_0)
 {
     uint8_t number_of_files;
 
-    memset(trd_track_0, 0, 2304);
+    memset(trd_track_0, 0, sizeof(track_0));
 
-    disk->data_index = 8;
+    disk->data_index = SCL_FILE_COUNT_OFFSET;
     read_disk_data(disk, &number_of_files, 1);
 
-    const int entries = number_of_files > 128 ? 128 : number_of_files;
+    const int entries = number_of_files > CATALOG_MAX_FILES ? CATALOG_MAX_FILES : number_of_files;
 
-    char disk_name_array[9] = "SCL_DISK";
+    char disk_name_array[TRD_LABEL_LENGTH + 1] = "SCL_DISK";
 
     int start_sector = 0;
     int start_track = 1;
@@ -410,43 +480,43 @@ static void scl_to_trd(WD_Disk* disk, uint8_t* trd_track_0)
     uint8_t value;
     for (int i = 0; i < entries; i++)
     {
-        int n = i << 4;
+        int n = i * TRD_ENTRY_LENGTH;
 
-        for (int j = 0; j < 13; j++)
+        for (int j = 0; j < ENTRY_LENGTH_IN_SECTORS; j++)
         {
             read_disk_data(disk, &value, 1);
             trd_track_0[n + j] = value;
         }
 
         read_disk_data(disk, &value, 1);
-        trd_track_0[n + 13] = value;
-        trd_track_0[n + 14] = (uint8_t)start_sector;
-        trd_track_0[n + 15] = (uint8_t)start_track;
+        trd_track_0[n + ENTRY_LENGTH_IN_SECTORS] = value;
+        trd_track_0[n + ENTRY_FIRST_SECTOR] = (uint8_t)start_sector;
+        trd_track_0[n + ENTRY_FIRST_TRACK] = (uint8_t)start_track;
 
-        int new_start_track = (start_track * 16 + start_sector + value) / 16;
-        start_sector = (start_track * 16 + start_sector + value) - 16 * new_start_track;
+        int new_start_track = (start_track * SECTORS_PER_TRACK + start_sector + value) / SECTORS_PER_TRACK;
+        start_sector = (start_track * SECTORS_PER_TRACK + start_sector + value) - SECTORS_PER_TRACK * new_start_track;
         start_track = new_start_track;
     }
 
-    trd_track_0[2273] = (uint8_t)start_sector;
-    trd_track_0[2274] = (uint8_t)start_track;
-    trd_track_0[2275] = 22;
-    trd_track_0[2276] = (uint8_t)entries;
-    const int free_count = 2560 - (start_track << 4) - start_sector;
-    bytes_write16(trd_track_0 + 2277, (uint32_t)(free_count > 0 ? free_count : 0));
-    trd_track_0[2279] = 0x10;
+    trd_track_0[TRD_FIRST_FREE_SECTOR] = (uint8_t)start_sector;
+    trd_track_0[TRD_FIRST_FREE_TRACK] = (uint8_t)start_track;
+    trd_track_0[TRD_DISK_TYPE] = TRD_TYPE_80_TRACKS_2_SIDES;
+    trd_track_0[TRD_FILE_COUNT] = (uint8_t)entries;
+    const int free_count = EMPTY_DISK_TRACKS * SECTORS_PER_TRACK - start_track * SECTORS_PER_TRACK - start_sector;
+    bytes_write16(trd_track_0 + TRD_FREE_SECTORS, (uint32_t)(free_count > 0 ? free_count : 0));
+    trd_track_0[TRD_SIGNATURE] = TRD_SIGNATURE_VALUE;
 
-    for (int i = 0; i < 9; i++)
+    for (int i = 0; i < TRD_PASSWORD_LENGTH; i++)
     {
-        trd_track_0[2282 + i] = 0x20;
+        trd_track_0[TRD_PASSWORD + i] = ' ';
     }
 
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < TRD_LABEL_LENGTH; i++)
     {
-        trd_track_0[2293 + i] = disk_name_array[i];
+        trd_track_0[TRD_LABEL + i] = disk_name_array[i];
     }
 
-    disk->scl_data_offset = (9 + (number_of_files * 14)) - 4096;
+    disk->scl_data_offset = (SCL_ENTRIES_OFFSET + (number_of_files * SCL_ENTRY_LENGTH)) - TRACK_SIZE;
 }
 #pragma endregion
 
@@ -471,7 +541,7 @@ static void disk_step_read(void)
         return;
     }
 
-    if (disk->sector_buffer_index < 0xff)
+    if (disk->sector_buffer_index < SECTOR_BUFFER_LAST)
     {
         disk->sector_buffer_index++;
         disk->index++;
@@ -479,34 +549,34 @@ static void disk_step_read(void)
         return;
     }
 
-    if (disk->index != 0xffffffff && disk->index >= 6663)
+    if (disk->index != INDEX_BEFORE_TRACK && disk->index >= TRACK_LAST_INDEX)
     {
-        disk->index = 0xffffffff;
-        disk->sector_buffer_index = 0xff;
-        disk->index_delay = 25;
+        disk->index = INDEX_BEFORE_TRACK;
+        disk->sector_buffer_index = SECTOR_BUFFER_LAST;
+        disk->index_delay = INDEX_PULSE_STEPS;
         return;
     }
 
     disk->index++;
 
-    const uint32_t current_sector = (disk->index - 146) / 392;
+    const uint32_t current_sector = (disk->index - FIRST_SECTOR_INDEX) / SECTOR_LAYOUT_LENGTH;
 
-    if (current_sector < 16)
+    if (current_sector < SECTORS_PER_TRACK)
     {
-        if (disk->index == WD_SECTOR_DATA_POSITION[current_sector])
+        if (disk->index == WD_SECTOR_ID_POSITION[current_sector])
         {
             disk->byte_at_head = (!disk->track_index && side) ? (uint8_t)disk->track_0_side_1_data : (uint8_t)disk->track_index;
             return;
         }
 
-        if (disk->index == (uint32_t)WD_SECTOR_DATA_POSITION[current_sector] + 1)
+        if (disk->index == (uint32_t)WD_SECTOR_ID_POSITION[current_sector] + 1)
         {
             // Side byte of the ID field
             disk->byte_at_head = (uint8_t)side;
             return;
         }
 
-        if (disk->index == (uint32_t)(WD_SECTOR_DATA_POSITION[current_sector] + 44))
+        if (disk->index == (uint32_t)(WD_SECTOR_ID_POSITION[current_sector] + ID_TO_DATA))
         {
             if ((disk->scl) && (!disk->track_index) && (!side))
             {
@@ -516,13 +586,13 @@ static void disk_step_read(void)
                     scl_converted = true;
                 }
 
-                if (current_sector < 9)
+                if (current_sector < CATALOG_SECTORS)
                 {
-                    memcpy(disk->sector_buffer, track_0 + (current_sector << 8), 0x100);
+                    memcpy(disk->sector_buffer, track_0 + current_sector * SECTOR_SIZE, SECTOR_SIZE);
                 }
                 else
                 {
-                    memset(disk->sector_buffer, 0, 0x100);
+                    memset(disk->sector_buffer, 0, SECTOR_SIZE);
                 }
             }
             else
@@ -530,7 +600,7 @@ static void disk_step_read(void)
                 const int seek_pointer = (disk->track_index << (11 + disk->side_count)) + (side << 12) + (current_sector << 8) + disk->scl_data_offset;
 
                 disk->data_index = seek_pointer;
-                read_disk_data(disk, disk->sector_buffer, 0x100);
+                read_disk_data(disk, disk->sector_buffer, SECTOR_SIZE);
             }
 
             disk->byte_at_head = disk->sector_buffer[0];
@@ -563,16 +633,16 @@ static void disk_step_write(uint8_t byte)
         return;
     }
 
-    if (disk->sector_buffer_index < 0xff)
+    if (disk->sector_buffer_index < SECTOR_BUFFER_LAST)
     {
         disk->sector_buffer_index++;
 
         disk->sector_buffer[disk->sector_buffer_index] = byte;
 
-        if (disk->sector_buffer_index == 0xff)
+        if (disk->sector_buffer_index == SECTOR_BUFFER_LAST)
         {
-            disk->data_index -= 0x100;
-            write_disk_data(disk, disk->sector_buffer, 0x100);
+            disk->data_index -= SECTOR_SIZE;
+            write_disk_data(disk, disk->sector_buffer, SECTOR_SIZE);
         }
 
         disk->index++;
@@ -580,26 +650,26 @@ static void disk_step_write(uint8_t byte)
         return;
     }
 
-    if (disk->index != 0xffffffff && disk->index >= 6663)
+    if (disk->index != INDEX_BEFORE_TRACK && disk->index >= TRACK_LAST_INDEX)
     {
-        disk->index = 0xffffffff;
-        disk->sector_buffer_index = 0xff;
-        disk->index_delay = 25;
+        disk->index = INDEX_BEFORE_TRACK;
+        disk->sector_buffer_index = SECTOR_BUFFER_LAST;
+        disk->index_delay = INDEX_PULSE_STEPS;
         return;
     }
 
     disk->index++;
 
-    const uint32_t current_sector = (disk->index - 146) / 392;
+    const uint32_t current_sector = (disk->index - FIRST_SECTOR_INDEX) / SECTOR_LAYOUT_LENGTH;
 
-    if (current_sector < 16)
+    if (current_sector < SECTORS_PER_TRACK)
     {
-        if (disk->index == (uint32_t)(WD_SECTOR_DATA_POSITION[current_sector] + 44))
+        if (disk->index == (uint32_t)(WD_SECTOR_ID_POSITION[current_sector] + ID_TO_DATA))
         {
             const int seek_pointer = (disk->track_index << (11 + disk->side_count)) + (side << 12) + (current_sector << 8);
 
             disk->data_index = seek_pointer;
-            read_disk_data(disk, disk->sector_buffer, 0x100);
+            read_disk_data(disk, disk->sector_buffer, SECTOR_SIZE);
 
             disk->sector_buffer[0] = byte;
 
@@ -619,7 +689,7 @@ static void stop_command(void)
     state = WD_NONE;
     step_state = WD_STEP_IDLE;
     control &= ~(WD_WRITING | WD_DRQ);
-    retries = 15;
+    retries = WD_IDLE_REVOLUTIONS;
 }
 
 static void end_process(void)
@@ -633,7 +703,7 @@ static void start_type_i(void)
 {
     if (command & WD_STEP_IN_OUT)
     {
-        if (command & 0x20)
+        if (command & WD_STEP_OUT_BIT)
         {
             control &= ~WD_DIRE;
         }
@@ -653,7 +723,7 @@ static void start_type_i(void)
     }
     else
     {
-        if (command & 0x20)
+        if (command & WD_STEP_BIT)
         {
             if (command & WD_UPDATE_BIT)
             {
@@ -666,7 +736,7 @@ static void start_type_i(void)
         }
         else
         {
-            if (!(command & 0x10))
+            if (!(command & WD_SEEK_BIT))
             {
                 track = 0xff;
                 data = 0;
@@ -759,7 +829,7 @@ static void end_type_i(void)
         }
         else
         {
-            retries = 5;
+            retries = WD_SEARCH_REVOLUTIONS;
             state = WD_READ_HEADER;
             next_state = WD_TYPE_I_HEADER_READ;
         }
@@ -787,9 +857,9 @@ static void read_address_byte(void)
 
     led_on(1);
 
-    if (header_index == 0xff)
+    if (header_index == HEADER_NOT_STARTED)
     {
-        if (byte_at_head != 0xfe)
+        if (byte_at_head != ID_MARK)
         {
             state = WD_READ_ADDRESS_WAIT;
             process();
@@ -798,7 +868,7 @@ static void read_address_byte(void)
     }
     else
     {
-        if (header_index < 7)
+        if (header_index < HEADER_LENGTH)
         {
             header[header_index] = byte_at_head;
         }
@@ -814,9 +884,9 @@ static void read_address_byte(void)
 
     header_index++;
 
-    if (header_index == 0x6)
+    if (header_index == HEADER_LENGTH - 1) // Without the mark
     {
-        sector = header[0];
+        sector = header[0]; // Here it's the track number
         end_process();
     }
 }
@@ -831,9 +901,9 @@ static void read_header_byte(void)
         return;
     }
 
-    if (header_index != 0xff)
+    if (header_index != HEADER_NOT_STARTED)
     {
-        if (header_index < 7)
+        if (header_index < HEADER_LENGTH)
         {
             header[header_index] = byte_at_head;
         }
@@ -841,7 +911,7 @@ static void read_header_byte(void)
 
     header_index++;
 
-    if (header_index == 0x7)
+    if (header_index == HEADER_LENGTH)
     {
         state = next_state;
         process();
@@ -860,14 +930,14 @@ static void verify_track(void)
         return;
     }
 
-    if (header[0] != 0xfe)
+    if (header[HEADER_MARK] != ID_MARK)
     {
         state = WD_READ_HEADER;
         process();
         return;
     }
 
-    if (header[1] != track)
+    if (header[HEADER_TRACK] != track)
     {
         state = WD_READ_HEADER;
         process();
@@ -881,9 +951,9 @@ static void verify_track(void)
 // Starts Read Sector, Write Sector, Read Address, Write Track or Read Track
 static void start_type_ii_iii(void)
 {
-    if ((command & 0xc0) == 0x80)
+    if ((command & WD_COMMAND_SECTOR_MASK) == WD_COMMAND_SECTOR)
     {
-        if (command & 0x20)
+        if (command & WD_WRITE_SECTOR_BIT)
         {
             if (is_write_protected(WD_disks[selected_disk_index]))
             {
@@ -893,21 +963,21 @@ static void start_type_ii_iii(void)
             }
         }
 
-        retries = 5;
+        retries = WD_SEARCH_REVOLUTIONS;
         step_state = WD_STEP_WAITING_MARK;
         mark_at_head = WD_MARK;
 
-        header_index = 0xff;
+        header_index = HEADER_NOT_STARTED;
         state = WD_READ_HEADER_BYTES;
         next_state = WD_READ_SECTOR_HEADER;
     }
-    else if ((command & 0xf0) == 0xc0)
+    else if ((command & WD_COMMAND_MASK) == WD_COMMAND_READ_ADDRESS)
     {
-        retries = 5;
+        retries = WD_SEARCH_REVOLUTIONS;
         state = WD_READ_ADDRESS_WAIT;
         process();
     }
-    else if ((command & 0xf0) == 0xf0)
+    else if ((command & WD_COMMAND_MASK) == WD_COMMAND_WRITE_TRACK)
     {
         if (is_write_protected(WD_disks[selected_disk_index]))
         {
@@ -921,7 +991,7 @@ static void start_type_ii_iii(void)
         control |= WD_DRQ;
         write_track_mark = 0;
     }
-    else if ((command & 0xf0) == 0xe0)
+    else if ((command & WD_COMMAND_MASK) == WD_COMMAND_READ_TRACK)
     {
         state = WD_READ_TRACK_START;
         step_state = WD_STEP_WAIT_INDEX;
@@ -931,28 +1001,28 @@ static void start_type_ii_iii(void)
 // Looks for the sector of the command: goes on to its data, or to the next header
 static void check_sector_header(void)
 {
-    if (header[0] != 0xfe)
+    if (header[HEADER_MARK] != ID_MARK)
     {
         state = WD_READ_HEADER;
         process();
         return;
     }
 
-    if (header[1] != track)
+    if (header[HEADER_TRACK] != track)
     {
         state = WD_READ_HEADER;
         process();
         return;
     }
 
-    if (header[3] != sector)
+    if (header[HEADER_SECTOR] != sector)
     {
         state = WD_READ_HEADER;
         process();
         return;
     }
 
-    if ((command & 0x2) && (header[2] != ((command >> 3) & 0x1)))
+    if ((command & WD_COMPARE_SIDE_BIT) && (header[HEADER_SIDE] != ((command >> 3) & 0x1)))
     {
         state = WD_READ_HEADER;
         process();
@@ -966,7 +1036,7 @@ static void check_sector_header(void)
     step_state = WD_STEP_WAITING_MARK;
     mark_at_head = WD_MARK;
 
-    if (command & 0x20)
+    if (command & WD_WRITE_SECTOR_BIT)
     {
         state = WD_WRITE_DATA_FLAG;
         control |= WD_DRQ;
@@ -981,9 +1051,9 @@ static void write_data_byte(void)
 {
     if (control & WD_DRQ)
     {
-        if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+        if (WD_disks[selected_disk_index]->sector_buffer_index < SECTOR_BUFFER_LAST)
         {
-            WD_disks[selected_disk_index]->data_index -= 0x100;
+            WD_disks[selected_disk_index]->data_index -= SECTOR_SIZE;
             write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
         }
 
@@ -1010,11 +1080,11 @@ static void write_data_byte(void)
 
 static void check_data_mark(void)
 {
-    if (byte_at_head == 0xf8)
+    if (byte_at_head == DELETED_DATA_MARK)
     {
         status |= WD_STATUS_RECORD_TYPE;
     }
-    else if (byte_at_head == 0xfb)
+    else if (byte_at_head == DATA_MARK)
     {
         status &= ~WD_STATUS_RECORD_TYPE;
     }
@@ -1053,7 +1123,7 @@ static void read_data_crc(void)
     {
         status &= ~WD_STATUS_CRC;
 
-        if (command & 0x10)
+        if (command & WD_MULTIPLE_BIT)
         {
             sector++;
             state = WD_TYPE_II_COMMAND;
@@ -1078,8 +1148,8 @@ static void start_write_track(void)
     control |= WD_WRITING;
     state = WD_WRITE_TRACK;
 
-    WD_disks[selected_disk_index]->index = 0xffffffff;
-    WD_disks[selected_disk_index]->sector_buffer_index = 0xff;
+    WD_disks[selected_disk_index]->index = INDEX_BEFORE_TRACK;
+    WD_disks[selected_disk_index]->sector_buffer_index = SECTOR_BUFFER_LAST;
     WD_disks[selected_disk_index]->index_delay = 0;
 
     process();
@@ -1095,9 +1165,9 @@ static void write_track_byte(void)
 
     if (control & WD_DRQ)
     {
-        if (WD_disks[selected_disk_index]->sector_buffer_index < 0xff)
+        if (WD_disks[selected_disk_index]->sector_buffer_index < SECTOR_BUFFER_LAST)
         {
-            WD_disks[selected_disk_index]->data_index -= 0x100;
+            WD_disks[selected_disk_index]->data_index -= SECTOR_SIZE;
             write_disk_data(WD_disks[selected_disk_index], WD_disks[selected_disk_index]->sector_buffer, WD_disks[selected_disk_index]->sector_buffer_index);
         }
 
@@ -1111,7 +1181,7 @@ static void write_track_byte(void)
 
     switch (data)
     {
-        case 0xf5:
+        case FORMAT_SECTOR_MARK:
         {
             write_track_mark++;
 
@@ -1121,7 +1191,7 @@ static void write_track_byte(void)
             break;
         }
 
-        case 0xf7:
+        case FORMAT_CRC:
         {
             write_track_mark = 0;
 
@@ -1133,21 +1203,21 @@ static void write_track_byte(void)
 
         default:
         {
-            if (write_track_mark == 3 && data == 0xfe)
+            if (write_track_mark == FORMAT_MARK_COUNT && data == ID_MARK)
             {
-                write_track_mark = 0b100000000;
+                write_track_mark = FORMAT_IN_ID;
             }
-            else if (write_track_mark == 3 && data == 0xfb)
+            else if (write_track_mark == FORMAT_MARK_COUNT && data == DATA_MARK)
             {
-                if (write_track_sector >= 1 && write_track_sector <= 16)
+                if (write_track_sector >= 1 && write_track_sector <= SECTORS_PER_TRACK)
                 {
-                    WD_disks[selected_disk_index]->index = WD_SECTOR_DATA_POSITION[write_track_sector - 1] + 41;
+                    WD_disks[selected_disk_index]->index = WD_SECTOR_ID_POSITION[write_track_sector - 1] + ID_TO_DATA - 3; // The data starts in the third step from here
                 }
             }
-            else if (write_track_mark & 0b100000000)
+            else if (write_track_mark & FORMAT_IN_ID)
             {
                 write_track_mark++;
-                if (write_track_mark == 0b100000001)
+                if (write_track_mark == FORMAT_IN_ID + HEADER_TRACK)
                 {
                     if (track == 0 && side == 1)
                     {
@@ -1156,7 +1226,7 @@ static void write_track_byte(void)
                 }
                 else
                 {
-                    if (write_track_mark == 0b100000011)
+                    if (write_track_mark == FORMAT_IN_ID + HEADER_SECTOR)
                     {
                         write_track_sector = data;
                         write_track_mark = 0;
@@ -1274,7 +1344,7 @@ static void process(void)
 
         case WD_TYPE_I_HEAD_SET:
         {
-            retries = 5;
+            retries = WD_SEARCH_REVOLUTIONS;
             state = WD_READ_HEADER;
             next_state = WD_TYPE_I_HEADER_READ;
             process();
@@ -1293,7 +1363,7 @@ static void process(void)
             step_state = WD_STEP_WAITING_MARK;
             mark_at_head = WD_MARK;
 
-            header_index = 0xff;
+            header_index = HEADER_NOT_STARTED;
             state = WD_READ_HEADER_BYTES;
             return;
         }
@@ -1310,7 +1380,7 @@ static void process(void)
             step_state = WD_STEP_WAITING_MARK;
             mark_at_head = WD_MARK;
 
-            header_index = 0xff;
+            header_index = HEADER_NOT_STARTED;
             state = WD_READ_ADDRESS_DATA_FLAG;
             return;
         }
@@ -1372,7 +1442,7 @@ static void process(void)
             step_state = WD_STEP_WRITE_BYTE;
             state = WD_WRITE_DATA;
             control |= WD_WRITING;
-            byte_at_head = (command & 0x1) ? 0xf8 : 0xfb;
+            byte_at_head = (command & WD_DELETED_BIT) ? DELETED_DATA_MARK : DATA_MARK;
             return;
         }
 
@@ -1405,7 +1475,7 @@ static void process(void)
         {
             control &= ~WD_WRITING;
 
-            if (command & 0x10)
+            if (command & WD_MULTIPLE_BIT)
             {
                 sector++;
                 state = WD_TYPE_II_COMMAND;
@@ -1566,7 +1636,10 @@ static void start_command(uint8_t value)
     {
         if (command & WD_TYPE_I)
         {
-            if ((command & 0xc0) == 0x80 || (command & 0xfb) == 0xc0 || (command & 0xfb) == 0xf0 || (command & 0xfb) == 0xe0)
+            if ((command & WD_COMMAND_SECTOR_MASK) == WD_COMMAND_SECTOR ||
+                (command & ~WD_VERIFY_BIT) == WD_COMMAND_READ_ADDRESS ||
+                (command & ~WD_VERIFY_BIT) == WD_COMMAND_WRITE_TRACK ||
+                (command & ~WD_VERIFY_BIT) == WD_COMMAND_READ_TRACK)
             {
                 state = WD_TYPE_II_SET_HEAD;
                 status = WD_STATUS_BUSY;
@@ -1574,7 +1647,7 @@ static void start_command(uint8_t value)
                 if (command & WD_VERIFY_BIT)
                 {
                     step_state = WD_STEP_WAITING;
-                    counter = 937;
+                    counter = WD_HEAD_SETTLE_STEPS;
                 }
                 else
                 {
@@ -1602,7 +1675,7 @@ static void start_command(uint8_t value)
 
 static void write_command(uint8_t value)
 {
-    if ((value & 0xf0) == 0xd0)
+    if ((value & WD_COMMAND_MASK) == WD_COMMAND_FORCE_INTERRUPT)
     {
         force_interrupt(value);
     }
@@ -1615,14 +1688,14 @@ static void write_command(uint8_t value)
 // The port of the interface: the drive, the side and the reset of the controller
 static void write_system(uint8_t value)
 {
-    if (!(value & 0x4))
+    if (!(value & SYSTEM_NO_RESET))
     {
         WD_reset();
     }
 
-    if (selected_disk_index != (value & 0x3))
+    if (selected_disk_index != (value & SYSTEM_DRIVE_MASK))
     {
-        selected_disk_index = value & 0x3;
+        selected_disk_index = value & SYSTEM_DRIVE_MASK;
         if (WD_disks[selected_disk_index] != NULL && side && WD_disks[selected_disk_index]->side_count == 1)
         {
             side = 0;
@@ -1630,7 +1703,7 @@ static void write_system(uint8_t value)
         scl_converted = false;
     }
 
-    if (value & 0x8)
+    if (value & SYSTEM_TEST)
     {
         control |= WD_TEST;
     }
@@ -1639,7 +1712,7 @@ static void write_system(uint8_t value)
         control &= ~WD_TEST;
     }
 
-    if (value & 0x10)
+    if (value & SYSTEM_SIDE_0)
     {
         side = 0;
     }
@@ -1655,7 +1728,7 @@ static void write_system(uint8_t value)
         }
     }
 
-    if (value & 0x40)
+    if (value & SYSTEM_DOUBLE_DENSITY)
     {
         control |= WD_DDEN;
     }
@@ -1667,26 +1740,26 @@ static void write_system(uint8_t value)
 
 void WD_io_write(uint16_t port, uint8_t value)
 {
-    switch (port & 0x00ff)
+    switch (port & BETA_DISK_PORT_MASK)
     {
-        case 0x1f:
+        case BETA_DISK_PORT_STATUS:
             write_command(value);
             break;
 
-        case 0x3f:
+        case BETA_DISK_PORT_TRACK:
             track = value;
             break;
 
-        case 0x5f:
+        case BETA_DISK_PORT_SECTOR:
             sector = value;
             break;
 
-        case 0x7f:
+        case BETA_DISK_PORT_DATA:
             data = value;
             control &= ~WD_DRQ;
             break;
 
-        case 0x00ff:
+        case BETA_DISK_PORT_SYSTEM:
             write_system(value);
             break;
     }
@@ -1696,9 +1769,9 @@ uint8_t WD_io_read(uint16_t port)
 {
     uint8_t r;
 
-    switch (port & 0x00ff)
+    switch (port & BETA_DISK_PORT_MASK)
     {
-        case 0x1f:
+        case BETA_DISK_PORT_STATUS:
             control &= ~WD_INTRQ;
 
             catch_up_idle_steps();
@@ -1748,26 +1821,26 @@ uint8_t WD_io_read(uint16_t port)
 
             return r;
 
-        case 0x3f:
+        case BETA_DISK_PORT_TRACK:
             return track;
 
-        case 0x5f:
+        case BETA_DISK_PORT_SECTOR:
             return sector;
 
-        case 0x7f:
+        case BETA_DISK_PORT_DATA:
             control &= ~WD_DRQ;
             return data;
 
-        case 0x00ff:
+        case BETA_DISK_PORT_SYSTEM:
         {
             uint8_t v = 0;
             if (control & WD_DRQ)
             {
-                v |= 0x40;
+                v |= SYSTEM_READ_DRQ;
             }
             if (control & (WD_INTRQ | WD_FINTRQ))
             {
-                v |= 0x80;
+                v |= SYSTEM_READ_INTRQ;
             }
             return v;
         }
@@ -2014,22 +2087,23 @@ static bool set_geometry(WD_Disk* disk)
 {
     uint8_t disk_type;
 
-    static const uint8_t signature[8] = { 'S', 'I', 'N', 'C', 'L', 'A', 'I', 'R' };
+    static const uint8_t signature[SCL_FILE_COUNT_OFFSET] = { 'S', 'I', 'N', 'C', 'L', 'A', 'I', 'R' };
 
     if (disk->data_length >= (int)sizeof(signature) && memcmp(disk->data, signature, sizeof(signature)) == 0)
     {
-        if (disk->data_length < 9 || disk->data[8] > 128 || disk->data_length < 9 + disk->data[8] * 14)
+        if (disk->data_length < SCL_ENTRIES_OFFSET || disk->data[SCL_FILE_COUNT_OFFSET] > CATALOG_MAX_FILES ||
+            disk->data_length < SCL_ENTRIES_OFFSET + disk->data[SCL_FILE_COUNT_OFFSET] * SCL_ENTRY_LENGTH)
         {
             return false;
         }
 
         disk->scl = true;
         disk->write_protect = true;
-        disk_type = 0x16;
+        disk_type = TRD_TYPE_80_TRACKS_2_SIDES;
     }
     else
     {
-        if (disk->data_length <= 2048 + 227)
+        if (disk->data_length <= TRD_DISK_TYPE)
         {
             return false;
         }
@@ -2037,24 +2111,24 @@ static bool set_geometry(WD_Disk* disk)
         disk->scl = false;
         disk->write_protect = false;
         disk->scl_data_offset = 0;
-        disk_type = disk->data[2048 + 227];
+        disk_type = disk->data[TRD_DISK_TYPE];
     }
 
     switch (disk_type)
     {
-        case 0x16:
+        case TRD_TYPE_80_TRACKS_2_SIDES:
             disk->track_count = 79;
             disk->side_count = 2;
             break;
-        case 0x17:
+        case TRD_TYPE_40_TRACKS_2_SIDES:
             disk->track_count = 39;
             disk->side_count = 2;
             break;
-        case 0x18:
+        case TRD_TYPE_80_TRACKS_1_SIDE:
             disk->track_count = 79;
             disk->side_count = 1;
             break;
-        case 0x19:
+        case TRD_TYPE_40_TRACKS_1_SIDE:
             disk->track_count = 39;
             disk->side_count = 1;
             break;
@@ -2068,10 +2142,10 @@ static bool set_geometry(WD_Disk* disk)
 // A .trd can have more tracks than its type says, or be cut after the last ones with data
 static bool complete_image(WD_Disk* disk)
 {
-    const uint32_t bytes_per_track = (uint32_t)disk->side_count * 16 * 256;
+    const uint32_t bytes_per_track = (uint32_t)disk->side_count * TRACK_SIZE;
     const uint32_t tracks_needed = (disk->data_length + bytes_per_track - 1) / bytes_per_track;
 
-    if (tracks_needed > (uint32_t)disk->track_count + 1 && tracks_needed <= 83)
+    if (tracks_needed > (uint32_t)disk->track_count + 1 && tracks_needed <= TRACKS_MAX)
     {
         disk->track_count = (uint16_t)(tracks_needed - 1);
     }
@@ -2119,7 +2193,7 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
     disk->data_index = 0;
 
     disk->track_0_side_1_data = 0;
-    disk->sector_buffer_index = 0xff;
+    disk->sector_buffer_index = SECTOR_BUFFER_LAST;
 
     WD_disks[unit] = disk;
     Rewind_clear();
@@ -2154,7 +2228,7 @@ static bool write_side_0(const char* path, const WD_Disk* disk)
 static bool write_image(const char* path, const WD_Disk* disk)
 {
     const uint8_t disk_type = disk->data[TRD_DISK_TYPE];
-    if (disk->side_count == 2 && (disk_type == 0x18 || disk_type == 0x19))
+    if (disk->side_count == 2 && (disk_type == TRD_TYPE_80_TRACKS_1_SIDE || disk_type == TRD_TYPE_40_TRACKS_1_SIDE))
     {
         return write_side_0(path, disk);
     }
@@ -2199,9 +2273,9 @@ bool WD_insert_empty_disk(int unit)
 
     // As FORMAT leaves it: only the track of the catalog is used
     image[TRD_FIRST_FREE_TRACK] = 1;
-    image[TRD_DISK_TYPE] = EMPTY_DISK_TYPE;
+    image[TRD_DISK_TYPE] = TRD_TYPE_80_TRACKS_2_SIDES;
     bytes_write16(image + TRD_FREE_SECTORS, (EMPTY_DISK_TRACKS - 1) * TRACK_SIZE / SECTOR_SIZE);
-    image[TRD_SIGNATURE] = 0x10;
+    image[TRD_SIGNATURE] = TRD_SIGNATURE_VALUE;
     memset(image + TRD_PASSWORD, ' ', TRD_PASSWORD_LENGTH);
     memset(image + TRD_LABEL, ' ', TRD_LABEL_LENGTH);
 

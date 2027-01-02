@@ -6,6 +6,13 @@
 
 #define WD_FILE_NAME_LENGTH 8
 
+#define BETA_DISK_PORT_MASK   0x00ff
+#define BETA_DISK_PORT_STATUS 0x001f // The commands when written
+#define BETA_DISK_PORT_TRACK  0x003f
+#define BETA_DISK_PORT_SECTOR 0x005f
+#define BETA_DISK_PORT_DATA   0x007f
+#define BETA_DISK_PORT_SYSTEM 0x00ff
+
 typedef struct
 {
     char* path; // Of its file, which can be inside a zip. NULL if it has none yet

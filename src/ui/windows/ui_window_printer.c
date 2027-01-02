@@ -7,6 +7,7 @@
 #include "glad/gl.h"
 #include "compiler.h"
 #include "settings.h"
+#include "models.h"
 #include "textures.h"
 #include "screenshot.h"
 #include "zx_printer.h"
@@ -196,7 +197,7 @@ static void render_state(float x, float y)
     char text[64];
     const int rows = ZX_printer_get_row_count();
 
-    if (Settings_current.devices.zx_printer && Settings_current.sound.dac == SETTINGS_DAC_COVOX)
+    if (Settings_current.devices.zx_printer && Settings_current.sound.dac == SETTINGS_DAC_COVOX && Model_current->id != MODEL_SCORPION_256K_ID)
     {
         snprintf(text, sizeof(text), "The Covox is silent: same port.");
     }

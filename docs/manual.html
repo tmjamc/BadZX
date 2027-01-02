@@ -499,7 +499,7 @@ function toggleTheme()
     <li><b>Volumes</b> of the beeper, the AY chip, the DAC, the tape and the disk drive.</li>
     <li><b>AY stereo</b> places the three AY channels on the left, centre and right, in that order: ACB (default) or ABC. Mono plays them all in the centre.</li>
     <li><b>TurboSound</b> adds a second AY chip, for the music made for two chips, in the models with AY. The volume, the stereo and the waves are shared by both chips. Snapshots only keep the first one. It's off by default.</li>
-    <li><b>DAC type</b> connects an interface that plays samples, on any model: <b>Covox</b> (port 251, as on the Pentagon) or <b>SpecDrum</b> (port 223). Only the programs made for them use it. It's off by default.</li>
+    <li><b>DAC type</b> connects an interface that plays samples, on any model: <b>Covox</b> (port 251, as on the Pentagon, or 221 on the Scorpion) or <b>SpecDrum</b> (port 223). Only the programs made for them use it. It's off by default.</li>
     <li><b>Speaker:</b> TV makes it sound more like the small speaker of an old television.</li>
     <li><b>Waves</b> of the beeper, the three AY channels and the DAC, if there is one, drawn live.</li>
 </ul>
@@ -535,7 +535,7 @@ function toggleTheme()
     <li><b>Save</b> keeps the paper as a <code>.png</code>, in the same folder as the <a href="#screenshots">screenshots</a>. <b>The paper is lost when you close BadZX,</b> so save it before.</li>
     <li><b>Cut</b> throws the paper away and starts with a new roll. A roll has 20 metres.</li>
 </ul>
-<p>Going back with the rewind doesn't erase what was printed, and nothing is printed while an RZX recording plays. The Covox uses the same port, so it's silent while the printer is connected.</p>
+<p>Going back with the rewind doesn't erase what was printed, and nothing is printed while an RZX recording plays. The Covox uses the same port, so it's silent while the printer is connected, except on the Scorpion, where it has another port.</p>
 
 <h2 id="debugger">Debugger</h2>
 <p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>
@@ -772,7 +772,7 @@ function toggleTheme()
 </ul>
 <p>The others are on by default, as in the real machines. Each one only changes something on the models that have it.</p>
 <ul>
-    <li><b>Floating-bus:</b> a program that reads a port without any device sees what the video chip is reading at that moment, on the 16K, 48K, 128K, +2, +2A and +3. Some games and demos use it to follow the drawing of the screen, and may not work without it.</li>
+    <li><b>Floating-bus:</b> a program that reads a port without any device sees what the video chip is reading at that moment, on the 16K, 48K, 128K, +2, +2A, +3 and Scorpion (only on its port 255). Some games and demos use it to follow the drawing of the screen, and may not work without it.</li>
     <li><b>ULA snow effect:</b> dots over the picture when a program sets the I register of the processor to certain values, on the 16K, 48K, 128K and +2.</li>
     <li><b>ULA Flash bug:</b> next to a flashing character, a column of pixels at the edge can change at the wrong time, on the 16K, 48K, 128K and +2.</li>
     <li><b>ULA narrower ink pixels:</b> a dark ink pixel on a bright paper is a little narrower than a paper one, on the 16K, 48K, 128K and +2. It's hard to see but in fine patterns: a chessboard of black ink on white paper looks a little lighter than one of white ink on black paper. It isn't shown while a program uses the colours of ULAplus.</li>

@@ -28,6 +28,9 @@
 #define SCORPION_PORT_MASK          0xc023 // The two paging ports (MAME)
 #define SCORPION_PORT_7FFD          0x4021
 #define SCORPION_PORT_1FFD          0x0021
+#define SCORPION_BUS_PORT_MASK      0x0023 // Its port ff (MAME)
+#define SCORPION_BUS_PORT           0x0023
+#define SCORPION_AY_PORT_BIT        0x0020 // Its AY doesn't answer without it, which leaves the port dd to the Covox (MAME)
 #define GATE_ARRAY_BUS_PORT_MASK    0xf003
 #define GATE_ARRAY_BUS_PORT         0x0001
 #define AY_PORT_MASK                0xc007
@@ -70,6 +73,12 @@ static inline bool has_joystick_interface(Joystick_Type type)
     return Settings_current.devices.joysticks[0].type == type || Settings_current.devices.joysticks[1].type == type;
 }
 
+static inline bool is_ay_port(uint16_t addr, uint16_t port)
+{
+    return Settings_current.devices.ay_3_8912 && (addr & AY_PORT_MASK) == port
+        && (Model_current->id != MODEL_SCORPION_256K_ID || (addr & SCORPION_AY_PORT_BIT));
+}
+
 static inline bool is_plus3_dos_disk_port(uint16_t addr)
 {
     switch (addr & PLUS3_DOS_PORT_MASK)
@@ -90,7 +99,7 @@ static uint8_t device_io_read(uint16_t addr)
         return ULA_io_read(addr);
     }
 
-    if (Settings_current.devices.ay_3_8912 && (addr & AY_PORT_MASK) == AY_PORT_SELECT)
+    if (is_ay_port(addr, AY_PORT_SELECT))
     {
         return AY_get_register_value();
     }
@@ -145,6 +154,12 @@ static uint8_t device_io_read(uint16_t addr)
     if (Model_current->has_gate_array)
     {
         return ((addr & GATE_ARRAY_BUS_PORT_MASK) == GATE_ARRAY_BUS_PORT && !Memory_is_paging_locked()) ? ULA_read_gate_array_bus() : 0xff;
+    }
+
+    // The Scorpion only shows its bus on the port ff, and not while TR-DOS is paged
+    if (Model_current->id == MODEL_SCORPION_256K_ID && ((addr & SCORPION_BUS_PORT_MASK) != SCORPION_BUS_PORT || Memory_beta_disk_rom_enabled))
+    {
+        return 0xff;
     }
 
     return ULA_read_bus();
@@ -208,18 +223,15 @@ static void device_io_write(uint16_t addr, uint8_t data)
         return;
     }
 
-    if (Settings_current.devices.ay_3_8912)
+    if (is_ay_port(addr, AY_PORT_SELECT))
     {
-        if ((addr & AY_PORT_MASK) == AY_PORT_SELECT)
-        {
-            AY_select_register(data);
-            return;
-        }
-        if ((addr & AY_PORT_MASK) == AY_PORT_WRITE)
-        {
-            AY_set_register_value(data);
-            return;
-        }
+        AY_select_register(data);
+        return;
+    }
+    if (is_ay_port(addr, AY_PORT_WRITE))
+    {
+        AY_set_register_value(data);
+        return;
     }
 
     if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))

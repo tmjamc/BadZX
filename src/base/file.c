@@ -61,31 +61,6 @@ static File_ReadResult read_file(const char* file_name, size_t max_length, uint8
     return result;
 }
 
-const uint8_t* File_get_resource(int resource_id, const char* type, size_t* size)
-{
-    return Platform_get_resource(resource_id, type, size);
-}
-
-File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
-{
-    const char* zip_entry = Archive_get_zip_entry(file_name);
-    const File_ReadResult result = zip_entry != NULL
-        ? Archive_read_zip_entry(file_name, zip_entry, max_length, buffer, length)
-        : read_file(file_name, max_length, buffer, length);
-
-    const char* extension = Paths_get_file_extension(file_name);
-    if (result != FILE_READ_OK || extension == NULL || _stricmp(extension, "gz") != 0)
-    {
-        return result;
-    }
-
-    uint8_t* packed = *buffer;
-    const size_t packed_length = *length;
-    const File_ReadResult unpack_result = Archive_unpack_gz(packed, packed_length, max_length, buffer, length);
-    free(packed);
-    return unpack_result;
-}
-
 static File_WriteResult write_file(FILE* file, const void* buffer, size_t length, bool flush)
 {
     const bool written = fwrite(buffer, 1, length, file) == length && (!flush || Platform_flush_file(file));
@@ -114,6 +89,31 @@ static FILE* create_temporary_file(const char* file_name, char** temporary_name)
     }
 
     return NULL;
+}
+
+const uint8_t* File_get_resource(int resource_id, const char* type, size_t* size)
+{
+    return Platform_get_resource(resource_id, type, size);
+}
+
+File_ReadResult File_read(const char* file_name, size_t max_length, uint8_t** buffer, size_t* length)
+{
+    const char* zip_entry = Archive_get_zip_entry(file_name);
+    const File_ReadResult result = zip_entry != NULL
+        ? Archive_read_zip_entry(file_name, zip_entry, max_length, buffer, length)
+        : read_file(file_name, max_length, buffer, length);
+
+    const char* extension = Paths_get_file_extension(file_name);
+    if (result != FILE_READ_OK || extension == NULL || _stricmp(extension, "gz") != 0)
+    {
+        return result;
+    }
+
+    uint8_t* packed = *buffer;
+    const size_t packed_length = *length;
+    const File_ReadResult unpack_result = Archive_unpack_gz(packed, packed_length, max_length, buffer, length);
+    free(packed);
+    return unpack_result;
 }
 
 File_WriteResult File_write(const char* file_name, const void* buffer, size_t length)

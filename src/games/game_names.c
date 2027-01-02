@@ -103,69 +103,6 @@ static size_t remove_extra(char* text, size_t length)
     return length;
 }
 
-void Game_names_get_title(const char* file_name, char title[GAME_NAMES_SIZE])
-{
-    const char* name = Paths_get_file_name(file_name);
-
-    size_t name_length = strlen(name);
-    if (name_length > 3 && _stricmp(name + name_length - 3, ".gz") == 0)
-    {
-        name_length -= 3;
-    }
-
-    for (size_t i = name_length; i > 1; i--)
-    {
-        if (name[i - 1] == '.')
-        {
-            name_length = i - 1;
-            break;
-        }
-    }
-
-    size_t length = 0;
-    for (size_t i = 0; i < name_length && length < GAME_NAMES_SIZE - 2; i++)
-    {
-        const char c = name[i];
-
-        // What follows is the year, the publisher, the release...
-        if ((c == '(' || c == '[') && length > 0)
-        {
-            break;
-        }
-
-        // The names of the old World of Spectrum have no spaces: SabreWulf, PCBDesigner, Rugby128
-        const bool starts_word = i > 0 && ((is_lower(name[i - 1]) && (is_upper(c) || is_digit(c)))
-            || (is_upper(name[i - 1]) && is_upper(c) && i + 1 < name_length && is_lower(name[i + 1])));
-        if (starts_word)
-        {
-            title[length++] = ' ';
-        }
-
-        title[length++] = c == '_' ? ' ' : c;
-    }
-
-    // A long name could be cut inside a character
-    title[length] = '\0';
-    if (length >= GAME_NAMES_SIZE - 2)
-    {
-        while (length > 0 && !Code_page_is_utf8(title))
-        {
-            title[--length] = '\0';
-        }
-    }
-
-    length = trim_end(title, length);
-    for (;;)
-    {
-        const size_t new_length = remove_extra(title, length);
-        if (new_length == length)
-        {
-            break;
-        }
-        length = new_length;
-    }
-}
-
 static bool is_article(const char* word)
 {
     for (size_t i = 0; i < sizeof(ARTICLES) / sizeof(ARTICLES[0]); i++)
@@ -320,6 +257,69 @@ static bool has_all_words(const Words* words, const Words* wanted)
         }
     }
     return true;
+}
+
+void Game_names_get_title(const char* file_name, char title[GAME_NAMES_SIZE])
+{
+    const char* name = Paths_get_file_name(file_name);
+
+    size_t name_length = strlen(name);
+    if (name_length > 3 && _stricmp(name + name_length - 3, ".gz") == 0)
+    {
+        name_length -= 3;
+    }
+
+    for (size_t i = name_length; i > 1; i--)
+    {
+        if (name[i - 1] == '.')
+        {
+            name_length = i - 1;
+            break;
+        }
+    }
+
+    size_t length = 0;
+    for (size_t i = 0; i < name_length && length < GAME_NAMES_SIZE - 2; i++)
+    {
+        const char c = name[i];
+
+        // What follows is the year, the publisher, the release...
+        if ((c == '(' || c == '[') && length > 0)
+        {
+            break;
+        }
+
+        // The names of the old World of Spectrum have no spaces: SabreWulf, PCBDesigner, Rugby128
+        const bool starts_word = i > 0 && ((is_lower(name[i - 1]) && (is_upper(c) || is_digit(c)))
+            || (is_upper(name[i - 1]) && is_upper(c) && i + 1 < name_length && is_lower(name[i + 1])));
+        if (starts_word)
+        {
+            title[length++] = ' ';
+        }
+
+        title[length++] = c == '_' ? ' ' : c;
+    }
+
+    // A long name could be cut inside a character
+    title[length] = '\0';
+    if (length >= GAME_NAMES_SIZE - 2)
+    {
+        while (length > 0 && !Code_page_is_utf8(title))
+        {
+            title[--length] = '\0';
+        }
+    }
+
+    length = trim_end(title, length);
+    for (;;)
+    {
+        const size_t new_length = remove_extra(title, length);
+        if (new_length == length)
+        {
+            break;
+        }
+        length = new_length;
+    }
 }
 
 Game_NamesLikeness Game_names_compare(const char* title, const char* other_title)

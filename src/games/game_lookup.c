@@ -811,6 +811,29 @@ static void send_request(Step step, const Game_Info* choice)
 #pragma endregion
 
 #pragma region Public functions
+// The screens that are already shown stay if the new answer doesn't have them: the server failed
+static void take_answer(void)
+{
+    Game_Lookup previous = shown;
+
+    shown = answer.lookup;
+    shown.screens_version = previous.screens_version + 1;
+    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
+    {
+        if (shown.screens[i].data == NULL)
+        {
+            shown.screens[i] = previous.screens[i];
+            previous.screens[i].data = NULL;
+        }
+        answer.lookup.screens[i] = (Game_Picture){ 0 };
+    }
+    free_screens(&previous);
+
+    memcpy(selected_md5, answer.md5, MD5_LENGTH);
+    next_step = answer.next;
+    answer.taken = true;
+}
+
 void Game_lookup_select(const char* path)
 {
     if (path == NULL || strlen(path) >= sizeof(selected_path))
@@ -836,29 +859,6 @@ void Game_lookup_select(const char* path)
         send_request(STEP_DATABASE, NULL);
         shown.state = next_step == NEXT_ANSWER ? GAME_LOOKUP_SEARCHING : GAME_LOOKUP_NONE;
     }
-}
-
-// The screens that are already shown stay if the new answer doesn't have them: the server failed
-static void take_answer(void)
-{
-    Game_Lookup previous = shown;
-
-    shown = answer.lookup;
-    shown.screens_version = previous.screens_version + 1;
-    for (int i = 0; i < GAME_SCREEN_COUNT; i++)
-    {
-        if (shown.screens[i].data == NULL)
-        {
-            shown.screens[i] = previous.screens[i];
-            previous.screens[i].data = NULL;
-        }
-        answer.lookup.screens[i] = (Game_Picture){ 0 };
-    }
-    free_screens(&previous);
-
-    memcpy(selected_md5, answer.md5, MD5_LENGTH);
-    next_step = answer.next;
-    answer.taken = true;
 }
 
 const Game_Lookup* Game_lookup_update(void)

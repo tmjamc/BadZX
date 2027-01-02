@@ -27,36 +27,6 @@
 #define GZ_FLAG_NAME         0x08
 #define GZ_FLAG_COMMENT      0x10
 
-const char* Archive_get_zip_entry(const char* path)
-{
-    const size_t path_length = strlen(path);
-
-    for (size_t i = ZIP_EXTENSION_LENGTH; i < path_length; i++)
-    {
-        if (!Paths_is_separator(path[i]) || _strnicmp(path + i - ZIP_EXTENSION_LENGTH, ZIP_EXTENSION, ZIP_EXTENSION_LENGTH) != 0)
-        {
-            continue;
-        }
-
-        // A real folder can also be called "something.zip"
-        char* zip_name = string_copy_n(path, i);
-        if (zip_name == NULL)
-        {
-            return NULL;
-        }
-
-        const bool is_file = Paths_file_exists(zip_name);
-        free(zip_name);
-
-        if (is_file)
-        {
-            return path + i + 1;
-        }
-    }
-
-    return NULL;
-}
-
 // Converts the name of an entry to UTF-8 and the path separator used by the emulator
 static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
 {
@@ -79,36 +49,6 @@ static bool get_entry_name(const mz_zip_archive_file_stat* stat, char* name)
     }
 
     return true;
-}
-
-bool Archive_list_zip(const char* zip_name, Archive_ZipEntryCallback callback, void* data)
-{
-    FILE* file = Platform_open_file(zip_name, "rb");
-    if (file == NULL)
-    {
-        return false;
-    }
-
-    mz_zip_archive zip = { 0 };
-    const bool ok = mz_zip_reader_init_cfile(&zip, file, 0, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
-    if (ok)
-    {
-        const mz_uint count = mz_zip_reader_get_num_files(&zip);
-        for (mz_uint i = 0; i < count; i++)
-        {
-            mz_zip_archive_file_stat stat;
-            char name[ENTRY_NAME_SIZE];
-
-            if (mz_zip_reader_file_stat(&zip, i, &stat) && !stat.m_is_directory && get_entry_name(&stat, name))
-            {
-                callback(data, name, stat.m_uncomp_size, stat.m_time);
-            }
-        }
-        mz_zip_reader_end(&zip);
-    }
-
-    fclose(file);
-    return ok;
 }
 
 static bool find_entry(mz_zip_archive* zip, const char* entry, mz_zip_archive_file_stat* stat)
@@ -170,37 +110,6 @@ static File_ReadResult extract_entry(mz_zip_archive* zip, const char* entry, siz
     return FILE_READ_OK;
 }
 
-File_ReadResult Archive_read_zip_entry(const char* path, const char* entry, size_t max_length, uint8_t** buffer, size_t* length)
-{
-    *buffer = NULL;
-    *length = 0;
-
-    char* zip_name = string_copy_n(path, (size_t)(entry - path) - 1);
-    if (zip_name == NULL)
-    {
-        return FILE_READ_ERR_NO_MEMORY;
-    }
-
-    FILE* file = Platform_open_file(zip_name, "rb");
-    free(zip_name);
-    if (file == NULL)
-    {
-        return FILE_READ_ERR_OPEN;
-    }
-
-    File_ReadResult result = FILE_READ_ERR_READ;
-    mz_zip_archive zip = { 0 };
-
-    if (mz_zip_reader_init_cfile(&zip, file, 0, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY))
-    {
-        result = extract_entry(&zip, entry, max_length, buffer, length);
-        mz_zip_reader_end(&zip);
-    }
-
-    fclose(file);
-    return result;
-}
-
 // Returns the offset of the compressed data, or 0 if the header is not valid
 static size_t get_gz_data_offset(const uint8_t* data, size_t data_length)
 {
@@ -239,6 +148,97 @@ static size_t get_gz_data_offset(const uint8_t* data, size_t data_length)
     }
 
     return offset < end ? offset : 0;
+}
+
+const char* Archive_get_zip_entry(const char* path)
+{
+    const size_t path_length = strlen(path);
+
+    for (size_t i = ZIP_EXTENSION_LENGTH; i < path_length; i++)
+    {
+        if (!Paths_is_separator(path[i]) || _strnicmp(path + i - ZIP_EXTENSION_LENGTH, ZIP_EXTENSION, ZIP_EXTENSION_LENGTH) != 0)
+        {
+            continue;
+        }
+
+        // A real folder can also be called "something.zip"
+        char* zip_name = string_copy_n(path, i);
+        if (zip_name == NULL)
+        {
+            return NULL;
+        }
+
+        const bool is_file = Paths_file_exists(zip_name);
+        free(zip_name);
+
+        if (is_file)
+        {
+            return path + i + 1;
+        }
+    }
+
+    return NULL;
+}
+
+bool Archive_list_zip(const char* zip_name, Archive_ZipEntryCallback callback, void* data)
+{
+    FILE* file = Platform_open_file(zip_name, "rb");
+    if (file == NULL)
+    {
+        return false;
+    }
+
+    mz_zip_archive zip = { 0 };
+    const bool ok = mz_zip_reader_init_cfile(&zip, file, 0, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
+    if (ok)
+    {
+        const mz_uint count = mz_zip_reader_get_num_files(&zip);
+        for (mz_uint i = 0; i < count; i++)
+        {
+            mz_zip_archive_file_stat stat;
+            char name[ENTRY_NAME_SIZE];
+
+            if (mz_zip_reader_file_stat(&zip, i, &stat) && !stat.m_is_directory && get_entry_name(&stat, name))
+            {
+                callback(data, name, stat.m_uncomp_size, stat.m_time);
+            }
+        }
+        mz_zip_reader_end(&zip);
+    }
+
+    fclose(file);
+    return ok;
+}
+
+File_ReadResult Archive_read_zip_entry(const char* path, const char* entry, size_t max_length, uint8_t** buffer, size_t* length)
+{
+    *buffer = NULL;
+    *length = 0;
+
+    char* zip_name = string_copy_n(path, (size_t)(entry - path) - 1);
+    if (zip_name == NULL)
+    {
+        return FILE_READ_ERR_NO_MEMORY;
+    }
+
+    FILE* file = Platform_open_file(zip_name, "rb");
+    free(zip_name);
+    if (file == NULL)
+    {
+        return FILE_READ_ERR_OPEN;
+    }
+
+    File_ReadResult result = FILE_READ_ERR_READ;
+    mz_zip_archive zip = { 0 };
+
+    if (mz_zip_reader_init_cfile(&zip, file, 0, MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY))
+    {
+        result = extract_entry(&zip, entry, max_length, buffer, length);
+        mz_zip_reader_end(&zip);
+    }
+
+    fclose(file);
+    return result;
 }
 
 File_ReadResult Archive_unpack_gz(const uint8_t* data, size_t data_length, size_t max_length, uint8_t** buffer, size_t* length)

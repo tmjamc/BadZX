@@ -11,6 +11,7 @@
 
 #define UNKNOWN_CHARACTER '?'
 #define REPLACEMENT       0xfffd // The character for what can't be converted: half of a UTF-16 pair
+#define PAIR_COUNT        (sizeof(unicode_to_cp1252) / sizeof(unicode_to_cp1252[0]))
 
 typedef struct
 {
@@ -113,40 +114,6 @@ static const CharacterPair unicode_to_cp1252[] =
     {0xff58, 0x78}, {0xff59, 0x79}, {0xff5a, 0x7a}, {0xff5b, 0x7b}, {0xff5c, 0x7c}, {0xff5d, 0x7d}, {0xff5e, 0x7e},
 };
 
-#define PAIR_COUNT (sizeof(unicode_to_cp1252) / sizeof(unicode_to_cp1252[0]))
-
-char Code_page_unicode_to_cp1252(uint32_t character)
-{
-    // ASCII, the upper half of Latin-1, and the five codes that cp1252 doesn't define
-    if (character < 0x80 || (character >= 0xa0 && character <= 0xff)
-        || character == 0x81 || character == 0x8d || character == 0x8f || character == 0x90 || character == 0x9d)
-    {
-        return (char)character;
-    }
-
-    size_t first = 0;
-    size_t last = PAIR_COUNT;
-    while (first < last)
-    {
-        const size_t middle = (first + last) / 2;
-        if (unicode_to_cp1252[middle].unicode == character)
-        {
-            return (char)unicode_to_cp1252[middle].cp1252;
-        }
-
-        if (unicode_to_cp1252[middle].unicode < character)
-        {
-            first = middle + 1;
-        }
-        else
-        {
-            last = middle;
-        }
-    }
-
-    return UNKNOWN_CHARACTER;
-}
-
 // Returns the bytes of the first character of the text, or 0 if they aren't valid UTF-8
 static size_t decode_utf8(const uint8_t* text, uint32_t* character)
 {
@@ -188,6 +155,38 @@ static size_t decode_utf8(const uint8_t* text, uint32_t* character)
 static uint32_t cp1252_character(uint8_t c)
 {
     return c >= 0x80 && c < 0xa0 ? cp1252_to_unicode[c - 0x80] : c;
+}
+
+char Code_page_unicode_to_cp1252(uint32_t character)
+{
+    // ASCII, the upper half of Latin-1, and the five codes that cp1252 doesn't define
+    if (character < 0x80 || (character >= 0xa0 && character <= 0xff)
+        || character == 0x81 || character == 0x8d || character == 0x8f || character == 0x90 || character == 0x9d)
+    {
+        return (char)character;
+    }
+
+    size_t first = 0;
+    size_t last = PAIR_COUNT;
+    while (first < last)
+    {
+        const size_t middle = (first + last) / 2;
+        if (unicode_to_cp1252[middle].unicode == character)
+        {
+            return (char)unicode_to_cp1252[middle].cp1252;
+        }
+
+        if (unicode_to_cp1252[middle].unicode < character)
+        {
+            first = middle + 1;
+        }
+        else
+        {
+            last = middle;
+        }
+    }
+
+    return UNKNOWN_CHARACTER;
 }
 
 size_t Code_page_read_utf8(const char* text, uint32_t* character)

@@ -15,6 +15,7 @@
 #define NOTES_SIZE          8192
 #define NOTE_SIZE           256
 #define LIMIT_COUNT         14
+#define MODE_COUNT          4
 #define FIRST_VALUES_COUNT  60
 #define WARM_UP_SECONDS     2  // Not measured, after each change
 
@@ -50,8 +51,6 @@ static const char* const MODE_NAMES[] =
     "Full screen, at the pace of the sound",
     "Full screen, at the pace of the monitor"
 };
-
-#define MODE_COUNT          4
 
 static bool enabled = false;
 static Platform_Lock lock = PLATFORM_LOCK_INIT; // For all the variables below

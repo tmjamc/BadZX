@@ -36,28 +36,12 @@
 #define SNAP_MAX_FILE_SIZE         (1024 * 1024)
 #define SNAP_RESOURCE_TYPE         "SNAPSHOT"
 
+#define FORMAT_COUNT               (sizeof(FORMATS) / sizeof(FORMATS[0]))
+
 #define PORT_1FFD_MOTOR            0x08
 #define PORT_7FFD_SCREEN           0x08 // The screen is in bank 7
 #define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshots, at 0x5d3e
 #define TRD_RUN_NAME_OFFSET        0x1d3e
-
-static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
-{
-    switch (File_read(file_name, SNAP_MAX_FILE_SIZE, buffer, length))
-    {
-        case FILE_READ_OK:            return SNAPSHOT_Z80_OK;
-        case FILE_READ_ERR_OPEN:      return SNAPSHOT_Z80_ERR_OPEN;
-        case FILE_READ_ERR_TOO_BIG:   return SNAPSHOT_Z80_ERR_TOO_BIG;
-        case FILE_READ_ERR_NO_MEMORY: return SNAPSHOT_Z80_ERR_NO_MEMORY;
-        default:                      return SNAPSHOT_Z80_ERR_READ;
-    }
-}
-
-// The formats have no code for the Inves, so the 48K snapshots stay in it if it's the current model
-int Snapshot_model_for_48k(void)
-{
-    return Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID;
-}
 
 typedef enum
 {
@@ -81,7 +65,17 @@ static const struct
     { "sem", FORMAT_SEM }
 };
 
-#define FORMAT_COUNT (sizeof(FORMATS) / sizeof(FORMATS[0]))
+static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
+{
+    switch (File_read(file_name, SNAP_MAX_FILE_SIZE, buffer, length))
+    {
+        case FILE_READ_OK:            return SNAPSHOT_Z80_OK;
+        case FILE_READ_ERR_OPEN:      return SNAPSHOT_Z80_ERR_OPEN;
+        case FILE_READ_ERR_TOO_BIG:   return SNAPSHOT_Z80_ERR_TOO_BIG;
+        case FILE_READ_ERR_NO_MEMORY: return SNAPSHOT_Z80_ERR_NO_MEMORY;
+        default:                      return SNAPSHOT_Z80_ERR_READ;
+    }
+}
 
 static size_t snapshot_size(int bank_count)
 {
@@ -134,6 +128,26 @@ static Snapshot_Z80* load_from_file(const char* file_name, Format format, Snapsh
     return s;
 }
 
+// Applies the snapshot of a tape or disk auto-load, which replaces the machine that a recording plays on, and frees it
+static void apply_auto_load(Snapshot_Z80* snapshot)
+{
+    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
+    Snapshot_z80_apply(snapshot);
+    Snapshot_z80_free(snapshot);
+}
+
+// The formats have no code for the Inves, so it's saved as a 48K, and a custom model as its base
+static const Model_Info* file_model(const Model_Info* model)
+{
+    return Model_get_info(model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_ZX_SPECTRUM_48K_ID : model->id);
+}
+
+// The formats have no code for the Inves, so the 48K snapshots stay in it if it's the current model
+int Snapshot_model_for_48k(void)
+{
+    return Model_current->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_INVES_SPECTRUM_PLUS_ID : MODEL_ZX_SPECTRUM_48K_ID;
+}
+
 Snapshot_Z80* Snapshot_read_from_file(const char* file_name, Snapshot_Z80Result* result)
 {
     for (size_t i = 0; i < FORMAT_COUNT; i++)
@@ -173,14 +187,6 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
     }
 
     return load_from_buffer(data, size, FORMAT_Z80, result);
-}
-
-// Applies the snapshot of a tape or disk auto-load, which replaces the machine that a recording plays on, and frees it
-static void apply_auto_load(Snapshot_Z80* snapshot)
-{
-    Rzx_playback_stop(RZX_PLAYBACK_STOPPED);
-    Snapshot_z80_apply(snapshot);
-    Snapshot_z80_free(snapshot);
 }
 
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
@@ -317,12 +323,6 @@ void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot)
     {
         snapshot->model = Model_current;
     }
-}
-
-// The formats have no code for the Inves, so it's saved as a 48K, and a custom model as its base
-static const Model_Info* file_model(const Model_Info* model)
-{
-    return Model_get_info(model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_ZX_SPECTRUM_48K_ID : model->id);
 }
 
 const uint8_t* Snapshot_get_screen(const Snapshot_Z80* snapshot)

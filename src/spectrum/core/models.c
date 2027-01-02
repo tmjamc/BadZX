@@ -12,6 +12,11 @@
 #include <crtdbg.h>
 #endif
 
+// T-states contended in each screen line. The gate array contends one more: its line is 16 groups of 7 ... 0 after the leading 1, 0 of
+// the pattern, so it ends with a 1 (Rak's Timing Test, contended NOP on the +3)
+#define ULA_CONTENTION_LINE_TACTS           128
+#define GATE_ARRAY_CONTENTION_LINE_TACTS    129
+
 static const uint8_t MODEL_16K_DEFAULT_BANK_PAGES[4] = { 0, 0, MODEL_NO_PAGE, MODEL_NO_PAGE };
 
 static const uint8_t MODEL_48K_DEFAULT_BANK_PAGES[4] = { 0, 0, 1, 2 };
@@ -28,18 +33,7 @@ static const int MODEL_SCORPION_256K_ROM_IDS[4] = { IDR_ROM_SCORPION_0, IDR_ROM_
 static const uint8_t ULA_CONTENTION_PATTERN[8] = { 6, 5, 4, 3, 2, 1, 0, 0 };
 static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2 };
 
-// T-states contended in each screen line. The gate array contends one more: its line is 16 groups of 7 ... 0 after the leading 1, 0 of
-// the pattern, so it ends with a 1 (Rak's Timing Test, contended NOP on the +3)
-#define ULA_CONTENTION_LINE_TACTS           128
-#define GATE_ARRAY_CONTENTION_LINE_TACTS    129
-
 const Model_Info* Model_current = &MODEL_ZX_SPECTRUM_48K;
-
-// The running copy of a custom model, which has the ID of its base: changing or deleting the original doesn't affect the machine
-static Model_Info custom_model;
-static char custom_name[MODEL_NAME_SIZE];
-static uint8_t custom_rom_pages[MODEL_ROM_PAGES_MAX][MODEL_ROM_PAGE_SIZE];
-
 Model_RomError Model_rom_error;
 
 const Model_Info MODEL_ZX_SPECTRUM_16K =
@@ -407,23 +401,10 @@ const Model_Info* Model_models[MODEL_COUNT] =
     &MODEL_SCORPION_256K
 };
 
-const Model_Info* Model_get_info(Model_Id id)
-{
-    for (int i = 0; i < MODEL_COUNT; i++)
-    {
-        if (Model_models[i]->id == id)
-        {
-            return Model_models[i];
-        }
-    }
-
-    return &MODEL_ZX_SPECTRUM_48K;
-}
-
-bool Model_is_custom(const Model_Info* model)
-{
-    return Model_get_info(model->id) != model;
-}
+// The running copy of a custom model, which has the ID of its base: changing or deleting the original doesn't affect the machine
+static Model_Info custom_model;
+static char custom_name[MODEL_NAME_SIZE];
+static uint8_t custom_rom_pages[MODEL_ROM_PAGES_MAX][MODEL_ROM_PAGE_SIZE];
 
 static void copy_custom_model(const Model_Info* model)
 {
@@ -440,26 +421,6 @@ static void copy_custom_model(const Model_Info* model)
             custom_model.rom_pages[i] = custom_rom_pages[i];
         }
     }
-}
-
-void Model_set(const Model_Info* model)
-{
-    Rewind_clear(); // They are of another machine
-
-    if (!Model_is_custom(model))
-    {
-        Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
-    }
-    else if (model != &custom_model)
-    {
-        copy_custom_model(model);
-        model = &custom_model;
-    }
-
-    Model_current = model;
-    Settings_current.hardware.model_id = model->id;
-    Settings_current.devices.ay_3_8912 = Model_current->ay_3_8912;
-    Settings_current.devices.beta_disk = Model_current->beta_disk;
 }
 
 // The caller frees the buffer if it returns MODEL_ROM_OK. The length is the one of a page or of all of them
@@ -480,6 +441,49 @@ static Model_RomResult read_rom_file(const char* file_name, int page_count, uint
     }
 
     return MODEL_ROM_OK;
+}
+
+static const Settings_CustomModel* get_custom_choice(int choice)
+{
+    return &Settings_current.hardware.custom_models[choice - MODEL_COUNT];
+}
+
+const Model_Info* Model_get_info(Model_Id id)
+{
+    for (int i = 0; i < MODEL_COUNT; i++)
+    {
+        if (Model_models[i]->id == id)
+        {
+            return Model_models[i];
+        }
+    }
+
+    return &MODEL_ZX_SPECTRUM_48K;
+}
+
+bool Model_is_custom(const Model_Info* model)
+{
+    return Model_get_info(model->id) != model;
+}
+
+void Model_set(const Model_Info* model)
+{
+    Rewind_clear(); // They are of another machine
+
+    if (!Model_is_custom(model))
+    {
+        Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
+    }
+    else if (model != &custom_model)
+    {
+        copy_custom_model(model);
+        model = &custom_model;
+    }
+
+    Model_current = model;
+    Settings_current.hardware.model_id = model->id;
+    Settings_current.devices.ay_3_8912 = Model_current->ay_3_8912;
+    Settings_current.devices.beta_disk = Model_current->beta_disk;
 }
 
 Model_RomResult Model_read_rom_page(const char* file_name, int page, int page_count, uint8_t* data)
@@ -541,11 +545,6 @@ bool Model_set_custom(int index)
     Model_set(&model);
     Settings_current.hardware.custom_model = index;
     return true;
-}
-
-static const Settings_CustomModel* get_custom_choice(int choice)
-{
-    return &Settings_current.hardware.custom_models[choice - MODEL_COUNT];
 }
 
 int Model_choice_count(void)

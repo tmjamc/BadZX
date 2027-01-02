@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define Z80_OPCODE_HALT 0x76
+
 typedef union
 {
     struct
@@ -37,8 +39,6 @@ typedef struct
     bool retry_opcode;
     uint8_t opcode; // The one already fetched, only with retry_opcode
 } Z80_InternalState;
-
-#define Z80_OPCODE_HALT 0x76
 
 extern Z80_Registers Z80_registers;
 extern uint32_t Z80_fetch_count; // Opcode fetches (R increments, the interrupt acknowledge excluded), counted for RZX playback

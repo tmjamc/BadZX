@@ -352,28 +352,6 @@ static Snapshot_Z80Result parse_version_2_3(const uint8_t* buffer, size_t length
     return read_pages(buffer, length, SNAP_HEADER_EXTENDED_SIZE + extended_header_length, s);
 }
 
-Snapshot_Z80Result Snapshot_parse_z80(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
-{
-    if (length < SNAP_HEADER_SIZE)
-    {
-        return SNAPSHOT_Z80_ERR_TRUNCATED;
-    }
-
-    uint8_t flags;
-    const Snapshot_Z80Result result = parse_header(buffer, s, &flags);
-    if (result != SNAPSHOT_Z80_OK)
-    {
-        return result;
-    }
-
-    if (s->registers.pc.w != 0)
-    {
-        return parse_version_1(buffer, length, flags, s);
-    }
-
-    return parse_version_2_3(buffer, length, s);
-}
-
 static size_t compress(const uint8_t* src, size_t size, uint8_t* dst)
 {
     size_t si = 0;
@@ -523,6 +501,28 @@ static size_t build(const Snapshot_Z80* s, uint8_t* buffer)
     }
 
     return length;
+}
+
+Snapshot_Z80Result Snapshot_parse_z80(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
+{
+    if (length < SNAP_HEADER_SIZE)
+    {
+        return SNAPSHOT_Z80_ERR_TRUNCATED;
+    }
+
+    uint8_t flags;
+    const Snapshot_Z80Result result = parse_header(buffer, s, &flags);
+    if (result != SNAPSHOT_Z80_OK)
+    {
+        return result;
+    }
+
+    if (s->registers.pc.w != 0)
+    {
+        return parse_version_1(buffer, length, flags, s);
+    }
+
+    return parse_version_2_3(buffer, length, s);
 }
 
 uint8_t* Snapshot_z80_write_to_buffer(const Snapshot_Z80* snapshot, size_t* length)

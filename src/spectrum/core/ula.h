@@ -9,6 +9,9 @@
 #define ULA_FRAME_HEIGHT (ULA_FRAME_BORDER + 192 + ULA_FRAME_BORDER)
 #define ULA_FRAME_SIZE   (ULA_FRAME_WIDTH * ULA_FRAME_HEIGHT)
 
+#define ULA_SCREEN_WIDTH  256
+#define ULA_SCREEN_HEIGHT 192
+
 // With ULAplus disabled in the settings these are ordinary ports, with their contention and the floating bus: a Spectrum
 // without it has none (Butler's 48K Timing Tests, Test 35, reads 0xff3b, and fails with ULAplus)
 #define ULAPLUS_PORT_REGISTER 0xbf3b
@@ -101,8 +104,6 @@ bool ULA_get_beam_position(int* x, int* y);
 void ULA_get_frame_in_progress(uint32_t* frame, uint32_t* previous_frame);
 // Draws the bytes of a screen, without border, flash nor ULAplus. In the format of ULA_frame
 void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels);
-#define ULA_SCREEN_WIDTH  256
-#define ULA_SCREEN_HEIGHT 192
 void ULA_get_internal_state(ULA_InternalState* state);
 // After ULA_init and ULA_set_current_tact, when the clock starts from 0
 void ULA_set_internal_state(const ULA_InternalState* state);

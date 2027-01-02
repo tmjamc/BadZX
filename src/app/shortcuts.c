@@ -9,7 +9,9 @@
 #include <crtdbg.h>
 #endif
 
-#define SEPARATOR " + "
+#define SEPARATOR      " + "
+#define MODIFIER_COUNT (sizeof(MODIFIERS) / sizeof(MODIFIERS[0]))
+#define KEY_NAME_COUNT (sizeof(KEY_NAMES) / sizeof(KEY_NAMES[0]))
 
 #ifdef __APPLE__
 #define FULL_SCREEN_DEFAULT 0 // Control + Command + F is always in the menu of the system
@@ -91,37 +93,9 @@ static const KeyName KEY_NAMES[] =
     { KEYBOARD_KEY_RETURN, "Enter" }, { KEYBOARD_KEY_BACKSPACE, "Backspace" }, { KEYBOARD_KEY_ESCAPE, "Esc" },
 };
 
-#define MODIFIER_COUNT (sizeof(MODIFIERS) / sizeof(MODIFIERS[0]))
-#define KEY_NAME_COUNT (sizeof(KEY_NAMES) / sizeof(KEY_NAMES[0]))
-
-const char* Shortcuts_get_name(Shortcuts_Action action)
-{
-    return ACTIONS[action].name;
-}
-
-const char* Shortcuts_get_setting(Shortcuts_Action action)
-{
-    return ACTIONS[action].setting;
-}
-
-int Shortcuts_get_default(Shortcuts_Action action)
-{
-    return ACTIONS[action].default_shortcut;
-}
-
-int Shortcuts_get_effective(Shortcuts_Action action, int shortcut)
-{
-    return action == SHORTCUTS_ACTION_PAUSE && shortcut == 0 ? KEYBOARD_KEY_ESCAPE : shortcut;
-}
-
 static bool is_debugger_step(Shortcuts_Action action)
 {
     return action >= SHORTCUTS_ACTION_DEBUGGER_STEP_INTO && action <= SHORTCUTS_ACTION_DEBUGGER_CONTINUE;
-}
-
-bool Shortcuts_can_share(Shortcuts_Action action, Shortcuts_Action other)
-{
-    return is_debugger_step(action) != is_debugger_step(other) && action != SHORTCUTS_ACTION_DEBUGGER && other != SHORTCUTS_ACTION_DEBUGGER;
 }
 
 static Shortcuts_Action find_in_group(int pressed, bool debugger_steps)
@@ -143,6 +117,36 @@ static Shortcuts_Action find_exact(int pressed, bool debugging)
     return step != SHORTCUTS_ACTION_NONE ? step : find_in_group(pressed, false);
 }
 
+static bool is_letter_or_digit(int key)
+{
+    return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9');
+}
+
+const char* Shortcuts_get_name(Shortcuts_Action action)
+{
+    return ACTIONS[action].name;
+}
+
+const char* Shortcuts_get_setting(Shortcuts_Action action)
+{
+    return ACTIONS[action].setting;
+}
+
+int Shortcuts_get_default(Shortcuts_Action action)
+{
+    return ACTIONS[action].default_shortcut;
+}
+
+int Shortcuts_get_effective(Shortcuts_Action action, int shortcut)
+{
+    return action == SHORTCUTS_ACTION_PAUSE && shortcut == 0 ? KEYBOARD_KEY_ESCAPE : shortcut;
+}
+
+bool Shortcuts_can_share(Shortcuts_Action action, Shortcuts_Action other)
+{
+    return is_debugger_step(action) != is_debugger_step(other) && action != SHORTCUTS_ACTION_DEBUGGER && other != SHORTCUTS_ACTION_DEBUGGER;
+}
+
 Shortcuts_Action Shortcuts_find(int pressed, bool debugging)
 {
     const Shortcuts_Action action = find_exact(pressed, debugging);
@@ -159,11 +163,6 @@ Shortcuts_Action Shortcuts_find(int pressed, bool debugging)
     }
 
     return find_exact(key, debugging);
-}
-
-static bool is_letter_or_digit(int key)
-{
-    return (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9');
 }
 
 bool Shortcuts_is_valid(int shortcut)

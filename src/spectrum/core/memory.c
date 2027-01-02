@@ -58,6 +58,13 @@
 #define SA_BYTES_ADDRESS    0x04c2
 #define SA_BYTES_SIZE       (0x053f - SA_BYTES_ADDRESS)
 
+Memory_Map Memory_map;
+uint8_t* Memory_screen;
+int Memory_active_rom_page;
+bool Memory_beta_disk_rom_enabled;
+bool Memory_device_paged = false;
+bool Memory_contended_bank[BANK_COUNT];
+
 static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
 {
     { 0, 1, 2, 3 },
@@ -66,17 +73,9 @@ static const int SPECIAL_CONFIGURATIONS[4][BANK_COUNT] =
     { 4, 7, 6, 3 }
 };
 
-uint8_t* Memory_screen;
-int Memory_active_rom_page;
-bool Memory_beta_disk_rom_enabled;
-bool Memory_device_paged = false;
-bool Memory_contended_bank[BANK_COUNT];
-
 static bool paging_enabled = false;
 static uint8_t port_7ffd;
 static uint8_t port_1ffd;
-
-Memory_Map Memory_map;
 
 static int bank_ram_pages[BANK_COUNT];
 static uint8_t write_sink[PAGE_SIZE];
@@ -332,6 +331,11 @@ static void set_default_banks(void)
     update_contended_banks();
 }
 
+static bool is_basic_rom_paged(void)
+{
+    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->basic_rom_page;
+}
+
 void Memory_init(void)
 {
     memset(no_memory_page, 0xff, PAGE_SIZE);
@@ -527,11 +531,6 @@ void Memory_set_device_pages(uint8_t* low_page, uint8_t* high_page, bool is_high
 uint8_t Memory_read_inves_ram(uint16_t addr)
 {
     return addr < PAGE_SIZE ? ram[INVES_UNDER_ROM_PAGE * PAGE_SIZE + addr] : Memory_read(addr);
-}
-
-static bool is_basic_rom_paged(void)
-{
-    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->basic_rom_page;
 }
 
 bool Memory_is_ld_bytes_paged(void)

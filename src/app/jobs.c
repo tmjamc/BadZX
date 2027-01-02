@@ -98,6 +98,30 @@ static void drop_all(JobList* list)
     }
 }
 
+static void add_job(Job_Work work, Job_Done done, void* data, bool is_save)
+{
+    Job* job = malloc(sizeof(Job));
+
+    if (job == NULL || worker == NULL)
+    {
+        free(job);
+        work(data);
+        done(data, true);
+        return;
+    }
+
+    job->work = work;
+    job->done = done;
+    job->data = data;
+    job->is_save = is_save;
+    save_count += is_save;
+
+    Platform_lock(&lock);
+    push(&waiting, job);
+    Platform_unlock(&lock);
+    Platform_condition_signal(&job_waiting);
+}
+
 bool Jobs_init(void)
 {
     stopping = false;
@@ -142,30 +166,6 @@ void Jobs_clean_up(void)
         drop_all(&left_waiting);
         drop_all(&left_finished);
     }
-}
-
-static void add_job(Job_Work work, Job_Done done, void* data, bool is_save)
-{
-    Job* job = malloc(sizeof(Job));
-
-    if (job == NULL || worker == NULL)
-    {
-        free(job);
-        work(data);
-        done(data, true);
-        return;
-    }
-
-    job->work = work;
-    job->done = done;
-    job->data = data;
-    job->is_save = is_save;
-    save_count += is_save;
-
-    Platform_lock(&lock);
-    push(&waiting, job);
-    Platform_unlock(&lock);
-    Platform_condition_signal(&job_waiting);
 }
 
 void Jobs_run(Job_Work work, Job_Done done, void* data)

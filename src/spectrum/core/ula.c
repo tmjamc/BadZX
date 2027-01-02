@@ -70,6 +70,31 @@ enum
     TACT_KIND_HIRES_BORDER = 3
 };
 
+typedef struct
+{
+    int screen_buffer_index;
+    uint16_t pixel_addr;
+    uint16_t attr_addr;
+    int16_t floating_bus_address;
+    uint8_t kind;
+    uint8_t contended_tacts;
+} TactInfo;
+
+static uint32_t screen_buffer[3][ULA_FRAME_SIZE]; // The frame being drawn, and the last two
+
+const uint32_t* ULA_frame = screen_buffer[2];
+const uint32_t* ULA_previous_frame = screen_buffer[1];
+int ULA_frame_number = 0;
+int ULA_previous_frame_number = 0;
+const uint8_t* ULA_bus_noise = NULL;
+int ULA_current_tact = 0;
+int64_t ULA_tacts = 0;
+int64_t ULA_contended_tacts = 0;
+int ULA_current_frame = 0;
+uint8_t ULA_port_data = 0xff;
+int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
+uint8_t ULA_border_snow_data = 0x00;
+
 static const uint32_t PALETTE[16] =
 {
     0xff000000,   // black
@@ -102,34 +127,10 @@ static const uint8_t ULAPLUS_STANDARD_PALETTE[ULA_PLUS_PALETTE_SIZE] =
     0xff, 0xfc, 0xe3, 0xe0, 0x1f, 0x1c, 0x03, 0x00    // paper, flash + bright
 };
 
-typedef struct
-{
-    int screen_buffer_index;
-    uint16_t pixel_addr;
-    uint16_t attr_addr;
-    int16_t floating_bus_address;
-    uint8_t kind;
-    uint8_t contended_tacts;
-} TactInfo;
-
-const uint8_t* ULA_bus_noise = NULL;
-int ULA_current_tact = 0;
-int64_t ULA_tacts = 0;
-int64_t ULA_contended_tacts = 0;
-int ULA_current_frame = 0;
-uint8_t ULA_port_data = 0xff;
-int64_t ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
-uint8_t ULA_border_snow_data = 0x00;
-
 static int tacts_per_frame;
 static int first_byte_pixel_tact_index;
-static uint32_t screen_buffer[3][ULA_FRAME_SIZE]; // The frame being drawn, and the last two
 static int screen_buffer_index = 0;
 static uint32_t* screen_buffer_ptr = screen_buffer[0];
-const uint32_t* ULA_frame = screen_buffer[2];
-const uint32_t* ULA_previous_frame = screen_buffer[1];
-int ULA_frame_number = 0;
-int ULA_previous_frame_number = 0;
 static TactInfo* tact_info;
 static int* draw_tacts;                 // The T-states of the frame that draw something, in order
 static int draw_tact_count;
@@ -164,6 +165,7 @@ static uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
 
 static void render_up_to(int last_tact);
+static void rebuild_border_colors(void);
 static void skip_drawn_tacts(void);
 
 #pragma region Drawing the cells
@@ -212,8 +214,6 @@ static inline void draw_cell_edges(uint32_t* ptr, uint8_t pixels, uint8_t mask, 
 }
 
 #endif
-
-static void rebuild_border_colors(void);
 
 static void update_plus_on(void)
 {
@@ -421,11 +421,6 @@ static void skip_drawn_tacts(void)
     first_draw = next_draw;
 }
 
-void ULA_render_catch_up(void)
-{
-    render_up_to(ULA_current_tact);
-}
-
 // Two pixels per T-state. The result can be outside the frame
 static void get_tact_position(int tact, int* x, int* y)
 {
@@ -436,6 +431,11 @@ static void get_tact_position(int tact, int* x, int* y)
     const int x_tact = tact + (ULA_FRAME_BORDER >> 1) - first_screen_byte % tacts_per_line + tacts_per_line;
     *x = (x_tact % tacts_per_line) << 1;
     *y = x_tact / tacts_per_line - 1 - first_screen_byte / tacts_per_line + ULA_FRAME_BORDER;
+}
+
+void ULA_render_catch_up(void)
+{
+    render_up_to(ULA_current_tact);
 }
 
 bool ULA_get_beam_position(int* x, int* y)
@@ -799,6 +799,21 @@ void ULA_clean_up(void)
 #pragma endregion
 
 #pragma region T-states of the CPU
+// Counts an access outside the ROM at the T-state where it happens, after its contention
+static inline void store_bus_noise(uint16_t addr)
+{
+    const int tact = ULA_current_tact + (tact_info[ULA_current_tact].contended_tacts & -(int)Memory_contended_bank[addr >> 14]);
+    if (tact < tacts_per_frame)
+    {
+        const int index = tact_info[tact].screen_buffer_index;
+        if (index != NO_SCREEN_BUFFER_INDEX)
+        {
+            uint8_t* count = &bus_noise_buffer[bus_noise_buffer_index][index >> 1];
+            *count = (uint8_t)(*count + (*count < UINT8_MAX));
+        }
+    }
+}
+
 void ULA_tact(void)
 {
     advance(1);
@@ -821,21 +836,6 @@ void ULA_internal_tacts(uint16_t addr, int tacts)
     while (tacts--)
     {
         contended_tacts(addr, 1, true, false);
-    }
-}
-
-// Counts an access outside the ROM at the T-state where it happens, after its contention
-static inline void store_bus_noise(uint16_t addr)
-{
-    const int tact = ULA_current_tact + (tact_info[ULA_current_tact].contended_tacts & -(int)Memory_contended_bank[addr >> 14]);
-    if (tact < tacts_per_frame)
-    {
-        const int index = tact_info[tact].screen_buffer_index;
-        if (index != NO_SCREEN_BUFFER_INDEX)
-        {
-            uint8_t* count = &bus_noise_buffer[bus_noise_buffer_index][index >> 1];
-            *count = (uint8_t)(*count + (*count < UINT8_MAX));
-        }
     }
 }
 

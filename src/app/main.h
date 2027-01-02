@@ -10,6 +10,13 @@ extern bool Main_paused_before_debugger; // By the user, and the debugger has on
 extern float Main_frame_time;
 extern char Main_rzx_name[PATHS_SIZE]; // The last recording played or recorded, without its path. Empty if there is none
 extern char Main_rzx_path[PATHS_SIZE];
+extern bool Main_rewinding;
+extern bool Main_rewind_held;
+extern int Main_rewind_index;
+extern bool Main_rzx_waiting_key;
+extern bool Main_rzx_seeking;
+extern uint32_t Main_rzx_seek_target;
+extern float Main_rzx_seek_progress; // From 0 to 1
 
 bool Main_init(void);
 void Main_clean_up(void);
@@ -21,15 +28,11 @@ void Main_save_snapshot(const char* file_name);
 void Main_rewind(void);
 void Main_rewind_to(int index);
 void Main_cancel_rewind(void); // Back to where it was
-extern bool Main_rewinding;
-extern bool Main_rewind_held;
-extern int Main_rewind_index;
 // Reads an RZX recording in a job and plays it
 void Main_play_rzx(const char* file_name);
 // Starts an RZX recording, written to the file when it stops. While a recording plays, it goes on from there. If it's paused, when a key
 // is pressed. NULL: in the file of the one that is being reviewed
 void Main_record_rzx(const char* file_name);
-extern bool Main_rzx_waiting_key;
 // Writes the recording, which stays open to review it, or closes it if it has nothing to write
 void Main_stop_rzx(void);
 void Main_undo_rzx_cut(void);
@@ -41,9 +44,6 @@ void Main_finish_rzx(const char* file_name);
 void Main_seek_rzx(uint32_t frame);
 void Main_go_to_rzx_bookmark(int index);
 void Main_cancel_rzx_seek(void);
-extern bool Main_rzx_seeking;
-extern uint32_t Main_rzx_seek_target;
-extern float Main_rzx_seek_progress; // From 0 to 1
 // Pauses the emulation for the debugger. Its orders go on with Main_run_debugger, without sound until a frame ends, as a step is too short for it
 void Main_stop_in_debugger(void);
 void Main_run_debugger(void);

@@ -5,8 +5,6 @@
 #include <stddef.h>
 #include "compiler.h"
 
-typedef struct GLFWwindow GLFWwindow;
-
 // With the frame of the window, at 100 %
 #define MAIN_WINDOW_DEFAULT_WIDTH  1074
 #define MAIN_WINDOW_DEFAULT_HEIGHT  856
@@ -14,6 +12,8 @@ typedef struct GLFWwindow GLFWwindow;
 #define MAIN_WINDOW_MIN_HEIGHT      584
 
 #define APP_REFRESH_RATES_MAX     16
+
+typedef struct GLFWwindow GLFWwindow;
 
 // Only for the main thread, except their OpenGL contexts, which the emulation thread uses
 extern GLFWwindow* App_main_window;

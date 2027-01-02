@@ -23,8 +23,6 @@ typedef struct
     uint8_t* write[MEMORY_SLOT_COUNT];
 } Memory_Map;
 
-extern Memory_Map Memory_map;
-
 typedef enum
 {
     MEMORY_PAGE_NONE      = 0,
@@ -40,6 +38,7 @@ typedef struct
     int number;
 } Memory_Page;
 
+extern Memory_Map Memory_map;
 extern uint8_t* Memory_screen;
 extern int Memory_active_rom_page;
 extern bool Memory_beta_disk_rom_enabled;
@@ -58,6 +57,7 @@ const uint8_t* Memory_get_rom_page(int page);
 const uint8_t* Memory_get_beta_disk_rom(void); // NULL without the Beta disk, and in the Scorpion, where it's one of its ROMs
 void Memory_set_ram_page(int page, const uint8_t* data); // The 16K, also if they aren't in the map
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
+uint8_t Memory_read_inves_ram(uint16_t addr); // RAM at any address in the Inves, also under the ROM
 bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back
 void Memory_set_beta_disk_rom(bool enable);
 void Memory_page_scorpion_button(void); // The ROM that the NMI of the Magic button runs: TR-DOS, which goes on in the monitor, or the monitor
@@ -87,7 +87,5 @@ static FORCE_INLINE void Memory_write(uint16_t addr, uint8_t data)
 
     *ptr = data;
 }
-
-uint8_t Memory_read_inves_ram(uint16_t addr); // RAM at any address in the Inves, also under the ROM
 
 #endif

@@ -224,45 +224,6 @@ static void notify_rzx_playback(void)
 #pragma endregion
 
 #pragma region RZX playback
-void Main_seek_rzx(uint32_t frame)
-{
-    if ((Rzx_recording && !Rzx_record_review()) || !Rzx_playing || Rzx_take_over_pending)
-    {
-        return;
-    }
-
-    Main_set_paused(true);
-    const uint32_t target = max(min(frame, Rzx_frames_total - 1), min(RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1));
-    if (Main_rzx_seeking && target == Main_rzx_seek_target)
-    {
-        return;
-    }
-
-    Main_rzx_seeking = true;
-    Main_rzx_seek_target = target;
-    Main_rzx_seek_progress = 0.0f;
-    rzx_seek_start = Rzx_frames_played;
-}
-
-void Main_go_to_rzx_bookmark(int index)
-{
-    if ((Rzx_recording && !Rzx_record_review()) || index >= Rzx_bookmark_count())
-    {
-        return;
-    }
-
-    Main_seek_rzx(Rzx_get_bookmark(index).frame + RZX_SEEK_FIRST_FRAME);
-}
-
-// It stays where it is, a few frames later to draw them
-void Main_cancel_rzx_seek(void)
-{
-    if (Main_rzx_seeking)
-    {
-        Main_rzx_seek_target = min(Rzx_frames_played + RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1);
-    }
-}
-
 static void update_rzx_seek(void)
 {
     if (Main_rzx_seeking && (!Rzx_playing || !Main_paused))
@@ -299,6 +260,45 @@ static void update_rzx_end(void)
     {
         Main_set_paused(true);
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_STOP " Playback finished.");
+    }
+}
+
+void Main_seek_rzx(uint32_t frame)
+{
+    if ((Rzx_recording && !Rzx_record_review()) || !Rzx_playing || Rzx_take_over_pending)
+    {
+        return;
+    }
+
+    Main_set_paused(true);
+    const uint32_t target = max(min(frame, Rzx_frames_total - 1), min(RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1));
+    if (Main_rzx_seeking && target == Main_rzx_seek_target)
+    {
+        return;
+    }
+
+    Main_rzx_seeking = true;
+    Main_rzx_seek_target = target;
+    Main_rzx_seek_progress = 0.0f;
+    rzx_seek_start = Rzx_frames_played;
+}
+
+void Main_go_to_rzx_bookmark(int index)
+{
+    if ((Rzx_recording && !Rzx_record_review()) || index >= Rzx_bookmark_count())
+    {
+        return;
+    }
+
+    Main_seek_rzx(Rzx_get_bookmark(index).frame + RZX_SEEK_FIRST_FRAME);
+}
+
+// It stays where it is, a few frames later to draw them
+void Main_cancel_rzx_seek(void)
+{
+    if (Main_rzx_seeking)
+    {
+        Main_rzx_seek_target = min(Rzx_frames_played + RZX_SEEK_FIRST_FRAME, Rzx_frames_total - 1);
     }
 }
 #pragma endregion
@@ -426,26 +426,6 @@ static void update_rzx_autosave(bool paused)
     }
 }
 
-void Main_record_rzx(const char* file_name)
-{
-    rzx_record_same_file = file_name == NULL;
-    if (file_name != NULL)
-    {
-        snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
-    }
-
-    // Paused to choose the point: it waits until the player is ready
-    if (Rzx_playing && Main_paused)
-    {
-        Main_rzx_waiting_key = true;
-        rzx_key_released = false;
-        rzx_wait_shown = false;
-        return;
-    }
-
-    start_rzx_recording();
-}
-
 static bool is_player_pressing(void)
 {
     return Keyboard_key_pressed || Joystick_kempston_data != 0x00 || Joystick_fuller_data != 0xff;
@@ -479,6 +459,26 @@ static void update_rzx_key_wait(void)
         Main_set_paused(false);
         start_rzx_recording();
     }
+}
+
+void Main_record_rzx(const char* file_name)
+{
+    rzx_record_same_file = file_name == NULL;
+    if (file_name != NULL)
+    {
+        snprintf(rzx_record_path, sizeof(rzx_record_path), "%s", file_name);
+    }
+
+    // Paused to choose the point: it waits until the player is ready
+    if (Rzx_playing && Main_paused)
+    {
+        Main_rzx_waiting_key = true;
+        rzx_key_released = false;
+        rzx_wait_shown = false;
+        return;
+    }
+
+    start_rzx_recording();
 }
 
 void Main_stop_rzx(void)
@@ -1068,6 +1068,28 @@ void Main_clean_up(void)
 #pragma endregion
 
 #pragma region Requests of the UI
+static void rzx_finish_done(void* data, bool completed)
+{
+    size_t length;
+    const Rzx_Result result = Rzx_save_end(data, &length);
+    if (!completed)
+    {
+        return;
+    }
+
+    if (result == RZX_OK)
+    {
+        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_SAVE " Small copy saved." UI_TEXT_DETAIL "%u KB.", (unsigned)((length + 1023) / 1024));
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
+        return;
+    }
+
+    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_NO_MEMORY ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "Not enough memory." :
+        result == RZX_ERR_TOO_BIG ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The recording is too long." :
+        MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The file could not be written.");
+    UI_action_save_failed();
+}
+
 void Main_reset(void)
 {
     reset_request = true;
@@ -1123,28 +1145,6 @@ void Main_save_rzx(const char* file_name)
     }
 
     notify_rzx_written();
-}
-
-static void rzx_finish_done(void* data, bool completed)
-{
-    size_t length;
-    const Rzx_Result result = Rzx_save_end(data, &length);
-    if (!completed)
-    {
-        return;
-    }
-
-    if (result == RZX_OK)
-    {
-        snprintf(rzx_message, sizeof(rzx_message), UI_TEXT_ICON_SAVE " Small copy saved." UI_TEXT_DETAIL "%u KB.", (unsigned)((length + 1023) / 1024));
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
-        return;
-    }
-
-    UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, result == RZX_ERR_NO_MEMORY ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "Not enough memory." :
-        result == RZX_ERR_TOO_BIG ? MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The recording is too long." :
-        MESSAGE_RZX_NOT_FINISHED UI_TEXT_DETAIL "The file could not be written.");
-    UI_action_save_failed();
 }
 
 void Main_finish_rzx(const char* file_name)

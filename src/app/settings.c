@@ -23,103 +23,6 @@
 
 Settings Settings_current;
 
-void Settings_reset_to_defaults(void)
-{
-    Settings_current.windows.ui_detached = false;
-    Settings_current.windows.main_status = SETTINGS_WINDOW_STATUS_NORMAL;
-    Settings_current.windows.main_left = 0;
-    Settings_current.windows.main_top = 0;
-    Settings_current.windows.main_width = 0;
-    Settings_current.windows.main_height = 0;
-    Settings_current.windows.ui_status = SETTINGS_WINDOW_STATUS_NORMAL;
-    Settings_current.windows.ui_left = 0;
-    Settings_current.windows.ui_top = 0;
-    Settings_current.windows.ui_width = 0;
-    Settings_current.windows.ui_height = 0;
-    Settings_current.windows.top_menu_pinned = false;
-    Settings_current.windows.rzx_info_expanded = false;
-    Settings_current.windows.tape_manager = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.disk_manager = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.rzx_manager = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.keyboard = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.debugger = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.memory_search = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.card_manager = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.printer = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
-    Settings_current.windows.open_file_path[0] = '\0';
-    for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
-    {
-        Settings_current.windows.open_file_recent_paths[i][0] = '\0';
-    }
-
-    Settings_current.display.horizontal_border_size = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
-    Settings_current.display.vertical_border_size = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
-    Settings_current.display.shader_id = SETTINGS_DEFAULT_DISPLAY_SHADER_ID;
-    Settings_current.display.scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
-    Settings_current.display.ulaplus = SETTINGS_DEFAULT_DISPLAY_ULAPLUS;
-    Settings_current.display.jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
-    Settings_current.display.bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
-    Settings_current.display.power_ripple = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
-    Settings_current.display.gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
-    Settings_current.display.ui_scale = SETTINGS_DEFAULT_DISPLAY_UI_SCALE;
-    Settings_current.display.full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
-    Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
-    Settings_current.display.screenshot_raw = false;
-    Settings_current.display.screenshot_border = true;
-    Settings_current.display.screenshot_disable_gigascreen = false;
-
-    Settings_current.hardware.model_id = MODEL_ZX_SPECTRUM_48K_ID;
-    Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
-    Settings_current.hardware.custom_model_count = 0;
-
-    Settings_current.devices.ay_3_8912 = false;
-    Settings_current.devices.beta_disk = false;
-    Settings_current.devices.tape_auto_start_stop = SETTINGS_DEFAULT_TAPE_AUTO_START_STOP;
-    Settings_current.devices.tape_fast_loading = SETTINGS_DEFAULT_TAPE_FAST_LOADING;
-    Settings_current.devices.tape_instant_loading = SETTINGS_DEFAULT_TAPE_INSTANT_LOADING;
-    Settings_current.devices.tape_fast_loading_mute = SETTINGS_DEFAULT_TAPE_FAST_LOADING_MUTE;
-    Settings_current.devices.tape_expand_blocks = SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS;
-    Settings_current.devices.tape_archive_info_expanded = false;
-    Settings_current.devices.auto_load_media = true;
-    Settings_current.devices.kempston_mouse = false;
-    Settings_current.devices.mouse_middle_button_capture = false;
-    Settings_current.devices.divmmc = false;
-    Settings_current.devices.divmmc_rom_path[0] = '\0';
-    Settings_current.devices.divmmc_card_path[0] = '\0';
-    Settings_current.devices.divmmc_card_read_only = false;
-    Settings_current.devices.zx_printer = false;
-    Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
-    for (int i = 0; i < JOYSTICK_COUNT; i++)
-    {
-        Settings_current.devices.joysticks[i].type = JOYSTICK_TYPE_NONE;
-        Settings_current.devices.joysticks[i].path[0] = '\0';
-    }
-
-    Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
-    Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
-    Settings_current.sound.dac_volume = SETTINGS_DEFAULT_SOUND_DAC_VOLUME;
-    Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
-    Settings_current.sound.disk_drive_volume = SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME;
-    Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
-    Settings_current.sound.turbosound = SETTINGS_DEFAULT_SOUND_TURBOSOUND;
-    Settings_current.sound.dac = SETTINGS_DEFAULT_SOUND_DAC;
-    Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
-
-    Settings_current.quirks.floating_bus = SETTINGS_DEFAULT_QUIRKS_FLOATING_BUS;
-    Settings_current.quirks.snow = SETTINGS_DEFAULT_QUIRKS_SNOW;
-    Settings_current.quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
-    Settings_current.quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
-    Settings_current.quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
-    Settings_current.quirks.narrow_ink = SETTINGS_DEFAULT_QUIRKS_NARROW_INK;
-
-    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
-    {
-        Settings_current.shortcuts[i] = Shortcuts_get_default(i);
-    }
-}
-
 // Each read_* leaves the value unchanged if the key is missing or has another type.
 static void read_bool(const cJSON* object, const char* key, bool* value)
 {
@@ -346,6 +249,103 @@ static void write_custom_models(cJSON* object, const Settings_Hardware* hardware
             cJSON_AddItemToArray(paths, cJSON_CreateString(model->rom_paths[page]));
         }
         cJSON_AddItemToArray(models, item);
+    }
+}
+
+void Settings_reset_to_defaults(void)
+{
+    Settings_current.windows.ui_detached = false;
+    Settings_current.windows.main_status = SETTINGS_WINDOW_STATUS_NORMAL;
+    Settings_current.windows.main_left = 0;
+    Settings_current.windows.main_top = 0;
+    Settings_current.windows.main_width = 0;
+    Settings_current.windows.main_height = 0;
+    Settings_current.windows.ui_status = SETTINGS_WINDOW_STATUS_NORMAL;
+    Settings_current.windows.ui_left = 0;
+    Settings_current.windows.ui_top = 0;
+    Settings_current.windows.ui_width = 0;
+    Settings_current.windows.ui_height = 0;
+    Settings_current.windows.top_menu_pinned = false;
+    Settings_current.windows.rzx_info_expanded = false;
+    Settings_current.windows.tape_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.disk_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.sound_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.rzx_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.keyboard = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.debugger = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.memory_search = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.card_manager = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.printer = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.open_file = (Settings_WindowLayout){ 0 };
+    Settings_current.windows.open_file_path[0] = '\0';
+    for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
+    {
+        Settings_current.windows.open_file_recent_paths[i][0] = '\0';
+    }
+
+    Settings_current.display.horizontal_border_size = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
+    Settings_current.display.vertical_border_size = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
+    Settings_current.display.shader_id = SETTINGS_DEFAULT_DISPLAY_SHADER_ID;
+    Settings_current.display.scanlines = SETTINGS_DEFAULT_DISPLAY_SCANLINES;
+    Settings_current.display.ulaplus = SETTINGS_DEFAULT_DISPLAY_ULAPLUS;
+    Settings_current.display.jailbars = SETTINGS_DEFAULT_DISPLAY_JAILBARS;
+    Settings_current.display.bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
+    Settings_current.display.power_ripple = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
+    Settings_current.display.gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
+    Settings_current.display.ui_scale = SETTINGS_DEFAULT_DISPLAY_UI_SCALE;
+    Settings_current.display.full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
+    Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
+    Settings_current.display.screenshot_raw = false;
+    Settings_current.display.screenshot_border = true;
+    Settings_current.display.screenshot_disable_gigascreen = false;
+
+    Settings_current.hardware.model_id = MODEL_ZX_SPECTRUM_48K_ID;
+    Settings_current.hardware.custom_model = SETTINGS_NO_CUSTOM_MODEL;
+    Settings_current.hardware.custom_model_count = 0;
+
+    Settings_current.devices.ay_3_8912 = false;
+    Settings_current.devices.beta_disk = false;
+    Settings_current.devices.tape_auto_start_stop = SETTINGS_DEFAULT_TAPE_AUTO_START_STOP;
+    Settings_current.devices.tape_fast_loading = SETTINGS_DEFAULT_TAPE_FAST_LOADING;
+    Settings_current.devices.tape_instant_loading = SETTINGS_DEFAULT_TAPE_INSTANT_LOADING;
+    Settings_current.devices.tape_fast_loading_mute = SETTINGS_DEFAULT_TAPE_FAST_LOADING_MUTE;
+    Settings_current.devices.tape_expand_blocks = SETTINGS_DEFAULT_TAPE_EXPAND_BLOCKS;
+    Settings_current.devices.tape_archive_info_expanded = false;
+    Settings_current.devices.auto_load_media = true;
+    Settings_current.devices.kempston_mouse = false;
+    Settings_current.devices.mouse_middle_button_capture = false;
+    Settings_current.devices.divmmc = false;
+    Settings_current.devices.divmmc_rom_path[0] = '\0';
+    Settings_current.devices.divmmc_card_path[0] = '\0';
+    Settings_current.devices.divmmc_card_read_only = false;
+    Settings_current.devices.zx_printer = false;
+    Settings_current.game_lookup = SETTINGS_GAME_LOOKUP_ASK;
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        Settings_current.devices.joysticks[i].type = JOYSTICK_TYPE_NONE;
+        Settings_current.devices.joysticks[i].path[0] = '\0';
+    }
+
+    Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
+    Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;
+    Settings_current.sound.dac_volume = SETTINGS_DEFAULT_SOUND_DAC_VOLUME;
+    Settings_current.sound.tape_volume = SETTINGS_DEFAULT_SOUND_TAPE_VOLUME;
+    Settings_current.sound.disk_drive_volume = SETTINGS_DEFAULT_SOUND_DISK_DRIVE_VOLUME;
+    Settings_current.sound.ay_stereo_mode = SETTINGS_DEFAULT_SOUND_AY_STEREO_MODE;
+    Settings_current.sound.turbosound = SETTINGS_DEFAULT_SOUND_TURBOSOUND;
+    Settings_current.sound.dac = SETTINGS_DEFAULT_SOUND_DAC;
+    Settings_current.sound.speaker = SETTINGS_DEFAULT_SOUND_SPEAKER;
+
+    Settings_current.quirks.floating_bus = SETTINGS_DEFAULT_QUIRKS_FLOATING_BUS;
+    Settings_current.quirks.snow = SETTINGS_DEFAULT_QUIRKS_SNOW;
+    Settings_current.quirks.flash_bug = SETTINGS_DEFAULT_QUIRKS_FLASH_BUG;
+    Settings_current.quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
+    Settings_current.quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
+    Settings_current.quirks.narrow_ink = SETTINGS_DEFAULT_QUIRKS_NARROW_INK;
+
+    for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
+    {
+        Settings_current.shortcuts[i] = Shortcuts_get_default(i);
     }
 }
 

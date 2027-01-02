@@ -79,6 +79,16 @@ typedef struct
     uint8_t code;
 } KeyCode;
 
+GLFWwindow* App_main_window = NULL;
+GLFWwindow* App_ui_window = NULL;
+bool App_cursor_outside_client = false;
+float App_main_window_scale = 1.0f;
+float App_ui_window_scale = 1.0f;
+int App_ui_window_width = 0; // Also maximized
+int App_ui_window_height = 0;
+int App_refresh_rates[APP_REFRESH_RATES_MAX];
+int App_refresh_rate_count = 0;
+
 static const KeyCode KEY_CODES[] =
 {
     { GLFW_KEY_BACKSPACE, KEYBOARD_KEY_BACKSPACE }, { GLFW_KEY_TAB, KEYBOARD_KEY_TAB }, { GLFW_KEY_ENTER, KEYBOARD_KEY_RETURN }, { GLFW_KEY_KP_ENTER, KEYBOARD_KEY_RETURN },
@@ -103,16 +113,6 @@ static const KeyCode KEYPAD_CODES[] =
     { GLFW_KEY_KP_4, KEYBOARD_KEY_LEFT }, { GLFW_KEY_KP_6, KEYBOARD_KEY_RIGHT },
     { GLFW_KEY_KP_7, KEYBOARD_KEY_HOME }, { GLFW_KEY_KP_8, KEYBOARD_KEY_UP }, { GLFW_KEY_KP_9, KEYBOARD_KEY_PAGE_UP },
 };
-
-GLFWwindow* App_main_window = NULL;
-GLFWwindow* App_ui_window = NULL;
-bool App_cursor_outside_client = false;
-float App_main_window_scale = 1.0f;
-float App_ui_window_scale = 1.0f;
-int App_ui_window_width = 0; // Also maximized
-int App_ui_window_height = 0;
-int App_refresh_rates[APP_REFRESH_RATES_MAX];
-int App_refresh_rate_count = 0;
 
 static Platform_Atomic requests;
 

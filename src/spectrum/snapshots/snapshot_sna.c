@@ -130,22 +130,6 @@ static Snapshot_Z80Result parse_sna_128k(const uint8_t* buffer, size_t length, S
     return SNAPSHOT_Z80_OK;
 }
 
-Snapshot_Z80Result Snapshot_parse_sna(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
-{
-    if (length < SNA_48K_SIZE || (length > SNA_48K_SIZE && length < SNA_128K_MIN_SIZE))
-    {
-        return SNAPSHOT_Z80_ERR_TRUNCATED;
-    }
-
-    const Snapshot_Z80Result result = parse_sna_header(buffer, s);
-    if (result != SNAPSHOT_Z80_OK)
-    {
-        return result;
-    }
-
-    return length == SNA_48K_SIZE ? parse_sna_48k(buffer, s) : parse_sna_128k(buffer, length, s);
-}
-
 // The opposite of parse_sna_header
 static void build_sna_header(const Snapshot_Z80* s, uint16_t sp, uint8_t* buffer)
 {
@@ -218,6 +202,22 @@ static size_t build_sna_128k(const Snapshot_Z80* s, uint8_t* buffer)
     }
 
     return (size_t)(dst - buffer);
+}
+
+Snapshot_Z80Result Snapshot_parse_sna(const uint8_t* buffer, size_t length, Snapshot_Z80* s)
+{
+    if (length < SNA_48K_SIZE || (length > SNA_48K_SIZE && length < SNA_128K_MIN_SIZE))
+    {
+        return SNAPSHOT_Z80_ERR_TRUNCATED;
+    }
+
+    const Snapshot_Z80Result result = parse_sna_header(buffer, s);
+    if (result != SNAPSHOT_Z80_OK)
+    {
+        return result;
+    }
+
+    return length == SNA_48K_SIZE ? parse_sna_48k(buffer, s) : parse_sna_128k(buffer, length, s);
 }
 
 Snapshot_Z80Result Snapshot_sna_write(const Snapshot_Z80* snapshot, const char* file_name)

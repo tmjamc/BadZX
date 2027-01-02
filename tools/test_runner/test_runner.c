@@ -96,7 +96,6 @@
 #define TRANSCRIPT_LINES 8192
 #define ROM_SIZE         0x4000
 #define RAM_PAGE_SIZE    0x4000
-#define RAM_PAGE_COUNT   8
 #define DISK_CHECK_FRAMES 50
 #define SEEK_COUNT       64
 #define SEEK_SLICE       10
@@ -1148,7 +1147,7 @@ static void update_disk_activity(int frame)
 
     if (frame % DISK_CHECK_FRAMES == 0)
     {
-        for (int page = 0; page < RAM_PAGE_COUNT; page++)
+        for (int page = 0; page < Model_current->ram_pages_count; page++)
         {
             add_to_checksum(Memory_get_ram_page(page), RAM_PAGE_SIZE);
         }

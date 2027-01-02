@@ -166,6 +166,21 @@ The UI font is [Selawik](https://github.com/microsoft/Selawik) (SIL Open Font Li
 
 The information and the screens of the games come from [ZXDB](https://github.com/zxdb/ZXDB) (Open Database License 1.0), a database of Spectrum software, through the API of [ZXInfo](https://zxinfo.dk). BadZX doesn't include any of that data: it asks for it, only if the user allows it, and keeps it in their computer.
 
+## What's next
+
+This is the plan until the first beta. The order and the contents can change, and there are no dates.
+
+| Version | Planned |
+| --- | --- |
+| 0.12.0 | Opening files by dropping them on the window or with "Open with", autofire, `.csw` tapes, the late timings of some 48K, 128K and +2 machines, and run-ahead, to reduce the input lag |
+| 0.13.0 | Slow motion, a CPU at 7 and 14 MHz, recording the sound and the video, breakpoints with conditions and symbol files in the debugger, and options for each display shader |
+| 0.14.0 | Timex TC2048 and TC2068, with their high resolution modes |
+| 0.15.0 | Pentagon 512 and 1024, and `.fdi`, `.udi` and `.td0` disks (load) |
+| 0.16.0 | Interface 1 with Microdrives, and `.mdr` cartridges (load and save) |
+| 1.0.0-beta | No new features: only fixes and tests |
+
+Ideas, and reports of what doesn't work, are welcome in the [issues](https://github.com/tmjamc/BadZX/issues).
+
 ## References
 
 The following projects and references were consulted for ideas and compatibility research; BadZX does not claim to implement their full feature sets.

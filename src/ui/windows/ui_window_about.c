@@ -91,6 +91,12 @@ static void render(UI_Window* window)
     }, BUTTON_COUNT);
 }
 
+static const char* get_graphics_text(GLenum name)
+{
+    const char* text = (const char*)glGetString(name);
+    return text != NULL ? text : "unknown";
+}
+
 UI_Window UI_window_about =
 {
     "About BadZX", 0.0f, 0.0f, 0.0f, 0.0f,
@@ -98,12 +104,6 @@ UI_Window UI_window_about =
     render,
     .on_accept = close_click
 };
-
-static const char* get_graphics_text(GLenum name)
-{
-    const char* text = (const char*)glGetString(name);
-    return text != NULL ? text : "unknown";
-}
 
 void UI_window_about_open(void)
 {

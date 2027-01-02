@@ -1,6 +1,16 @@
 #ifndef UI_THEME_H
 #define UI_THEME_H
 
+#define UI_THEME_COLOR_SPECTRUM_RED           (float[]){0.81f, 0.00f, 0.00f, 1.00f}
+#define UI_THEME_COLOR_SPECTRUM_YELLOW        (float[]){0.81f, 0.81f, 0.08f, 1.00f}
+#define UI_THEME_COLOR_SPECTRUM_GREEN         (float[]){0.00f, 0.81f, 0.08f, 1.00f}
+#define UI_THEME_COLOR_SPECTRUM_CYAN          (float[]){0.00f, 0.81f, 0.81f, 1.00f}
+#define UI_THEME_COLOR_WHITE                  (float[]){1.00f, 1.00f, 1.00f, 1.00f}
+#define UI_THEME_COLOR_BLACK                  (float[]){0.00f, 0.00f, 0.00f, 1.00f}
+#define UI_THEME_COLOR_ORANGE                 (float[]){0.90f, 0.70f, 0.00f, 1.00f}
+#define UI_THEME_COLOR_DARK_ORANGE            (float[]){1.00f, 0.55f, 0.10f, 1.00f}
+#define UI_THEME_COLOR_TRANSPARENT            (float[]){0.00f, 0.00f, 0.00f, 0.00f}
+
 typedef struct
 {
     const float* UI_BACKGROUND_COLOR;
@@ -62,16 +72,6 @@ typedef struct
     const float* CHART_BACKGROUND_COLOR;
     const float* CHART_LINE_COLOR;
 } UI_Theme;
-
-#define UI_THEME_COLOR_SPECTRUM_RED           (float[]){0.81f, 0.00f, 0.00f, 1.00f}
-#define UI_THEME_COLOR_SPECTRUM_YELLOW        (float[]){0.81f, 0.81f, 0.08f, 1.00f}
-#define UI_THEME_COLOR_SPECTRUM_GREEN         (float[]){0.00f, 0.81f, 0.08f, 1.00f}
-#define UI_THEME_COLOR_SPECTRUM_CYAN          (float[]){0.00f, 0.81f, 0.81f, 1.00f}
-#define UI_THEME_COLOR_WHITE                  (float[]){1.00f, 1.00f, 1.00f, 1.00f}
-#define UI_THEME_COLOR_BLACK                  (float[]){0.00f, 0.00f, 0.00f, 1.00f}
-#define UI_THEME_COLOR_ORANGE                 (float[]){0.90f, 0.70f, 0.00f, 1.00f}
-#define UI_THEME_COLOR_DARK_ORANGE            (float[]){1.00f, 0.55f, 0.10f, 1.00f}
-#define UI_THEME_COLOR_TRANSPARENT            (float[]){0.00f, 0.00f, 0.00f, 0.00f}
 
 extern const UI_Theme* UI_theme_current;
 extern float UI_theme_alpha;

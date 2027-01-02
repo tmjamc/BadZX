@@ -72,6 +72,11 @@ static Tape_ArchiveText archive_texts[TAPE_ARCHIVE_TEXT_MAX];
 static int archive_text_count = 0;
 static int archive_line_count = 0;
 
+static int auto_load_resource_id; // Kept while it asks about the recording in progress, with the model
+static int auto_load_model;
+static int converting_count = 0;    // The .wav files that are being converted
+static bool waiting_for_wav = false; // The snapshot is loaded, and the Spectrum waits for the tape
+
 static void render_archive_info(const UI_Window* parent_window, float x, float y, float width);
 static void archive_info_expanded_changed(void);
 
@@ -375,11 +380,6 @@ static void tape_work(void* data)
     TapeJob* job = data;
     job->image = Tape_read_file(job->file_name, &job->result);
 }
-
-static int auto_load_resource_id; // Kept while it asks about the recording in progress, with the model
-static int auto_load_model;
-static int converting_count = 0;    // The .wav files that are being converted
-static bool waiting_for_wav = false; // The snapshot is loaded, and the Spectrum waits for the tape
 
 // Returns 0 if the model has no snapshot
 static int get_auto_load_resource(int choice, bool code)

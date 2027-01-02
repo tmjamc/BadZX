@@ -14,12 +14,6 @@ static UI_Window* focus_window = NULL;
 static UI_FocusControl controls[UI_FOCUS_CONTROLS_MAX];
 static int control_count = 0;
 
-void UI_focus_begin(UI_Window* window)
-{
-    focus_window = window;
-    control_count = 0;
-}
-
 // With the mark in a control that isn't a text
 static bool is_mark_visible(const UI_Window* window)
 {
@@ -30,54 +24,6 @@ static void edit_text(const UI_FocusControl* control)
 {
     UI_active_editor = (UI_Edit*)control->sender;
     UI_edit_select_all(UI_active_editor);
-}
-
-int UI_focus_next_number(const UI_Window* parent_window)
-{
-    return focus_window != NULL && parent_window == focus_window && control_count < UI_FOCUS_CONTROLS_MAX ? control_count + 1 : 0;
-}
-
-bool UI_focus_is_next_marked(const UI_Window* parent_window)
-{
-    const int number = UI_focus_next_number(parent_window);
-    return number > 0 && focus_window->focus == number && is_mark_visible(focus_window);
-}
-
-void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height)
-{
-    if (UI_focus_next_number(parent_window) == 0)
-    {
-        return;
-    }
-
-    controls[control_count++] = *control;
-
-    if (focus_window->focus == 0 && control->is_default)
-    {
-        focus_window->focus = control_count;
-    }
-
-    if (focus_window->focus != control_count || !focus_window->focus_visible)
-    {
-        return;
-    }
-
-    // A window opened over this one, as an error, ended the edition
-    if (control->is_text && control->enabled && UI_active_editor == NULL)
-    {
-        edit_text(control);
-    }
-
-    if (UI_active_editor == NULL || UI_active_editor == control->sender)
-    {
-        UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->FOCUS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->FOCUS_BORDER_COLOR, false);
-    }
-}
-
-void UI_focus_reset(UI_Window* window)
-{
-    window->focus = 0;
-    window->focus_visible = false;
 }
 
 // The control with the focus, or NULL. A window opened after the last frame has no controls yet
@@ -133,6 +79,75 @@ static void move_focus(UI_Window* window, bool backwards)
     }
 }
 
+static bool menu_key(UI_Window* window, uint8_t key)
+{
+    if (key == KEYBOARD_KEY_HOME || key == KEYBOARD_KEY_END)
+    {
+        window->focus = 0;
+    }
+    else if (key != KEYBOARD_KEY_UP && key != KEYBOARD_KEY_DOWN)
+    {
+        return false;
+    }
+
+    move_focus(window, key == KEYBOARD_KEY_UP || key == KEYBOARD_KEY_END);
+    return true;
+}
+
+void UI_focus_begin(UI_Window* window)
+{
+    focus_window = window;
+    control_count = 0;
+}
+
+int UI_focus_next_number(const UI_Window* parent_window)
+{
+    return focus_window != NULL && parent_window == focus_window && control_count < UI_FOCUS_CONTROLS_MAX ? control_count + 1 : 0;
+}
+
+bool UI_focus_is_next_marked(const UI_Window* parent_window)
+{
+    const int number = UI_focus_next_number(parent_window);
+    return number > 0 && focus_window->focus == number && is_mark_visible(focus_window);
+}
+
+void UI_focus_add(const UI_Window* parent_window, const UI_FocusControl* control, float x, float y, float width, float height)
+{
+    if (UI_focus_next_number(parent_window) == 0)
+    {
+        return;
+    }
+
+    controls[control_count++] = *control;
+
+    if (focus_window->focus == 0 && control->is_default)
+    {
+        focus_window->focus = control_count;
+    }
+
+    if (focus_window->focus != control_count || !focus_window->focus_visible)
+    {
+        return;
+    }
+
+    // A window opened over this one, as an error, ended the edition
+    if (control->is_text && control->enabled && UI_active_editor == NULL)
+    {
+        edit_text(control);
+    }
+
+    if (UI_active_editor == NULL || UI_active_editor == control->sender)
+    {
+        UI_rect_render(x, y, width, height, UI_theme_current->CONTROLS_ROUND_CORNER_SIZE, 0.0f, UI_theme_current->FOCUS_BORDER_WIDTH, UI_THEME_COLOR_TRANSPARENT, UI_THEME_COLOR_TRANSPARENT, UI_theme_current->FOCUS_BORDER_COLOR, false);
+    }
+}
+
+void UI_focus_reset(UI_Window* window)
+{
+    window->focus = 0;
+    window->focus_visible = false;
+}
+
 // The control can be disabled while it has the focus (the button that deletes the last custom model): then the key does nothing
 bool UI_focus_return(const UI_Window* window)
 {
@@ -147,21 +162,6 @@ bool UI_focus_return(const UI_Window* window)
         run(control, KEYBOARD_KEY_RETURN);
     }
 
-    return true;
-}
-
-static bool menu_key(UI_Window* window, uint8_t key)
-{
-    if (key == KEYBOARD_KEY_HOME || key == KEYBOARD_KEY_END)
-    {
-        window->focus = 0;
-    }
-    else if (key != KEYBOARD_KEY_UP && key != KEYBOARD_KEY_DOWN)
-    {
-        return false;
-    }
-
-    move_focus(window, key == KEYBOARD_KEY_UP || key == KEYBOARD_KEY_END);
     return true;
 }
 

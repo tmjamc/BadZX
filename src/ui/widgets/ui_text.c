@@ -78,6 +78,12 @@ typedef struct
     GlyphUV uv;
 } GlyphQuad;
 
+static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, MONO_ADVANCE, 0.0f };
+static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f, 20.0f };
+
+// From the top of the line to the baseline
+static const float font_baseline[TEXT_FONT_COUNT] = { 18.0f, 17.0f, MONO_BASELINE };
+
 static GLint u_screen_size        = -1;
 static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLint u_glyphs             = -1;
@@ -94,12 +100,6 @@ static float texture_width;
 static float texture_height;
 static GLint u_text_rgba          = -1;
 static float cached_text_rgba[4]  = { -1.0f, -1.0f, -1.0f, -1.0f };
-
-static const float font_space_width[FONT_COUNT] = { 4.0f, 3.0f, MONO_ADVANCE, 0.0f };
-static const float font_line_height[FONT_COUNT] = { 24.0f, 19.0f, 20.0f, 20.0f };
-
-// From the top of the line to the baseline
-static const float font_baseline[TEXT_FONT_COUNT] = { 18.0f, 17.0f, MONO_BASELINE };
 
 static Font current_font = FONT_NORMAL;
 
@@ -972,25 +972,6 @@ static bool select_font(uint8_t c)
     return false;
 }
 
-uint8_t* UI_text_load_image(int resource_id, int* width, int* height)
-{
-    size_t size;
-    const uint8_t* resource_bytes = File_get_resource(resource_id, "PNG", &size);
-
-    int channels;
-    return resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, width, height, &channels, 4) : NULL;
-}
-
-uint8_t* UI_text_decode_image(const uint8_t* data, size_t length, int* width, int* height)
-{
-    int channels;
-    if (!stbi_info_from_memory(data, (int)length, width, height, &channels) || *width < 1 || *height < 1 || *width > IMAGE_SIZE_MAX || *height > IMAGE_SIZE_MAX)
-    {
-        return NULL;
-    }
-    return stbi_load_from_memory(data, (int)length, width, height, &channels, 4);
-}
-
 static GLuint load_texture(int resource_id, GLint filter, float* width, float* height)
 {
     int image_width = 0;
@@ -1022,6 +1003,25 @@ static void load_texture_2x(void)
             glyph_uv_2x[i][j] = (GlyphUV){ g->x / width, g->y / height, (g->x + g->width) / width, (g->y + g->height) / height };
         }
     }
+}
+
+uint8_t* UI_text_load_image(int resource_id, int* width, int* height)
+{
+    size_t size;
+    const uint8_t* resource_bytes = File_get_resource(resource_id, "PNG", &size);
+
+    int channels;
+    return resource_bytes != NULL ? stbi_load_from_memory(resource_bytes, (int)size, width, height, &channels, 4) : NULL;
+}
+
+uint8_t* UI_text_decode_image(const uint8_t* data, size_t length, int* width, int* height)
+{
+    int channels;
+    if (!stbi_info_from_memory(data, (int)length, width, height, &channels) || *width < 1 || *height < 1 || *width > IMAGE_SIZE_MAX || *height > IMAGE_SIZE_MAX)
+    {
+        return NULL;
+    }
+    return stbi_load_from_memory(data, (int)length, width, height, &channels, 4);
 }
 #pragma endregion
 

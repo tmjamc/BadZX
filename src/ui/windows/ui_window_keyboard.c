@@ -21,6 +21,7 @@
 
 #define KEY_MARGIN        0.0f   // Around the face of a key, which the rectangles of KEYS measure
 #define KEY_CORNER_RADIUS 4.0f
+#define KEY_COUNT         ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 #define NO_KEY            -1
 #define WINDOW_WIDTH      (IMAGE_WIDTH)
 #define WINDOW_HEIGHT     (UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + IMAGE_HEIGHT)
@@ -57,8 +58,6 @@ static const Key KEYS[] =
     { 'N', 610.0f, 333.0f, 66.0f, 50.0f }, { 'M', 705.0f, 333.0f, 66.0f, 50.0f }, { KEYBOARD_KEY_CONTROL, 800.0f, 333.0f, 66.0f, 50.0f },
     { KEYBOARD_KEY_SPACE, 895.0f, 333.0f, 113.0f, 50.0f },
 };
-
-#define KEY_COUNT ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 
 static const float PRESSED_KEY_COLOR[4] = { 1.0f, 1.0f, 1.0f, 0.25f };
 static const float HOVER_KEY_COLOR[4]   = { 1.0f, 1.0f, 1.0f, 0.15f };

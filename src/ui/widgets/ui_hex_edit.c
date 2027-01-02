@@ -30,32 +30,6 @@ static UI_HexWrite edit_write = NULL;
 static UI_HexMove edit_move = NULL;
 static int edit_index = 0;
 
-void UI_hex_edit_start(UI_HexWrite write, int index, int digits, UI_HexMove move)
-{
-    typed[0] = 0;
-    edit.caret_position = 0;
-    edit.caret_start = 0;
-    edit.has_undo = false;
-    edit.max_length = digits;
-    edit_write = write;
-    edit_move = move;
-    edit_index = index;
-    UI_active_editor = &edit;
-}
-
-void UI_hex_edit_stop(void)
-{
-    if (UI_active_editor == &edit)
-    {
-        UI_active_editor = NULL;
-    }
-}
-
-bool UI_hex_edit_is_active(UI_HexWrite write, int index)
-{
-    return UI_active_editor == &edit && edit_write == write && edit_index == index;
-}
-
 // What writes it can go on with another one
 static void on_accept(void)
 {
@@ -111,6 +85,32 @@ static bool on_key(uint8_t key)
         default:
             return false;
     }
+}
+
+void UI_hex_edit_start(UI_HexWrite write, int index, int digits, UI_HexMove move)
+{
+    typed[0] = 0;
+    edit.caret_position = 0;
+    edit.caret_start = 0;
+    edit.has_undo = false;
+    edit.max_length = digits;
+    edit_write = write;
+    edit_move = move;
+    edit_index = index;
+    UI_active_editor = &edit;
+}
+
+void UI_hex_edit_stop(void)
+{
+    if (UI_active_editor == &edit)
+    {
+        UI_active_editor = NULL;
+    }
+}
+
+bool UI_hex_edit_is_active(UI_HexWrite write, int index)
+{
+    return UI_active_editor == &edit && edit_write == write && edit_index == index;
 }
 
 void UI_hex_edit_render(uint16_t value, float x, float y)

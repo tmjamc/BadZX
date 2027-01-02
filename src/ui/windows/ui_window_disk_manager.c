@@ -67,6 +67,16 @@ typedef struct
     UI_Button eject;
 } Drive;
 
+// The model chosen in the open dialog with the last disk
+static Model_Id selected_model;
+
+// The drive that waits for the file of the open dialog
+static const Drive* opened_drive;
+
+// The drive and the file of the action that waits for the question about the changes of a disk
+static const Drive* asked_drive;
+static char asked_file[PATHS_SIZE];
+
 static DiskState get_disk_state(bool inserted, const char* path, bool modified)
 {
     if (!inserted)
@@ -87,9 +97,6 @@ static DiskState get_beta_disk(int drive)
     const WD_Disk* disk = WD_disks[drive];
     return get_disk_state(disk != NULL, disk != NULL ? disk->path : NULL, disk != NULL && disk->modified);
 }
-
-// The model chosen in the open dialog with the last disk
-static Model_Id selected_model;
 
 static void beta_auto_load(void)
 {
@@ -164,13 +171,6 @@ static void button_eject_click(void);
 
 // The ones of the Beta disk interface first
 static Drive drives[DRIVE_COUNT] = { DRIVE(&beta, 0), DRIVE(&beta, 1), DRIVE(&beta, 2), DRIVE(&beta, 3), DRIVE(&p3dos, 0), DRIVE(&p3dos, 1) };
-
-// The drive that waits for the file of the open dialog
-static const Drive* opened_drive;
-
-// The drive and the file of the action that waits for the question about the changes of a disk
-static const Drive* asked_drive;
-static char asked_file[PATHS_SIZE];
 
 // The snapshots of the auto loads are of the Pentagon, the Scorpion and the +3. A custom model with the drive stays, and the user starts the disk
 static void auto_load(const DiskInterface* disk_interface)

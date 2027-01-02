@@ -57,6 +57,7 @@ static int hover_address = NO_ADDRESS;
 static UI_Scrollbar scrollbar = { .orientation = 1 };
 
 static void go_to_address(void);
+static void edit_byte(int address);
 
 static char address_text[ADDRESS_TEXT_LENGTH + 1] = "";
 static UI_Edit address_edit = { address_text, ADDRESS_WIDTH, HEADER_HEIGHT, .max_length = ADDRESS_TEXT_LENGTH, .on_accept = go_to_address };
@@ -151,11 +152,6 @@ static bool is_writable(int address)
 #pragma endregion
 
 #pragma region Actions
-bool UI_debugger_can_edit(void)
-{
-    return Main_paused && !Main_rewinding && !Main_rzx_seeking && !Rzx_playing && !Rzx_recording;
-}
-
 static void set_top_address(int address)
 {
     top_address = max(0, min(get_view_size() - VISIBLE_BYTES, address & ~(ROW_BYTES - 1)));
@@ -166,24 +162,6 @@ static void show_address(int address)
     UI_hex_edit_stop();
     shown_address = address & (get_view_size() - 1);
     set_top_address(shown_address);
-}
-
-void UI_debugger_memory_show(uint16_t address)
-{
-    view = (Memory_Page){ MEMORY_PAGE_NONE, 0 };
-    show_address(address);
-}
-
-void UI_debugger_memory_show_ram(int page, uint16_t offset, uint16_t address)
-{
-    if (!Model_current->paging_enabled)
-    {
-        UI_debugger_memory_show(address);
-        return;
-    }
-
-    view = (Memory_Page){ MEMORY_PAGE_RAM, page };
-    show_address(offset);
 }
 
 static void select_view(int index)
@@ -203,8 +181,6 @@ static void go_to_address(void)
     }
     UI_edit_select_all(&address_edit);
 }
-
-static void edit_byte(int address);
 
 static void move_edit(int address, int key)
 {
@@ -267,6 +243,29 @@ static void wheel(int16_t delta_x, int16_t delta_y)
     (void)delta_x;
 
     set_top_address(top_address - delta_y / WHEEL_LINE * ROW_BYTES);
+}
+
+bool UI_debugger_can_edit(void)
+{
+    return Main_paused && !Main_rewinding && !Main_rzx_seeking && !Rzx_playing && !Rzx_recording;
+}
+
+void UI_debugger_memory_show(uint16_t address)
+{
+    view = (Memory_Page){ MEMORY_PAGE_NONE, 0 };
+    show_address(address);
+}
+
+void UI_debugger_memory_show_ram(int page, uint16_t offset, uint16_t address)
+{
+    if (!Model_current->paging_enabled)
+    {
+        UI_debugger_memory_show(address);
+        return;
+    }
+
+    view = (Memory_Page){ MEMORY_PAGE_RAM, page };
+    show_address(offset);
 }
 #pragma endregion
 
@@ -349,14 +348,6 @@ static void render_row(int address, float x, float y)
     UI_text_render_mono(characters, x + TEXT_COLUMN * CHARACTER_WIDTH, y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
 
-void UI_debugger_memory_close(void)
-{
-    if (UI_active_editor == &address_edit)
-    {
-        UI_active_editor = NULL;
-    }
-}
-
 // The byte under the mouse, or NO_ADDRESS
 static int find_hover_address(const UI_Window* window, float x, float y)
 {
@@ -368,6 +359,14 @@ static int find_hover_address(const UI_Window* window, float x, float y)
     }
 
     return top_address + (int)(((float)UI_mouse_y - y) / ROW_HEIGHT) * ROW_BYTES + (int)(((float)UI_mouse_x - x) / byte_width);
+}
+
+void UI_debugger_memory_close(void)
+{
+    if (UI_active_editor == &address_edit)
+    {
+        UI_active_editor = NULL;
+    }
 }
 
 void UI_debugger_memory_render(const UI_Window* window, float x, float y, float width)

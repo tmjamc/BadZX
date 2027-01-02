@@ -553,26 +553,6 @@ static void(* const CLICKS[SHORTCUTS_ACTION_COUNT])(void) =
     [SHORTCUTS_ACTION_RZX_FINISH]            = UI_action_finish_rzx,
 };
 
-void UI_window_rzx_manager_run(Shortcuts_Action action)
-{
-    // A menu has paused the emulation, and it goes on when it's closed
-    if (UI_modal_count || !is_enabled(action))
-    {
-        return;
-    }
-
-    CLICKS[action]();
-
-    if (action == SHORTCUTS_ACTION_RZX_BOOKMARK && Rzx_record_bookmark_pending)
-    {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_BOOKMARK);
-    }
-    else if (action == SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK || action == SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK || action == SHORTCUTS_ACTION_RZX_UNDO)
-    {
-        UI_window_rzx_manager_show(); // To see where it goes
-    }
-}
-
 static void render_button(const UI_Window* window, const char* icon, const char* tooltip, Shortcuts_Action action, float* x, float y)
 {
     UI_tool_button_render(window, &(UI_Button){ .text = icon, .flags = (uint16_t)(UI_SMALL_BUTTON | (is_enabled(action) ? 0 : UI_BUTTON_DISABLED)), .click = CLICKS[action] }, tooltip, x, &y);
@@ -642,6 +622,26 @@ static void render(UI_Window* window)
 
     info.width = width;
     UI_collapsible_render(window, &info, &x, &y);
+}
+
+void UI_window_rzx_manager_run(Shortcuts_Action action)
+{
+    // A menu has paused the emulation, and it goes on when it's closed
+    if (UI_modal_count || !is_enabled(action))
+    {
+        return;
+    }
+
+    CLICKS[action]();
+
+    if (action == SHORTCUTS_ACTION_RZX_BOOKMARK && Rzx_record_bookmark_pending)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_BOOKMARK);
+    }
+    else if (action == SHORTCUTS_ACTION_RZX_PREVIOUS_BOOKMARK || action == SHORTCUTS_ACTION_RZX_NEXT_BOOKMARK || action == SHORTCUTS_ACTION_RZX_UNDO)
+    {
+        UI_window_rzx_manager_show(); // To see where it goes
+    }
 }
 
 UI_Window UI_window_rzx_manager =

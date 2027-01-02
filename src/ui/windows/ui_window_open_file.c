@@ -91,13 +91,38 @@ typedef struct
     Platform_Volume list[MAX_VOLUMES];
 } Volumes;
 
-static char* volumes_paths[MAX_VOLUMES];
-static char* volumes_descriptions[MAX_VOLUMES];
+int UI_window_open_file_selected_model;
+char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
+
 static const char* const SIZE_UNITS[SIZE_UNIT_COUNT] = { "B", "KB", "MB", "GB", "TB" };
 static const char* const volumes_icons[PLATFORM_VOLUME_KIND_COUNT] = { UI_TEXT_ICON_CROSS, UI_TEXT_ICON_USB_STICK, UI_TEXT_ICON_HARD_DISK, UI_TEXT_ICON_LINK, UI_TEXT_ICON_CD_DVD, UI_TEXT_ICON_MEMORY };
+static const char* const USER_FOLDERS[PLATFORM_USER_FOLDER_COUNT] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
+
+// The models for the machines of ZXDB, the best one first. The other machines, as the Timex, have none
+static const struct
+{
+    const char* name;
+    Model_Id models[GAME_MODELS_MAX];
+}
+GAME_MACHINES[] =
+{
+    { "ZX-Spectrum 16K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 16K/48K",     { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 48K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
+    { "ZX-Spectrum 48K/128K",    { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128K",        { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +2",      { MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_ID } },
+    { "ZX-Spectrum 128 +2A/+3",  { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +2B",     { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "ZX-Spectrum 128 +3",      { MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
+    { "Pentagon 128",            { MODEL_PENTAGON_128K_ID } },
+    { "Scorpion",                { MODEL_SCORPION_256K_ID } }
+};
+
+static char* volumes_paths[MAX_VOLUMES];
+static char* volumes_descriptions[MAX_VOLUMES];
 static char* user_folders_paths[PLATFORM_USER_FOLDER_COUNT];
 static const char* user_folders_descriptions[PLATFORM_USER_FOLDER_COUNT];
-static const char* const USER_FOLDERS[PLATFORM_USER_FOLDER_COUNT] = { "Home", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos" };
 static char current_path[PATHS_SIZE] = "";
 static int listing_id = 0;
 static bool listing_pending = false;
@@ -184,26 +209,6 @@ static char game_row_path[PATHS_SIZE] = ""; // Of the selected row, or empty if 
 static bool game_zip_pending = false;       // The row is a zip, and its files aren't known yet
 static bool game_zip_listing = false;
 
-// The models for the machines of ZXDB, the best one first. The other machines, as the Timex, have none
-static const struct
-{
-    const char* name;
-    Model_Id models[GAME_MODELS_MAX];
-}
-GAME_MACHINES[] =
-{
-    { "ZX-Spectrum 16K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
-    { "ZX-Spectrum 16K/48K",     { MODEL_ZX_SPECTRUM_48K_ID, MODEL_ZX_SPECTRUM_16K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
-    { "ZX-Spectrum 48K",         { MODEL_ZX_SPECTRUM_48K_ID, MODEL_INVES_SPECTRUM_PLUS_ID } },
-    { "ZX-Spectrum 48K/128K",    { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "ZX-Spectrum 128K",        { MODEL_ZX_SPECTRUM_128K_ID, MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "ZX-Spectrum 128 +2",      { MODEL_ZX_SPECTRUM_128K_PLUS2_ID, MODEL_ZX_SPECTRUM_128K_ID } },
-    { "ZX-Spectrum 128 +2A/+3",  { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "ZX-Spectrum 128 +2B",     { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "ZX-Spectrum 128 +3",      { MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "Pentagon 128",            { MODEL_PENTAGON_128K_ID } },
-    { "Scorpion",                { MODEL_SCORPION_256K_ID } }
-};
 static int64_t game_ticks = 0;
 
 static void(*on_select_file)(const char*);
@@ -1342,9 +1347,6 @@ static void user_folders_clean_up(void)
 
     user_folders_list.count = 0;
 }
-
-int UI_window_open_file_selected_model;
-char UI_window_open_file_name[UI_EDIT_MAX_LENGTH + 1] = "";
 
 UI_Window UI_window_open_file =
 {

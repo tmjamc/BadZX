@@ -145,6 +145,10 @@ typedef struct
     uint64_t checksum;
 } DiskActivity;
 
+// The core uses these front-end symbols: the runner provides its own
+Settings Settings_current;
+Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
+
 static const KeyName KEY_NAMES[] =
 {
     { "CS", 0, 0 }, { "Z", 0, 1 }, { "X", 0, 2 }, { "C", 0, 3 }, { "V", 0, 4 },
@@ -156,10 +160,6 @@ static const KeyName KEY_NAMES[] =
     { "ENTER", 6, 0 }, { "L", 6, 1 }, { "K", 6, 2 }, { "J", 6, 3 }, { "H", 6, 4 },
     { "SPACE", 7, 0 }, { "SS", 7, 1 }, { "M", 7, 2 }, { "N", 7, 3 }, { "B", 7, 4 },
 };
-
-// The core uses these front-end symbols: the runner provides its own
-Settings Settings_current;
-Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static uint8_t keyboard_rows[KEYBOARD_ROWS];
 static char (*transcript)[SCREEN_COLUMNS + 1];
@@ -658,6 +658,13 @@ static bool load_rom(const char* path)
 #pragma endregion
 
 #pragma region RZX playback and recording
+typedef struct
+{
+    uint32_t frame;
+    Machine_State* state;
+    uint32_t picture;
+} SeekPoint;
+
 static bool rzx_test; // The test plays an RZX recording, and stops at its end
 
 static void print_rzx_blocks(const Rzx_Recording* recording)
@@ -785,13 +792,6 @@ static void check_bookmarks(const char* name, const Snapshot_Z80* recorded)
 
     printf("    RZX played from its bookmarks: %d of %d end in the same state\n", same, count);
 }
-
-typedef struct
-{
-    uint32_t frame;
-    Machine_State* state;
-    uint32_t picture;
-} SeekPoint;
 
 static int compare_seek_points(const void* a, const void* b)
 {

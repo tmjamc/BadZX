@@ -344,6 +344,24 @@ static void render_code(const UI_Window* window, float x, float y)
 #pragma endregion
 
 #pragma region State
+#define REGISTER_COUNT (sizeof(REGISTERS) / sizeof(REGISTERS[0]))
+#define REGISTER_IR    ((int)REGISTER_COUNT)
+
+// In the order of the window, two in each row
+static const struct
+{
+    const char* name;
+    size_t offset;
+} REGISTERS[] =
+{
+    { "AF", offsetof(Z80_Registers, af) }, { "AF'", offsetof(Z80_Registers, af_) },
+    { "BC", offsetof(Z80_Registers, bc) }, { "BC'", offsetof(Z80_Registers, bc_) },
+    { "DE", offsetof(Z80_Registers, de) }, { "DE'", offsetof(Z80_Registers, de_) },
+    { "HL", offsetof(Z80_Registers, hl) }, { "HL'", offsetof(Z80_Registers, hl_) },
+    { "IX", offsetof(Z80_Registers, ix) }, { "IY", offsetof(Z80_Registers, iy) },
+    { "PC", offsetof(Z80_Registers, pc) }, { "SP", offsetof(Z80_Registers, sp) },
+};
+
 // The emulation has stopped at another point since the last time
 static void update_stop(void)
 {
@@ -367,24 +385,6 @@ static const float* get_value_color(bool changed)
 {
     return !Main_paused ? UI_theme_current->CONTROLS_TEXT_COLOR : changed ? UI_theme_current->LIST_SELECTED_MARK_COLOR : UI_theme_current->CONTROLS_HOVER_TEXT_COLOR;
 }
-
-#define REGISTER_COUNT (sizeof(REGISTERS) / sizeof(REGISTERS[0]))
-#define REGISTER_IR    ((int)REGISTER_COUNT)
-
-// In the order of the window, two in each row
-static const struct
-{
-    const char* name;
-    size_t offset;
-} REGISTERS[] =
-{
-    { "AF", offsetof(Z80_Registers, af) }, { "AF'", offsetof(Z80_Registers, af_) },
-    { "BC", offsetof(Z80_Registers, bc) }, { "BC'", offsetof(Z80_Registers, bc_) },
-    { "DE", offsetof(Z80_Registers, de) }, { "DE'", offsetof(Z80_Registers, de_) },
-    { "HL", offsetof(Z80_Registers, hl) }, { "HL'", offsetof(Z80_Registers, hl_) },
-    { "IX", offsetof(Z80_Registers, ix) }, { "IY", offsetof(Z80_Registers, iy) },
-    { "PC", offsetof(Z80_Registers, pc) }, { "SP", offsetof(Z80_Registers, sp) },
-};
 
 // R is a counter of 7 bits, with its bit 7 apart
 static uint16_t get_register(const Z80_Registers* r, int index)
@@ -919,34 +919,6 @@ static void show_memory_search(void)
     }
 }
 
-void UI_window_debugger_run(Shortcuts_Action action)
-{
-    if (UI_modal_count || !is_open || Main_rzx_seeking)
-    {
-        return;
-    }
-
-    if (action == SHORTCUTS_ACTION_DEBUGGER_CONTINUE)
-    {
-        go_on();
-        return;
-    }
-
-    if (!can_step())
-    {
-        return;
-    }
-
-    switch (action)
-    {
-        case SHORTCUTS_ACTION_DEBUGGER_STEP_INTO: step_into(); break;
-        case SHORTCUTS_ACTION_DEBUGGER_STEP_OVER: step_over(); break;
-        case SHORTCUTS_ACTION_DEBUGGER_STEP_OUT:  step_out(); break;
-        case SHORTCUTS_ACTION_DEBUGGER_STEP_BACK: step_back(); break;
-        default: break;
-    }
-}
-
 static void render_button(const UI_Window* window, const char* icon, const char* name, Shortcuts_Action action, bool enabled, void(*click)(void), float* x, float y)
 {
     static char tooltip[TOOLTIP_SIZE];
@@ -1018,6 +990,34 @@ static void render_buttons(const UI_Window* window, float x, float y, float widt
     render_button(window, UI_TEXT_ICON_CROSS, name, SHORTCUTS_ACTION_NONE, Debugger_breakpoint_count > 0, Debugger_remove_breakpoints, &x, y);
     render_button(window, UI_TEXT_ICON_MY_LOCATION, "Go to current instruction", SHORTCUTS_ACTION_NONE, true, show_pc_click, &x, y);
     render_button(window, UI_TEXT_ICON_SEARCH, "Memory search", SHORTCUTS_ACTION_NONE, true, show_memory_search, &x, y);
+}
+
+void UI_window_debugger_run(Shortcuts_Action action)
+{
+    if (UI_modal_count || !is_open || Main_rzx_seeking)
+    {
+        return;
+    }
+
+    if (action == SHORTCUTS_ACTION_DEBUGGER_CONTINUE)
+    {
+        go_on();
+        return;
+    }
+
+    if (!can_step())
+    {
+        return;
+    }
+
+    switch (action)
+    {
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_INTO: step_into(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_OVER: step_over(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_OUT:  step_out(); break;
+        case SHORTCUTS_ACTION_DEBUGGER_STEP_BACK: step_back(); break;
+        default: break;
+    }
 }
 #pragma endregion
 

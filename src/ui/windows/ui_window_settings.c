@@ -62,31 +62,9 @@ static void button_defaults_click(void)
     pages[page_list.selected_index]->set_defaults();
 }
 
-void UI_window_settings_accept(void)
-{
-    UI_window_close(&UI_window_settings, true);
-
-    for (int i = 0; i < PAGE_COUNT; i++)
-    {
-        pages[i]->apply();
-    }
-}
-
 static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_settings, true);
-}
-
-void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, float x, float y)
-{
-    UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
-
-    x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
-    UI_slider_render(window, slider, &x, &y);
-
-    char buffer[3];
-    sprintf(buffer, "%d", (int)roundf(slider->value));
-    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
 
 static void render(UI_Window* window)
@@ -127,6 +105,28 @@ static void render(UI_Window* window)
         { .text = "OK", .width = 80.0f, .click = UI_window_settings_accept },
         { .text = "Cancel", .width = 80.0f, .click = button_cancel_click }
     }, 2);
+}
+
+void UI_window_settings_accept(void)
+{
+    UI_window_close(&UI_window_settings, true);
+
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        pages[i]->apply();
+    }
+}
+
+void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, float x, float y)
+{
+    UI_text_render(text, x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
+    UI_slider_render(window, slider, &x, &y);
+
+    char buffer[3];
+    sprintf(buffer, "%d", (int)roundf(slider->value));
+    UI_text_render(buffer, x + 22.0f - UI_text_width(buffer), y, UI_theme_current->CONTROLS_TEXT_COLOR);
 }
 
 UI_Window UI_window_settings =

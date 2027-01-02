@@ -91,52 +91,20 @@
 // What waits for the answer about the recording in progress
 static void(*recording_action)(void);
 
+static bool exit_answered = false; // The recording is the last thing to look at before closing
+
+static void write_recording_and_close(void);
+static void update_closing(void);
+
 #pragma region Opening files
+// The file chosen in the open dialog, kept while it asks about the recording
+static char selected_file[PATHS_SIZE];
+
 static void stop_recording_and_go_on(void)
 {
     Rzx_record_stop();
     recording_action();
 }
-
-const char* UI_action_recording_end_reason(const Model_Info* model)
-{
-    if (Rzx_can_record_model(model))
-    {
-        return NULL;
-    }
-
-    return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? UI_RECORDING_ENDS_INVES : UI_RECORDING_ENDS_DIVMMC;
-}
-
-const char* UI_action_choice_recording_end_reason(int choice)
-{
-    return Model_choice_is_custom(choice) ? UI_RECORDING_ENDS_CUSTOM : UI_action_recording_end_reason(Model_models[choice]);
-}
-
-void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void))
-{
-    if (!Rzx_recording)
-    {
-        action();
-        return;
-    }
-
-    recording_action = action;
-
-    if (end_reason != NULL)
-    {
-        char message[256];
-        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s\n      The recording in progress will be stopped and saved.", end_reason);
-        UI_window_confirm_show(title, message, "Stop recording", "Cancel", stop_recording_and_go_on);
-        return;
-    }
-
-    UI_window_confirm_show_choice(title, UI_TEXT_ICON_WARNING " There is a recording in progress.\n      Do you want to continue recording after this, or to stop and save it now?",
-        "Continue recording", "Stop recording", "Cancel", action, stop_recording_and_go_on);
-}
-
-// The file chosen in the open dialog, kept while it asks about the recording
-static char selected_file[PATHS_SIZE];
 
 static void load_selected_snapshot(void)
 {
@@ -204,6 +172,43 @@ static void on_select_file(const char* file_name)
     {
         on_select_pokes(file_name);
     }
+}
+
+const char* UI_action_recording_end_reason(const Model_Info* model)
+{
+    if (Rzx_can_record_model(model))
+    {
+        return NULL;
+    }
+
+    return Model_is_custom(model) ? UI_RECORDING_ENDS_CUSTOM : model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? UI_RECORDING_ENDS_INVES : UI_RECORDING_ENDS_DIVMMC;
+}
+
+const char* UI_action_choice_recording_end_reason(int choice)
+{
+    return Model_choice_is_custom(choice) ? UI_RECORDING_ENDS_CUSTOM : UI_action_recording_end_reason(Model_models[choice]);
+}
+
+void UI_action_ask_recording(const char* title, const char* end_reason, void(*action)(void))
+{
+    if (!Rzx_recording)
+    {
+        action();
+        return;
+    }
+
+    recording_action = action;
+
+    if (end_reason != NULL)
+    {
+        char message[256];
+        snprintf(message, sizeof(message), UI_TEXT_ICON_WARNING " %s\n      The recording in progress will be stopped and saved.", end_reason);
+        UI_window_confirm_show(title, message, "Stop recording", "Cancel", stop_recording_and_go_on);
+        return;
+    }
+
+    UI_window_confirm_show_choice(title, UI_TEXT_ICON_WARNING " There is a recording in progress.\n      Do you want to continue recording after this, or to stop and save it now?",
+        "Continue recording", "Stop recording", "Cancel", action, stop_recording_and_go_on);
 }
 #pragma endregion
 
@@ -388,11 +393,6 @@ static void on_new_tape_file(const char* file_name)
 #pragma endregion
 
 #pragma region Saving disks
-// The disk being saved or created, and what to do with the file chosen for it
-static bool saves_beta_disk;
-static int saved_drive;
-static void(*disk_file_action)(const char*);
-
 // Before losing modified disks: the ones to ask about, a bit each (the Beta drives first), and what waits for the answers
 #define BETA_DRIVE_COUNT  4
 #define P3DOS_DRIVE_COUNT 2
@@ -404,7 +404,13 @@ static void(*lose_disks_action)(void);
 static bool saving_asked_disk = false; // The save in progress comes from the question
 static bool asked_disk_saved = false;
 
+// The disk being saved or created, and what to do with the file chosen for it
+static bool saves_beta_disk;
+static int saved_drive;
+static void(*disk_file_action)(const char*);
+
 static void ask_file_to_save_disk(void);
+static void ask_next_disk(void);
 
 static bool write_disk(const char* path)
 {
@@ -464,28 +470,6 @@ static void save_or_ask(const char* path)
     save_disk(path);
 }
 
-void UI_action_save_beta_disk(int drive)
-{
-    if (WD_disks[drive] != NULL)
-    {
-        saves_beta_disk = true;
-        saved_drive = drive;
-        saving_asked_disk = false;
-        save_or_ask(WD_disks[drive]->path);
-    }
-}
-
-void UI_action_save_p3dos_disk(int drive)
-{
-    if (UPD_disks[drive] != NULL)
-    {
-        saves_beta_disk = false;
-        saved_drive = drive;
-        saving_asked_disk = false;
-        save_or_ask(UPD_disks[drive]->path);
-    }
-}
-
 static bool is_disk_modified(int disk)
 {
     if (disk < BETA_DRIVE_COUNT)
@@ -508,8 +492,6 @@ static int find_asked_disk(void)
     }
     return -1;
 }
-
-static void ask_next_disk(void);
 
 static void save_asked_disk(void)
 {
@@ -564,6 +546,28 @@ static void ask_disk_changes(const char* title, int disks, void(*action)(void))
     asked_disk_saved = false;
     saving_asked_disk = false;
     ask_next_disk();
+}
+
+void UI_action_save_beta_disk(int drive)
+{
+    if (WD_disks[drive] != NULL)
+    {
+        saves_beta_disk = true;
+        saved_drive = drive;
+        saving_asked_disk = false;
+        save_or_ask(WD_disks[drive]->path);
+    }
+}
+
+void UI_action_save_p3dos_disk(int drive)
+{
+    if (UPD_disks[drive] != NULL)
+    {
+        saves_beta_disk = false;
+        saved_drive = drive;
+        saving_asked_disk = false;
+        save_or_ask(UPD_disks[drive]->path);
+    }
 }
 
 void UI_action_ask_beta_disk_changes(const char* title, int drive, void(*action)(void))
@@ -621,6 +625,12 @@ static void create_disk(const char* path)
     ask_disk_changes("New disk", 1 << (saves_beta_disk ? saved_drive : BETA_DRIVE_COUNT + saved_drive), replace_disk);
 }
 
+// The last recording, or the one that is being reviewed, has something that no file has
+static bool is_recording_unsaved(void)
+{
+    return Rzx_record_unsaved || (Rzx_reviewing && Rzx_review_modified);
+}
+
 void UI_action_new_beta_disk(int drive)
 {
     saves_beta_disk = true;
@@ -635,16 +645,6 @@ void UI_action_new_p3dos_disk(int drive)
     saved_drive = drive;
     saving_asked_disk = false;
     ask_disk_file(create_disk);
-}
-
-static bool exit_answered = false; // The recording is the last thing to look at before closing
-static void write_recording_and_close(void);
-static void update_closing(void);
-
-// The last recording, or the one that is being reviewed, has something that no file has
-static bool is_recording_unsaved(void)
-{
-    return Rzx_record_unsaved || (Rzx_reviewing && Rzx_review_modified);
 }
 
 void UI_action_update_disks(void)
@@ -683,25 +683,6 @@ void UI_action_update_disks(void)
 #pragma endregion
 
 #pragma region Opening and saving: the actions
-static inline void close_context(void)
-{
-    if (UI_window_find_index(&UI_window_context_menu) != -1)
-    {
-        UI_window_close(NULL, false);
-    }
-}
-
-void UI_action_open_media(void)
-{
-    close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK | FILE_TYPE_SNAPSHOTS | FILE_TYPE_RZX | FILE_TYPE_POK, on_select_file);
-}
-
-void UI_action_open_pokes(void)
-{
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_POK, on_select_pokes);
-}
-
 typedef struct
 {
     char path[PATHS_SIZE];
@@ -709,6 +690,14 @@ typedef struct
     bool has_all; // The values
     bool written;
 } PokesJob;
+
+static inline void close_context(void)
+{
+    if (UI_window_find_index(&UI_window_context_menu) != -1)
+    {
+        UI_window_close(NULL, false);
+    }
+}
 
 static void save_pokes_work(void* data)
 {
@@ -757,6 +746,22 @@ static void on_save_pokes_file(const char* file_name)
     }
 }
 
+static void open_record_dialog(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_record_rzx_file);
+}
+
+void UI_action_open_media(void)
+{
+    close_context();
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK | FILE_TYPE_SNAPSHOTS | FILE_TYPE_RZX | FILE_TYPE_POK, on_select_file);
+}
+
+void UI_action_open_pokes(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_POK, on_select_pokes);
+}
+
 void UI_action_save_pokes(void)
 {
     if (Memory_search_get_poke_count() == 0)
@@ -778,11 +783,6 @@ void UI_action_pokes(void)
     }
 
     UI_window_pokes_open();
-}
-
-static void open_record_dialog(void)
-{
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_record_rzx_file);
 }
 #pragma endregion
 
@@ -1076,11 +1076,6 @@ void UI_action_select_model(void)
 #pragma endregion
 
 #pragma region Saving to tape
-void UI_action_new_tape(void)
-{
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_TAP, on_new_tape_file);
-}
-
 // The window that asks about what the Spectrum is saving. If it closes without a tape to write, the user doesn't want to save it
 static const UI_Window* save_tape_question = NULL;
 static char question_tape[PATHS_SIZE]; // The tape it asks about
@@ -1200,6 +1195,35 @@ static void forget_finished_save(void)
     }
 }
 
+// Opens the manager, shows it if the UI is hidden and it isn't pinned, or closes it
+static void toggle_manager(UI_Window* window, void(*open)(void))
+{
+    close_context();
+
+    if (UI_modal_count)
+    {
+        return;
+    }
+
+    if (UI_window_find_index(window) == -1)
+    {
+        open();
+    }
+    else if ((~window->flags & UI_WINDOW_PINNED) && UI_visibility_factor < 1.0f)
+    {
+        UI_window_open(window);
+    }
+    else
+    {
+        UI_window_close(window, true);
+    }
+}
+
+void UI_action_new_tape(void)
+{
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_TAP, on_new_tape_file);
+}
+
 void UI_action_update_tape_saving(void)
 {
     forget_finished_save();
@@ -1258,30 +1282,6 @@ void UI_action_update_tape_saving(void)
 
         default:
             break;
-    }
-}
-
-// Opens the manager, shows it if the UI is hidden and it isn't pinned, or closes it
-static void toggle_manager(UI_Window* window, void(*open)(void))
-{
-    close_context();
-
-    if (UI_modal_count)
-    {
-        return;
-    }
-
-    if (UI_window_find_index(window) == -1)
-    {
-        open();
-    }
-    else if ((~window->flags & UI_WINDOW_PINNED) && UI_visibility_factor < 1.0f)
-    {
-        UI_window_open(window);
-    }
-    else
-    {
-        UI_window_close(window, true);
     }
 }
 #pragma endregion
@@ -1502,16 +1502,6 @@ static void update_closing(void)
     }
 }
 
-void UI_action_save_failed(void)
-{
-    if (closing_waits)
-    {
-        closing_waits = false;
-        closing = false;
-        UI_window_error_show("A file could not be saved, so BadZX is still open.\n      You can save it again, or exit without it.");
-    }
-}
-
 // If it can't be written there either, BadZX stays open and Main_save_rzx asks for another name
 static void save_recording_and_close(const char* file_name)
 {
@@ -1564,6 +1554,16 @@ static void on_exit_answered(void)
 static void ask_disks_and_close(void)
 {
     ask_disk_changes("Exit emulator", ALL_DISKS, on_exit_answered);
+}
+
+void UI_action_save_failed(void)
+{
+    if (closing_waits)
+    {
+        closing_waits = false;
+        closing = false;
+        UI_window_error_show("A file could not be saved, so BadZX is still open.\n      You can save it again, or exit without it.");
+    }
 }
 
 void UI_action_quit(void)

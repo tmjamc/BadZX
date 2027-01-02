@@ -24,6 +24,14 @@
 #define DROPDOWN_WIDTH   102.0f
 #define FILTERS_X        288.0f // Of the second column
 
+static const Display_ShaderId shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
+static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
+
+static const char* const gigascreen_options[GIGASCREEN_COUNT] = { "off", "low", "high" }; // SETTINGS_GIGASCREEN_*
+
+static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
+static const char* const ui_scale_options[UI_SCALE_COUNT] = { "auto", "100 %", "125 %", "150 %", "175 %", "200 %" };
+
 static bool scanlines;
 static bool ulaplus;
 static int gigascreen;
@@ -33,14 +41,6 @@ static bool full_screen;
 static bool last_full_screen; // As last_gigascreen
 static bool check_refresh_rate;
 
-static const Display_ShaderId shader_ids[SHADER_COUNT] = { DISPLAY_SHADER_ID_SHARP, DISPLAY_SHADER_ID_BILINEAR, DISPLAY_SHADER_ID_CRT_MONITOR_RGB, DISPLAY_SHADER_ID_CRT_MONITOR_S_VIDEO, DISPLAY_SHADER_ID_CRT_TV_COMPOSITE, DISPLAY_SHADER_ID_CRT_TV_RF };
-static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilinear filter", "CRT Monitor (RGB)", "CRT Monitor (S-Video)", "CRT TV (Composite)", "CRT TV (RF)" };
-
-static const char* const gigascreen_options[GIGASCREEN_COUNT] = { "off", "low", "high" }; // SETTINGS_GIGASCREEN_*
-
-static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
-static const char* const ui_scale_options[UI_SCALE_COUNT] = { "auto", "100 %", "125 %", "150 %", "175 %", "200 %" };
-
 static UI_List shader_list =
 {
     "Screen filter (shader)", 200.0f, 0.0f, UI_LIST_AUTO_HEIGHT | UI_LIST_SHOW_SELECTION, SHADER_COUNT, shader_options
@@ -48,18 +48,6 @@ static UI_List shader_list =
 
 static UI_Slider horizontal_border_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
 static UI_Slider vertical_border_slider = { UI_WINDOW_SETTINGS_SLIDER_WIDTH, 0.0f, 0.0f, (float)ULA_FRAME_BORDER, 0.0f };
-
-const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
-{
-    for (int i = 0; i < SHADER_COUNT; i++)
-    {
-        if (shader_ids[i] == shader_id)
-        {
-            return shader_options[i];
-        }
-    }
-    return "";
-}
 
 static void set_shader_list_index(Display_ShaderId shader_id)
 {
@@ -276,6 +264,18 @@ static void load(void)
 
     horizontal_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
     vertical_border_slider.height = UI_theme_current->TOOL_BUTTON_SIZE;
+}
+
+const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
+{
+    for (int i = 0; i < SHADER_COUNT; i++)
+    {
+        if (shader_ids[i] == shader_id)
+        {
+            return shader_options[i];
+        }
+    }
+    return "";
 }
 
 UI_SettingsPage UI_settings_display =

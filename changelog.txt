@@ -26,6 +26,7 @@ Joysticks
 ---------
 - Autofire: repeats the fire button of a controller while you hold it, at three speeds.
   Choose it in Settings, Joysticks.
+- The Joysticks page of the settings is simpler, with dropdowns instead of lists.
 
 Quirks
 ------

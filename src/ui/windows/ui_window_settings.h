@@ -25,7 +25,6 @@ extern UI_Window UI_window_settings;
 
 void UI_window_settings_open(const UI_SettingsPage* page); // NULL for the last page that was shown
 void UI_window_settings_accept(void); // As OK
-void UI_window_settings_update_size(void); // After a page changes its size
 
 // For the pages: a slider with its text and its value
 void UI_window_settings_render_slider(const UI_Window* window, const char* text, UI_Slider* slider, float x, float y);

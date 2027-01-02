@@ -107,6 +107,21 @@ static void render(UI_Window* window)
     }, 2);
 }
 
+// It has room for the largest page
+static void set_window_size(void)
+{
+    float width = 0.0f;
+    float height = 0.0f;
+    for (int i = 0; i < PAGE_COUNT; i++)
+    {
+        width = max(width, pages[i]->width);
+        height = max(height, pages[i]->height);
+    }
+
+    UI_window_settings.width = PAGE_LIST_WIDTH + width + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
+    UI_window_settings.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + height + UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
+}
+
 void UI_window_settings_accept(void)
 {
     UI_window_close(&UI_window_settings, true);
@@ -137,20 +152,6 @@ UI_Window UI_window_settings =
     .on_accept = UI_window_settings_accept
 };
 
-void UI_window_settings_update_size(void)
-{
-    float width = 0.0f;
-    float height = 0.0f;
-    for (int i = 0; i < PAGE_COUNT; i++)
-    {
-        width = max(width, pages[i]->width);
-        height = max(height, pages[i]->height);
-    }
-
-    UI_window_settings.width = PAGE_LIST_WIDTH + width + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
-    UI_window_settings.height = UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + height + UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING * 3.0f;
-}
-
 void UI_window_settings_open(const UI_SettingsPage* page)
 {
     if (UI_modal_count)
@@ -168,7 +169,7 @@ void UI_window_settings_open(const UI_SettingsPage* page)
         }
     }
 
-    UI_window_settings_update_size();
+    set_window_size();
     UI_window_settings.flags |= UI_WINDOW_INITIAL_CENTER_X | UI_WINDOW_INITIAL_CENTER_Y;
     UI_window_open(&UI_window_settings);
     show_page();

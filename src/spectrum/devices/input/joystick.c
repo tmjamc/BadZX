@@ -25,6 +25,11 @@ uint8_t Joystick_fuller_data = 0xff;
 static const char CURSOR_KEYS[] = "58670";
 static const char SINCLAIR_KEYS[JOYSTICK_COUNT][6] = { "67890", "12345" };
 
+// Frames that the fire button is pressed, and then released: 5, 8 and 12 shots per second
+static const int AUTOFIRE_FRAMES[SETTINGS_AUTOFIRE_COUNT] = { 0, 5, 3, 2 };
+
+static int fire_held_frames[JOYSTICK_COUNT];
+
 // A key is pressed if any joystick presses it
 static void press_keys(const char* keys, const Game_ControllerJoystickData* joystick)
 {
@@ -33,6 +38,22 @@ static void press_keys(const char* keys, const Game_ControllerJoystickData* joys
     Joystick_key_pressed[(uint8_t)keys[2]] |= joystick->down;
     Joystick_key_pressed[(uint8_t)keys[3]] |= joystick->up;
     Joystick_key_pressed[(uint8_t)keys[4]] |= joystick->fire;
+}
+
+// The first shot goes out at once, whenever the button is pressed
+static bool apply_autofire(int joystick, bool fire)
+{
+    const int frames = AUTOFIRE_FRAMES[Settings_current.devices.autofire];
+
+    if (!fire || frames == 0)
+    {
+        fire_held_frames[joystick] = 0;
+        return fire;
+    }
+
+    const bool pressed = fire_held_frames[joystick] < frames;
+    fire_held_frames[joystick] = (fire_held_frames[joystick] + 1) % (frames * 2);
+    return pressed;
 }
 
 static void apply_joystick(Joystick_Type type, const Game_ControllerJoystickData* joystick, const char* sinclair_keys)
@@ -83,7 +104,9 @@ void Joystick_update(void)
 
     for (int i = 0; i < JOYSTICK_COUNT; i++)
     {
-        apply_joystick(Settings_current.devices.joysticks[i].type, &Game_controller_joystick_data[i], SINCLAIR_KEYS[i]);
+        Game_ControllerJoystickData joystick = Game_controller_joystick_data[i];
+        joystick.fire = apply_autofire(i, joystick.fire);
+        apply_joystick(Settings_current.devices.joysticks[i].type, &joystick, SINCLAIR_KEYS[i]);
     }
 
     Keyboard_update();

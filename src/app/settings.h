@@ -86,6 +86,16 @@ typedef enum
     SETTINGS_SPEAKER_TV  = 1
 } Settings_Speaker;
 
+// Repeats the fire button of the joysticks while it's held
+typedef enum
+{
+    SETTINGS_AUTOFIRE_OFF    = 0,
+    SETTINGS_AUTOFIRE_SLOW   = 1,
+    SETTINGS_AUTOFIRE_MEDIUM = 2,
+    SETTINGS_AUTOFIRE_FAST   = 3,
+    SETTINGS_AUTOFIRE_COUNT
+} Settings_Autofire;
+
 // Position and size of a UI window. open and pinned are only saved for the managers, the height only if it can change.
 typedef struct
 {
@@ -188,6 +198,7 @@ typedef struct
     bool divmmc_card_read_only;
     bool zx_printer;
     Settings_Joystick joysticks[JOYSTICK_COUNT];
+    Settings_Autofire autofire; // Of both joysticks
 } Settings_Devices;
 
 typedef struct

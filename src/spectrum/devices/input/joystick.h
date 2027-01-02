@@ -21,6 +21,7 @@ extern bool Joystick_key_pressed[0x100];
 extern uint8_t Joystick_kempston_data;
 extern uint8_t Joystick_fuller_data;
 
+// Once per frame, as it counts the ones of the autofire
 void Joystick_update(void);
 
 #endif

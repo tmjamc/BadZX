@@ -7,6 +7,7 @@
 #include "ui_main.h"
 #include "ui_list.h"
 #include "ui_check.h"
+#include "ui_dropdown.h"
 #include "game_controller.h"
 #include "settings.h"
 
@@ -14,11 +15,21 @@
 #include <crtdbg.h>
 #endif
 
-#define ARROW_WIDTH 30.0f
+#define ARROW_WIDTH    30.0f
+#define AUTOFIRE_WIDTH 190.0f
+
+static const char* AUTOFIRE_OPTIONS[SETTINGS_AUTOFIRE_COUNT] =
+{
+    "Off",
+    "Slow (5 per second)",
+    "Medium (8 per second)",
+    "Fast (12 per second)"
+};
 
 static const char* controller_options[GAME_CONTROLLER_MAX_DEVICES + 1];
 static bool is_changed = false; // By the user. Otherwise OK would forget a joystick whose controller isn't connected
 static bool is_list_requested = false;
+static Settings_Autofire autofire = SETTINGS_AUTOFIRE_OFF;
 static bool has_mouse = false;
 static bool has_middle_capture = false;
 
@@ -64,6 +75,16 @@ static void interface_list_click(void)
     }
 }
 
+static const char* get_autofire_option(int index)
+{
+    return AUTOFIRE_OPTIONS[index];
+}
+
+static void select_autofire(int index)
+{
+    autofire = (Settings_Autofire)index;
+}
+
 static void mouse_click(void)
 {
     has_mouse = !has_mouse;
@@ -76,6 +97,7 @@ static void middle_capture_click(void)
 
 static void apply(void)
 {
+    Settings_current.devices.autofire = autofire;
     Settings_current.devices.kempston_mouse = has_mouse;
     Settings_current.devices.mouse_middle_button_capture = has_middle_capture;
 
@@ -132,6 +154,15 @@ static void render(const UI_Window* window, float x, float y)
     }
 
     x = left_x;
+    UI_text_render("Autofire", x, y + UI_theme_current->BUTTON_TOP_PADDING, UI_theme_current->CONTROLS_TEXT_COLOR);
+    x += UI_text_width("Autofire") + UI_theme_current->WINDOW_CLIENT_PADDING;
+    if (UI_dropdown_render(window, &(UI_Dropdown){ AUTOFIRE_WIDTH, 0, SETTINGS_AUTOFIRE_COUNT, autofire, get_autofire_option, select_autofire }, &x, &y))
+    {
+        UI_set_tooltip("Repeats the fire button of both joysticks while you hold it");
+    }
+    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+
+    x = left_x;
     if (UI_check_render(window, &(UI_Check){ "Kempston mouse", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, has_mouse, mouse_click }, &x, &y))
     {
         UI_set_tooltip(has_middle_capture ? "Press the middle button on the screen to use it, and again or Esc to release it" : "Click the screen to use it, and press Esc to release it");
@@ -145,6 +176,7 @@ static void load(void)
 {
     is_changed = false;
     is_list_requested = false;
+    autofire = Settings_current.devices.autofire;
     has_mouse = Settings_current.devices.kempston_mouse;
     has_middle_capture = Settings_current.devices.mouse_middle_button_capture;
 
@@ -187,7 +219,7 @@ static void load(void)
     }
 
     UI_settings_joystick.width = controller_lists[0].width + UI_theme_current->CONTROLS_MARGIN + ARROW_WIDTH + interface_lists[0].width;
-    UI_settings_joystick.height = (height + UI_theme_current->WINDOW_CLIENT_PADDING) * 2.0f + UI_theme_current->TOOL_BUTTON_SIZE;
+    UI_settings_joystick.height = (height + UI_theme_current->WINDOW_CLIENT_PADDING) * 2.0f + UI_theme_current->BUTTON_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING + UI_theme_current->TOOL_BUTTON_SIZE;
 }
 
 // The controllers can have changed since the last list. The page shows that one until the new one is ready
@@ -213,10 +245,12 @@ void UI_settings_joystick_refresh(void)
     }
 
     const bool was_requested = is_list_requested;
+    const Settings_Autofire previous_autofire = autofire;
     const bool had_mouse = has_mouse;
     const bool had_middle_capture = has_middle_capture;
     load();
     is_list_requested = was_requested;
+    autofire = previous_autofire;
     has_mouse = had_mouse;
     has_middle_capture = had_middle_capture;
     UI_window_settings_update_size();

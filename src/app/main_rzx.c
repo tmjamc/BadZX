@@ -6,12 +6,14 @@
 #include "spectrum.h"
 #include "keyboard.h"
 #include "joystick.h"
+#include "game_controller.h"
 #include "models.h"
 #include "tape_saver.h"
 #include "rewind.h"
 #include "jobs.h"
 #include "paths.h"
 #include "platform.h"
+#include "settings.h"
 #include "ui_main.h"
 #include "ui_text.h"
 #include "ui_actions.h"
@@ -67,6 +69,15 @@ static int64_t rewind_step_tick;
 
 static bool is_player_pressing(void)
 {
+    // A fire button that is held is still pressed while the autofire releases it
+    for (int i = 0; i < JOYSTICK_COUNT; i++)
+    {
+        if (Game_controller_joystick_data[i].fire && Settings_current.devices.joysticks[i].type != JOYSTICK_TYPE_NONE)
+        {
+            return true;
+        }
+    }
+
     return Keyboard_key_pressed || Joystick_kempston_data != 0x00 || Joystick_fuller_data != 0xff;
 }
 

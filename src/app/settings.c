@@ -399,6 +399,7 @@ static void read_devices(const cJSON* object, Settings_Devices* devices)
     read_int(object, "joystick2Type", (int*)&devices->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
     read_string(cJSON_GetObjectItemCaseSensitive(object, "joystick1Path"), devices->joysticks[0].path, sizeof(devices->joysticks[0].path));
     read_string(cJSON_GetObjectItemCaseSensitive(object, "joystick2Path"), devices->joysticks[1].path, sizeof(devices->joysticks[1].path));
+    read_int(object, "autofire", (int*)&devices->autofire, SETTINGS_AUTOFIRE_OFF, SETTINGS_AUTOFIRE_COUNT - 1);
 }
 
 static void write_devices(cJSON* object, const Settings_Devices* devices)
@@ -423,6 +424,7 @@ static void write_devices(cJSON* object, const Settings_Devices* devices)
     cJSON_AddNumberToObject(object, "joystick2Type", devices->joysticks[1].type);
     cJSON_AddStringToObject(object, "joystick1Path", devices->joysticks[0].path);
     cJSON_AddStringToObject(object, "joystick2Path", devices->joysticks[1].path);
+    cJSON_AddNumberToObject(object, "autofire", devices->autofire);
 }
 
 static void read_sound(const cJSON* object, Settings_Sound* sound)
@@ -544,6 +546,7 @@ void Settings_reset_to_defaults(void)
         Settings_current.devices.joysticks[i].type = JOYSTICK_TYPE_NONE;
         Settings_current.devices.joysticks[i].path[0] = '\0';
     }
+    Settings_current.devices.autofire = SETTINGS_AUTOFIRE_OFF;
 
     Settings_current.sound.beeper_volume = SETTINGS_DEFAULT_SOUND_BEEPER_VOLUME;
     Settings_current.sound.ay_volume = SETTINGS_DEFAULT_SOUND_AY_VOLUME;

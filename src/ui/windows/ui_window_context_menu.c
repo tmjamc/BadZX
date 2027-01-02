@@ -62,9 +62,9 @@ static int last_mouse_y;
 static float viewport_width;
 static float viewport_height;
 
-static void open_managers(void);
-static void open_tools(void);
 static void open_view(void);
+static void open_tools(void);
+static void open_display(void);
 static void render(UI_Window* window);
 static void on_key(uint8_t key);
 static void render_submenu(UI_Window* window);
@@ -131,9 +131,9 @@ static void fill_menu(Menu* menu)
 
     add_separator(menu);
 
-    add_item(menu, "Managers", open_managers)->is_submenu = true;
-    add_item(menu, "Tools", open_tools)->is_submenu = true;
     add_item(menu, "View", open_view)->is_submenu = true;
+    add_item(menu, "Tools", open_tools)->is_submenu = true;
+    add_item(menu, "Display", open_display)->is_submenu = true;
 
     add_separator(menu);
 
@@ -143,7 +143,7 @@ static void fill_menu(Menu* menu)
     snprintf(add_item(menu, "Exit emulator", UI_action_quit)->shortcut, SHORTCUTS_TEXT_SIZE, "%s", SHORTCUT_EXIT);
 }
 
-static void fill_managers(Menu* menu)
+static void fill_view(Menu* menu)
 {
     menu->count = 0;
 
@@ -155,21 +155,21 @@ static void fill_managers(Menu* menu)
     }
     add_action(menu, "Sound manager", UI_action_sound_manager, SHORTCUTS_ACTION_SOUND_MANAGER);
     add_action(menu, "RZX Recording manager", UI_action_rzx_manager, SHORTCUTS_ACTION_RZX_MANAGER);
+    add_action(menu, "Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD);
+    add_item(menu, "ZX Printer", UI_action_printer);
+    add_action(menu, "Debugger", UI_action_debugger, SHORTCUTS_ACTION_DEBUGGER);
+    add_item(menu, "Memory search", UI_action_memory_search);
 }
 
 static void fill_tools(Menu* menu)
 {
     menu->count = 0;
 
-    add_action(menu, "Keyboard", UI_action_keyboard, SHORTCUTS_ACTION_KEYBOARD);
-    add_item(menu, "ZX Printer", UI_action_printer);
     add_action(menu, "Take screenshot", UI_action_screenshot, SHORTCUTS_ACTION_SCREENSHOT);
     add_action(menu, "Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES);
-    add_item(menu, "Memory search", UI_action_memory_search);
-    add_action(menu, "Debugger", UI_action_debugger, SHORTCUTS_ACTION_DEBUGGER);
 }
 
-static void fill_view(Menu* menu)
+static void fill_display(Menu* menu)
 {
     menu->count = 0;
 
@@ -309,9 +309,9 @@ static void open_submenu(void (*action)(void), FillMenu fill)
     hover_pending = false;
 }
 
-static void open_managers(void)
+static void open_view(void)
 {
-    open_submenu(open_managers, fill_managers);
+    open_submenu(open_view, fill_view);
 }
 
 static void open_tools(void)
@@ -319,9 +319,9 @@ static void open_tools(void)
     open_submenu(open_tools, fill_tools);
 }
 
-static void open_view(void)
+static void open_display(void)
 {
-    open_submenu(open_view, fill_view);
+    open_submenu(open_display, fill_display);
 }
 
 // The mouse over an item opens its submenu, or closes the one of another. A still mouse doesn't change what the keys do

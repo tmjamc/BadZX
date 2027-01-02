@@ -15,7 +15,7 @@ Tapes
 
 Context menu
 ------------
-- It's shorter: the managers, the tools and the options of the view are in submenus.
+- It's shorter: the windows, the tools and the options of the display are in submenus.
 
 Display
 -------

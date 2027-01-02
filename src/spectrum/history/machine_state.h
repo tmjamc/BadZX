@@ -27,6 +27,9 @@ typedef struct
 // NULL without memory
 Machine_State* Machine_state_capture(void);
 void Machine_state_apply(const Machine_State* state);
+// The same machine, which has only run a few frames since then: nothing starts again, so it's faster, and the tape, the disk controllers, the
+// sound and the keys being typed stay as they are
+void Machine_state_return(const Machine_State* state);
 void Machine_state_free(Machine_State* state);
 
 #endif

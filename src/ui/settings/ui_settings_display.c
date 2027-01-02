@@ -20,6 +20,7 @@
 
 #define SHADER_COUNT     6
 #define GIGASCREEN_COUNT 3
+#define RUN_AHEAD_COUNT  (SETTINGS_DISPLAY_RUN_AHEAD_MAX + 1)
 #define UI_SCALE_COUNT   6
 #define DROPDOWN_WIDTH   102.0f
 #define FILTERS_X        288.0f // Of the second column
@@ -29,6 +30,8 @@ static const char* const shader_options[SHADER_COUNT] = { "Sharp pixels", "Bilin
 
 static const char* const gigascreen_options[GIGASCREEN_COUNT] = { "off", "low", "high" }; // SETTINGS_GIGASCREEN_*
 
+static const char* const run_ahead_options[RUN_AHEAD_COUNT] = { "off", "1 frame", "2 frames" };
+
 static const int ui_scales[UI_SCALE_COUNT] = { SETTINGS_DEFAULT_DISPLAY_UI_SCALE, 100, 125, 150, 175, 200 };
 static const char* const ui_scale_options[UI_SCALE_COUNT] = { "auto", "100 %", "125 %", "150 %", "175 %", "200 %" };
 
@@ -36,6 +39,7 @@ static bool scanlines;
 static bool ulaplus;
 static int gigascreen;
 static int last_gigascreen; // The one of Settings_current, which its shortcut also changes while the window is open
+static int run_ahead;
 static int ui_scale_index;
 static bool full_screen;
 static bool last_full_screen; // As last_gigascreen
@@ -82,6 +86,7 @@ static void set_defaults(void)
     horizontal_border_slider.value = SETTINGS_DEFAULT_DISPLAY_HORIZONTAL_BORDER_SIZE;
     vertical_border_slider.value = SETTINGS_DEFAULT_DISPLAY_VERTICAL_BORDER_SIZE;
     gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
+    run_ahead = SETTINGS_DEFAULT_DISPLAY_RUN_AHEAD;
     set_ui_scale_index(SETTINGS_DEFAULT_DISPLAY_UI_SCALE);
     full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;
@@ -126,6 +131,7 @@ static void apply(void)
 
     follow_shortcuts();
     Settings_current.display.gigascreen = gigascreen;
+    Settings_current.display.run_ahead = run_ahead;
 
     if (Settings_current.display.ui_scale != ui_scales[ui_scale_index])
     {
@@ -150,6 +156,16 @@ static const char* get_gigascreen_option(int index)
 static void select_gigascreen(int index)
 {
     gigascreen = index;
+}
+
+static const char* get_run_ahead_option(int index)
+{
+    return run_ahead_options[index];
+}
+
+static void select_run_ahead(int index)
+{
+    run_ahead = index;
 }
 
 static const char* get_ui_scale_option(int index)
@@ -207,6 +223,18 @@ static void render(const UI_Window* window, float x, float y)
     UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, GIGASCREEN_COUNT, gigascreen, get_gigascreen_option, select_gigascreen }, &x, &y);
     #pragma endregion
 
+    #pragma region Run-ahead
+    x = left_x;
+    y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
+    UI_text_render("Run-ahead:", x, y, UI_theme_current->CONTROLS_DIM_TEXT_COLOR);
+
+    x += UI_WINDOW_SETTINGS_LABEL_WIDTH;
+    if (UI_dropdown_render(window, &(UI_Dropdown){ DROPDOWN_WIDTH, 0, RUN_AHEAD_COUNT, run_ahead, get_run_ahead_option, select_run_ahead }, &x, &y))
+    {
+        UI_set_tooltip("Shows what you press 20 or 40 ms sooner, with more work for the processor");
+    }
+    #pragma endregion
+
     #pragma region UI scale
     x = left_x;
     y += UI_theme_current->BUTTON_HEIGHT + UI_theme_current->CONTROLS_MARGIN;
@@ -258,6 +286,7 @@ static void load(void)
     horizontal_border_slider.value = (float)Settings_current.display.horizontal_border_size;
     vertical_border_slider.value = (float)Settings_current.display.vertical_border_size;
     gigascreen = last_gigascreen = Settings_current.display.gigascreen;
+    run_ahead = Settings_current.display.run_ahead;
     set_ui_scale_index(Settings_current.display.ui_scale);
     full_screen = last_full_screen = Settings_current.display.full_screen;
     check_refresh_rate = Settings_current.display.check_refresh_rate;
@@ -280,5 +309,5 @@ const char* UI_settings_display_get_shader_name(Display_ShaderId shader_id)
 
 UI_SettingsPage UI_settings_display =
 {
-    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 260.0f, load, NULL, render, NULL, set_defaults, apply
+    UI_TEXT_ICON_DISPLAY " Display", 488.0f, 296.0f, load, NULL, render, NULL, set_defaults, apply
 };

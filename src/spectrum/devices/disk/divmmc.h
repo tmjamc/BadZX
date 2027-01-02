@@ -44,6 +44,7 @@ void DivMMC_after_fetch(uint16_t pc);
 bool DivMMC_has_started(void); // Its ROM has had the control since the last reset. Until then it does nothing
 void DivMMC_press_nmi_button(void);
 
+bool DivMMC_is_nmi_waiting(void); // The button was pressed, and the CPU hasn't taken it yet. The state below doesn't have it
 DivMMC_State* DivMMC_get_state(void); // To free with free(). NULL if it isn't connected, or without memory
 void DivMMC_set_state(const DivMMC_State* state); // NULL: as DivMMC_machine_replaced
 

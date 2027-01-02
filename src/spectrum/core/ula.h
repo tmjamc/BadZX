@@ -104,6 +104,9 @@ uint8_t ULA_ulaplus_data_read(void);
 void ULA_set_keyboard_rows(const uint8_t* rows);
 bool ULA_is_space_pressed(void);
 void ULA_update_render_skipping(bool throttle); // Once per frame: with throttle, most of the frames aren't drawn
+// Run-ahead: neither the frame that starts now nor the next ones are drawn, until this many have ended. The pictures, for GigaScreen too, are
+// then only the drawn ones. The next ULA_update_render_skipping ends it
+void ULA_draw_only_after(int frames);
 void ULA_start_bus_noise(void); // Once per frame, after ULA_update_render_skipping
 void ULA_render_catch_up(void); // Draws up to the current T-state. To be called before changing anything that is seen
 // The pixel of the frame where the beam is, two for each T-state. Returns false if it's outside the frame

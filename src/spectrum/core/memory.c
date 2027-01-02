@@ -342,7 +342,11 @@ void Memory_init(void)
 
     init_ram();
     init_rom();
+    Memory_reset_paging();
+}
 
+void Memory_reset_paging(void)
+{
     paging_enabled = Model_current->paging_enabled;
     port_7ffd = 0;
     port_1ffd = 0;

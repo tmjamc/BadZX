@@ -56,6 +56,8 @@ bool Spectrum_throttle = false;
 static bool frame_stopped = false; // The debugger stopped in the middle of a frame
 static int stopped_frame;
 
+static int run_ahead_frames = 0; // Of the frame in progress
+
 static bool magic_button_pressed = false;
 static bool magic_button_missed = false;
 static int magic_button_frame;
@@ -309,6 +311,27 @@ static void start_frame(void)
     Audio_start_frame();
 }
 
+// Without sound nor the debugger (Rewind_previewing)
+static void emulate_hidden_frame(void)
+{
+    start_frame();
+
+    const int frame = ULA_current_frame;
+    while (frame == ULA_current_frame)
+    {
+        if (!is_interrupt_signal_active() || !Z80_request_interrupt())
+        {
+            step();
+        }
+    }
+}
+
+// The saved state of the machine doesn't have the buttons that wait for the CPU
+static bool can_run_ahead(void)
+{
+    return !Rzx_playing && !Rzx_recording && !Debugger_active && !frame_stopped && !Spectrum_throttle && !magic_button_pressed && !DivMMC_is_nmi_waiting();
+}
+
 // An instruction or an interrupt. Returns false at the end of an RZX playback
 static FORCE_INLINE bool step_machine(void)
 {
@@ -542,18 +565,9 @@ void Spectrum_show_rewind(int index)
     Rewind_previewing = true;
     for (int i = 0; i < SEEK_DRAWN_FRAMES; i++)
     {
-        start_frame();
         ULA_update_render_skipping(false);
         ULA_start_bus_noise();
-
-        const int frame = ULA_current_frame;
-        while (frame == ULA_current_frame)
-        {
-            if (!is_interrupt_signal_active() || !Z80_request_interrupt())
-            {
-                step();
-            }
-        }
+        emulate_hidden_frame();
     }
     Rewind_previewing = false;
 
@@ -561,6 +575,32 @@ void Spectrum_show_rewind(int index)
     const uint8_t* bus_noise = ULA_bus_noise;
     Rewind_restore(index);
     ULA_bus_noise = bus_noise;
+}
+
+void Spectrum_prepare_run_ahead(int frames)
+{
+    run_ahead_frames = can_run_ahead() ? frames : 0;
+    if (run_ahead_frames > 0)
+    {
+        ULA_draw_only_after(run_ahead_frames);
+    }
+}
+
+void Spectrum_run_ahead(void)
+{
+    // If it can't go on, the last picture stays for a frame
+    if (run_ahead_frames == 0 || !can_run_ahead() || !Rewind_start_run_ahead())
+    {
+        return;
+    }
+
+    for (int i = 0; i < run_ahead_frames; i++)
+    {
+        Memory_search_write_frozen();
+        emulate_hidden_frame();
+    }
+
+    Rewind_end_run_ahead();
 }
 
 bool Spectrum_seek_rzx(uint32_t frame, int frames_max)

@@ -350,6 +350,7 @@ static void read_display(const cJSON* object, Settings_Display* display)
     read_int(object, "busNoise", &display->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
     read_int(object, "powerRipple", &display->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
     read_int(object, "gigascreen", (int*)&display->gigascreen, SETTINGS_GIGASCREEN_OFF, SETTINGS_GIGASCREEN_HIGH);
+    read_int(object, "runAhead", &display->run_ahead, 0, SETTINGS_DISPLAY_RUN_AHEAD_MAX);
     read_int(object, "uiScale", &display->ui_scale, 0, SETTINGS_DISPLAY_UI_SCALE_MAX);
     read_bool(object, "fullScreen", &display->full_screen);
     read_bool(object, "checkRefreshRate", &display->check_refresh_rate);
@@ -369,6 +370,7 @@ static void write_display(cJSON* object, const Settings_Display* display)
     cJSON_AddNumberToObject(object, "busNoise", display->bus_noise);
     cJSON_AddNumberToObject(object, "powerRipple", display->power_ripple);
     cJSON_AddNumberToObject(object, "gigascreen", display->gigascreen);
+    cJSON_AddNumberToObject(object, "runAhead", display->run_ahead);
     cJSON_AddNumberToObject(object, "uiScale", display->ui_scale);
     cJSON_AddBoolToObject(object, "fullScreen", display->full_screen);
     cJSON_AddBoolToObject(object, "checkRefreshRate", display->check_refresh_rate);
@@ -517,6 +519,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.display.bus_noise = SETTINGS_DEFAULT_DISPLAY_BUS_NOISE;
     Settings_current.display.power_ripple = SETTINGS_DEFAULT_DISPLAY_POWER_RIPPLE;
     Settings_current.display.gigascreen = SETTINGS_DEFAULT_DISPLAY_GIGASCREEN;
+    Settings_current.display.run_ahead = SETTINGS_DEFAULT_DISPLAY_RUN_AHEAD;
     Settings_current.display.ui_scale = SETTINGS_DEFAULT_DISPLAY_UI_SCALE;
     Settings_current.display.full_screen = SETTINGS_DEFAULT_DISPLAY_FULL_SCREEN;
     Settings_current.display.check_refresh_rate = SETTINGS_DEFAULT_DISPLAY_CHECK_REFRESH_RATE;

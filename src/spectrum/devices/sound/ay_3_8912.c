@@ -400,4 +400,15 @@ void AY_set_state(const AY_State* state)
     memcpy(chips, state->chips, sizeof(chips));
     active_chip = &chips[state->active_chip];
     second_chip_used = state->second_chip_used;
+
+    // They last 32 T-states, so the next one to be heard can still be this one
+    AY_channel_a_sample = chips[0].samples[0];
+    AY_channel_b_sample = chips[0].samples[1];
+    AY_channel_c_sample = chips[0].samples[2];
+    if (second_chip_used)
+    {
+        AY_channel_a_sample += chips[1].samples[0];
+        AY_channel_b_sample += chips[1].samples[1];
+        AY_channel_c_sample += chips[1].samples[2];
+    }
 }

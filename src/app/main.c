@@ -380,6 +380,7 @@ static bool emulate_frame(bool* frame_in_progress)
     {
         Keyboard_type_frame();
     }
+    Spectrum_prepare_run_ahead(Settings_current.display.run_ahead);
 
     *frame_in_progress = !Spectrum_emulate_frame();
     if (!*frame_in_progress)
@@ -391,6 +392,7 @@ static bool emulate_frame(bool* frame_in_progress)
         }
         Rewind_frame();
         Main_update_rzx_end();
+        Spectrum_run_ahead();
     }
 
     if (Debugger_stopped)

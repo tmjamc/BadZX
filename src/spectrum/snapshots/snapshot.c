@@ -142,6 +142,31 @@ static const Model_Info* file_model(const Model_Info* model)
     return Model_get_info(model->id == MODEL_INVES_SPECTRUM_PLUS_ID ? MODEL_ZX_SPECTRUM_48K_ID : model->id);
 }
 
+// Into the banks of after a reset
+static void restore_memory(const Snapshot_Z80* snapshot)
+{
+    if (snapshot->model->paging_enabled)
+    {
+        for (int bank = 0; bank < snapshot->model->ram_pages_count; bank++)
+        {
+            Memory_set_ram_page(bank, snapshot->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE));
+        }
+
+        if (snapshot->model->has_port_1ffd)
+        {
+            Memory_set_paging_1ffd(snapshot->port_1ffd_value);
+        }
+        Memory_set_paging_7ffd(snapshot->port_7ffd_value);
+    }
+    else
+    {
+        for (int i = 0, addr = ADDRESS_RAM_48K; i < SNAP_RAM_48K_SIZE; i++, addr++)
+        {
+            Memory_write((uint16_t)addr, snapshot->ram[i]);
+        }
+    }
+}
+
 // The formats have no code for the Inves, so the 48K snapshots stay in it if it's the current model
 int Snapshot_model_for_48k(void)
 {
@@ -237,6 +262,14 @@ void Snapshot_z80_apply(const Snapshot_Z80* snapshot)
     Snapshot_z80_restore(snapshot);
 }
 
+void Snapshot_z80_return(const Snapshot_Z80* snapshot)
+{
+    Memory_reset_paging();
+    restore_memory(snapshot);
+    Z80_registers = snapshot->registers;
+    ULA_set_current_tact((snapshot->ula_tact + Model_current->interrupt_tact) % Model_current->tacts_per_frame);
+}
+
 void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
 {
     Spectrum_forget_stopped_frame();
@@ -247,26 +280,7 @@ void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
     DivMMC_machine_replaced();
     Pokes_forget_changes();
 
-    if (snapshot->model->paging_enabled)
-    {
-        for (int bank = 0; bank < snapshot->model->ram_pages_count; bank++)
-        {
-            Memory_set_ram_page(bank, snapshot->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE));
-        }
-
-        if (snapshot->model->has_port_1ffd)
-        {
-            Memory_set_paging_1ffd(snapshot->port_1ffd_value);
-        }
-        Memory_set_paging_7ffd(snapshot->port_7ffd_value);
-    }
-    else
-    {
-        for (int i = 0, addr = ADDRESS_RAM_48K; i < SNAP_RAM_48K_SIZE; i++, addr++)
-        {
-            Memory_write((uint16_t)addr, snapshot->ram[i]);
-        }
-    }
+    restore_memory(snapshot);
 
     Z80_init();
     Z80_registers = snapshot->registers;

@@ -50,6 +50,8 @@ Snapshot_Z80* Snapshot_z80_read_from_resource(int resource_id, Snapshot_Z80Resul
 Snapshot_Z80* Snapshot_read_from_buffer(const uint8_t* buffer, size_t length, const char* extension, Snapshot_Z80Result* result);
 void Snapshot_z80_free(Snapshot_Z80* snapshot);
 void Snapshot_z80_apply(const Snapshot_Z80* snapshot);
+// Only the memory, the registers and the position in the frame, for a machine that has gone on from there. Nothing starts again
+void Snapshot_z80_return(const Snapshot_Z80* snapshot);
 void Snapshot_z80_restore(const Snapshot_Z80* snapshot); // The same, if its model is the current one, without setting it again
 
 // A snapshot has a known model. Before applying one opened by the user: it stays in the custom model that runs, if it's of its base

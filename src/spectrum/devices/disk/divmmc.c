@@ -305,6 +305,11 @@ void DivMMC_press_nmi_button(void)
     nmi_frame = ULA_current_frame;
 }
 
+bool DivMMC_is_nmi_waiting(void)
+{
+    return nmi_pressed;
+}
+
 DivMMC_State* DivMMC_get_state(void)
 {
     DivMMC_State* state = DivMMC_connected ? malloc(sizeof(DivMMC_State)) : NULL;

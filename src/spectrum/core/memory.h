@@ -47,6 +47,7 @@ extern bool Memory_contended_bank[4];
 
 void Memory_init(void);
 void Memory_clean_up(void);
+void Memory_reset_paging(void); // The banks of after Memory_init, with the same data in the memory
 void Memory_set_paging_7ffd(uint8_t data);
 void Memory_set_paging_1ffd(uint8_t data);
 uint8_t Memory_get_paging_7ffd(void);

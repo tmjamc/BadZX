@@ -11,6 +11,7 @@
 #include "tape_player.h"
 #include "tape_saver.h"
 #include "floppy_sound.h"
+#include "rewind.h"
 #include "settings.h"
 #include "spectrum.h"
 #include "app.h"
@@ -336,8 +337,9 @@ void Audio_start_frame(void)
     in_buffer_index = 0;
     Floppy_sound_start_frame();
 
-    // Optional while a tape loads fast: without the sound the emulation runs about 50 % faster. The fast forward key alone keeps it
-    muted = Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading();
+    // The frames that are only drawn aren't heard. Optional while a tape loads fast: without the sound the emulation runs about 50 % faster.
+    // The fast forward key alone keeps it
+    muted = Rewind_previewing || (Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading());
 }
 
 void Audio_tact(void)

@@ -158,11 +158,17 @@ static bool write_block(const Block* block)
 
 void Tape_saver_start_block(void)
 {
+    // The frames that are only drawn leave no trace
+    if (Rewind_previewing)
+    {
+        return;
+    }
+
     free_current_block();
     Tape_saver_is_saving = true;
 
     // What a recording saves was already saved when it was recorded
-    if (Rzx_playing || Rewind_previewing)
+    if (Rzx_playing)
     {
         return;
     }

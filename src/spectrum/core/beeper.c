@@ -51,3 +51,15 @@ void Beeper_update_sample(void)
     high_tacts = 0;
     sample_start_tact = sample_end_tact;
 }
+
+void Beeper_get_state(Beeper_State* state)
+{
+    *state = (Beeper_State){ Beeper_sample, sample_start_tact, high_tacts };
+}
+
+void Beeper_set_state(const Beeper_State* state)
+{
+    Beeper_sample = state->sample;
+    sample_start_tact = state->start_tact;
+    high_tacts = state->high_tacts;
+}

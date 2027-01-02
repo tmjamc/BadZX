@@ -23,6 +23,10 @@ void Spectrum_forget_stopped_frame(void); // The machine is another one: the nex
 bool Spectrum_seek_rzx(uint32_t frame, int frames_max);
 // Goes to a state of the rewind, or to the present (rewind.h), and draws it. Without sound, nor the keys that are pressed
 void Spectrum_show_rewind(int index);
+// Run-ahead, before and after each frame: that one is heard but not drawn, and the picture is the one that comes this many frames later with the
+// keys pressed now. It does nothing with an RZX, the debugger or the throttle
+void Spectrum_prepare_run_ahead(int frames);
+void Spectrum_run_ahead(void);
 // The Magic button of the Scorpion, which opens its monitor. It waits for an instruction outside the ROM, as the real one while it's held
 bool Spectrum_has_magic_button(void);
 void Spectrum_press_magic_button(void);

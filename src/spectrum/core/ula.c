@@ -152,6 +152,7 @@ static uint32_t attr_ink_edge[0x100];   // The colours of a pixel set after one 
 static uint32_t attr_paper_edge[0x100];
 static uint32_t border_edge[0x08];
 static int disable_render_counter = 0;
+static int frames_to_drawn = 0;        // With run-ahead, the ones that end before the one that is drawn
 static bool non_mreq_contention;
 static bool even_m1;
 static int snow_pixel_addr;
@@ -279,6 +280,12 @@ static inline void end_frame(void)
 
         screen_buffer_index = (screen_buffer_index + 1) % 3;
         screen_buffer_ptr = screen_buffer[screen_buffer_index];
+    }
+
+    if (frames_to_drawn > 0 && --frames_to_drawn == 0)
+    {
+        disable_render_counter = 0;
+        ULA_start_bus_noise();
     }
 }
 
@@ -791,6 +798,7 @@ void ULA_init(void)
     ULA_current_frame = 0;
     flash_mask = 0x7f;
     disable_render_counter = 0;
+    frames_to_drawn = 0;
     ULA_port_data = 0xff;
     ear_charge = 0.0;
     speaker_change_tacts = 0;
@@ -1114,6 +1122,7 @@ bool ULA_is_space_pressed(void)
 void ULA_update_render_skipping(bool throttle)
 {
     ULA_render_catch_up();
+    frames_to_drawn = 0;
 
     if (!throttle)
     {
@@ -1129,6 +1138,13 @@ void ULA_update_render_skipping(bool throttle)
     {
         disable_render_counter = THROTTLE_SKIPPED_RENDER_FRAMES;
     }
+}
+
+void ULA_draw_only_after(int frames)
+{
+    disable_render_counter = 1;
+    bus_noise_on = false;
+    frames_to_drawn = frames;
 }
 
 void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels)
@@ -1168,6 +1184,7 @@ void ULA_set_internal_state(const ULA_InternalState* state)
     set_flash_mask();
     snow_active_phase = state->snow_active_phase;
     ULA_port_data = state->port_data;
+    ULA_border_snow_tact = NO_BORDER_SNOW_TACT; // It could be after the clock of the state
 
     plus_mode = state->plus_mode;
     plus_register = state->plus_register;

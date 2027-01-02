@@ -30,6 +30,8 @@
 #define SCORPION_PORT_1FFD          0x0021
 #define SCORPION_BUS_PORT_MASK      0x0023 // Its port ff (MAME)
 #define SCORPION_BUS_PORT           0x0023
+#define SCORPION_JOYSTICK_PORT_MASK 0x00a3 // Its port 1f (MAME)
+#define SCORPION_JOYSTICK_PORT      0x0003
 #define SCORPION_AY_PORT_BIT        0x0020 // Its AY doesn't answer without it, which leaves the port dd to the Covox (MAME)
 #define GATE_ARRAY_BUS_PORT_MASK    0xf003
 #define GATE_ARRAY_BUS_PORT         0x0001
@@ -128,6 +130,12 @@ static uint8_t device_io_read(uint16_t addr)
     if ((addr & FULLER_PORT_MASK) == FULLER_PORT && !Memory_beta_disk_rom_enabled && has_joystick_interface(JOYSTICK_TYPE_FULLER))
     {
         return Joystick_fuller_data;
+    }
+
+    // The Scorpion has the port of the Kempston joystick on its board: without a joystick, nothing is pressed
+    if (Model_current->id == MODEL_SCORPION_256K_ID && (addr & SCORPION_JOYSTICK_PORT_MASK) == SCORPION_JOYSTICK_PORT && !Memory_beta_disk_rom_enabled)
+    {
+        return 0;
     }
 
     if (Memory_beta_disk_rom_enabled && is_beta_disk_port(addr))

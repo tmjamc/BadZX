@@ -169,6 +169,7 @@ WIN32
     src/ui/widgets/ui_window.c
     src/ui/widgets/ui_rect.c
     src/ui/widgets/ui_text.c
+    src/ui/widgets/ui_text_glyphs.c
     src/ui/widgets/ui_dropdown.c
     src/ui/widgets/ui_edit.c
     src/ui/widgets/ui_hex_edit.c

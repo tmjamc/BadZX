@@ -39,6 +39,15 @@ static float pending_x = 0.0f; // Not applied yet, with the fractions left
 static float pending_y = 0.0f;
 static int pending_wheel = 0;
 
+// Returns the whole pixels and leaves the fraction for the next frame
+static int take_movement(float* pending)
+{
+    const float movement = min(max(*pending, -FRAME_MOVE_MAX), FRAME_MOVE_MAX);
+    const int pixels = (int)movement;
+    *pending = movement - (float)pixels;
+    return pixels;
+}
+
 bool Kempston_mouse_is_port(uint16_t addr)
 {
     switch (addr & PORT_MASK)
@@ -73,15 +82,6 @@ uint8_t Kempston_mouse_read(uint16_t addr)
     }
 
     return data;
-}
-
-// Returns the whole pixels and leaves the fraction for the next frame
-static int take_movement(float* pending)
-{
-    const float movement = min(max(*pending, -FRAME_MOVE_MAX), FRAME_MOVE_MAX);
-    const int pixels = (int)movement;
-    *pending = movement - (float)pixels;
-    return pixels;
 }
 
 void Kempston_mouse_frame(void)

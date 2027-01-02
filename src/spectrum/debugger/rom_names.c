@@ -9,16 +9,6 @@
 #include <crtdbg.h>
 #endif
 
-typedef struct
-{
-    uint16_t address;
-    uint8_t roms; // The ROMs of the table that have it, as bits
-    uint8_t kind;
-    const char* name;
-} Entry;
-
-#include "rom_names_tables.h"
-
 // The ROMs with the BASIC of the 48K have nearly the same routines at the same addresses, so they share a table
 #define BASIC_48_ROM         0x01
 #define BASIC_128_ROM        0x02
@@ -38,11 +28,21 @@ typedef struct
 
 typedef struct
 {
+    uint16_t address;
+    uint8_t roms; // The ROMs of the table that have it, as bits
+    uint8_t kind;
+    const char* name;
+} Entry;
+
+typedef struct
+{
     int rom_resource_id;
     const Entry* entries;
     int count;
     uint8_t rom; // Its bits: an entry with any of them is in this ROM
 } RomTable;
+
+#include "rom_names_tables.h"
 
 static const RomTable TABLES[] =
 {

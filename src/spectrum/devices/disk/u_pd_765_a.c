@@ -97,6 +97,12 @@
 #define CMD_SCAN_LOW_OR_EQUAL      0x19
 #define CMD_SCAN_HIGH_OR_EQUAL     0x1d
 
+#define GAP4A_IAM_GAP1             (80 + 12 + 4 + 50)
+#define ID_FIELD_BYTES             (12 + 4 + 4 + 2)
+#define ID_TO_DATA_BYTES           (22 + 12 + 4)
+
+#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
+
 // Phase of the controller: waiting, receiving a command, running it or sending its result
 typedef enum
 {
@@ -131,19 +137,6 @@ typedef enum
     SEEK_RECALIBRATE
 } SeekKind;
 
-#define GAP4A_IAM_GAP1             (80 + 12 + 4 + 50)
-#define ID_FIELD_BYTES             (12 + 4 + 4 + 2)
-#define ID_TO_DATA_BYTES           (22 + 12 + 4)
-
-int UPD_drive;
-int UPD_led;
-uint8_t UPD_track;
-uint8_t UPD_side;
-uint8_t UPD_sector;
-bool UPD_motor = false;
-bool UPD_speedlock_hack = true;
-UPD_Disk* UPD_disks[4];
-
 typedef struct
 {
     uint8_t cyl;
@@ -165,6 +158,15 @@ typedef struct
     bool int_pending;
     uint8_t int_st0;
 } Drive;
+
+int UPD_drive;
+int UPD_led;
+uint8_t UPD_track;
+uint8_t UPD_side;
+uint8_t UPD_sector;
+bool UPD_motor = false;
+bool UPD_speedlock_hack = true;
+UPD_Disk* UPD_disks[4];
 
 static Drive drives[4] =
 {
@@ -265,8 +267,6 @@ static const State_Part STATE_PARTS[] =
     STATE_PART(UPD_motor),
     STATE_PART(UPD_speedlock_hack)
 };
-
-#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
 
 #pragma region Drive, head and tracks
 static uint16_t sector_bytes(uint8_t n)
@@ -1995,11 +1995,6 @@ static bool can_save_standard(const UPD_Disk* disk, uint32_t* track_size)
 #pragma endregion
 
 #pragma region Clock and state
-void UPD_set_motor(bool on)
-{
-    UPD_motor = on;
-}
-
 static void advance(int64_t tacts)
 {
     tact_counter += (uint32_t)tacts;
@@ -2022,6 +2017,11 @@ static void sync_to_source(void)
     {
         advance(elapsed);
     }
+}
+
+void UPD_set_motor(bool on)
+{
+    UPD_motor = on;
 }
 
 void UPD_tact(void)

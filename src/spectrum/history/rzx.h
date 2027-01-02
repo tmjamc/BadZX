@@ -111,8 +111,6 @@ typedef struct
     uint32_t frame_count;
 } Rzx_Info;
 
-extern Rzx_Info Rzx_info;
-
 typedef struct
 {
     int id;                 // Never used again, and higher than the ones before it
@@ -120,6 +118,10 @@ typedef struct
     uint32_t frame;         // The frames before it
 } Rzx_Bookmark;
 
+// A file that is written in three steps: the first and the last ones go on the emulation thread, and the write on any other
+typedef struct Rzx_Save Rzx_Save;
+
+extern Rzx_Info Rzx_info;
 extern bool Rzx_playing;
 extern uint32_t Rzx_frame_fetches;          // Fetch count of the current frame, compared with Z80_fetch_count
 extern bool Rzx_interrupt_after_instruction; // An interrupt delayed by an EI, taken after the next instruction
@@ -142,6 +144,15 @@ extern Rzx_Result Rzx_record_stop_reason;   // RZX_OK, or why the core stopped t
 extern Rzx_Result Rzx_record_write_result;  // Of the last recording. RZX_ERR_NO_INPUT: nothing was recorded, so there's no file
 extern bool Rzx_record_unsaved;             // The last recording could not be written, and it's kept until it's saved or another one starts
 
+extern int Rzx_pictures_version;            // Changes when the pictures of some seconds are no longer valid
+
+// A recording made here can be reviewed: it plays from memory, it's written when it's closed, and it can go on from any frame
+extern bool Rzx_reviewing;                  // Also Rzx_playing
+extern bool Rzx_review_modified;            // The file doesn't have it as it is now
+extern bool Rzx_record_ended;               // It has been written when it stopped or was closed, or not: Rzx_record_write_result. Cleared by who tells it
+extern bool Rzx_cut_undone;                 // The next Rzx_undo_cut does it again
+extern uint32_t Rzx_cut_frame;              // Where the last Rzx_undo_cut left the playback
+
 Rzx_Recording* Rzx_read_from_file(const char* file_name, Rzx_Result* result);
 void Rzx_free(Rzx_Recording* recording);
 
@@ -162,12 +173,6 @@ bool Rzx_playback_restore(uint32_t frame);
 const uint8_t* Rzx_get_picture(uint32_t second);
 // Whether the playback can go there soon: it has been played or recorded, or the file has a state close before it
 bool Rzx_is_second_ready(uint32_t second);
-extern int Rzx_pictures_version;            // Changes when the pictures of some seconds are no longer valid
-
-// A recording made here can be reviewed: it plays from memory, it's written when it's closed, and it can go on from any frame
-extern bool Rzx_reviewing;                  // Also Rzx_playing
-extern bool Rzx_review_modified;            // The file doesn't have it as it is now
-extern bool Rzx_record_ended;               // It has been written when it stopped or was closed, or not: Rzx_record_write_result. Cleared by who tells it
 
 // Starts recording to the file (written when it stops), and discards an unsaved recording. While a recording plays, takes over from it: the
 // new one has what was played until now, with its bookmarks, and goes on from there (a few instructions later, Rzx_take_over_pending until
@@ -187,14 +192,10 @@ bool Rzx_review_has_file(void);
 // which is kept for the next call. Stops the recording. Returns false if there is none
 bool Rzx_undo_cut(void);
 bool Rzx_can_undo_cut(void);
-extern bool Rzx_cut_undone;                 // The next call does it again
-extern uint32_t Rzx_cut_frame;              // Where the last call left the playback
 // Writes the unsaved recording, or the one that is being reviewed, to another file. If it fails, nothing changes
 Rzx_Result Rzx_record_save(const char* file_name);
 void Rzx_record_discard(void);
 
-// A file that is written in three steps: the first and the last ones go on the emulation thread, and the write on any other
-typedef struct Rzx_Save Rzx_Save;
 void Rzx_save_write(Rzx_Save* save);
 Rzx_Result Rzx_save_end(Rzx_Save* save, size_t* length); // The length of the file can be NULL
 

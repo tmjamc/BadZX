@@ -48,6 +48,8 @@
 #define PREFIX_IX        0xdd
 #define PREFIX_IY        0xfd
 
+#define OPERAND_MEMORY   6
+
 // The bits of a register, or the flags, that depend on the EAR bit and on the keys that were read with it
 typedef Tape_EarSource Source;
 
@@ -68,8 +70,6 @@ typedef enum
     REGISTER_IYL,
     REGISTER_COUNT
 } Register;
-
-#define OPERAND_MEMORY   6
 
 typedef enum
 {

@@ -77,20 +77,6 @@ static void truncate_states(int count)
     }
 }
 
-void Rewind_clear(void)
-{
-    if (Rewind_previewing)
-    {
-        return; // The states are being used, and nothing has changed
-    }
-
-    truncate_states(0);
-    Rewind_forget_steps();
-    free_state(&present);
-    frames_since_state = 0;
-    restored_index = -1;
-}
-
 static bool capture(State* state)
 {
     state->machine = Machine_state_capture();
@@ -127,6 +113,65 @@ static void add_state(void)
     state_count++;
     *get_state(state_count - 1) = state;
     frames_since_state = 0;
+}
+
+static void restore(const State* state)
+{
+    Machine_state_apply(state->machine);
+    ULA_tacts = state->tacts;
+    Beeper_init(); // It measures from the clock
+    ZX_printer_sync_clock();
+    Tape_player_set_state(&state->tape);
+    WD_set_state(state->wd);
+    UPD_set_state(state->upd);
+    Pokes_set_state(state->pokes);
+    Random_set_state(state->random);
+    Rewind_frame_number = state->frame_number;
+}
+
+static State* get_step(int index)
+{
+    return &steps[(first_step + index) % REWIND_STEP_COUNT];
+}
+
+static bool capture_step(State* state)
+{
+    ULA_Picture* picture = malloc(sizeof(ULA_Picture));
+    if (picture == NULL)
+    {
+        return false;
+    }
+
+    ULA_get_picture(picture);
+    state->picture = tdefl_compress_mem_to_heap(picture, sizeof(ULA_Picture), &state->picture_length, PACK_FLAGS);
+    free(picture);
+    return state->picture != NULL && capture(state);
+}
+
+// The states that are now in the future
+static void forget_later_states(void)
+{
+    while (state_count > 0 && get_state(state_count - 1)->frame_number > Rewind_frame_number)
+    {
+        truncate_states(state_count - 1);
+    }
+
+    restored_index = min(restored_index, state_count - 1);
+    frames_since_state = state_count > 0 ? (int)(Rewind_frame_number - get_state(state_count - 1)->frame_number) : 0;
+}
+
+void Rewind_clear(void)
+{
+    if (Rewind_previewing)
+    {
+        return; // The states are being used, and nothing has changed
+    }
+
+    truncate_states(0);
+    Rewind_forget_steps();
+    free_state(&present);
+    frames_since_state = 0;
+    restored_index = -1;
 }
 
 void Rewind_frame(void)
@@ -182,29 +227,10 @@ void Rewind_forget_present(void)
     free_state(&present);
 }
 
-static void restore(const State* state)
-{
-    Machine_state_apply(state->machine);
-    ULA_tacts = state->tacts;
-    Beeper_init(); // It measures from the clock
-    ZX_printer_sync_clock();
-    Tape_player_set_state(&state->tape);
-    WD_set_state(state->wd);
-    UPD_set_state(state->upd);
-    Pokes_set_state(state->pokes);
-    Random_set_state(state->random);
-    Rewind_frame_number = state->frame_number;
-}
-
 void Rewind_restore(int index)
 {
     restore(get_state(index));
     restored_index = index < state_count ? index : -1;
-}
-
-static State* get_step(int index)
-{
-    return &steps[(first_step + index) % REWIND_STEP_COUNT];
 }
 
 void Rewind_forget_steps(void)
@@ -213,20 +239,6 @@ void Rewind_forget_steps(void)
     {
         free_state(get_step(--step_count));
     }
-}
-
-static bool capture_step(State* state)
-{
-    ULA_Picture* picture = malloc(sizeof(ULA_Picture));
-    if (picture == NULL)
-    {
-        return false;
-    }
-
-    ULA_get_picture(picture);
-    state->picture = tdefl_compress_mem_to_heap(picture, sizeof(ULA_Picture), &state->picture_length, PACK_FLAGS);
-    free(picture);
-    return state->picture != NULL && capture(state);
 }
 
 void Rewind_save_step(bool in_frame)
@@ -253,18 +265,6 @@ void Rewind_save_step(bool in_frame)
 int Rewind_get_step_count(void)
 {
     return Rzx_playing || Rzx_recording ? 0 : step_count;
-}
-
-// The states that are now in the future
-static void forget_later_states(void)
-{
-    while (state_count > 0 && get_state(state_count - 1)->frame_number > Rewind_frame_number)
-    {
-        truncate_states(state_count - 1);
-    }
-
-    restored_index = min(restored_index, state_count - 1);
-    frames_since_state = state_count > 0 ? (int)(Rewind_frame_number - get_state(state_count - 1)->frame_number) : 0;
 }
 
 bool Rewind_step_back(bool* in_frame)

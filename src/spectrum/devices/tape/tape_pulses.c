@@ -143,36 +143,6 @@ static int read_csw_bytes(const void* data, int length, void* user)
     return 1;
 }
 
-Tape_PulsesResult Tape_pulses_read_csw(const uint8_t* data, size_t length, uint32_t max_count, Tape_Pulses* pulses)
-{
-    CswReader reader = { .list = create_list(max_count, pulses) };
-
-    if (length < CSW_HEADER_SIZE)
-    {
-        return TAPE_PULSES_ERR_DAMAGED;
-    }
-
-    reader.rate = bytes_read24(data + 2);
-    reader.remainder = reader.rate / 2;
-    const uint8_t compression = data[5];
-    if (reader.rate == 0 || (compression != CSW_COMPRESSION_RLE && compression != CSW_COMPRESSION_Z_RLE))
-    {
-        return TAPE_PULSES_ERR_DAMAGED;
-    }
-
-    data += CSW_HEADER_SIZE;
-    length -= CSW_HEADER_SIZE;
-
-    const bool complete = compression == CSW_COMPRESSION_RLE ? read_csw_bytes(data, (int)length, &reader) == 1
-                                                             : tinfl_decompress_mem_to_callback(data, &length, read_csw_bytes, &reader, TINFL_FLAG_PARSE_ZLIB_HEADER) == 1;
-
-    if (reader.list.result == TAPE_PULSES_OK && (!complete || reader.long_pulse_missing > 0))
-    {
-        reader.list.result = TAPE_PULSES_ERR_DAMAGED;
-    }
-    return finish_list(&reader.list);
-}
-
 // Moves the data past the alphabet. Returns false if it isn't complete
 static bool read_alphabet(Alphabet* alphabet, const uint8_t** data, const uint8_t* end)
 {
@@ -249,6 +219,36 @@ static void add_data(PulseList* list, const Alphabet* alphabet, const uint8_t* d
             return;
         }
     }
+}
+
+Tape_PulsesResult Tape_pulses_read_csw(const uint8_t* data, size_t length, uint32_t max_count, Tape_Pulses* pulses)
+{
+    CswReader reader = { .list = create_list(max_count, pulses) };
+
+    if (length < CSW_HEADER_SIZE)
+    {
+        return TAPE_PULSES_ERR_DAMAGED;
+    }
+
+    reader.rate = bytes_read24(data + 2);
+    reader.remainder = reader.rate / 2;
+    const uint8_t compression = data[5];
+    if (reader.rate == 0 || (compression != CSW_COMPRESSION_RLE && compression != CSW_COMPRESSION_Z_RLE))
+    {
+        return TAPE_PULSES_ERR_DAMAGED;
+    }
+
+    data += CSW_HEADER_SIZE;
+    length -= CSW_HEADER_SIZE;
+
+    const bool complete = compression == CSW_COMPRESSION_RLE ? read_csw_bytes(data, (int)length, &reader) == 1
+                                                             : tinfl_decompress_mem_to_callback(data, &length, read_csw_bytes, &reader, TINFL_FLAG_PARSE_ZLIB_HEADER) == 1;
+
+    if (reader.list.result == TAPE_PULSES_OK && (!complete || reader.long_pulse_missing > 0))
+    {
+        reader.list.result = TAPE_PULSES_ERR_DAMAGED;
+    }
+    return finish_list(&reader.list);
 }
 
 Tape_PulsesResult Tape_pulses_read_generalized(const uint8_t* data, size_t length, uint32_t max_count, Tape_Pulses* pulses)

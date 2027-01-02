@@ -6,6 +6,10 @@
 
 #define TAPE_DESCRIPTION_SIZE 64
 
+// The texts of an archive info block, with their lines separated by '\n'
+#define TAPE_ARCHIVE_TEXT_MAX  16
+#define TAPE_ARCHIVE_TEXT_SIZE 256
+
 typedef enum
 {
     TAPE_BLOCK_STANDARD         = 0x10,
@@ -57,10 +61,6 @@ typedef struct
     uint32_t pulse_count;
     char description[TAPE_DESCRIPTION_SIZE];
 } Tape_Block;
-
-// The texts of an archive info block, with their lines separated by '\n'
-#define TAPE_ARCHIVE_TEXT_MAX  16
-#define TAPE_ARCHIVE_TEXT_SIZE 256
 
 typedef struct
 {

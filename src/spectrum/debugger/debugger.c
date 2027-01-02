@@ -111,57 +111,6 @@ static void set_mode(Mode new_mode)
     update_active();
 }
 
-void Debugger_stop(void)
-{
-    mode = MODE_RUN;
-    Debugger_stopped = true;
-    has_reason = false;
-    update_active();
-}
-
-void Debugger_go_back(void)
-{
-    Debugger_stop();
-    is_breakpoint_interrupted = false;
-}
-
-void Debugger_continue(void)
-{
-    set_mode(MODE_RUN);
-}
-
-void Debugger_step_into(void)
-{
-    set_mode(MODE_STEP_INTO);
-}
-
-void Debugger_step_over(void)
-{
-    set_mode(MODE_STEP_OVER);
-}
-
-void Debugger_step_out(void)
-{
-    set_mode(MODE_STEP_OUT);
-}
-
-void Debugger_run_to(uint16_t address)
-{
-    Debugger_run_to_either(address, address);
-}
-
-void Debugger_run_to_either(uint16_t address, uint16_t other)
-{
-    set_mode(MODE_RUN_TO);
-    target_address = address;
-    other_address = other;
-}
-
-bool Debugger_has_order(void)
-{
-    return mode != MODE_RUN;
-}
-
 // The tables are made again from the list, which only changes with a click
 static void update_breakpoints(void)
 {
@@ -197,88 +146,6 @@ static int get_sort_key(const Debugger_Breakpoint* breakpoint)
 {
     // Only the ones of a T-state, which are the last ones, can be longer than an address
     return (int)breakpoint->kind * ADDRESS_COUNT * 2 + breakpoint->tact + (breakpoint->any_high_byte ? 0 : ADDRESS_COUNT) + breakpoint->address;
-}
-
-bool Debugger_has_breakpoint(uint16_t address)
-{
-    return (address_kinds[address] & (1 << DEBUGGER_BREAKPOINT_EXECUTE)) != 0;
-}
-
-void Debugger_add_breakpoint(Debugger_Breakpoint breakpoint)
-{
-    if (breakpoint.any_high_byte)
-    {
-        breakpoint.address &= 0xff;
-    }
-
-    const int key = get_sort_key(&breakpoint);
-    int index = 0;
-    while (index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) < key)
-    {
-        index++;
-    }
-
-    const bool exists = index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) == key;
-    if (exists || Debugger_breakpoint_count == DEBUGGER_BREAKPOINTS_MAX)
-    {
-        return;
-    }
-
-    memmove(&breakpoints[index + 1], &breakpoints[index], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
-    breakpoints[index] = breakpoint;
-    Debugger_breakpoint_count++;
-    update_breakpoints();
-}
-
-Debugger_Breakpoint Debugger_get_breakpoint(int index)
-{
-    return breakpoints[index];
-}
-
-void Debugger_remove_breakpoint(int index)
-{
-    if (index < 0 || index >= Debugger_breakpoint_count)
-    {
-        return;
-    }
-
-    Debugger_breakpoint_count--;
-    memmove(&breakpoints[index], &breakpoints[index + 1], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
-    update_breakpoints();
-}
-
-void Debugger_toggle_breakpoint(uint16_t address)
-{
-    if (!Debugger_has_breakpoint(address))
-    {
-        Debugger_add_breakpoint((Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_EXECUTE, address, false, 0 });
-        return;
-    }
-
-    // They are the first ones
-    int index = 0;
-    while (breakpoints[index].address != address)
-    {
-        index++;
-    }
-    Debugger_remove_breakpoint(index);
-}
-
-void Debugger_remove_breakpoints(void)
-{
-    Debugger_breakpoint_count = 0;
-    update_breakpoints();
-}
-
-const Debugger_Breakpoint* Debugger_get_reason(void)
-{
-    return has_reason ? &reason : NULL;
-}
-
-void Debugger_enable_breakpoints(bool enabled)
-{
-    breakpoints_enabled = enabled;
-    update_active();
 }
 
 // The stack grows down, and it can go past the end of the memory
@@ -560,12 +427,6 @@ static bool is_instant_tape_hit(Debugger_Breakpoint* hit)
     return false;
 }
 
-int Debugger_get_tact(void)
-{
-    const int frame_tacts = Model_current->tacts_per_frame;
-    return (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts;
-}
-
 // The last instruction has gone past its T-state, or ended just in it
 static bool is_tact_hit(Debugger_Breakpoint* hit)
 {
@@ -620,6 +481,145 @@ static bool is_breakpoint_reached(bool is_next_hit, Debugger_Breakpoint* hit)
     }
 
     return true;
+}
+
+void Debugger_stop(void)
+{
+    mode = MODE_RUN;
+    Debugger_stopped = true;
+    has_reason = false;
+    update_active();
+}
+
+void Debugger_go_back(void)
+{
+    Debugger_stop();
+    is_breakpoint_interrupted = false;
+}
+
+void Debugger_continue(void)
+{
+    set_mode(MODE_RUN);
+}
+
+void Debugger_step_into(void)
+{
+    set_mode(MODE_STEP_INTO);
+}
+
+void Debugger_step_over(void)
+{
+    set_mode(MODE_STEP_OVER);
+}
+
+void Debugger_step_out(void)
+{
+    set_mode(MODE_STEP_OUT);
+}
+
+void Debugger_run_to(uint16_t address)
+{
+    Debugger_run_to_either(address, address);
+}
+
+void Debugger_run_to_either(uint16_t address, uint16_t other)
+{
+    set_mode(MODE_RUN_TO);
+    target_address = address;
+    other_address = other;
+}
+
+bool Debugger_has_order(void)
+{
+    return mode != MODE_RUN;
+}
+
+bool Debugger_has_breakpoint(uint16_t address)
+{
+    return (address_kinds[address] & (1 << DEBUGGER_BREAKPOINT_EXECUTE)) != 0;
+}
+
+void Debugger_add_breakpoint(Debugger_Breakpoint breakpoint)
+{
+    if (breakpoint.any_high_byte)
+    {
+        breakpoint.address &= 0xff;
+    }
+
+    const int key = get_sort_key(&breakpoint);
+    int index = 0;
+    while (index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) < key)
+    {
+        index++;
+    }
+
+    const bool exists = index < Debugger_breakpoint_count && get_sort_key(&breakpoints[index]) == key;
+    if (exists || Debugger_breakpoint_count == DEBUGGER_BREAKPOINTS_MAX)
+    {
+        return;
+    }
+
+    memmove(&breakpoints[index + 1], &breakpoints[index], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
+    breakpoints[index] = breakpoint;
+    Debugger_breakpoint_count++;
+    update_breakpoints();
+}
+
+Debugger_Breakpoint Debugger_get_breakpoint(int index)
+{
+    return breakpoints[index];
+}
+
+void Debugger_remove_breakpoint(int index)
+{
+    if (index < 0 || index >= Debugger_breakpoint_count)
+    {
+        return;
+    }
+
+    Debugger_breakpoint_count--;
+    memmove(&breakpoints[index], &breakpoints[index + 1], (size_t)(Debugger_breakpoint_count - index) * sizeof(breakpoints[0]));
+    update_breakpoints();
+}
+
+void Debugger_toggle_breakpoint(uint16_t address)
+{
+    if (!Debugger_has_breakpoint(address))
+    {
+        Debugger_add_breakpoint((Debugger_Breakpoint){ DEBUGGER_BREAKPOINT_EXECUTE, address, false, 0 });
+        return;
+    }
+
+    // They are the first ones
+    int index = 0;
+    while (breakpoints[index].address != address)
+    {
+        index++;
+    }
+    Debugger_remove_breakpoint(index);
+}
+
+void Debugger_remove_breakpoints(void)
+{
+    Debugger_breakpoint_count = 0;
+    update_breakpoints();
+}
+
+const Debugger_Breakpoint* Debugger_get_reason(void)
+{
+    return has_reason ? &reason : NULL;
+}
+
+void Debugger_enable_breakpoints(bool enabled)
+{
+    breakpoints_enabled = enabled;
+    update_active();
+}
+
+int Debugger_get_tact(void)
+{
+    const int frame_tacts = Model_current->tacts_per_frame;
+    return (ULA_current_tact - Model_current->interrupt_tact + frame_tacts) % frame_tacts;
 }
 
 bool Debugger_check(void)

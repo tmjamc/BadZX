@@ -135,6 +135,42 @@
 #define WD_INDEX_PULSE             0x040000
 #define WD_IMMEDIATE               0x080000
 
+#define WD_STATUS_BUSY             0x01
+#define WD_STATUS_INDEX            0x02
+#define WD_STATUS_TRACK_0          0x04
+#define WD_STATUS_CRC              0x08
+#define WD_STATUS_SEEK             0x10
+#define WD_STATUS_HEAD_LOADED      0x20
+#define WD_STATUS_PROTECTED        0x40
+#define WD_STATUS_NOT_READY        0x80
+
+#define WD_STATUS_DATA_REQUEST     0x02
+#define WD_STATUS_LOST_DATA        0x04
+#define WD_STATUS_RECORD_NOT_FOUND 0x10
+#define WD_STATUS_RECORD_TYPE      0x20
+#define WD_STATUS_WRITE_FAULT      0x20
+
+#define WD_STATUS_SET_WP           0x0100
+#define WD_STATUS_SET_TRACK_0      0x0200
+#define WD_STATUS_SET_INDEX        0x0400
+#define WD_STATUS_SET_HEAD         0x0800
+
+#define WD_HEAD_BIT                0x08
+#define WD_UPDATE_BIT              0x10
+#define WD_VERIFY_BIT              0x04
+#define WD_STEP_IN_OUT             0x40
+#define WD_TYPE_I                  0x80
+
+#define WD_MARK                    0xa1a1a1
+#define WD_INDEX_MARK              0xc2
+#define WD_SECTOR_MARK             0xa1
+
+#define WD_STEP_TACTS              112
+#define WD_IDLE_CATCH_UP_MAX       6700
+#define WD_SETTING_HEADER_TIME     3750
+
+#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
+
 // Byte-level work of a command, run by WD_tact every WD_STEP_TACTS
 typedef enum
 {
@@ -187,39 +223,13 @@ typedef enum
     WD_READ_TRACK_DATA
 } State;
 
-#define WD_STATUS_BUSY             0x01
-#define WD_STATUS_INDEX            0x02
-#define WD_STATUS_TRACK_0          0x04
-#define WD_STATUS_CRC              0x08
-#define WD_STATUS_SEEK             0x10
-#define WD_STATUS_HEAD_LOADED      0x20
-#define WD_STATUS_PROTECTED        0x40
-#define WD_STATUS_NOT_READY        0x80
-
-#define WD_STATUS_DATA_REQUEST     0x02
-#define WD_STATUS_LOST_DATA        0x04
-#define WD_STATUS_RECORD_NOT_FOUND 0x10
-#define WD_STATUS_RECORD_TYPE      0x20
-#define WD_STATUS_WRITE_FAULT      0x20
-
-#define WD_STATUS_SET_WP           0x0100
-#define WD_STATUS_SET_TRACK_0      0x0200
-#define WD_STATUS_SET_INDEX        0x0400
-#define WD_STATUS_SET_HEAD         0x0800
-
-#define WD_HEAD_BIT                0x08
-#define WD_UPDATE_BIT              0x10
-#define WD_VERIFY_BIT              0x04
-#define WD_STEP_IN_OUT             0x40
-#define WD_TYPE_I                  0x80
-
-#define WD_MARK                    0xa1a1a1
-#define WD_INDEX_MARK              0xc2
-#define WD_SECTOR_MARK             0xa1
-
-#define WD_STEP_TACTS              112
-#define WD_IDLE_CATCH_UP_MAX       6700
-#define WD_SETTING_HEADER_TIME     3750
+int WD_drive;
+int WD_led;
+uint8_t WD_track;
+uint8_t WD_side;
+uint8_t WD_sector;
+bool WD_enabled = false;
+WD_Disk* WD_disks[4];
 
 static const uint8_t WD_SYSTEM_34_TRACK[] =
 {
@@ -256,14 +266,6 @@ static const uint32_t WD_RATES[8][4] =
 };
 
 static const uint16_t WD_SECTOR_DATA_POSITION[] = {162, 554, 946, 1338, 1730, 2122, 2514, 2906, 3298, 3690, 4082, 4474, 4866, 5258, 5650, 6042};
-
-int WD_drive;
-int WD_led;
-uint8_t WD_track;
-uint8_t WD_side;
-uint8_t WD_sector;
-bool WD_enabled = false;
-WD_Disk* WD_disks[4];
 
 static State state;
 static StepState step_state;
@@ -337,8 +339,6 @@ static const State_Part STATE_PARTS[] =
     STATE_PART(WD_side),
     STATE_PART(WD_sector)
 };
-
-#define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
 
 #pragma region Disk data and images
 static void led_on(int value)
@@ -610,6 +610,8 @@ static void disk_step_write(uint8_t byte)
 #pragma endregion
 
 #pragma region Commands of the head (type I)
+static void process(void);
+
 // Stops the current command without an interrupt, as Force Interrupt does.
 static void stop_command(void)
 {
@@ -625,8 +627,6 @@ static void end_process(void)
     stop_command();
     control |= WD_INTRQ;
 }
-
-static void process(void);
 
 // Starts a command that moves the head: Restore, Seek or a step
 static void start_type_i(void)
@@ -2102,6 +2102,39 @@ fail:
     return false;
 }
 
+// A disk with the layout of two sides that was formatted with one: its file has only the tracks of side 0, one after the other
+static bool write_side_0(const char* path, const WD_Disk* disk)
+{
+    uint8_t* image = malloc(disk->data_length);
+    if (image == NULL)
+    {
+        return false;
+    }
+
+    int length = 0;
+    for (int offset = 0; offset < disk->data_length; offset += 2 * TRACK_SIZE)
+    {
+        const int count = min(TRACK_SIZE, disk->data_length - offset);
+        memcpy(image + length, disk->data + offset, count);
+        length += count;
+    }
+
+    const bool written = File_write(path, image, length) == FILE_WRITE_OK;
+    free(image);
+    return written;
+}
+
+static bool write_image(const char* path, const WD_Disk* disk)
+{
+    const uint8_t disk_type = disk->data[TRD_DISK_TYPE];
+    if (disk->side_count == 2 && (disk_type == 0x18 || disk_type == 0x19))
+    {
+        return write_side_0(path, disk);
+    }
+
+    return File_write(path, disk->data, disk->data_length) == FILE_WRITE_OK;
+}
+
 bool WD_insert_disk(int unit, const char* file_name)
 {
     if (unit >= 4)
@@ -2146,39 +2179,6 @@ bool WD_insert_empty_disk(int unit)
     memset(image + TRD_LABEL, ' ', TRD_LABEL_LENGTH);
 
     return insert_image(unit, image, length, NULL);
-}
-
-// A disk with the layout of two sides that was formatted with one: its file has only the tracks of side 0, one after the other
-static bool write_side_0(const char* path, const WD_Disk* disk)
-{
-    uint8_t* image = malloc(disk->data_length);
-    if (image == NULL)
-    {
-        return false;
-    }
-
-    int length = 0;
-    for (int offset = 0; offset < disk->data_length; offset += 2 * TRACK_SIZE)
-    {
-        const int count = min(TRACK_SIZE, disk->data_length - offset);
-        memcpy(image + length, disk->data + offset, count);
-        length += count;
-    }
-
-    const bool written = File_write(path, image, length) == FILE_WRITE_OK;
-    free(image);
-    return written;
-}
-
-static bool write_image(const char* path, const WD_Disk* disk)
-{
-    const uint8_t disk_type = disk->data[TRD_DISK_TYPE];
-    if (disk->side_count == 2 && (disk_type == 0x18 || disk_type == 0x19))
-    {
-        return write_side_0(path, disk);
-    }
-
-    return File_write(path, disk->data, disk->data_length) == FILE_WRITE_OK;
 }
 
 bool WD_save_disk(int unit, const char* file_name)

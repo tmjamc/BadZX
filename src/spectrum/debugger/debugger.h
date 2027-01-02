@@ -7,6 +7,8 @@
 // When the machine has to stop: at any instruction, also in the middle of a frame. The orders can be given at any time, and they count from
 // the next instruction that the CPU runs. Spectrum_emulate_frame asks before each one, but only while there is a reason to stop
 
+#define DEBUGGER_BREAKPOINTS_MAX 1000
+
 typedef enum
 {
     DEBUGGER_BREAKPOINT_EXECUTE   = 0,
@@ -26,8 +28,6 @@ typedef struct
     bool any_high_byte; // Only the low byte of the port counts
     int tact;           // Of the frame, from the interrupt. 0 in the others
 } Debugger_Breakpoint;
-
-#define DEBUGGER_BREAKPOINTS_MAX 1000
 
 extern bool Debugger_active;  // There is a reason to stop, or it's stopped
 extern bool Debugger_stopped;

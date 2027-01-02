@@ -112,6 +112,26 @@ static DivMMC_Result load_rom(void)
     return has_rom ? DIVMMC_OK : DIVMMC_ERR_ROM_SIZE;
 }
 
+static uint8_t transfer(uint8_t data)
+{
+    return current.card_selected ? SD_card_transfer(data) : NO_DATA;
+}
+
+static void set_automapped(bool automapped)
+{
+    // Its routines need what the start left in its RAM, and a real one always starts with the Spectrum
+    if (current.start == START_NONE)
+    {
+        return;
+    }
+
+    if (current.automapped != automapped)
+    {
+        current.automapped = automapped;
+        update_memory();
+    }
+}
+
 DivMMC_Result DivMMC_load(void)
 {
     DivMMC_clean_up();
@@ -176,11 +196,6 @@ bool DivMMC_is_port(uint16_t port)
     return false;
 }
 
-static uint8_t transfer(uint8_t data)
-{
-    return current.card_selected ? SD_card_transfer(data) : NO_DATA;
-}
-
 uint8_t DivMMC_io_read(uint16_t port)
 {
     if ((port & PORT_MASK) != PORT_CARD_DATA)
@@ -215,21 +230,6 @@ void DivMMC_io_write(uint16_t port, uint8_t data)
         case PORT_CARD_DATA:
             current.received = transfer(data);
             break;
-    }
-}
-
-static void set_automapped(bool automapped)
-{
-    // Its routines need what the start left in its RAM, and a real one always starts with the Spectrum
-    if (current.start == START_NONE)
-    {
-        return;
-    }
-
-    if (current.automapped != automapped)
-    {
-        current.automapped = automapped;
-        update_memory();
     }
 }
 

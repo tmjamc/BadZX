@@ -47,9 +47,6 @@
 
 #define ARCHIVE_TEXT_COMMENT        0xff
 
-static const char* const ROM_HEADER_TYPES[4] = { "Program", "Number array", "Character array", "Bytes" };
-static const char* const ARCHIVE_TEXT_LABELS[] = { "Title", "Publisher", "Authors", "Year", "Language", "Type", "Price", "Loader", "Origin" };
-
 typedef struct
 {
     Tape_Block* blocks;
@@ -61,6 +58,9 @@ Tape_Block* Tape_blocks = NULL;
 int Tape_block_count = 0;
 uint8_t* Tape_data = NULL;
 char* Tape_file_name = NULL;
+
+static const char* const ROM_HEADER_TYPES[4] = { "Program", "Number array", "Character array", "Bytes" };
+static const char* const ARCHIVE_TEXT_LABELS[] = { "Title", "Publisher", "Authors", "Year", "Language", "Type", "Price", "Loader", "Origin" };
 
 static void set_text(char* text_buffer, const uint8_t* text, size_t length)
 {

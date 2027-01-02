@@ -6,6 +6,8 @@
 
 // The trainers of a .pok file: groups of changes in the memory, as infinite lives, each one with a name
 
+#define POKES_PAGE_COUNT 8 // The RAM pages that the format can have, 0 to 7
+
 typedef struct
 {
     char* name;
@@ -13,8 +15,6 @@ typedef struct
     int poke_count;
     bool asks_value; // The user chooses the value of some of its pokes. It's written when the user wants, not turned on and off
 } Pokes_Trainer;
-
-#define POKES_PAGE_COUNT 8 // The RAM pages that the format can have, 0 to 7
 
 // What the user wants for a trainer
 typedef struct

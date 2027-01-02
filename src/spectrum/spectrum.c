@@ -114,11 +114,6 @@ static inline bool is_interrupt_signal_active(void)
     return interrupt_signal_tacts_left() > 0;
 }
 
-int Spectrum_interrupt_signal_tacts_left(void)
-{
-    return interrupt_signal_tacts_left();
-}
-
 // The traps write or read the memory without INs, so the CPU would leave the recording during RZX playback, or make one that can't play
 static inline bool is_instant_tape_enabled(void)
 {
@@ -287,6 +282,68 @@ static NO_INLINE void step_record(void)
     step();
 }
 
+static void start_frame(void)
+{
+    frame_stopped = false;
+    Audio_start_frame();
+}
+
+// An instruction or an interrupt. Returns false at the end of an RZX playback
+static FORCE_INLINE bool step_machine(void)
+{
+    if (Rzx_playing)
+    {
+        step_rzx();
+        return !Rzx_playback_at_end;
+    }
+
+    if (Rzx_recording)
+    {
+        step_record();
+        return true;
+    }
+
+    const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
+
+    if (!interrupt_requested)
+    {
+        step();
+    }
+
+    return true;
+}
+
+// The same loop as the one of Spectrum_emulate_frame, on its own so that the debugger costs nothing when it isn't used
+static NO_INLINE bool emulate_frame_with_debugger(int frame)
+{
+    while (frame == ULA_current_frame)
+    {
+        if (Debugger_check())
+        {
+            frame_stopped = true;
+            stopped_frame = frame;
+            return false;
+        }
+
+        // The end of a playback. Only with breakpoints, it's the same as without the debugger
+        if (!step_machine())
+        {
+            if (Debugger_has_order())
+            {
+                Debugger_stop();
+            }
+            return false;
+        }
+    }
+
+    return true;
+}
+
+int Spectrum_interrupt_signal_tacts_left(void)
+{
+    return interrupt_signal_tacts_left();
+}
+
 void Spectrum_init(void)
 {
     Spectrum_forget_stopped_frame();
@@ -395,63 +452,6 @@ bool Spectrum_take_magic_button_missed(void)
     const bool missed = magic_button_missed;
     magic_button_missed = false;
     return missed;
-}
-
-static void start_frame(void)
-{
-    frame_stopped = false;
-    Audio_start_frame();
-}
-
-// An instruction or an interrupt. Returns false at the end of an RZX playback
-static FORCE_INLINE bool step_machine(void)
-{
-    if (Rzx_playing)
-    {
-        step_rzx();
-        return !Rzx_playback_at_end;
-    }
-
-    if (Rzx_recording)
-    {
-        step_record();
-        return true;
-    }
-
-    const bool interrupt_requested = is_interrupt_signal_active() && Z80_request_interrupt();
-
-    if (!interrupt_requested)
-    {
-        step();
-    }
-
-    return true;
-}
-
-// The same loop as the one of Spectrum_emulate_frame, on its own so that the debugger costs nothing when it isn't used
-static NO_INLINE bool emulate_frame_with_debugger(int frame)
-{
-    while (frame == ULA_current_frame)
-    {
-        if (Debugger_check())
-        {
-            frame_stopped = true;
-            stopped_frame = frame;
-            return false;
-        }
-
-        // The end of a playback. Only with breakpoints, it's the same as without the debugger
-        if (!step_machine())
-        {
-            if (Debugger_has_order())
-            {
-                Debugger_stop();
-            }
-            return false;
-        }
-    }
-
-    return true;
 }
 
 bool Spectrum_emulate_frame(void)

@@ -554,6 +554,15 @@ static uint32_t place_items(void)
     return (uint32_t)sectors;
 }
 
+static void close_open_file(void)
+{
+    if (open_file != NULL)
+    {
+        fclose(open_file);
+        open_file = NULL;
+    }
+}
+
 uint32_t Folder_card_open(const char* path)
 {
     Folder_card_close();
@@ -571,15 +580,6 @@ uint32_t Folder_card_open(const char* path)
         Folder_card_close();
     }
     return sectors;
-}
-
-static void close_open_file(void)
-{
-    if (open_file != NULL)
-    {
-        fclose(open_file);
-        open_file = NULL;
-    }
 }
 
 void Folder_card_end_frame(void)

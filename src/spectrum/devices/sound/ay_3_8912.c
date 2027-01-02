@@ -58,6 +58,10 @@ enum
     REG_PORT_B
 };
 
+int16_t AY_channel_a_sample;
+int16_t AY_channel_b_sample;
+int16_t AY_channel_c_sample;
+
 // Bits that each register keeps: the AY-3-8912 reads the unused ones as 0 (the YM2149 keeps all 8)
 static const uint8_t REGISTER_MASKS[AY_REGISTER_COUNT] =
 {
@@ -72,10 +76,6 @@ static const int LEVELS[LEVEL_COUNT] =
     0x2b4c, 0x43c1, 0x5a4b, 0x732f,
     0x9204, 0xaff1, 0xd921, 0xffff
 };
-
-int16_t AY_channel_a_sample;
-int16_t AY_channel_b_sample;
-int16_t AY_channel_c_sample;
 
 static AY_Chip chips[AY_CHIP_COUNT];
 static AY_Chip* active_chip = &chips[0]; // The one that the ports use

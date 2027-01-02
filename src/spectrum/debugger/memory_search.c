@@ -174,6 +174,19 @@ uint16_t Memory_search_get_address(Memory_SearchPlace place)
 #pragma endregion
 
 #pragma region Values
+static void unfreeze(void)
+{
+    for (int i = 0; i < Memory_search_value_count; i++)
+    {
+        Memory_search_values[i].frozen = false;
+    }
+}
+
+static bool can_be_poke(const Memory_SearchValue* v)
+{
+    return v->place.page < POKES_PAGE_COUNT;
+}
+
 int Memory_search_add_value(Memory_SearchPlace place)
 {
     for (int i = 0; i < Memory_search_value_count; i++)
@@ -217,14 +230,6 @@ void Memory_search_set_frozen(int index, bool frozen)
     }
 }
 
-static void unfreeze(void)
-{
-    for (int i = 0; i < Memory_search_value_count; i++)
-    {
-        Memory_search_values[i].frozen = false;
-    }
-}
-
 void Memory_search_write_frozen(void)
 {
     if (Rzx_playing || Rzx_recording)
@@ -250,11 +255,6 @@ void Memory_search_machine_replaced(void)
     {
         Memory_search_clean_up();
     }
-}
-
-static bool can_be_poke(const Memory_SearchValue* v)
-{
-    return v->place.page < POKES_PAGE_COUNT;
 }
 
 int Memory_search_get_poke_count(void)

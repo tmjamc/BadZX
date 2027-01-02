@@ -100,6 +100,61 @@ static void free_first_blocks(int count)
     }
 }
 
+// The first bytes of a file, which must be long enough
+static bool starts_with(FILE* file, const char* text, size_t length)
+{
+    char start[SIGNATURE_SIZE];
+    return fseek(file, 0, SEEK_SET) == 0 && fread(start, 1, length, file) == length && memcmp(start, text, length) == 0;
+}
+
+// The block, after what a .tzx needs before it
+static bool write_data(FILE* file, const Block* block, bool new_file)
+{
+    if (is_tzx)
+    {
+        if (new_file && fwrite(TZX_HEADER, 1, TZX_HEADER_SIZE, file) != TZX_HEADER_SIZE)
+        {
+            return false;
+        }
+
+        uint8_t start[TZX_BLOCK_START_SIZE] = { TZX_STANDARD_BLOCK };
+        bytes_write16(start + 1, PAUSE_MS);
+        if (fwrite(start, 1, sizeof(start), file) != sizeof(start))
+        {
+            return false;
+        }
+    }
+
+    return fwrite(block->data, 1, block->size, file) == block->size;
+}
+
+static bool write_block(const Block* block)
+{
+    FILE* file = Platform_open_file(Tape_saver_file_name, replace_file ? "wb" : "ab");
+    if (file == NULL)
+    {
+        return false;
+    }
+
+    const long start = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
+    const bool written = start >= 0 && write_data(file, block, replace_file);
+    replace_file = false;
+
+    // The last bytes are written when the file is closed
+    const bool closed = fclose(file) == 0;
+    if (written && closed)
+    {
+        return true;
+    }
+
+    // A part of a block at its end would make the whole tape unreadable
+    if (start >= 0)
+    {
+        Platform_truncate_file(Tape_saver_file_name, start);
+    }
+    return false;
+}
+
 void Tape_saver_start_block(void)
 {
     free_current_block();
@@ -237,13 +292,6 @@ void Tape_saver_discard(void)
     free_first_blocks(block_count);
 }
 
-// The first bytes of a file, which must be long enough
-static bool starts_with(FILE* file, const char* text, size_t length)
-{
-    char start[SIGNATURE_SIZE];
-    return fseek(file, 0, SEEK_SET) == 0 && fread(start, 1, length, file) == length && memcmp(start, text, length) == 0;
-}
-
 bool Tape_saver_can_write(const char* file_name)
 {
     // The whole extension: a .tap.gz is packed
@@ -284,54 +332,6 @@ void Tape_saver_set_file(const char* file_name, bool replace)
         is_tzx = starts_with(file, TZX_HEADER, SIGNATURE_SIZE);
         fclose(file);
     }
-}
-
-// The block, after what a .tzx needs before it
-static bool write_data(FILE* file, const Block* block, bool new_file)
-{
-    if (is_tzx)
-    {
-        if (new_file && fwrite(TZX_HEADER, 1, TZX_HEADER_SIZE, file) != TZX_HEADER_SIZE)
-        {
-            return false;
-        }
-
-        uint8_t start[TZX_BLOCK_START_SIZE] = { TZX_STANDARD_BLOCK };
-        bytes_write16(start + 1, PAUSE_MS);
-        if (fwrite(start, 1, sizeof(start), file) != sizeof(start))
-        {
-            return false;
-        }
-    }
-
-    return fwrite(block->data, 1, block->size, file) == block->size;
-}
-
-static bool write_block(const Block* block)
-{
-    FILE* file = Platform_open_file(Tape_saver_file_name, replace_file ? "wb" : "ab");
-    if (file == NULL)
-    {
-        return false;
-    }
-
-    const long start = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
-    const bool written = start >= 0 && write_data(file, block, replace_file);
-    replace_file = false;
-
-    // The last bytes are written when the file is closed
-    const bool closed = fclose(file) == 0;
-    if (written && closed)
-    {
-        return true;
-    }
-
-    // A part of a block at its end would make the whole tape unreadable
-    if (start >= 0)
-    {
-        Platform_truncate_file(Tape_saver_file_name, start);
-    }
-    return false;
 }
 
 Tape_SaverResult Tape_saver_write(void)

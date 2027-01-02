@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define KEMPSTON_MOUSE_WHEEL_STEP 120 // The units of a step of the wheel
+
 typedef enum
 {
     KEMPSTON_MOUSE_BUTTON_LEFT,
@@ -11,8 +13,6 @@ typedef enum
     KEMPSTON_MOUSE_BUTTON_MIDDLE,
     KEMPSTON_MOUSE_BUTTON_COUNT
 } Kempston_Mouse_Button;
-
-#define KEMPSTON_MOUSE_WHEEL_STEP 120 // The units of a step of the wheel
 
 bool Kempston_mouse_is_port(uint16_t addr);
 uint8_t Kempston_mouse_read(uint16_t addr);

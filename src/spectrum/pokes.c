@@ -40,14 +40,14 @@ typedef struct
     int poke_count;
 } PokeFile;
 
-Pokes_Trainer* Pokes_trainers = NULL;
-int Pokes_trainer_count = 0;
-
 typedef struct
 {
     uint32_t load_number;
     Poke pokes[];
 } SavedState;
+
+Pokes_Trainer* Pokes_trainers = NULL;
+int Pokes_trainer_count = 0;
 
 static Poke* pokes = NULL;
 static int poke_count = 0;
@@ -231,6 +231,78 @@ static bool parse(PokeFile* file, char* text)
     return true;
 }
 
+// The RAM page of a poke, or -1 if the address is the one that the CPU sees
+static int get_page(const Poke* poke)
+{
+    return (poke->bank & BANK_IGNORE) == 0 && poke->address >= PAGED_ADDRESS && Model_current->paging_enabled ? poke->bank & BANK_PAGE : -1;
+}
+
+static bool is_ram(const Poke* poke)
+{
+    return get_page(poke) != -1 || Memory_is_ram(poke->address);
+}
+
+static uint8_t read_memory(const Poke* poke)
+{
+    const int page = get_page(poke);
+    return page != -1 ? Memory_get_ram_page(page)[poke->address & PAGE_OFFSET_MASK] : Memory_read(poke->address);
+}
+
+static void write_memory(const Poke* poke, uint8_t value)
+{
+    const int page = get_page(poke);
+    if (page != -1)
+    {
+        Memory_write_ram_page(page, poke->address & PAGE_OFFSET_MASK, value);
+    }
+    else
+    {
+        Memory_write(poke->address, value);
+    }
+}
+
+// The value is only for the pokes that ask for it
+static void write_trainer(const Pokes_Trainer* trainer, uint8_t value)
+{
+    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
+    {
+        Poke* poke = &pokes[i];
+        const uint8_t current = read_memory(poke);
+
+        poke->written = poke->value == ASK_VALUE ? value : (uint8_t)poke->value;
+        poke->previous = current == poke->written && poke->original != 0 ? poke->original : current;
+        poke->is_written = true;
+        write_memory(poke, poke->written);
+    }
+}
+
+// Only the bytes that the game hasn't changed since then
+static void restore_trainer(const Pokes_Trainer* trainer)
+{
+    for (int i = trainer->first_poke + trainer->poke_count - 1; i >= trainer->first_poke; i--)
+    {
+        Poke* poke = &pokes[i];
+        if (poke->is_written && is_ram(poke) && read_memory(poke) == poke->written)
+        {
+            write_memory(poke, poke->previous);
+        }
+        poke->is_written = false;
+    }
+}
+
+// One that is off can have some bytes left, if the game or another trainer changed the others
+static bool has_written_bytes(const Pokes_Trainer* trainer)
+{
+    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
+    {
+        if (pokes[i].is_written)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Pokes_load(const char* file_name)
 {
     uint8_t* buffer;
@@ -325,36 +397,6 @@ char* Pokes_make_file(const Pokes_Value* values, int count)
     return text;
 }
 
-// The RAM page of a poke, or -1 if the address is the one that the CPU sees
-static int get_page(const Poke* poke)
-{
-    return (poke->bank & BANK_IGNORE) == 0 && poke->address >= PAGED_ADDRESS && Model_current->paging_enabled ? poke->bank & BANK_PAGE : -1;
-}
-
-static bool is_ram(const Poke* poke)
-{
-    return get_page(poke) != -1 || Memory_is_ram(poke->address);
-}
-
-static uint8_t read_memory(const Poke* poke)
-{
-    const int page = get_page(poke);
-    return page != -1 ? Memory_get_ram_page(page)[poke->address & PAGE_OFFSET_MASK] : Memory_read(poke->address);
-}
-
-static void write_memory(const Poke* poke, uint8_t value)
-{
-    const int page = get_page(poke);
-    if (page != -1)
-    {
-        Memory_write_ram_page(page, poke->address & PAGE_OFFSET_MASK, value);
-    }
-    else
-    {
-        Memory_write(poke->address, value);
-    }
-}
-
 bool Pokes_is_available(int trainer)
 {
     const Pokes_Trainer* t = &Pokes_trainers[trainer];
@@ -382,35 +424,6 @@ bool Pokes_is_on(int trainer)
     return true;
 }
 
-// The value is only for the pokes that ask for it
-static void write_trainer(const Pokes_Trainer* trainer, uint8_t value)
-{
-    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
-    {
-        Poke* poke = &pokes[i];
-        const uint8_t current = read_memory(poke);
-
-        poke->written = poke->value == ASK_VALUE ? value : (uint8_t)poke->value;
-        poke->previous = current == poke->written && poke->original != 0 ? poke->original : current;
-        poke->is_written = true;
-        write_memory(poke, poke->written);
-    }
-}
-
-// Only the bytes that the game hasn't changed since then
-static void restore_trainer(const Pokes_Trainer* trainer)
-{
-    for (int i = trainer->first_poke + trainer->poke_count - 1; i >= trainer->first_poke; i--)
-    {
-        Poke* poke = &pokes[i];
-        if (poke->is_written && is_ram(poke) && read_memory(poke) == poke->written)
-        {
-            write_memory(poke, poke->previous);
-        }
-        poke->is_written = false;
-    }
-}
-
 int Pokes_get_value(int trainer)
 {
     const Pokes_Trainer* t = &Pokes_trainers[trainer];
@@ -422,19 +435,6 @@ int Pokes_get_value(int trainer)
         }
     }
     return -1;
-}
-
-// One that is off can have some bytes left, if the game or another trainer changed the others
-static bool has_written_bytes(const Pokes_Trainer* trainer)
-{
-    for (int i = trainer->first_poke; i < trainer->first_poke + trainer->poke_count; i++)
-    {
-        if (pokes[i].is_written)
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 void Pokes_apply(const Pokes_Change* changes)

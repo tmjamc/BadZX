@@ -153,6 +153,20 @@ static void read_data(uint16_t address, int pc, const Rom_NamesPlace* place, Lis
     }
 }
 
+// The start of the line that has the address, from a place before it that is the start of a line
+static uint16_t walk_to(uint16_t start, uint16_t address, int pc)
+{
+    while (true)
+    {
+        const uint16_t next = Listing_get_next(start, pc);
+        if (next > address || next <= start)
+        {
+            return start;
+        }
+        start = next;
+    }
+}
+
 void Listing_get_line(uint16_t address, int pc, Listing_Line* line)
 {
     memset(line, 0, sizeof(*line));
@@ -190,20 +204,6 @@ uint16_t Listing_get_next(uint16_t address, int pc)
     Listing_Line line;
     Listing_get_line(address, pc, &line);
     return (uint16_t)(address + line.length);
-}
-
-// The start of the line that has the address, from a place before it that is the start of a line
-static uint16_t walk_to(uint16_t start, uint16_t address, int pc)
-{
-    while (true)
-    {
-        const uint16_t next = Listing_get_next(start, pc);
-        if (next > address || next <= start)
-        {
-            return start;
-        }
-        start = next;
-    }
 }
 
 uint16_t Listing_get_start(uint16_t address, int pc)

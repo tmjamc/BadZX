@@ -96,6 +96,8 @@ typedef struct
     size_t capacity;
 } Output;
 
+static Platform_Atomic cancelled;
+
 static inline int get_sample(const Samples* samples, uint32_t index)
 {
     const uint8_t* p = samples->data + (size_t)index * samples->frame_size;
@@ -173,8 +175,6 @@ static bool add_edge(Signal* signal, uint32_t sample)
     signal->edges[signal->count++] = sample;
     return true;
 }
-
-static Platform_Atomic cancelled;
 
 static bool read_signal(const Samples* samples, Reader reader, Signal* signal)
 {

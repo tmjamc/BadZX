@@ -53,10 +53,7 @@
 
 void UI_action_close_context(void)
 {
-    if (UI_window_find_index(&UI_window_context_menu) != -1)
-    {
-        UI_window_close(NULL, false);
-    }
+    UI_window_context_menu_close();
 }
 
 #pragma region Screenshot, pause, reset and NMI

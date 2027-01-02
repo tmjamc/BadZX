@@ -8,6 +8,10 @@ Opening files
   a terminal. On macOS, also dropping it on the icon of the Dock. On Linux, run
   add-to-menu.sh again to have it in the file manager.
 
+Context menu
+------------
+- It's shorter: the managers, the tools and the options of the view are in submenus.
+
 Joysticks
 ---------
 - Autofire: repeats the fire button of a controller while you hold it, at three speeds.

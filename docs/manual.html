@@ -199,7 +199,7 @@ function toggleTheme()
 </figure>
 <ul>
     <li><b>Top menu.</b> Move the mouse and a bar of buttons appears at the top of the screen. Hold the mouse still over a button to see its name.</li>
-    <li><b>Context menu.</b> Right-click anywhere for the main commands, with their keyboard shortcuts. The arrow keys and <kbd>Enter</kbd> also work in it.</li>
+    <li><b>Context menu.</b> Right-click anywhere for the main commands, with their keyboard shortcuts. <b>Managers</b>, <b>Tools</b> and <b>View</b> open a submenu. The arrow keys and <kbd>Enter</kbd> also work: the right arrow opens a submenu, and the left one closes it.</li>
     <li><b>Hiding.</b> The menu and the windows disappear when the mouse has been still for about 3 seconds, and come back when you move it. To keep one always visible, click the pin at its top right.</li>
     <li><b>A separate window.</b> <b>Detach UI</b>, in the top menu, moves the menus and windows out of the Spectrum's screen, for example to a second monitor. The same button, now <b>Attach UI</b>, brings them back.</li>
 </ul>
@@ -412,7 +412,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="screenshots">Screenshots</h2>
-<p>Press <kbd>F10</kbd>, or choose <b>Take screenshot</b> in the context menu. A window asks how to save the picture, <b>As shown</b> or <b>Raw</b>:</p>
+<p>Press <kbd>F10</kbd>, or choose <b>Tools</b>, <b>Take screenshot</b> in the context menu. A window asks how to save the picture, <b>As shown</b> or <b>Raw</b>:</p>
 <ul>
     <li><b>As shown</b> is what you see, with its size and its <a href="#filters">screen filter</a>, but without the menus, the windows or the black bars at the sides.</li>
     <li><b>Raw</b> has the pixels of the Spectrum, without any filter. <b>Include border</b> keeps the border around them. <b>Disable GigaScreen</b> saves the last picture alone, without mixing it with the one before; it can only be chosen if <a href="#other-display">Gigascreen</a> is on.</li>
@@ -428,7 +428,7 @@ function toggleTheme()
     <li>Some trainers ask for a value, such as the number of lives. They show the current one instead of the mark. To change it, type the new one, from 0 to 255. They can't be turned off, but you can write another value.</li>
     <li>Choose <b>OK</b>, or press <kbd>Enter</kbd>, to write all the changes in the memory of the Spectrum. <b>Cancel</b> and <kbd>Esc</kbd> change nothing.</li>
 </ol>
-<p>To change them later, choose <b>Pokes</b> in the context menu: BadZX remembers the last file until you close it. The <b>Open</b> button of the window opens another one.</p>
+<p>To change them later, choose <b>Tools</b>, <b>Pokes</b> in the context menu: BadZX remembers the last file until you close it. The <b>Open</b> button of the window opens another one.</p>
 <ul>
     <li>A reset or a snapshot turns them all off, because it replaces the memory. A trainer also loses its mark if the game changes that part of the memory, for example when it loads a level: turn it on again.</li>
     <li>A snapshot saved with a trainer on keeps its effect.</li>
@@ -438,7 +438,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="managers">The managers</h2>
-<p>The tape, disk, sound and RZX managers, and the on-screen keyboard, are small windows that can stay open while you play. Open and close them from the context menu, or from the top menu all but the RZX one. Drag their title bar to move them, and pin them to keep them visible. BadZX remembers where they were, and opens again the ones you left open.</p>
+<p>The tape, disk, sound and RZX managers, and the on-screen keyboard, are small windows that can stay open while you play. Open and close them from <b>Managers</b> and <b>Tools</b> in the context menu, or from the top menu all but the RZX one. Drag their title bar to move them, and pin them to keep them visible. BadZX remembers where they were, and opens again the ones you left open.</p>
 
 <h3 id="tape-manager">Tape manager</h3>
 <p>Press <kbd>F8</kbd>. It shows the tape's blocks and which one is playing.</p>
@@ -523,7 +523,7 @@ function toggleTheme()
 <ul>
     <li><b>Saving:</b> what the programs save goes straight to the image, as on a real card, and can't be undone: keep a copy of the images you care about. It can't be rewound either: after a save, the rewind and the <b>Step back</b> of the debugger start again from there.</li>
     <li><b>Read only,</b> in the same page or in the SD card manager, protects the image: the programs get an error when they try to save. Turning it off resets the Spectrum, because another program may have changed the image in the meantime.</li>
-    <li><b>SD card manager:</b> with the DivMMC turned on, it's in the context menu and in the top menu, where a green mark shows that the card is working. It inserts another card, which resets the Spectrum, or ejects the one it has. Don't eject it while the light is on.</li>
+    <li><b>SD card manager:</b> with the DivMMC turned on, it's in <b>Managers</b>, in the context menu, and in the top menu, where a green mark shows that the card is working. It inserts another card, which resets the Spectrum, or ejects the one it has. Don't eject it while the light is on.</li>
     <li>Only one BadZX at a time can write to an image. If another one is using it, or the file is write protected, the card is read only and a message says so.</li>
     <li><b>With a folder,</b> the files that you add, change or delete are noticed when it's inserted again or BadZX starts. Hidden files aren't shown, nor the ones of 4 GB or more. The names that don't have 8 letters and an extension of 3 are shortened, as <code>LONGNA~1.TAP</code>. A folder with more than 200,000 files can't be used.</li>
     <li>If esxDOS shows an error beside <code>NMI.SYS</code> and <kbd>F4</kbd> does nothing, the card may be prepared for an interface with a Z80 DMA, as the MB03+. In its file <code>SYS\CONFIG\ESXDOS.CFG</code>, change <code>DMA=1</code> to <code>DMA=0</code>.</li>
@@ -534,7 +534,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="printer">ZX Printer</h2>
-<p>The small printer of Sinclair, which burned the dots on a silver paper. Choose <b>ZX Printer</b> in the context menu to open its window, and check <b>Connected</b>. The paper appears there while the Spectrum prints.</p>
+<p>The small printer of Sinclair, which burned the dots on a silver paper. Choose <b>Tools</b>, <b>ZX Printer</b> in the context menu to open its window, and check <b>Connected</b>. The paper appears there while the Spectrum prints.</p>
 <ul>
     <li><b>From BASIC,</b> use <code>LPRINT</code>, <code>LLIST</code> and <code>COPY</code>, which prints the screen. In the 128K models, choose 48 BASIC first: the 128 BASIC prints through another port. <b>BREAK</b> stops it.</li>
     <li><b>Speed:</b> it prints as slowly as the real one. A <code>COPY</code> takes about 14 seconds; <kbd>F7</kbd> makes it faster.</li>
@@ -544,7 +544,7 @@ function toggleTheme()
 <p>Going back with the rewind doesn't erase what was printed, and nothing is printed while an RZX recording plays. The Covox uses the same port, so it's silent while the printer is connected, except on the Scorpion, where it has another port.</p>
 
 <h2 id="debugger">Debugger</h2>
-<p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>
+<p>To see what a program does inside, press <kbd>F12</kbd> or choose <b>Tools</b>, <b>Debugger</b> in the context menu. The emulation stops, and a window shows the instructions of the Z80, with the next one highlighted, and the state of the machine. All the numbers are hexadecimal, except the T-states.</p>
 <div class="scroll">
 <table>
     <tr><th>Key</th><th>While it's stopped</th></tr>
@@ -573,7 +573,7 @@ function toggleTheme()
 <p>If the window covers the game, <b>detach the UI</b> to have it apart, even on another monitor.</p>
 
 <h3 id="memory-search">Memory search: find the lives of a game</h3>
-<p>To make your own pokes, choose <b>Memory search</b> in the context menu, or the button with the magnifying glass in the debugger. It works while you play:</p>
+<p>To make your own pokes, choose <b>Tools</b>, <b>Memory search</b> in the context menu, or the button with the magnifying glass in the debugger. It works while you play:</p>
 <ol>
     <li>With <b>Equal to</b>, type the lives you have now and press <kbd>Enter</kbd>. The window lists all the addresses of the RAM with that value.</li>
     <li>Lose a life, type the new number and search again, or choose <b>Lower</b>. Only the addresses that also match this time stay. Repeat it until there are few left.</li>
@@ -589,7 +589,7 @@ function toggleTheme()
 </ul>
 
 <h2 id="rzx">Recording your games (RZX)</h2>
-<p>An RZX recording keeps everything you do in a game, not a video, so it takes little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
+<p>An RZX recording keeps everything you do in a game, not a video, so it takes little space. Anyone can play it back in BadZX or in another emulator that supports the format. The <b>RZX Recording manager</b>, in <b>Managers</b> of the context menu, does all of this. The Inves and the <a href="#custom-models">custom models</a> can't be recorded.</p>
 
 <h3 id="rzx-record">Record</h3>
 <ol>
@@ -711,7 +711,7 @@ function toggleTheme()
 <p>The window doesn't open while an <a href="#rzx">RZX recording</a> plays.</p>
 
 <h3 id="screen-keyboard">On-screen keyboard</h3>
-<p>Choose <b>Keyboard</b> in either menu to see the Spectrum's keyboard, with the words and symbols of each key.</p>
+<p>Choose <b>Keyboard</b> in the top menu, or in <b>Tools</b> of the context menu, to see the Spectrum's keyboard, with the words and symbols of each key.</p>
 <ul>
     <li>Click a key to press it. It stays down while you hold the mouse button.</li>
     <li>CAPS SHIFT and SYMBOL SHIFT stay down until you click them again. To type <code>"</code>, click SYMBOL SHIFT, then P, then SYMBOL SHIFT.</li>

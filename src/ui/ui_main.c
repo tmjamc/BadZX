@@ -199,7 +199,13 @@ static void update_window_under_mouse(void)
     UI_window_under_mouse = NULL;
     mouse_hovering_resizing = false;
 
-    for (int i = UI_modal_count ? window_count - 1 : 0; i < window_count; i++)
+    int first_window = 0;
+    if (UI_modal_count)
+    {
+        first_window = window_list[window_count - 1]->menu != NULL ? window_count - 2 : window_count - 1;
+    }
+
+    for (int i = first_window; i < window_count; i++)
     {
         UI_Window* window = window_list[i];
         if (UI_mouse_x > window->x && UI_mouse_x < window->x + window->width && UI_mouse_y > window->y && UI_mouse_y < window->y + window->height &&
@@ -482,7 +488,12 @@ static void process_mouse_button(uint8_t button, bool pressed)
     {
         if (UI_modal_count)
         {
+            UI_Window* menu = window_list[window_count - 1]->menu;
             UI_window_close(NULL, false);
+            if (menu != NULL)
+            {
+                UI_window_close(menu, true);
+            }
 
             if (!UI_modal_count && paused_by_modal && Main_paused)
             {
@@ -498,7 +509,7 @@ static void process_mouse_button(uint8_t button, bool pressed)
     }
 
     const int window_index = UI_window_find_index(UI_window_under_mouse);
-    if (window_index >= 0)
+    if (window_index >= 0 && ~UI_window_under_mouse->flags & UI_WINDOW_MODAL) // A submenu stays over its menu
     {
         bring_window_to_front(window_index);
     }

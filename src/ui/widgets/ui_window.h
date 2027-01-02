@@ -41,6 +41,7 @@ typedef struct UI_Window
     void(*on_char)(uint32_t c); // Unicode characters typed in modal windows, except while editing text
     int focus; // Number of the control with the focus, or 0 (see ui_focus.h)
     bool focus_visible;
+    struct UI_Window* menu; // Of a submenu: the one that opened it, which also receives the mouse
 } UI_Window;
 
 // The size of a window with a message and a row of buttons, which fits both up to the width of the viewport

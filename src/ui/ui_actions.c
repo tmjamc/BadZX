@@ -13,6 +13,7 @@
 #include "snapshot.h"
 #include "screenshot.h"
 #include "rzx.h"
+#include "spectrum.h"
 #include "wd_1793.h"
 #include "u_pd_765_a.h"
 #include "divmmc.h"
@@ -80,6 +81,8 @@
 #define MESSAGE_MANUAL_MISSING UI_TEXT_ICON_WARNING " Manual not found." UI_TEXT_DETAIL "manual.html must be in the folder of BadZX."
 #define MESSAGE_CARD_READ_ONLY UI_TEXT_ICON_WARNING " The SD card is read only." UI_TEXT_DETAIL "Its file is write protected, or in use."
 #define MESSAGE_NMI_NOT_AVAILABLE UI_TEXT_ICON_WARNING " No NMI button." UI_TEXT_DETAIL "It's on the DivMMC, which isn't connected."
+#define MESSAGE_MAGIC_NOT_IN_RECORDING UI_TEXT_ICON_WARNING " No Magic button." UI_TEXT_DETAIL "An RZX recording can't keep it."
+#define MESSAGE_MAGIC_MISSED UI_TEXT_ICON_WARNING " The monitor didn't open." UI_TEXT_DETAIL "It only opens from a program in RAM."
 #define MESSAGE_NMI_NOT_STARTED UI_TEXT_ICON_WARNING " The DivMMC hasn't started." UI_TEXT_DETAIL "Reset the Spectrum to start it."
 #define MESSAGE_MANUAL_ERROR   UI_TEXT_ICON_WARNING " Manual not opened." UI_TEXT_DETAIL "The system could not open manual.html."
 
@@ -891,7 +894,15 @@ void UI_action_nmi(void)
         return;
     }
 
-    if (!DivMMC_connected || Rzx_playing)
+    if (Spectrum_has_magic_button())
+    {
+        Spectrum_press_magic_button();
+    }
+    else if (Model_current->id == MODEL_SCORPION_256K_ID && Settings_current.devices.beta_disk)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_MAGIC_NOT_IN_RECORDING);
+    }
+    else if (!DivMMC_connected || Rzx_playing)
     {
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_NMI_NOT_AVAILABLE);
     }
@@ -902,6 +913,14 @@ void UI_action_nmi(void)
     else
     {
         DivMMC_press_nmi_button();
+    }
+}
+
+void UI_action_update_magic_button(void)
+{
+    if (Spectrum_take_magic_button_missed())
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_MAGIC_MISSED);
     }
 }
 

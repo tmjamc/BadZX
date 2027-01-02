@@ -966,6 +966,7 @@ static void thread_run(void* data)
         update_rzx_autosave(paused);
         UI_action_update_tape_saving();
         UI_action_update_disks();
+        UI_action_update_magic_button();
 
         if (UI_window_tape_manager_is_converting())
         {

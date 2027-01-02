@@ -504,6 +504,13 @@ void Memory_set_beta_disk_rom(bool enable)
     map_device();
 }
 
+void Memory_page_scorpion_button(void)
+{
+    // With its RAM at 0 too, until the monitor writes the port
+    port_1ffd &= (uint8_t)~SCORPION_RAM_AT_0;
+    Memory_set_beta_disk_rom(true);
+}
+
 void Memory_set_device_pages(uint8_t* low_page, uint8_t* high_page, bool is_high_page_writable)
 {
     device_low_page = low_page;

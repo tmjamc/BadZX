@@ -9,6 +9,7 @@
 #include "ui_text.h"
 #include "settings.h"
 #include "rzx.h"
+#include "spectrum.h"
 #include "divmmc.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
@@ -51,7 +52,7 @@ static float get_separator_margin(void)
 
 static float get_menu_height(void)
 {
-    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0) + (DivMMC_connected ? 1 : 0) + (Settings_current.devices.divmmc ? 1 : 0);
+    const int item_count = ITEM_COUNT + (Rzx_playing ? 1 : 0) + (DivMMC_connected || Spectrum_has_magic_button() ? 1 : 0) + (Settings_current.devices.divmmc ? 1 : 0);
     return get_item_height() * (float)item_count + (get_separator_margin() * 2.0f + ITEM_GAP) * SEPARATOR_COUNT + UI_theme_current->CONTROLS_MARGIN * 2.0f;
 }
 
@@ -113,6 +114,10 @@ static void render(UI_Window* window)
     if (DivMMC_connected)
     {
         render_action(window, "      NMI button", UI_action_nmi, SHORTCUTS_ACTION_NMI, left_x, &y);
+    }
+    else if (Spectrum_has_magic_button())
+    {
+        render_action(window, "      Magic button", UI_action_nmi, SHORTCUTS_ACTION_NMI, left_x, &y);
     }
     render_action(window, "      Pokes", UI_action_pokes, SHORTCUTS_ACTION_POKES, left_x, &y);
 

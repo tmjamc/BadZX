@@ -13,3 +13,4 @@ plus3 | 1750 | BadZX_Deploy\games\dsk\Alien Syndrome.dsk | REWIND 5:RESET 150:CS
 48k | 400 | tapes\TESTS\TSTR (1998)(Gimeno Fortea, Pedro)[!].zip\TSTR.BIN | ROM REWIND
 scorpion | 3500 | tapes\edge-tests\48k\Cobra.tzx | NOINSTANT REWIND
 scorpion | 1509 | BadZX_Deploy\demos\pentagon\the_pencils_party.trd | REWIND
+scorpion | 900 | BadZX_Deploy\demos\pentagon\esprit.trd | 500:MAGIC 600:0 REWIND

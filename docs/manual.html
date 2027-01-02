@@ -328,6 +328,14 @@ function toggleTheme()
 </ul>
 <p>If a game made for the 48K fails on a 128K model, try it on the 48K. The Inves, a Spanish clone, also has small differences that some games don't expect.</p>
 
+<h4 id="magic-button">The Magic button of the Scorpion</h4>
+<p>Press <kbd>F4</kbd>, or choose <b>Magic button</b> in the context menu, to stop the program and open the service monitor of the Scorpion. It can show and change the memory and the registers, save the program and print the screen. <b>0</b> (Continue program) goes back to it.</p>
+<ul>
+    <li>As on the real machine, it only opens while the Scorpion runs something outside its ROM. It does in almost any game and in the main menu, but not while the 48K BASIC waits for a key. BadZX tells you if it couldn't open.</li>
+    <li>The monitor keeps its data in the part of the 256K that the 128K doesn't have. If a program uses that memory too, it can't be stopped this way.</li>
+    <li>It doesn't work while you record or play an RZX recording, as the format can't keep it.</li>
+</ul>
+
 <h3 id="custom-models">Custom models</h3>
 <p>You can add your own models to the list: a copy of one of the models above, with other ROMs, or with a sound chip or a disk interface that it didn't have. For example, a 48K with AY music, or a 128K with the Spanish ROMs.</p>
 <ol>
@@ -630,7 +638,7 @@ function toggleTheme()
     <tr><td><kbd>F1</kbd></td><td>Help: open this manual</td></tr>
     <tr><td><kbd>F2</kbd></td><td>Save snapshot</td></tr>
     <tr><td><kbd>F3</kbd></td><td>Open media</td></tr>
-    <tr><td><kbd>F4</kbd></td><td>NMI button of the <a href="#divmmc">DivMMC</a></td></tr>
+    <tr><td><kbd>F4</kbd></td><td>NMI button of the <a href="#divmmc">DivMMC</a>, or <a href="#magic-button">Magic button</a> of the Scorpion</td></tr>
     <tr><td><kbd>F5</kbd></td><td>Reset</td></tr>
     <tr><td><kbd>F6</kbd> (hold)</td><td><a href="#rewind">Go back</a> in the last minute</td></tr>
     <tr><td><kbd>F7</kbd> (hold)</td><td>Fast forward</td></tr>

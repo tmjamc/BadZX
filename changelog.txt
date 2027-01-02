@@ -5,6 +5,7 @@ New model: Scorpion ZS-256
 --------------------------
 - A Russian clone with 256K of RAM, the AY, a Beta Disk and its service monitor.
 - To run a TR-DOS disk on it, choose it in the open window. BadZX proposes it when the disk was made for it.
+- F4 presses its Magic button, which stops the program and opens the monitor.
 
 
 BadZX v0.10.0-alpha - changes since v0.9.0-alpha (1 January 2027)

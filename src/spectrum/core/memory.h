@@ -60,6 +60,7 @@ void Memory_set_ram_page(int page, const uint8_t* data); // The 16K, also if the
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
 bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back
 void Memory_set_beta_disk_rom(bool enable);
+void Memory_page_scorpion_button(void); // The ROM that the NMI of the Magic button runs: TR-DOS, which goes on in the monitor, or the monitor
 
 // Two pages of 8K of a device over the ROM of the model, which stay there until it changes them, or NULL for the ROM. The low one can't be
 // written. They aren't seen with RAM at 0 (the special paging of the +2A and +3), as a device can only turn off the ROM

@@ -15,3 +15,4 @@ pentagon | 200 | roms\128p-0.rom | ROM
 pentagon | 400 | snapshots\128k_pentagon_trd_run.z80
 scorpion | 250 | roms\scorpion-0.rom | ROM
 scorpion | 400 | snapshots\256k_scorpion_trd_run.z80
+scorpion | 400 | roms\scorpion-0.rom | ROM 300:MAGIC

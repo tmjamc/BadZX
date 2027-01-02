@@ -29,6 +29,7 @@
 //           "frame:INSERT" inserts that file, to load it again.
 //           "frame:NEWDISK" inserts an empty disk in drive A, and "frame:SAVEDISK" saves the one that is there as .saved.trd or
 //           .saved.dsk (in the output folder), shows its checksum and inserts that file.
+//           "frame:MAGIC" presses the Magic button of the Scorpion.
 //           Disks (.trd and .scl on the Pentagon, .dsk on the +3, whatever the model of the line says) start as in the
 //           emulator. After the last frame a line shows how long the drive worked, the last track it reached and a checksum
 //           of the state of the controller, the CPU and the RAM along the run, to compare two builds. Compare the same list:
@@ -125,6 +126,7 @@ typedef struct
     bool take_over;
     bool insert_saved;
     bool new_disk;
+    bool magic;
     bool save_disk;
     uint8_t rows[KEYBOARD_ROWS];
 } Event;
@@ -366,6 +368,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(colon + 1, "NEWDISK") == 0)
         {
             event->new_disk = true;
+            continue;
+        }
+
+        if (_stricmp(colon + 1, "MAGIC") == 0)
+        {
+            event->magic = true;
             continue;
         }
 
@@ -1291,7 +1299,7 @@ static void press_keys(int frame, const Event* events, int event_count)
 
     for (int i = 0; i < event_count; i++)
     {
-        if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
+        if (!events[i].shot && !events[i].reset && !events[i].bookmark && !events[i].cut && !events[i].undo && !events[i].take_over && !events[i].insert_saved && !events[i].new_disk && !events[i].save_disk && !events[i].magic && frame >= events[i].frame && frame < events[i].frame + KEY_HOLD_FRAMES)
         {
             for (int row = 0; row < KEYBOARD_ROWS; row++)
             {
@@ -1312,6 +1320,11 @@ static void emulate_again(int state, uint32_t end_number, int frames, const Even
             if (events[i].reset && events[i].frame == frame)
             {
                 Spectrum_reset();
+            }
+
+            if (events[i].magic && events[i].frame == frame)
+            {
+                Spectrum_press_magic_button();
             }
         }
 
@@ -1490,6 +1503,11 @@ static void run_test(int index, const Test_ListModel* model, int frames, const c
             if (events[i].reset && events[i].frame == frame)
             {
                 Spectrum_reset();
+            }
+
+            if (events[i].magic && events[i].frame == frame)
+            {
+                Spectrum_press_magic_button();
             }
 
             if (events[i].bookmark && events[i].frame == frame)

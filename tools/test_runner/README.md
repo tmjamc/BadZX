@@ -67,6 +67,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
     `frame:INSERT` inserts that file, to load it again.
   - `frame:NEWDISK` inserts an empty disk in drive A. `frame:SAVEDISK` saves the disk that is there as `.saved.trd` or
     `.saved.dsk` (into the output folder), shows its checksum and inserts that file.
+  - `frame:MAGIC` presses the Magic button of the Scorpion, which opens its monitor.
   - `frame:BOOKMARK` inserts a bookmark in the recording. The file is also played from each bookmark.
   - `frame:CUT500` goes back to the frame 500 of the recording and records again from there. `frame:UNDO` undoes the last one, or
     does it again, and goes on recording at the end.

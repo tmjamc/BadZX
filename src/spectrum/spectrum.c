@@ -37,6 +37,8 @@
 
 #define SEEK_DRAWN_FRAMES                   6 // The last ones, for GigaScreen and the flash bug, which use the previous ones. The frames of a recording around a cut can be very short
 
+#define MAGIC_BUTTON_FRAMES                 50 // What the button waits for an instruction outside the ROM
+
 #define KEYBOARD_ROWS                       8
 
 #define FLAG_CARRY                          0x01
@@ -52,6 +54,10 @@ bool Spectrum_throttle = false;
 static bool frame_stopped = false; // The debugger stopped in the middle of a frame
 static int stopped_frame;
 
+static bool magic_button_pressed = false;
+static bool magic_button_missed = false;
+static int magic_button_frame;
+
 static inline void update_beta_disk_rom(void)
 {
     if (Memory_beta_disk_rom_enabled)
@@ -65,6 +71,35 @@ static inline void update_beta_disk_rom(void)
     {
         Memory_set_beta_disk_rom(true);
     }
+}
+
+// Returns true if the CPU has taken the NMI: a step of its own, as the interrupts
+static NO_INLINE bool step_magic_button(void)
+{
+    if (!Spectrum_has_magic_button())
+    {
+        magic_button_pressed = false;
+        return false;
+    }
+
+    if (Z80_registers.pc.w < BETA_DISK_ROM_EXIT_ADDRESS)
+    {
+        if (ULA_current_frame - magic_button_frame >= MAGIC_BUTTON_FRAMES)
+        {
+            magic_button_pressed = false;
+            magic_button_missed = true;
+        }
+        return false;
+    }
+
+    if (!Z80_request_nmi())
+    {
+        return false;
+    }
+
+    magic_button_pressed = false;
+    Memory_page_scorpion_button();
+    return true;
 }
 
 // The T-states left of the interrupt signal of the ULA, 0 when it's not active
@@ -164,6 +199,11 @@ static FORCE_INLINE void step_cpu(void)
 {
     if (Settings_current.devices.beta_disk)
     {
+        if (magic_button_pressed && step_magic_button())
+        {
+            return;
+        }
+
         update_beta_disk_rom();
     }
 
@@ -334,6 +374,27 @@ void Spectrum_reset(void)
 void Spectrum_forget_stopped_frame(void)
 {
     frame_stopped = false;
+    magic_button_pressed = false;
+}
+
+// An RZX recording has no NMIs, so it would be out of sync
+bool Spectrum_has_magic_button(void)
+{
+    return Model_current->id == MODEL_SCORPION_256K_ID && Settings_current.devices.beta_disk && !Rzx_playing && !Rzx_recording;
+}
+
+void Spectrum_press_magic_button(void)
+{
+    magic_button_pressed = true;
+    magic_button_missed = false;
+    magic_button_frame = ULA_current_frame;
+}
+
+bool Spectrum_take_magic_button_missed(void)
+{
+    const bool missed = magic_button_missed;
+    magic_button_missed = false;
+    return missed;
 }
 
 static void start_frame(void)

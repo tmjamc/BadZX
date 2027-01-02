@@ -7,6 +7,11 @@ Opening files
 - "Open with" of Windows and Linux, and the name of a file after the one of the program in
   a terminal. On Linux, run add-to-menu.sh again to have it in the file manager.
 
+Fixes
+-----
+- macOS: the mouse pointer could stay hidden outside the window, and there were two over a
+  window of BadZX that wasn't active.
+
 
 BadZX v0.11.0-alpha - changes since v0.10.0-alpha (2 January 2027)
 ==================================================================

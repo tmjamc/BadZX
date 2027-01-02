@@ -92,6 +92,15 @@ void Window_macos_share_full_screen(GLFWwindow* window)
     }
 }
 
+void Window_macos_update_pointer(GLFWwindow* window)
+{
+    @autoreleasepool
+    {
+        // What the view of GLFW does when the system asks for the pointer. It doesn't use the event, and it keeps the count of GLFW right
+        [[(NSWindow*)glfwGetCocoaWindow(window) contentView] cursorUpdate:[NSApp currentEvent]];
+    }
+}
+
 void Window_macos_protect_context(GLFWwindow* window)
 {
     object_setClass(glfwGetNSGLContext(window), [BadZXContext class]);

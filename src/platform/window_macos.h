@@ -18,6 +18,10 @@ void Window_macos_disable_full_screen_button(GLFWwindow* window);
 // manual
 void Window_macos_share_full_screen(GLFWwindow* window);
 
+// Shows or hides the pointer, as the mode of the window says. GLFW doesn't do it when the mode changes with the pointer already outside the window
+// or without the focus, and it stays hidden
+void Window_macos_update_pointer(GLFWwindow* window);
+
 // When a window changes its size, the main thread updates its OpenGL context, and it crashes if the emulation thread is drawing with it.
 // Once protected, the update waits until the context is unlocked
 void Window_macos_protect_context(GLFWwindow* window);

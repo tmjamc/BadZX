@@ -10,6 +10,9 @@
 #include "keyboard.h"
 #include "kempston_mouse.h"
 #include "ui_main.h"
+#ifdef __APPLE__
+#include "window_macos.h"
+#endif
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -245,9 +248,36 @@ static void send_mouse_movement(double x, double y)
     captured_y = pixel_y;
 }
 
+static void show_pointer(GLFWwindow* window)
+{
+#ifdef __APPLE__
+    const bool was_hidden = glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_NORMAL;
+#endif
+
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+
+#ifdef __APPLE__
+    if (was_hidden)
+    {
+        Window_macos_update_pointer(window);
+    }
+#endif
+}
+
+// macOS doesn't hide it over a window without the focus, and there would be two
+static bool can_hide_pointer(GLFWwindow* window)
+{
+#ifdef __APPLE__
+    return glfwGetWindowAttrib(window, GLFW_FOCUSED);
+#else
+    (void)window;
+    return true;
+#endif
+}
+
 static void leave_client_area(GLFWwindow* window)
 {
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    show_pointer(window);
 
     // GLFW doesn't change it outside the window, where the mouse can be while a button is held
     Platform_show_pointer();
@@ -269,7 +299,7 @@ static void on_mouse_position(GLFWwindow* window, double x, double y)
 
     if (!has_ui(window))
     {
-        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        show_pointer(window);
         return;
     }
 
@@ -280,7 +310,7 @@ static void on_mouse_position(GLFWwindow* window, double x, double y)
     int height;
     glfwGetWindowSize(window, &width, &height);
 
-    if (x >= 0.0 && x <= width && y >= 0.0 && y <= height)
+    if (x >= 0.0 && x <= width && y >= 0.0 && y <= height && can_hide_pointer(window))
     {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
         App_cursor_outside_client = false;

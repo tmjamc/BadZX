@@ -38,7 +38,7 @@
 
 #define PORT_1FFD_MOTOR            0x08
 #define PORT_7FFD_SCREEN           0x08 // The screen is in bank 7
-#define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshot, at 0x5d3e
+#define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshots, at 0x5d3e
 #define TRD_RUN_NAME_OFFSET        0x1d3e
 
 static Snapshot_Z80Result read_file(const char* file_name, uint8_t** buffer, size_t* length)
@@ -202,10 +202,12 @@ bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model)
 }
 
 // Applies the snapshot that runs a program of the Beta disk in a drive, chosen from its catalog
-bool Snapshot_z80_apply_beta_disk_boot(int unit)
+bool Snapshot_z80_apply_beta_disk_boot(int unit, Model_Id model_id)
 {
+    const int resource_id = model_id == MODEL_SCORPION_256K_ID ? IDR_SNAPSHOT_256K_SCORPION_TRD_RUN : IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN;
+
     Snapshot_Z80Result result;
-    Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN, &result);
+    Snapshot_Z80* snapshot = Snapshot_z80_read_from_resource(resource_id, &result);
     if (snapshot == NULL)
     {
         return false;

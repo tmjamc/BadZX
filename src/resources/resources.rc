@@ -62,6 +62,9 @@ IDR_SNAPSHOT_128K_PENTAGON_TRD_RUN   SNAPSHOT "snapshots/128k_pentagon_trd_run.z
 IDR_SNAPSHOT_128K_P3_LOAD            SNAPSHOT "snapshots/128k_p3_load.z80"
 IDR_SNAPSHOT_128K_P3_LOAD_CODE       SNAPSHOT "snapshots/128k_p3_load_code.z80"
 IDR_SNAPSHOT_128K_P3_LOAD_DSK        SNAPSHOT "snapshots/128k_p3_load_dsk.z80"
+IDR_SNAPSHOT_256K_SCORPION_LOAD      SNAPSHOT "snapshots/256k_scorpion_load.z80"
+IDR_SNAPSHOT_256K_SCORPION_LOAD_CODE SNAPSHOT "snapshots/256k_scorpion_load_code.z80"
+IDR_SNAPSHOT_256K_SCORPION_TRD_RUN   SNAPSHOT "snapshots/256k_scorpion_trd_run.z80"
 
 IDR_ROM_48K                          ROM "roms/48.rom"
 IDR_ROM_128K_0                       ROM "roms/128-0.rom"

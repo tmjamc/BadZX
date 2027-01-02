@@ -88,9 +88,12 @@ static DiskState get_beta_disk(int drive)
     return get_disk_state(disk != NULL, disk != NULL ? disk->path : NULL, disk != NULL && disk->modified);
 }
 
+// The model chosen in the open dialog with the last disk
+static Model_Id selected_model;
+
 static void beta_auto_load(void)
 {
-    if (Snapshot_z80_apply_beta_disk_boot(0))
+    if (Snapshot_z80_apply_beta_disk_boot(0, selected_model))
     {
         Main_run_new_machine();
     }
@@ -169,7 +172,7 @@ static const Drive* opened_drive;
 static const Drive* asked_drive;
 static char asked_file[PATHS_SIZE];
 
-// The snapshots of the auto loads are of the Pentagon and the +3. A custom model with the drive stays, and the user starts the disk
+// The snapshots of the auto loads are of the Pentagon, the Scorpion and the +3. A custom model with the drive stays, and the user starts the disk
 static void auto_load(const DiskInterface* disk_interface)
 {
     if (Model_is_custom(Model_current) && disk_interface->is_enabled())
@@ -199,6 +202,7 @@ static void insert_asked_disk(void)
 static void insert_disk(const Drive* drive, const char* file_name)
 {
     asked_drive = drive;
+    selected_model = Model_choice_id(UI_window_open_file_selected_model);
     snprintf(asked_file, sizeof(asked_file), "%s", file_name);
     drive->disk_interface->ask_changes("Open disk", drive->index, insert_asked_disk);
 }

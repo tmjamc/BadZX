@@ -1093,10 +1093,10 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
     }
 }
 
-static bool load_disk(const char* path, DiskType type)
+static bool load_disk(const Test_ListModel* model, const char* path, DiskType type)
 {
     const bool loaded = type == DISK_BETA
-        ? WD_insert_disk(0, path) && Snapshot_z80_apply_beta_disk_boot(0)
+        ? WD_insert_disk(0, path) && Snapshot_z80_apply_beta_disk_boot(0, model->id)
         : UPD_insert_disk(0, path) && Snapshot_z80_apply_resource(IDR_SNAPSHOT_128K_P3_LOAD_DSK, NULL);
     if (loaded)
     {
@@ -1157,12 +1157,12 @@ static bool load_test(const Test_ListModel* model, const char* path)
     const uint16_t type = File_type_get(path);
     if (type & FILE_TYPE_BETA_DISKS)
     {
-        return load_disk(path, DISK_BETA);
+        return load_disk(model, path, DISK_BETA);
     }
 
     if (type & FILE_TYPE_DSK)
     {
-        return load_disk(path, DISK_P3DOS);
+        return load_disk(model, path, DISK_P3DOS);
     }
 
     if (type & FILE_TYPE_RZX)

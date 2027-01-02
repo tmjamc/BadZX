@@ -57,7 +57,7 @@ void Snapshot_z80_keep_custom_model(Snapshot_Z80* snapshot);
 // Reads an embedded .z80 snapshot and applies it, on the given model or the snapshot's one if model is NULL.
 // Returns false if the snapshot could not be read, leaving the machine unchanged.
 bool Snapshot_z80_apply_resource(int resource_id, const Model_Info* model);
-bool Snapshot_z80_apply_beta_disk_boot(int unit);
+bool Snapshot_z80_apply_beta_disk_boot(int unit, Model_Id model_id); // On the Scorpion if it's that model, otherwise on the Pentagon
 Snapshot_Z80* Snapshot_z80_capture(void);
 const uint8_t* Snapshot_get_screen(const Snapshot_Z80* snapshot); // The memory of the screen that it shows
 Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* file_name);

@@ -410,6 +410,9 @@ static int get_auto_load_resource(int choice, bool code)
         case MODEL_PENTAGON_128K_ID:
             return code ? IDR_SNAPSHOT_128K_PENTAGON_LOAD_CODE : IDR_SNAPSHOT_128K_PENTAGON_LOAD;
 
+        case MODEL_SCORPION_256K_ID:
+            return code ? IDR_SNAPSHOT_256K_SCORPION_LOAD_CODE : IDR_SNAPSHOT_256K_SCORPION_LOAD;
+
         default:
             return 0;
     }

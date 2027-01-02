@@ -55,6 +55,9 @@
 #define IDR_SNAPSHOT_16K_LOAD_CODE           2015
 #define IDR_SNAPSHOT_INVES_LOAD              2016
 #define IDR_SNAPSHOT_INVES_LOAD_CODE         2017
+#define IDR_SNAPSHOT_256K_SCORPION_LOAD      2018
+#define IDR_SNAPSHOT_256K_SCORPION_LOAD_CODE 2019
+#define IDR_SNAPSHOT_256K_SCORPION_TRD_RUN   2020
 
 #define IDR_ROM_48K                          3000
 #define IDR_ROM_128K_0                       3010

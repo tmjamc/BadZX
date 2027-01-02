@@ -26,7 +26,7 @@ static const Test_ListModel MODEL_NAMES[] =
     { "plus3", MODEL_ZX_SPECTRUM_128K_PLUS3_ID, IDR_SNAPSHOT_128K_P3_LOAD },
     { "inves", MODEL_INVES_SPECTRUM_PLUS_ID, IDR_SNAPSHOT_INVES_LOAD },
     { "pentagon", MODEL_PENTAGON_128K_ID, IDR_SNAPSHOT_128K_PENTAGON_LOAD },
-    { "scorpion", MODEL_SCORPION_256K_ID, 0 }, // No snapshot for its tapes yet
+    { "scorpion", MODEL_SCORPION_256K_ID, IDR_SNAPSHOT_256K_SCORPION_LOAD },
 };
 
 static char* trim(char* text)

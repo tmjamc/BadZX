@@ -38,9 +38,9 @@ test_runner <list file> <tests folder> <output folder>
 Each line of the list is `model | frames | file | events`, with the file relative to the tests folder. A path inside a
 zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
 
-- **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves`, `pentagon` or `scorpion` (without tapes yet). Tapes are loaded with the
+- **model:** `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `inves`, `pentagon` or `scorpion`. Tapes are loaded with the
   `LOAD ""` snapshot of the model, with the instant (unless `NOINSTANT`) and fast loading on. The snapshots (`.z80`, `.sna`, `.szx`, `.sp`, `.sem`) use their own model. An `.rzx` lists its blocks and plays the recording until its end (or the frames of the line), then prints whether it finished or lost sync (the frame, and the INs read and recorded).
-  Disks run on the Pentagon (`.trd`, `.scl`) or the +3 (`.dsk`), whatever the model of the line, and start as in the
+  Disks run on the Pentagon (`.trd`, `.scl`; on the Scorpion in the lines of `scorpion`) or the +3 (`.dsk`), whatever the model of the line, and start as in the
   emulator with "Auto load media". They are only changed in memory. After the run a `Disk:` line prints how many frames the
   drive worked, the last track it reached and a checksum of the state of the controller, the CPU and the RAM along the run.
 - **events** (optional, separated by spaces):

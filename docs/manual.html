@@ -216,7 +216,7 @@ function toggleTheme()
 <table>
     <tr><th>Type</th><th>Files</th><th>What happens</th></tr>
     <tr><td>Tapes</td><td><code>.tap</code> <code>.tzx</code> <code>.pzx</code> <code>.wav</code></td><td>The tape is inserted and, with auto load, starts loading. See <a href="#wav">recordings of tapes</a>.</td></tr>
-    <tr><td>Beta Disk (TR-DOS) disks</td><td><code>.trd</code> <code>.scl</code></td><td>The disk is inserted in drive A and, with auto load, runs on the Pentagon.</td></tr>
+    <tr><td>Beta Disk (TR-DOS) disks</td><td><code>.trd</code> <code>.scl</code></td><td>The disk is inserted in drive A and, with auto load, runs on the Pentagon or the Scorpion.</td></tr>
     <tr><td>+3 disks</td><td><code>.dsk</code></td><td>The disk is inserted in drive A and, with auto load, runs on the +3.</td></tr>
     <tr><td>Snapshots</td><td><code>.z80</code> <code>.sna</code> <code>.szx</code> <code>.sp</code> <code>.sem</code></td><td>The game continues from the moment it was saved, on the model of the snapshot.</td></tr>
     <tr><td>Recordings</td><td><code>.rzx</code></td><td>The <a href="#rzx-play">recorded game</a> is played back.</td></tr>
@@ -272,7 +272,7 @@ function toggleTheme()
             <li>If the panel is still looking for the game when you open the file, it loads on the model shown at that moment.</li>
         </ul>
     </li>
-    <li><b>Disks</b> always use the machine they were made for: the Pentagon for <code>.trd</code> and <code>.scl</code>, and the +3 for <code>.dsk</code>. On a TR-DOS disk, BadZX runs the program called <code>boot</code>. If there is none, it runs the last BASIC program on the disk.</li>
+    <li><b>Disks</b> only run on a machine with their drive. A <code>.dsk</code> uses the +3. A <code>.trd</code> or <code>.scl</code> uses the Scorpion if it's the model in the list, and the Pentagon with any other. On a TR-DOS disk, BadZX runs the program called <code>boot</code>. If there is none, it runs the last BASIC program on the disk.</li>
 </ul>
 <p>Auto load discards whatever was running, because it restarts the machine.</p>
 
@@ -349,7 +349,7 @@ function toggleTheme()
 <p>What is different in a custom model:</p>
 <ul>
     <li>With other ROMs, <a href="#auto-load">auto load</a> only inserts the tape. Load it as on a real Spectrum.</li>
-    <li>With auto load, a disk is only inserted if the model has its drive. Otherwise, it loads on the Pentagon or the +3.</li>
+    <li>With auto load, a disk is only inserted if the model has its drive. Otherwise, it loads on the Pentagon, the Scorpion or the +3.</li>
     <li>Its <a href="#saving">snapshots</a> are saved as the ones of the model it's based on. When you open a snapshot of that model, it stays on your custom model if it's the current one.</li>
     <li>It can't make <a href="#rzx">RZX recordings</a>.</li>
 </ul>

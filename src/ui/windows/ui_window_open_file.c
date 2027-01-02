@@ -184,7 +184,7 @@ static char game_row_path[PATHS_SIZE] = ""; // Of the selected row, or empty if 
 static bool game_zip_pending = false;       // The row is a zip, and its files aren't known yet
 static bool game_zip_listing = false;
 
-// The models for the machines of ZXDB, the best one first. The other machines, as the Scorpion, have none
+// The models for the machines of ZXDB, the best one first. The other machines, as the Timex, have none
 static const struct
 {
     const char* name;
@@ -201,7 +201,8 @@ GAME_MACHINES[] =
     { "ZX-Spectrum 128 +2A/+3",  { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
     { "ZX-Spectrum 128 +2B",     { MODEL_ZX_SPECTRUM_128K_PLUS2A_ID, MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
     { "ZX-Spectrum 128 +3",      { MODEL_ZX_SPECTRUM_128K_PLUS3_ID } },
-    { "Pentagon 128",            { MODEL_PENTAGON_128K_ID } }
+    { "Pentagon 128",            { MODEL_PENTAGON_128K_ID } },
+    { "Scorpion",                { MODEL_SCORPION_256K_ID } }
 };
 static int64_t game_ticks = 0;
 
@@ -940,11 +941,11 @@ static void render_candidates(const Game_Lookup* lookup, float x, float y, float
     }
 }
 
-// The model for the auto load of a tape: the one of the user if it's right for the game, otherwise the best one for it
+// The model for the auto load of a tape or a Beta disk: the one of the user if it's right for the game, otherwise the best one for it
 static int get_model_for_game(const Game_Lookup* lookup)
 {
-    const char* path = Game_lookup_get_path();
-    if (!(File_type_get(path) & FILE_TYPE_TAPES) || lookup->state != GAME_LOOKUP_FOUND)
+    const uint16_t type = File_type_get(Game_lookup_get_path());
+    if (!(type & (FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS)) || lookup->state != GAME_LOOKUP_FOUND)
     {
         return user_model_choice;
     }
@@ -955,6 +956,12 @@ static int get_model_for_game(const Game_Lookup* lookup)
         if (strcmp(lookup->game.machine, GAME_MACHINES[i].name) != 0)
         {
             continue;
+        }
+
+        // A disk with a game of another model only chooses between the ones with TR-DOS
+        if ((type & FILE_TYPE_BETA_DISKS) && !Model_get_info(models[0])->beta_disk)
+        {
+            break;
         }
 
         for (int j = 0; j < GAME_MODELS_MAX && models[j] != 0; j++)

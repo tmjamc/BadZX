@@ -85,6 +85,12 @@
 #define IM Z80_registers.im
 
 #define IS_CMOS 0
+
+#define FETCH_TACTS 4
+
+// Values of fetch_end_tacts that aren't a time
+#define NO_FETCH_END (-1)
+#define FETCH_JUST_ENDED (-2) // In a state just restored, whose clock may be another one
 #pragma endregion
 
 #pragma region State and tables
@@ -108,6 +114,8 @@ static const uint8_t overflow_sub[8] = { 0, FLAG_V, 0, 0, 0, 0, FLAG_V, 0 };
 // the prefix already fetched. No interrupt is accepted until the chain ends.
 static bool retry_opcode;
 static uint8_t last_q;
+
+static int64_t fetch_end_tacts = NO_FETCH_END; // ULA_tacts at the end of the last instruction that ended in a fetch, only near the end of a frame
 static uint8_t opcode;
 
 static void _0xcb(void);
@@ -1683,6 +1691,7 @@ void Z80_init(void)
     halted = false;
     interrupt_just_enabled = false;
     retry_opcode = false;
+    fetch_end_tacts = NO_FETCH_END;
     Q = 0;
     BC = DE = HL = 0;
     BC_= DE_= HL_= 0;
@@ -1733,6 +1742,18 @@ void Z80_execute_instruction(void)
     Q = 0;
 
     opcodes_main[opcode]();
+}
+
+void Z80_execute_instruction_at_frame_end(void)
+{
+    const int64_t start_tacts = ULA_tacts;
+    const uint32_t start_fetches = Z80_fetch_count;
+
+    Z80_execute_instruction();
+
+    // Nothing is contended there. An instruction that ends in a fetch has nothing else, and the other ones take longer than their fetches
+    const bool only_fetches = ULA_tacts - start_tacts == (int64_t)(Z80_fetch_count - start_fetches) * FETCH_TACTS;
+    fetch_end_tacts = only_fetches ? ULA_tacts : NO_FETCH_END;
 }
 
 bool Z80_request_interrupt(void)
@@ -1832,9 +1853,14 @@ bool Z80_has_pending_state(void)
     return interrupt_just_enabled || retry_opcode;
 }
 
+bool Z80_ended_in_fetch(void)
+{
+    return fetch_end_tacts == ULA_tacts || fetch_end_tacts == FETCH_JUST_ENDED;
+}
+
 Z80_InternalState Z80_get_internal_state(void)
 {
-    return (Z80_InternalState){ halted, iff2_read, interrupt_just_enabled, retry_opcode, retry_opcode ? opcode : 0 };
+    return (Z80_InternalState){ halted, iff2_read, interrupt_just_enabled, retry_opcode, retry_opcode ? opcode : 0, Z80_ended_in_fetch() };
 }
 
 void Z80_set_internal_state(const Z80_InternalState* state)
@@ -1844,6 +1870,7 @@ void Z80_set_internal_state(const Z80_InternalState* state)
     interrupt_just_enabled = state->interrupt_just_enabled;
     retry_opcode = state->retry_opcode;
     opcode = state->opcode;
+    fetch_end_tacts = state->ended_in_fetch ? FETCH_JUST_ENDED : NO_FETCH_END;
 }
 
 void Z80_xor_byte(uint8_t byte)

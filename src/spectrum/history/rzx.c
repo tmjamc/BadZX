@@ -240,12 +240,24 @@ static void update_info(uint32_t frame_count)
     }
 }
 
+// The interrupt signal has started in the last T-state of the frame before its own (late timings)
+static bool is_early_signal(void)
+{
+    return ULA_current_tact == Model_current->tacts_per_frame - 1 && Spectrum_interrupt_signal_tacts_left() > 0;
+}
+
 // The interrupt after the current T-state, at the interrupt_tact of this frame or the next
 static void set_next_interrupt(void)
 {
     const int64_t frame_start = ULA_tacts - ULA_current_tact;
     next_interrupt_tacts = frame_start + Model_current->interrupt_tact;
     if (ULA_current_tact >= Model_current->interrupt_tact)
+    {
+        next_interrupt_tacts += Model_current->tacts_per_frame;
+    }
+
+    // With late timings the signal can start 1 T-state before its frame: then that interrupt has already come
+    if (is_early_signal())
     {
         next_interrupt_tacts += Model_current->tacts_per_frame;
     }
@@ -590,7 +602,7 @@ static void end_playback_frame(void)
     if (block_index == previous_block)
     {
         const int64_t wait = next_interrupt_tacts - ULA_tacts;
-        if (wait > 0)
+        if (wait > 0 && !is_early_signal())
         {
             ULA_advance_tacts((int)wait);
         }
@@ -1235,12 +1247,13 @@ void Rzx_record_in(uint8_t value)
 
 bool Rzx_record_interrupt_signal(void)
 {
-    if (Rzx_record_block_pending || record_signal_frame == ULA_current_frame)
+    const int signal_frame = is_early_signal() ? ULA_current_frame + 1 : ULA_current_frame;
+    if (Rzx_record_block_pending || record_signal_frame == signal_frame)
     {
         return false;
     }
 
-    record_signal_frame = ULA_current_frame;
+    record_signal_frame = signal_frame;
     if (!end_record_frame())
     {
         stop_recording_by_core(RZX_ERR_NO_MEMORY);

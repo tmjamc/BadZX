@@ -11,6 +11,7 @@
 //           always saved after the last frame. NOSCROLL keeps SCR-CT (23692) at 255, so the ROM never stops at scroll?.
 //           KEMPSTON connects a Kempston joystick (no joystick by default, its port returns the floating bus).
 //           NARROWINK turns the narrower ink pixels of the ULA on (off by default, so the pictures have only the colours of the palette).
+//           LATE turns the late timings of the 48K, 128K and +2 on (off by default).
 //           ULAPLUS enables ULAplus (without it, its ports are ordinary ones).
 //           NOINSTANT turns the instant tape load off, for the tests that time the ROM loader. RESAVE saves the state as
 //           .z80 right after loading the test (in the output folder) and loads it again, to test the snapshot writer;
@@ -167,6 +168,7 @@ static int transcript_count;
 static bool no_scroll;
 static bool kempston;
 static bool narrow_ink;
+static bool late_timings;
 static bool ulaplus;
 static bool no_instant;
 static bool resave;
@@ -249,6 +251,12 @@ static int parse_events(char* text, Event* events)
         if (_stricmp(token, "NARROWINK") == 0)
         {
             narrow_ink = true;
+            continue;
+        }
+
+        if (_stricmp(token, "LATE") == 0)
+        {
+            late_timings = true;
             continue;
         }
 
@@ -1480,7 +1488,7 @@ static void set_settings(const Test_ListModel* model)
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink };
+    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink, .late_timings = late_timings };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
 }
 
@@ -1734,6 +1742,7 @@ int main(int argc, char** argv)
         no_scroll = false;
         kempston = false;
         narrow_ink = false;
+        late_timings = false;
         ulaplus = false;
         no_instant = false;
         resave = false;

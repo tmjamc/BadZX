@@ -777,7 +777,7 @@ function toggleTheme()
     <li><b>Bus noise:</b> faint lines that change with what the program does, on the 16K and 48K.</li>
     <li><b>Power ripple:</b> diagonal lines that move slowly, as from a bad power supply, on any model. It's off by default.</li>
 </ul>
-<p>The others are on by default, as in the real machines. Each one only changes something on the models that have it.</p>
+<p>The others, but the last one, are on by default, as in the real machines. Each one only changes something on the models that have it.</p>
 <ul>
     <li><b>Floating-bus:</b> a program that reads a port without any device sees what the video chip is reading at that moment, on the 16K, 48K, 128K, +2, +2A, +3 and Scorpion (only on its port 255). Some games and demos use it to follow the drawing of the screen, and may not work without it.</li>
     <li><b>ULA snow effect:</b> dots over the picture when a program sets the I register of the processor to certain values, on the 16K, 48K, 128K and +2.</li>
@@ -785,6 +785,7 @@ function toggleTheme()
     <li><b>ULA narrower ink pixels:</b> a dark ink pixel on a bright paper is a little narrower than a paper one, on the 16K, 48K, 128K and +2. It's hard to see but in fine patterns: a chessboard of black ink on white paper looks a little lighter than one of white ink on black paper. It isn't shown while a program uses the colours of ULAplus.</li>
     <li><b>Inves Spectrum+ border snow:</b> small dots in the border of the Inves when a program changes its colour or makes a sound.</li>
     <li><b>Keyboard ghost keys:</b> with some groups of three keys pressed at once, the Spectrum also sees a fourth one that nobody presses: CAPS SHIFT, Z and A also give S. It happens on every model, with your keyboard and the on-screen one, but not with a joystick. If a game reacts to a key that you aren't pressing, turn it off.</li>
+    <li><b>Late timings:</b> on some real machines the interrupt comes 1 T-state earlier than usual, so everything on the screen seems to be late. It happens on some 16K, 48K and 128K, on many +2, and the same machine can change as it warms up. It's off by default. You only need it for the few programs that were adjusted on one of those machines, or to try your own on both kinds.</li>
 </ul>
 
 <h2 id="troubleshooting">If something doesn't work</h2>

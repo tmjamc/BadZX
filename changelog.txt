@@ -22,6 +22,11 @@ Joysticks
 - Autofire: repeats the fire button of a controller while you hold it, at three speeds.
   Choose it in Settings, Joysticks.
 
+Quirks
+------
+- Late timings: on some real 16K, 48K, 128K and +2 the interrupt comes 1 T-state earlier. It's
+  off by default: turn it on in Settings, Quirks.
+
 Fixes
 -----
 - macOS: the mouse pointer could stay hidden outside the window, and there were two over a

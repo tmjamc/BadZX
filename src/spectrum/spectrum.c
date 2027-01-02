@@ -39,6 +39,8 @@
 
 #define MAGIC_BUTTON_FRAMES                 50 // What the button waits for an instruction outside the ROM
 
+#define FRAME_END_TACTS                     24 // The longest instruction takes 23 there, without contention
+
 #define KEYBOARD_ROWS                       8
 
 #define FLAG_CARRY                          0x01
@@ -102,11 +104,23 @@ static NO_INLINE bool step_magic_button(void)
     return true;
 }
 
+// Asked only 1 T-state before the interrupt signal
+static NO_INLINE bool is_interrupt_early(void)
+{
+    return Settings_current.quirks.late_timings
+        && (Model_current->late_timings == MODEL_LATE_TIMINGS_ALWAYS || (Model_current->late_timings == MODEL_LATE_TIMINGS_AFTER_FETCH && Z80_ended_in_fetch()));
+}
+
 // The T-states left of the interrupt signal of the ULA, 0 when it's not active
 static inline int interrupt_signal_tacts_left(void)
 {
     const int tact = ULA_current_tact - Model_current->interrupt_tact;
-    return tact >= 0 && tact < Model_current->interrupt_signal_tacts ? Model_current->interrupt_signal_tacts - tact : 0;
+    if (tact >= 0 && tact < Model_current->interrupt_signal_tacts)
+    {
+        return Model_current->interrupt_signal_tacts - tact;
+    }
+
+    return tact == Model_current->tacts_per_frame - 1 && is_interrupt_early() ? Model_current->interrupt_signal_tacts + 1 : 0;
 }
 
 static inline bool is_interrupt_signal_active(void)
@@ -213,7 +227,14 @@ static FORCE_INLINE void step_cpu(void)
         return;
     }
 
-    Z80_execute_instruction();
+    if (ULA_current_tact < Model_current->tacts_per_frame - FRAME_END_TACTS)
+    {
+        Z80_execute_instruction();
+    }
+    else
+    {
+        Z80_execute_instruction_at_frame_end();
+    }
 }
 
 static NO_INLINE void step_divmmc(void)

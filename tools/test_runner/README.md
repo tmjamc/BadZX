@@ -53,6 +53,7 @@ zip works, as in the emulator (`pack.zip\folder\test.tap`). The list is UTF-8.
     the floating bus, as on a Spectrum without one.
   - `NARROWINK` turns the narrower ink pixels of the ULA on. They are off by default, so the pictures have only the colours of
     the palette.
+  - `LATE` turns the late timings of the 16K, 48K, 128K and +2 on. They are off by default.
   - `ULAPLUS` enables ULAplus. Without it its ports are ordinary ones, as on a Spectrum without it.
   - `NOINSTANT` turns the instant tape load off, for the tests that time the ROM loader.
   - `RESAVE` saves the state as `.z80` right after loading the test (into the output folder) and loads it again, to

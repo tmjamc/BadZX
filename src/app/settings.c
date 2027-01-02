@@ -461,6 +461,7 @@ static void read_quirks(const cJSON* object, Settings_Quirks* quirks)
     read_bool(object, "invesBorderSnow", &quirks->inves_border_snow);
     read_bool(object, "ghostKeys", &quirks->ghost_keys);
     read_bool(object, "narrowInk", &quirks->narrow_ink);
+    read_bool(object, "lateTimings", &quirks->late_timings);
 }
 
 static void write_quirks(cJSON* object, const Settings_Quirks* quirks)
@@ -471,6 +472,7 @@ static void write_quirks(cJSON* object, const Settings_Quirks* quirks)
     cJSON_AddBoolToObject(object, "invesBorderSnow", quirks->inves_border_snow);
     cJSON_AddBoolToObject(object, "ghostKeys", quirks->ghost_keys);
     cJSON_AddBoolToObject(object, "narrowInk", quirks->narrow_ink);
+    cJSON_AddBoolToObject(object, "lateTimings", quirks->late_timings);
 }
 
 void Settings_reset_to_defaults(void)
@@ -564,6 +566,7 @@ void Settings_reset_to_defaults(void)
     Settings_current.quirks.inves_border_snow = SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW;
     Settings_current.quirks.ghost_keys = SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS;
     Settings_current.quirks.narrow_ink = SETTINGS_DEFAULT_QUIRKS_NARROW_INK;
+    Settings_current.quirks.late_timings = SETTINGS_DEFAULT_QUIRKS_LATE_TIMINGS;
 
     for (int i = 0; i < SHORTCUTS_ACTION_COUNT; i++)
     {

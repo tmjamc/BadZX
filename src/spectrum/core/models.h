@@ -26,6 +26,14 @@ typedef enum
     MODEL_SCORPION_256K_ID           = 0x31
 } Model_Id;
 
+// When the interrupt comes 1 T-state earlier on the machines with late timings (the screen is the one that seems to be late)
+typedef enum
+{
+    MODEL_LATE_TIMINGS_NONE,
+    MODEL_LATE_TIMINGS_AFTER_FETCH, // Only after an instruction whose last machine cycle is an opcode fetch of 4 T-states
+    MODEL_LATE_TIMINGS_ALWAYS
+} Model_LateTimings;
+
 typedef struct
 {
     Model_Id id;
@@ -35,6 +43,7 @@ typedef struct
     int tacts_to_first_screen_byte;
     int interrupt_tact;
     int interrupt_signal_tacts;
+    Model_LateTimings late_timings;
     int cpu_hz;
     bool hires_border;
     bool contended_memory;

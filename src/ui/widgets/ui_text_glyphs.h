@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-#define UI_TEXT_FONT_COUNT 3 // All but the icons
+#define UI_TEXT_FONT_LETTERS_COUNT 3 // All but the icons
 
 typedef enum
 {
@@ -40,7 +40,7 @@ extern const UI_TextGlyph UI_text_glyphs_large[256];
 extern const UI_TextGlyph UI_text_glyphs_small[256];
 extern const UI_TextGlyph UI_text_glyphs_icons[256]; // In the texture
 
-extern const UI_TextKerning* const UI_text_kernings[UI_TEXT_FONT_COUNT];
-extern const int UI_text_kerning_counts[UI_TEXT_FONT_COUNT];
+extern const UI_TextKerning* const UI_text_kernings[UI_TEXT_FONT_LETTERS_COUNT];
+extern const int UI_text_kerning_counts[UI_TEXT_FONT_LETTERS_COUNT];
 
 #endif

@@ -411,7 +411,7 @@ static void process_spectrum_mouse_button(uint8_t button, bool pressed)
 {
     if (button != KEMPSTON_MOUSE_BUTTON_MIDDLE || !Settings_current.devices.mouse_middle_button_capture)
     {
-        Kempston_mouse_set_button((Kempston_Mouse_Button)button, pressed);
+        Kempston_mouse_set_button((Kempston_MouseButton)button, pressed);
     }
     else if (pressed)
     {

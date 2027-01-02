@@ -28,7 +28,7 @@ typedef struct
     int reply_length;
     uint8_t reply[SD_CARD_REPLY_SIZE];
     uint8_t block[SD_CARD_SECTOR_SIZE]; // The one that is being received
-} SD_Card_State;
+} SD_CardState;
 
 bool SD_card_insert(const char* file_name, bool read_only); // Returns false, without a card, if the file can't be read, or the folder has too many
 void SD_card_eject(void);
@@ -45,7 +45,7 @@ void SD_card_reset(void); // As when it gets power
 void SD_card_deselect(void);
 uint8_t SD_card_transfer(uint8_t data); // A byte in each direction at the same time
 
-void SD_card_get_state(SD_Card_State* state);
-void SD_card_set_state(const SD_Card_State* state);
+void SD_card_get_state(SD_CardState* state);
+void SD_card_set_state(const SD_CardState* state);
 
 #endif

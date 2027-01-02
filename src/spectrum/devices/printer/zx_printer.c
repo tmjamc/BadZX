@@ -34,7 +34,7 @@
 
 uint32_t ZX_printer_version = 0;
 
-static ZX_Printer_State printer = { .position = PAPER_DOTS, .control = CONTROL_MOTOR_OFF };
+static ZX_PrinterState printer = { .position = PAPER_DOTS, .control = CONTROL_MOTOR_OFF };
 static int64_t last_tacts = 0;
 static uint8_t (*rows)[ZX_PRINTER_ROW_BYTES] = NULL;
 static size_t row_capacity = 0;
@@ -173,13 +173,13 @@ void ZX_printer_io_write(uint8_t data)
     }
 }
 
-void ZX_printer_get_state(ZX_Printer_State* state)
+void ZX_printer_get_state(ZX_PrinterState* state)
 {
     ZX_printer_update();
     *state = printer;
 }
 
-void ZX_printer_set_state(const ZX_Printer_State* state)
+void ZX_printer_set_state(const ZX_PrinterState* state)
 {
     printer = *state;
     ZX_printer_sync_clock();

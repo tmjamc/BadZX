@@ -72,7 +72,7 @@ static char path[PATHS_SIZE];
 static bool is_folder = false; // Instead of the file
 static bool writable = false;
 static uint32_t sector_count = 0;
-static SD_Card_State card;
+static SD_CardState card;
 static int active_frame = -LIGHT_FRAMES;
 
 static uint8_t get_crc7(const uint8_t* data, int length)
@@ -499,12 +499,12 @@ bool SD_card_is_active(void)
 
 void SD_card_reset(void)
 {
-    card = (SD_Card_State){ .idle = true };
+    card = (SD_CardState){ .idle = true };
 }
 
 void SD_card_deselect(void)
 {
-    SD_Card_State state = { .idle = card.idle, .application_command = card.application_command, .write_error = card.write_error };
+    SD_CardState state = { .idle = card.idle, .application_command = card.application_command, .write_error = card.write_error };
     if (card.receiving_blocks && card.write_bytes_left == 0) // Between two blocks
     {
         state.receiving_blocks = true;
@@ -546,12 +546,12 @@ uint8_t SD_card_transfer(uint8_t data)
     return reply;
 }
 
-void SD_card_get_state(SD_Card_State* state)
+void SD_card_get_state(SD_CardState* state)
 {
     *state = card;
 }
 
-void SD_card_set_state(const SD_Card_State* state)
+void SD_card_set_state(const SD_CardState* state)
 {
     card = *state;
 }

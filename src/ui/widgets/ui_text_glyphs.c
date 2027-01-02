@@ -799,14 +799,14 @@ const UI_TextGlyph UI_text_glyphs_icons[256] =
     /* ff */ { 0 }
 };
 
-const UI_TextKerning* const UI_text_kernings[UI_TEXT_FONT_COUNT] =
+const UI_TextKerning* const UI_text_kernings[UI_TEXT_FONT_LETTERS_COUNT] =
 {
     kernings_large,
     kernings_small,
     NULL
 };
 
-const int UI_text_kerning_counts[UI_TEXT_FONT_COUNT] =
+const int UI_text_kerning_counts[UI_TEXT_FONT_LETTERS_COUNT] =
 {
     (int)(sizeof(kernings_large) / sizeof(kernings_large[0])),
     (int)(sizeof(kernings_small) / sizeof(kernings_small[0])),

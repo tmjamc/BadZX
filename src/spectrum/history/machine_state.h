@@ -20,7 +20,7 @@ typedef struct
     ULA_InternalState ula;
     AY_State ay;
     int16_t dac_sample;
-    ZX_Printer_State printer;
+    ZX_PrinterState printer;
     DivMMC_State* divmmc; // NULL without it
 } Machine_State;
 

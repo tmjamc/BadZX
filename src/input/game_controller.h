@@ -16,7 +16,7 @@ typedef enum
     GAME_CONTROLLER_DUALSHOCK4,
     GAME_CONTROLLER_DUALSENSE,
     GAME_CONTROLLER_DRAGONRISE
-} Game_controller_DeviceType;
+} Game_ControllerDeviceType;
 
 typedef struct
 {
@@ -26,11 +26,11 @@ typedef struct
     char* path;
     hid_bus_type bus_type;
     int x_input_index;
-    Game_controller_DeviceType type;
+    Game_ControllerDeviceType type;
     char description[GAME_CONTROLLER_DEVICE_DESCRIPTION_SIZE + 1];
     int idle_frame_count;
     bool lost; // It stopped answering: it is not read again until the list is updated
-} Game_controller_Device;
+} Game_ControllerDevice;
 
 typedef struct
 {
@@ -39,11 +39,11 @@ typedef struct
     bool right;
     bool up;
     bool down;
-} Game_controller_JoystickData;
+} Game_ControllerJoystickData;
 
-extern Game_controller_Device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES];
+extern Game_ControllerDevice Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES];
 extern int Game_controller_devices_count;
-extern Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
+extern Game_ControllerJoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 void Game_controller_init(void);
 void Game_controller_clean_up(void);

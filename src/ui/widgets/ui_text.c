@@ -55,7 +55,7 @@ static const float font_space_width[UI_TEXT_FONT_ID_COUNT] = { 4.0f, 3.0f, MONO_
 static const float font_line_height[UI_TEXT_FONT_ID_COUNT] = { 24.0f, 19.0f, 20.0f, 20.0f };
 
 // From the top of the line to the baseline
-static const float font_baseline[UI_TEXT_FONT_COUNT] = { 18.0f, 17.0f, MONO_BASELINE };
+static const float font_baseline[UI_TEXT_FONT_LETTERS_COUNT] = { 18.0f, 17.0f, MONO_BASELINE };
 
 static UI_TextGlyph glyphs_mono[256]; // From the table of the atlas builder
 
@@ -81,8 +81,8 @@ static float cached_resolution[2] = { -1.0f, -1.0f };
 static GLint u_glyphs             = -1;
 static GlyphQuad quads[GLYPHS_MAX];
 static GlyphUV glyph_uv[UI_TEXT_FONT_ID_COUNT][256];
-static GlyphUV glyph_uv_2x[UI_TEXT_FONT_COUNT][256];
-static int8_t kerning_table[UI_TEXT_FONT_COUNT][256][256];
+static GlyphUV glyph_uv_2x[UI_TEXT_FONT_LETTERS_COUNT][256];
+static int8_t kerning_table[UI_TEXT_FONT_LETTERS_COUNT][256][256];
 
 static GLuint texture             = 0;
 static GLuint texture_2x          = 0; // For the scales other than 100 %, loaded the first time it's needed
@@ -98,7 +98,7 @@ static UI_TextFont current_font = UI_TEXT_FONT_ID_NORMAL;
 #pragma region Fonts and textures
 static void build_kerning_table(void)
 {
-    for (int i = 0; i < UI_TEXT_FONT_COUNT; i++)
+    for (int i = 0; i < UI_TEXT_FONT_LETTERS_COUNT; i++)
     {
         for (int j = 0; j < UI_text_kerning_counts[i]; j++)
         {
@@ -160,7 +160,7 @@ static void load_texture_2x(void)
     float height;
     texture_2x = load_texture(IDR_TEXTURE_2X, GL_LINEAR, &width, &height);
 
-    for (int i = 0; i < UI_TEXT_FONT_COUNT; i++)
+    for (int i = 0; i < UI_TEXT_FONT_LETTERS_COUNT; i++)
     {
         for (int j = 0; j < 256; j++)
         {
@@ -350,7 +350,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
 
             // The glyph is drawn if there is still room for the ellipsis after it, otherwise the ellipsis follows the last glyph
             const float ellipsis_advance = glyphs[current_font][0x85].x_advance;
-            if (text_trim_width > 0.0f && x + (current_font < UI_TEXT_FONT_COUNT ? kerning_table[current_font][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
+            if (text_trim_width > 0.0f && x + (current_font < UI_TEXT_FONT_LETTERS_COUNT ? kerning_table[current_font][prev_c][c] : 0.0f) + g->x_advance + ellipsis_advance - start_x > text_trim_width)
             {
                 c = 0x85;
                 g = &glyphs[current_font][c];
@@ -358,7 +358,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
                 trimmed = true;
             }
 
-            if (current_font < UI_TEXT_FONT_COUNT)
+            if (current_font < UI_TEXT_FONT_LETTERS_COUNT)
             {
                 x += kerning_table[current_font][prev_c][c];
             }
@@ -369,7 +369,7 @@ void UI_text_render_trim(const char* text, float x, float y, const float rgba[4]
             float height = g->height;
             const GlyphUV* uv = &glyph_uv[current_font][c];
 
-            if (UI_scale != 1.0f && current_font < UI_TEXT_FONT_COUNT)
+            if (UI_scale != 1.0f && current_font < UI_TEXT_FONT_LETTERS_COUNT)
             {
                 // Only the baseline goes to a whole pixel: rounding the x of each glyph would make uneven gaps between them
                 const Texture_Glyph* g_2x = &texture_glyphs_2x[current_font][c];
@@ -508,7 +508,7 @@ uint16_t UI_text_width_count(const char* text, uint16_t count, uint16_t length)
             continue;
         }
 
-        if (current_font < UI_TEXT_FONT_COUNT)
+        if (current_font < UI_TEXT_FONT_LETTERS_COUNT)
         {
             text_length += kerning_table[current_font][prev_c][c];
         }

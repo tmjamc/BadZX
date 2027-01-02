@@ -147,7 +147,7 @@ typedef struct
 
 // The core uses these front-end symbols: the runner provides its own
 Settings Settings_current;
-Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
+Game_ControllerJoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static const KeyName KEY_NAMES[] =
 {

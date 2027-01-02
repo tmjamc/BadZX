@@ -51,10 +51,10 @@ typedef struct
     int count;
 } ControllerList;
 
-Game_controller_Device Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
+Game_ControllerDevice Game_controller_devices[GAME_CONTROLLER_MAX_DEVICES] = { 0 };
 int Game_controller_devices_count = 0;
 
-Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
+Game_ControllerJoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
 static char notification_message[NOTIFICATION_MESSAGE_SIZE + 1];
 
@@ -297,7 +297,7 @@ static void update_list(bool bind_new, bool notify)
 
     for (int i = 0; i < current.count; i++)
     {
-        Game_controller_Device* device = &Game_controller_devices[i];
+        Game_ControllerDevice* device = &Game_controller_devices[i];
         device->path = current.controllers[i].path;
         memcpy(device->description, current.controllers[i].description, sizeof(device->description));
     }
@@ -344,7 +344,7 @@ void Game_controller_frame(void)
     {
         const long state = active_index[i] != -1 ? Platform_atomic_load(&states[current.controllers[active_index[i]].id]) : 0;
 
-        Game_controller_joystick_data[i] = (Game_controller_JoystickData)
+        Game_controller_joystick_data[i] = (Game_ControllerJoystickData)
         {
             .fire = (state & STATE_FIRE) != 0,
             .left = (state & STATE_LEFT) != 0,

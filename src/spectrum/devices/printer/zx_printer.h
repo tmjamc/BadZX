@@ -20,7 +20,7 @@ typedef struct
     bool contact;
     bool encoder;
     bool on_paper;
-} ZX_Printer_State;
+} ZX_PrinterState;
 
 extern uint32_t ZX_printer_version; // Changes with the paper
 
@@ -31,8 +31,8 @@ uint8_t ZX_printer_io_read(void);
 void ZX_printer_io_write(uint8_t data);
 void ZX_printer_update(void); // Moves it up to now
 void ZX_printer_sync_clock(void); // After changing ULA_tacts
-void ZX_printer_get_state(ZX_Printer_State* state);
-void ZX_printer_set_state(const ZX_Printer_State* state);
+void ZX_printer_get_state(ZX_PrinterState* state);
+void ZX_printer_set_state(const ZX_PrinterState* state);
 int ZX_printer_get_row_count(void);
 const uint8_t* ZX_printer_get_row(int row); // The first dot is the bit 7. Until the paper changes
 void ZX_printer_cut_paper(void); // And puts a new roll

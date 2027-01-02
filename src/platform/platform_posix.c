@@ -978,7 +978,7 @@ const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* 
 {
     for (size_t i = 0; i < Embedded_resources_count; i++)
     {
-        const EmbeddedResource* resource = &Embedded_resources[i];
+        const Embedded_Resource* resource = &Embedded_resources[i];
         if (resource->id == resource_id && strcmp(resource->type, type) == 0)
         {
             *size = resource->size;

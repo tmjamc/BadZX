@@ -55,7 +55,7 @@ struct DivMMC_State
     bool automapped;
     bool card_selected;
     uint8_t received;
-    SD_Card_State card;
+    SD_CardState card;
     uint8_t ram[BANK_COUNT * BANK_SIZE];
 };
 

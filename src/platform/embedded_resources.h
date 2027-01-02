@@ -12,9 +12,9 @@ typedef struct
     const char* type;
     const uint8_t* data;
     size_t size;
-} EmbeddedResource;
+} Embedded_Resource;
 
-extern const EmbeddedResource Embedded_resources[];
+extern const Embedded_Resource Embedded_resources[];
 extern const size_t Embedded_resources_count;
 
 #endif

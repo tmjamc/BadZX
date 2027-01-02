@@ -37,7 +37,7 @@ file(WRITE "${OUTPUT}" "// Written by embed_resources.cmake
 #include \"resources.h\"
 
 ${arrays}
-const EmbeddedResource Embedded_resources[] =
+const Embedded_Resource Embedded_resources[] =
 {
 ${table}};
 

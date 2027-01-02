@@ -12,13 +12,13 @@ typedef enum
     KEMPSTON_MOUSE_BUTTON_RIGHT,
     KEMPSTON_MOUSE_BUTTON_MIDDLE,
     KEMPSTON_MOUSE_BUTTON_COUNT
-} Kempston_Mouse_Button;
+} Kempston_MouseButton;
 
 bool Kempston_mouse_is_port(uint16_t addr);
 uint8_t Kempston_mouse_read(uint16_t addr);
 void Kempston_mouse_frame(void); // Before each emulated frame: it applies what has moved since the last one
 void Kempston_mouse_move(float delta_x, float delta_y); // In pixels of the Spectrum, downwards
-void Kempston_mouse_set_button(Kempston_Mouse_Button button, bool pressed);
+void Kempston_mouse_set_button(Kempston_MouseButton button, bool pressed);
 void Kempston_mouse_release_buttons(void);
 void Kempston_mouse_turn_wheel(int delta); // In units of the wheel, positive upwards
 

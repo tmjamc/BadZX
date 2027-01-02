@@ -108,7 +108,7 @@ void Kempston_mouse_move(float delta_x, float delta_y)
     pending_y += delta_y;
 }
 
-void Kempston_mouse_set_button(Kempston_Mouse_Button button, bool pressed)
+void Kempston_mouse_set_button(Kempston_MouseButton button, bool pressed)
 {
     buttons[button].held = pressed;
     if (pressed)

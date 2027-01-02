@@ -135,7 +135,7 @@ static void render_floppy(const UI_Window* window)
         side = WD_side;
         track = WD_track;
         sector = WD_sector;
-        track_count = WD_disks[drive] != NULL ? WD_disks[drive]->track_count : 0;
+        track_count = WD_disks[drive] != NULL ? WD_disks[drive]->last_track : 0;
     }
     else
     {

@@ -17,23 +17,23 @@ typedef struct
 {
     char* path; // Of its file, which can be inside a zip. NULL if it has none yet
     bool modified; // Something was written since it was inserted or saved
-    uint16_t track_count;
+    uint16_t last_track; // 79 or 39, and more in a bigger image
     uint8_t side_count;
-    uint8_t byte_at_head;
-    uint8_t signal;
-    uint32_t track_index;
-    uint32_t index;
-    uint32_t index_delay;
+    uint8_t byte_at_head; // In this step
+    uint8_t signal; // WD_DISK_OUT_*
+    uint32_t track_index; // Where the head is
+    uint32_t index; // Byte of the track under the head
+    uint32_t index_delay; // Steps left of the index pulse
     bool write_protect;
     uint8_t sector_buffer[0x100];
-    uint16_t sector_buffer_index;
+    uint16_t sector_buffer_index; // 0xff when the head isn't over the data of a sector
     uint8_t* data;
     int data_length;
     int data_size; // Of the buffer: a .trd can end after the last used sector, and grows when the rest is written
-    int data_index;
+    int data_index; // Next byte to read or write in data
     bool scl;
-    int scl_data_offset;
-    int track_0_side_1_data;
+    int scl_data_offset; // From a position in a .trd to the same one in the .scl
+    int track_0_side_1_data; // Track number in the IDs of track 0, side 1, which the format can change
 } WD_Disk;
 
 extern int WD_drive;

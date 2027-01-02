@@ -127,6 +127,16 @@ typedef struct
     uint32_t picture_count;
 } Tail;
 
+// What has been read of a file, before the blocks that need it
+typedef struct
+{
+    Snapshot_Z80* snapshot;         // For the next input block
+    const uint8_t* snapshot_block;
+    const uint8_t* types;           // Of the input blocks, in the files of BadZX
+    size_t type_count;
+    size_t input_count;
+} Reader;
+
 Rzx_Info Rzx_info;
 
 bool Rzx_playing = false;
@@ -587,6 +597,55 @@ static Rzx_Result join_state_block(Rzx_Recording* recording, const uint8_t* pack
     return RZX_OK;
 }
 
+static Rzx_Result read_creator(const uint8_t* block, uint32_t block_length, Rzx_Recording* recording, Reader* reader)
+{
+    if (block_length < CREATOR_MIN_SIZE)
+    {
+        return RZX_ERR_BAD_DATA;
+    }
+    memcpy(recording->creator, block + CREATOR_NAME_OFFSET, RZX_CREATOR_LENGTH);
+    recording->creator[RZX_CREATOR_LENGTH] = '\0';
+    recording->creator_major = bytes_read16(block + CREATOR_MAJOR_OFFSET);
+    recording->creator_minor = bytes_read16(block + CREATOR_MINOR_OFFSET);
+
+    if (block_length > CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH && strcmp(recording->creator, CREATOR_NAME) == 0 &&
+        memcmp(block + CREATOR_MIN_SIZE, BLOCK_TYPES_SIGNATURE, BLOCK_TYPES_SIGNATURE_LENGTH) == 0)
+    {
+        reader->types = block + CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH;
+        reader->type_count = block_length - CREATOR_MIN_SIZE - BLOCK_TYPES_SIGNATURE_LENGTH;
+    }
+
+    return RZX_OK;
+}
+
+static Rzx_Result add_input_block(const uint8_t* block, uint32_t block_length, Rzx_Recording* recording, Reader* reader)
+{
+    Rzx_Block* blocks = realloc(recording->blocks, (recording->block_count + 1) * sizeof(Rzx_Block));
+    if (blocks == NULL)
+    {
+        return RZX_ERR_NO_MEMORY;
+    }
+    recording->blocks = blocks;
+
+    Rzx_Block* input = &blocks[recording->block_count++];
+    memset(input, 0, sizeof(Rzx_Block));
+    input->snapshot = reader->snapshot;
+    reader->snapshot = NULL;
+
+    const Rzx_Result result = read_input(block, block_length, input);
+
+    const uint8_t type = reader->input_count < reader->type_count ? reader->types[reader->input_count] : BLOCK_UNKNOWN;
+    reader->input_count++;
+    input->type = type == BLOCK_BREAK ? RZX_BOOKMARK_BREAK : type == BLOCK_TAKE_OVER ? RZX_BOOKMARK_TAKE_OVER : RZX_BOOKMARK_MANUAL;
+    input->continues = (type == BLOCK_BOOKMARK || type == BLOCK_TAKE_OVER) && recording->block_count > 1;
+    if (result == RZX_OK && type == BLOCK_STATE && input->snapshot != NULL && recording->block_count > 1)
+    {
+        return join_state_block(recording, reader->snapshot_block, bytes_read32(reader->snapshot_block + 1));
+    }
+
+    return result;
+}
+
 static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* recording)
 {
     if (length < RZX_HEADER_SIZE || memcmp(buffer, RZX_SIGNATURE, 4) != 0)
@@ -594,11 +653,7 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
         return RZX_ERR_BAD_HEADER;
     }
 
-    Snapshot_Z80* snapshot = NULL;
-    const uint8_t* snapshot_block = NULL;
-    const uint8_t* types = NULL; // Of the input blocks, in the files of BadZX
-    size_t type_count = 0;
-    size_t input_count = 0;
+    Reader reader = { 0 };
     Rzx_Result result = RZX_OK;
     size_t offset = RZX_HEADER_SIZE;
 
@@ -621,56 +676,17 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
         switch (block[0])
         {
             case RZX_BLOCK_CREATOR:
-                if (block_length < CREATOR_MIN_SIZE)
-                {
-                    result = RZX_ERR_BAD_DATA;
-                    break;
-                }
-                memcpy(recording->creator, block + CREATOR_NAME_OFFSET, RZX_CREATOR_LENGTH);
-                recording->creator[RZX_CREATOR_LENGTH] = '\0';
-                recording->creator_major = bytes_read16(block + CREATOR_MAJOR_OFFSET);
-                recording->creator_minor = bytes_read16(block + CREATOR_MINOR_OFFSET);
-
-                if (block_length > CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH && strcmp(recording->creator, CREATOR_NAME) == 0 &&
-                    memcmp(block + CREATOR_MIN_SIZE, BLOCK_TYPES_SIGNATURE, BLOCK_TYPES_SIGNATURE_LENGTH) == 0)
-                {
-                    types = block + CREATOR_MIN_SIZE + BLOCK_TYPES_SIGNATURE_LENGTH;
-                    type_count = block_length - CREATOR_MIN_SIZE - BLOCK_TYPES_SIGNATURE_LENGTH;
-                }
+                result = read_creator(block, block_length, recording, &reader);
                 break;
 
             case RZX_BLOCK_SNAPSHOT:
-                result = read_snapshot(block, block_length, &snapshot);
-                snapshot_block = block;
+                result = read_snapshot(block, block_length, &reader.snapshot);
+                reader.snapshot_block = block;
                 break;
 
             case RZX_BLOCK_INPUT:
-            {
-                Rzx_Block* blocks = realloc(recording->blocks, (recording->block_count + 1) * sizeof(Rzx_Block));
-                if (blocks == NULL)
-                {
-                    result = RZX_ERR_NO_MEMORY;
-                    break;
-                }
-                recording->blocks = blocks;
-
-                Rzx_Block* input = &blocks[recording->block_count++];
-                memset(input, 0, sizeof(Rzx_Block));
-                input->snapshot = snapshot;
-                snapshot = NULL;
-
-                result = read_input(block, block_length, input);
-
-                const uint8_t type = input_count < type_count ? types[input_count] : BLOCK_UNKNOWN;
-                input_count++;
-                input->type = type == BLOCK_BREAK ? RZX_BOOKMARK_BREAK : type == BLOCK_TAKE_OVER ? RZX_BOOKMARK_TAKE_OVER : RZX_BOOKMARK_MANUAL;
-                input->continues = (type == BLOCK_BOOKMARK || type == BLOCK_TAKE_OVER) && recording->block_count > 1;
-                if (result == RZX_OK && type == BLOCK_STATE && input->snapshot != NULL && recording->block_count > 1)
-                {
-                    result = join_state_block(recording, snapshot_block, bytes_read32(snapshot_block + 1));
-                }
+                result = add_input_block(block, block_length, recording, &reader);
                 break;
-            }
 
             // The signature isn't checked: the file plays the same
             case RZX_BLOCK_SECURITY_INFO:
@@ -683,7 +699,7 @@ static Rzx_Result parse(const uint8_t* buffer, size_t length, Rzx_Recording* rec
     }
 
     // A snapshot after the last input block (some emulators save one when the recording stops) isn't needed
-    Snapshot_z80_free(snapshot);
+    Snapshot_z80_free(reader.snapshot);
 
     if (result == RZX_OK && recording->block_count == 0)
     {

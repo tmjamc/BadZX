@@ -395,7 +395,89 @@ static void get_glyph_box(const stbtt_vertex* vertices, int vertex_count, float 
     *bottom = (int)ceilf(-y_min * scale);
 }
 
-// Draws a font from a position of a texture, which goes on after it. A glyph has a transparent pixel on each side for the filter of OpenGL
+// One that the font doesn't have is left out. A glyph has a transparent pixel on each side for the filter of OpenGL
+static bool draw_character(const stbtt_fontinfo* info, float size, int c, uint8_t* target_pixels, int target_width, int target_height, int* x, int* y, int* row_height, Glyph* glyph)
+{
+    const float font_scale = stbtt_ScaleForMappingEmToPixels(info, size);
+    const char character = (char)c;
+    wchar_t unicode;
+    if (MultiByteToWideChar(CODE_PAGE, MB_ERR_INVALID_CHARS, &character, 1, &unicode, 1) != 1)
+    {
+        return true;
+    }
+
+    // Selawik doesn't have the ordinals: they are a small raised letter
+    const bool is_ordinal = (unicode == 0xaa || unicode == 0xba) && stbtt_FindGlyphIndex(info, unicode) == 0;
+    const float scale = is_ordinal ? font_scale * ORDINAL_SIZE : font_scale;
+    const int raise = is_ordinal ? (int)(size * ORDINAL_RAISE + 0.5f) : 0;
+    if (is_ordinal)
+    {
+        unicode = unicode == 0xaa ? 'a' : 'o';
+    }
+
+    const int index = stbtt_FindGlyphIndex(info, unicode);
+    stbtt_vertex* vertices = NULL;
+    const int vertex_count = index != 0 ? stbtt_GetGlyphShape(info, index, &vertices) : 0;
+    if (vertex_count == 0)
+    {
+        return true;
+    }
+
+    int left, top, right, bottom;
+    get_glyph_box(vertices, vertex_count, scale, &left, &top, &right, &bottom);
+
+    *glyph = (Glyph){ 0, 0, right - left + 2, bottom - top + 2, left - 1, top - 1 - raise };
+
+    if (*x + glyph->width > target_width)
+    {
+        *x = 0;
+        *y += *row_height + PICTURE_GAP;
+        *row_height = 0;
+    }
+
+    if (*y + glyph->height > target_height)
+    {
+        printf("The fonts don't fit in the texture\n");
+        stbtt_FreeShape(info, vertices);
+        return false;
+    }
+
+    glyph->x = *x;
+    glyph->y = *y;
+    *x += glyph->width + PICTURE_GAP;
+    *row_height = max(*row_height, glyph->height);
+
+    const int width = right - left;
+    const int height = bottom - top;
+    uint8_t* bitmap = calloc((size_t)width * height, 1);
+    if (bitmap == NULL)
+    {
+        stbtt_FreeShape(info, vertices);
+        printf("Not enough memory\n");
+        return false;
+    }
+
+    stbtt__bitmap target_bitmap = { width, height, width, bitmap };
+    stbtt_Rasterize(&target_bitmap, GLYPH_FLATNESS, vertices, vertex_count, scale, scale, 0.0f, 0.0f, left, top, 1, NULL);
+    stbtt_FreeShape(info, vertices);
+
+    // White, also where it's transparent, so the edges aren't darker when it's filtered
+    for (int j = 0; j < glyph->height; j++)
+    {
+        for (int k = 0; k < glyph->width; k++)
+        {
+            const bool is_inside = j > 0 && j <= height && k > 0 && k <= width;
+            uint8_t* target = &target_pixels[((glyph->y + j) * target_width + glyph->x + k) * BYTES_PER_PIXEL];
+            memset(target, 0xff, BYTES_PER_PIXEL - 1);
+            target[BYTES_PER_PIXEL - 1] = is_inside ? bitmap[(j - 1) * width + k - 1] : 0;
+        }
+    }
+
+    free(bitmap);
+    return true;
+}
+
+// Draws a font from a position of a texture, which goes on after it
 static bool draw_font(const char* fonts_folder, const Font* font, int scale_factor, uint8_t* target_pixels, int target_width, int target_height, int* x, int* y, int* row_height, Glyph* font_glyphs)
 {
     char name[MAX_PATH];
@@ -410,90 +492,10 @@ static bool draw_font(const char* fonts_folder, const Font* font, int scale_fact
         return false;
     }
 
-    const float size = font->size * scale_factor;
-    const float font_scale = stbtt_ScaleForMappingEmToPixels(&info, size);
     bool result = true;
-
-    for (int c = ' ' + 1; c < CHARACTER_COUNT; c++)
+    for (int c = ' ' + 1; result && c < CHARACTER_COUNT; c++)
     {
-        const char character = (char)c;
-        wchar_t unicode;
-        if (MultiByteToWideChar(CODE_PAGE, MB_ERR_INVALID_CHARS, &character, 1, &unicode, 1) != 1)
-        {
-            continue;
-        }
-
-        // Selawik doesn't have the ordinals: they are a small raised letter
-        const bool is_ordinal = (unicode == 0xaa || unicode == 0xba) && stbtt_FindGlyphIndex(&info, unicode) == 0;
-        const float scale = is_ordinal ? font_scale * ORDINAL_SIZE : font_scale;
-        const int raise = is_ordinal ? (int)(size * ORDINAL_RAISE + 0.5f) : 0;
-        if (is_ordinal)
-        {
-            unicode = unicode == 0xaa ? 'a' : 'o';
-        }
-
-        const int index = stbtt_FindGlyphIndex(&info, unicode);
-        stbtt_vertex* vertices = NULL;
-        const int vertex_count = index != 0 ? stbtt_GetGlyphShape(&info, index, &vertices) : 0;
-        if (vertex_count == 0)
-        {
-            continue;
-        }
-
-        int left, top, right, bottom;
-        get_glyph_box(vertices, vertex_count, scale, &left, &top, &right, &bottom);
-
-        Glyph* glyph = &font_glyphs[c];
-        *glyph = (Glyph){ 0, 0, right - left + 2, bottom - top + 2, left - 1, top - 1 - raise };
-
-        if (*x + glyph->width > target_width)
-        {
-            *x = 0;
-            *y += *row_height + PICTURE_GAP;
-            *row_height = 0;
-        }
-
-        if (*y + glyph->height > target_height)
-        {
-            printf("The fonts don't fit in the texture\n");
-            stbtt_FreeShape(&info, vertices);
-            result = false;
-            break;
-        }
-
-        glyph->x = *x;
-        glyph->y = *y;
-        *x += glyph->width + PICTURE_GAP;
-        *row_height = max(*row_height, glyph->height);
-
-        const int width = right - left;
-        const int height = bottom - top;
-        uint8_t* bitmap = calloc((size_t)width * height, 1);
-        if (bitmap == NULL)
-        {
-            stbtt_FreeShape(&info, vertices);
-            printf("Not enough memory\n");
-            result = false;
-            break;
-        }
-
-        stbtt__bitmap target_bitmap = { width, height, width, bitmap };
-        stbtt_Rasterize(&target_bitmap, GLYPH_FLATNESS, vertices, vertex_count, scale, scale, 0.0f, 0.0f, left, top, 1, NULL);
-        stbtt_FreeShape(&info, vertices);
-
-        // White, also where it's transparent, so the edges aren't darker when it's filtered
-        for (int j = 0; j < glyph->height; j++)
-        {
-            for (int k = 0; k < glyph->width; k++)
-            {
-                const bool is_inside = j > 0 && j <= height && k > 0 && k <= width;
-                uint8_t* target = &target_pixels[((glyph->y + j) * target_width + glyph->x + k) * BYTES_PER_PIXEL];
-                memset(target, 0xff, BYTES_PER_PIXEL - 1);
-                target[BYTES_PER_PIXEL - 1] = is_inside ? bitmap[(j - 1) * width + k - 1] : 0;
-            }
-        }
-
-        free(bitmap);
+        result = draw_character(&info, font->size * scale_factor, c, target_pixels, target_width, target_height, x, y, row_height, &font_glyphs[c]);
     }
 
     free(data);

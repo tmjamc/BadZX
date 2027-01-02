@@ -903,19 +903,9 @@ static void run_to(uint32_t frame)
     }
 }
 
-// Goes to frames of the recording, back and forward, and compares the machine and the picture with the ones of a run that never goes back.
-// After it the recording has to end as when it's played whole
-static void check_seeks(const char* name)
+// The order of the points is the one of the seeks: any frame, and the ones around the last one
+static void choose_seek_points(SeekPoint* order, uint32_t total)
 {
-    if (!start_playback(name))
-    {
-        printf("    RZX not read to go to its frames\n");
-        return;
-    }
-
-    // The order of the points is the one of the seeks: any frame, and the ones around the last one
-    const uint32_t total = Rzx_frames_total;
-    SeekPoint order[SEEK_COUNT] = { 0 };
     uint32_t random = 1;
     for (int i = 0; i < SEEK_COUNT; i++)
     {
@@ -925,23 +915,11 @@ static void check_seeks(const char* name)
         const uint32_t frame = i % 4 == 1 ? last + 1 : i % 4 == 2 ? (last > 2 ? last - 2 : 0) : i % 8 == 3 ? last + value % 200 : value % total;
         order[i].frame = i == 0 ? total - 1 : i == 8 ? 0 : i == 16 ? 1 : i == 24 ? 2 : min(frame, total - 1);
     }
+}
 
-    SeekPoint sorted[SEEK_COUNT];
-    memcpy(sorted, order, sizeof(sorted));
-    qsort(sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
-    for (int i = 0; i < SEEK_COUNT; i++)
-    {
-        run_to(sorted[i].frame);
-        sorted[i].state = Machine_state_capture();
-        sorted[i].picture = picture_checksum();
-    }
-
-    // The end of a run without seeks: from the start of the last frame it can stop in another point, if that frame has no fetches
-    start_playback(name);
-    play_recording_to_end();
-    const Rzx_PlaybackEnd whole_end = Rzx_playback_end;
-    Snapshot_Z80* whole = Snapshot_z80_capture();
-
+// whole: the end of a run without seeks
+static void check_seeks_after_whole_run(const char* name, const SeekPoint* order, const SeekPoint* sorted, const Snapshot_Z80* whole, Rzx_PlaybackEnd whole_end)
+{
     int same_machines = 0;
     int same_pictures = 0;
     int shown = 0;
@@ -976,10 +954,13 @@ static void check_seeks(const char* name)
         end != NULL && whole != NULL && Rzx_playback_end == whole_end && same_state(whole, end) ? "identical" : "DIFFERENT");
     printf("    RZX slowest seek: %.0f ms\n", slowest);
     Snapshot_z80_free(end);
+}
 
-    // Again without running it whole before: from the states of the file, which only have what a .z80 has
+// Again without running it whole before: from the states of the file, which only have what a .z80 has
+static void check_seeks_when_opened(const char* name, const SeekPoint* order, const SeekPoint* sorted, uint32_t total, const Snapshot_Z80* whole, Rzx_PlaybackEnd whole_end)
+{
     int same_snapshots = 0;
-    slowest = 0;
+    double slowest = 0;
     start_playback(name);
     uint32_t ready_seconds = 0;
     const uint32_t seconds = (total + RZX_PICTURE_FRAMES - 1) / RZX_PICTURE_FRAMES;
@@ -1002,12 +983,47 @@ static void check_seeks(const char* name)
     }
 
     play_recording_to_end();
-    end = Snapshot_z80_capture();
+    Snapshot_Z80* end = Snapshot_z80_capture();
     printf("    RZX with %u of %u seconds ready when it's opened\n", ready_seconds, seconds);
     printf("    RZX seeks as soon as it's opened: %d of %d snapshots identical, the end %s, the slowest %.0f ms\n", same_snapshots, SEEK_COUNT,
         end != NULL && whole != NULL && Rzx_playback_end == whole_end && same_state(whole, end) ? "identical" : "DIFFERENT", slowest);
 
     Snapshot_z80_free(end);
+}
+
+// Goes to frames of the recording, back and forward, and compares the machine and the picture with the ones of a run that never goes back.
+// After it the recording has to end as when it's played whole
+static void check_seeks(const char* name)
+{
+    if (!start_playback(name))
+    {
+        printf("    RZX not read to go to its frames\n");
+        return;
+    }
+
+    const uint32_t total = Rzx_frames_total;
+    SeekPoint order[SEEK_COUNT] = { 0 };
+    choose_seek_points(order, total);
+
+    SeekPoint sorted[SEEK_COUNT];
+    memcpy(sorted, order, sizeof(sorted));
+    qsort(sorted, SEEK_COUNT, sizeof(SeekPoint), compare_seek_points);
+    for (int i = 0; i < SEEK_COUNT; i++)
+    {
+        run_to(sorted[i].frame);
+        sorted[i].state = Machine_state_capture();
+        sorted[i].picture = picture_checksum();
+    }
+
+    // The end of a run without seeks: from the start of the last frame it can stop in another point, if that frame has no fetches
+    start_playback(name);
+    play_recording_to_end();
+    const Rzx_PlaybackEnd whole_end = Rzx_playback_end;
+    Snapshot_Z80* whole = Snapshot_z80_capture();
+
+    check_seeks_after_whole_run(name, order, sorted, whole, whole_end);
+    check_seeks_when_opened(name, order, sorted, total, whole, whole_end);
+
     Snapshot_z80_free(whole);
     for (int i = 0; i < SEEK_COUNT; i++)
     {
@@ -1455,7 +1471,7 @@ static void check_rewind(int frames, const Event* events, int event_count)
 #pragma endregion
 
 #pragma region Running the tests
-static void run_test(int index, const Test_ListModel* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
+static void set_settings(const Test_ListModel* model)
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
     Settings_current.hardware.model_id = model->id;
@@ -1466,6 +1482,149 @@ static void run_test(int index, const Test_ListModel* model, int frames, const c
     Settings_current.devices.tape_instant_loading = !no_instant;
     Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
+}
+
+static void process_events(int frame, const Event* events, int event_count, const char* output_folder, int index, const char* path, const char* rzx_name)
+{
+    for (int i = 0; i < event_count; i++)
+    {
+        if (events[i].reset && events[i].frame == frame)
+        {
+            Spectrum_reset();
+        }
+
+        if (events[i].magic && events[i].frame == frame)
+        {
+            Spectrum_press_magic_button();
+        }
+
+        if (events[i].bookmark && events[i].frame == frame)
+        {
+            Rzx_record_bookmark();
+        }
+
+        if (events[i].cut && events[i].frame == frame)
+        {
+            cut_recording(events[i].cut_frame);
+        }
+
+        if (events[i].undo && events[i].frame == frame)
+        {
+            undo_cut();
+        }
+
+        if (events[i].insert_saved && events[i].frame == frame && !insert_saved_tape())
+        {
+            printf("    The saved tape could not be inserted at frame %d\n", frame);
+        }
+
+        if (events[i].new_disk && events[i].frame == frame && !(disk_type == DISK_BETA ? WD_insert_empty_disk(0) : UPD_insert_empty_disk(0)))
+        {
+            printf("    The empty disk could not be inserted at frame %d\n", frame);
+        }
+
+        if (events[i].save_disk && events[i].frame == frame)
+        {
+            save_and_insert_disk(output_folder, index, path, frame);
+        }
+
+        if (events[i].take_over && events[i].frame == frame && Rzx_playing && Rzx_record_start(rzx_name) == RZX_OK)
+        {
+            printf("    RZX taken over at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
+            record = true;
+        }
+    }
+}
+
+static void emulate_test_frame(int frame, const Event* events, int event_count)
+{
+    press_keys(frame, events, event_count);
+
+    // In the emulator the joystick update sends the keyboard to the ULA every frame
+    Keyboard_update();
+
+    if (no_scroll)
+    {
+        Memory_write(SCR_CT_ADDRESS, 0xff);
+    }
+
+    Spectrum_set_throttle(Tape_player_is_fast_loading());
+    Spectrum_emulate_frame();
+    Spectrum_update_throttling();
+
+    if (go_back)
+    {
+        Rewind_frame();
+    }
+
+    if (save_tape && Tape_saver_write() == TAPE_SAVER_ERR_WRITE)
+    {
+        printf("    The saved tape could not be written\n");
+    }
+
+    if (disk_type != DISK_NONE)
+    {
+        update_disk_activity(frame);
+    }
+}
+
+static void finish_recording(const char* rzx_name)
+{
+    const bool recording = Rzx_recording;
+    Snapshot_Z80* recorded = Snapshot_z80_capture();
+    const Rzx_Result written = Rzx_record_stop();
+    if (!recording)
+    {
+        printf("    RZX recording stopped by the core: error %d\n", (int)Rzx_record_stop_reason);
+    }
+    else if (written != RZX_OK)
+    {
+        printf("    RZX not written: error %d\n", (int)written);
+    }
+    else if (recorded != NULL)
+    {
+        check_recording(rzx_name, recorded);
+    }
+    Snapshot_z80_free(recorded);
+}
+
+static void write_results(int index, const char* path, int frames, const Event* events, int event_count, const char* output_folder, const char* rzx_name)
+{
+    update_transcript();
+    save_screenshot(output_folder, index, path, frames, true);
+    save_transcript(output_folder, index, path);
+    if (go_back)
+    {
+        check_rewind(frames, events, event_count);
+    }
+    if (rzx_test && !record)
+    {
+        print_rzx_end();
+        if (seek)
+        {
+            check_seeks(path);
+        }
+    }
+
+    if (save_tape)
+    {
+        print_saved_tape();
+    }
+
+    if (disk_type != DISK_NONE)
+    {
+        printf("    Disk: drive busy %d frames, last track %d, checksum %016llx\n", disk_activity.busy_frames, disk_activity.max_track, (unsigned long long)disk_activity.checksum);
+    }
+
+    if (record)
+    {
+        finish_recording(rzx_name);
+    }
+}
+
+static void run_test(int index, const Test_ListModel* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
+{
+    set_settings(model);
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
     transcript_count = 0;
 
@@ -1512,83 +1671,8 @@ static void run_test(int index, const Test_ListModel* model, int frames, const c
 
     for (int frame = 1; frame <= frames; frame++)
     {
-        for (int i = 0; i < event_count; i++)
-        {
-            if (events[i].reset && events[i].frame == frame)
-            {
-                Spectrum_reset();
-            }
-
-            if (events[i].magic && events[i].frame == frame)
-            {
-                Spectrum_press_magic_button();
-            }
-
-            if (events[i].bookmark && events[i].frame == frame)
-            {
-                Rzx_record_bookmark();
-            }
-
-            if (events[i].cut && events[i].frame == frame)
-            {
-                cut_recording(events[i].cut_frame);
-            }
-
-            if (events[i].undo && events[i].frame == frame)
-            {
-                undo_cut();
-            }
-
-            if (events[i].insert_saved && events[i].frame == frame && !insert_saved_tape())
-            {
-                printf("    The saved tape could not be inserted at frame %d\n", frame);
-            }
-
-            if (events[i].new_disk && events[i].frame == frame && !(disk_type == DISK_BETA ? WD_insert_empty_disk(0) : UPD_insert_empty_disk(0)))
-            {
-                printf("    The empty disk could not be inserted at frame %d\n", frame);
-            }
-
-            if (events[i].save_disk && events[i].frame == frame)
-            {
-                save_and_insert_disk(output_folder, index, path, frame);
-            }
-
-            if (events[i].take_over && events[i].frame == frame && Rzx_playing && Rzx_record_start(rzx_name) == RZX_OK)
-            {
-                printf("    RZX taken over at frame %u of %u\n", Rzx_frames_played, Rzx_frames_total);
-                record = true;
-            }
-        }
-
-        press_keys(frame, events, event_count);
-
-        // In the emulator the joystick update sends the keyboard to the ULA every frame
-        Keyboard_update();
-
-        if (no_scroll)
-        {
-            Memory_write(SCR_CT_ADDRESS, 0xff);
-        }
-
-        Spectrum_set_throttle(Tape_player_is_fast_loading());
-        Spectrum_emulate_frame();
-        Spectrum_update_throttling();
-
-        if (go_back)
-        {
-            Rewind_frame();
-        }
-
-        if (save_tape && Tape_saver_write() == TAPE_SAVER_ERR_WRITE)
-        {
-            printf("    The saved tape could not be written\n");
-        }
-
-        if (disk_type != DISK_NONE)
-        {
-            update_disk_activity(frame);
-        }
+        process_events(frame, events, event_count, output_folder, index, path, rzx_name);
+        emulate_test_frame(frame, events, event_count);
 
         if (rzx_test && !Rzx_playing && !Rzx_recording)
         {
@@ -1612,51 +1696,7 @@ static void run_test(int index, const Test_ListModel* model, int frames, const c
     // The time of the emulation, without saving the results
     const double seconds = (double)(Platform_get_ticks() - start) / PLATFORM_TICKS_PER_SECOND;
 
-    update_transcript();
-    save_screenshot(output_folder, index, path, frames, true);
-    save_transcript(output_folder, index, path);
-    if (go_back)
-    {
-        check_rewind(frames, events, event_count);
-    }
-    if (rzx_test && !record)
-    {
-        print_rzx_end();
-        if (seek)
-        {
-            check_seeks(path);
-        }
-    }
-
-    if (save_tape)
-    {
-        print_saved_tape();
-    }
-
-    if (disk_type != DISK_NONE)
-    {
-        printf("    Disk: drive busy %d frames, last track %d, checksum %016llx\n", disk_activity.busy_frames, disk_activity.max_track, (unsigned long long)disk_activity.checksum);
-    }
-
-    if (record)
-    {
-        const bool recording = Rzx_recording;
-        Snapshot_Z80* recorded = Snapshot_z80_capture();
-        const Rzx_Result written = Rzx_record_stop();
-        if (!recording)
-        {
-            printf("    RZX recording stopped by the core: error %d\n", (int)Rzx_record_stop_reason);
-        }
-        else if (written != RZX_OK)
-        {
-            printf("    RZX not written: error %d\n", (int)written);
-        }
-        else if (recorded != NULL)
-        {
-            check_recording(rzx_name, recorded);
-        }
-        Snapshot_z80_free(recorded);
-    }
+    write_results(index, path, frames, events, event_count, output_folder, rzx_name);
     printf("%02d %-8s %6d frames %5.1f s %6.0f fps  PC %04x  %s\n", index, Model_current->name, frames, seconds, seconds > 0 ? frames / seconds : 0.0, Z80_registers.pc.w, path);
 
     Spectrum_clean_up();

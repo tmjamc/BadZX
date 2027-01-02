@@ -209,7 +209,13 @@ function toggleTheme()
 <p>If you shut down Windows, restart it or sign out while a disk, a tape or a recording isn't saved, Windows says that BadZX is preventing it. Cancel to go back and save it. If you continue anyway, what isn't saved is lost.</p>
 
 <h2 id="files">Opening files</h2>
-<p>Press <kbd>F3</kbd>, or choose <b>Open media</b> in either menu. The same window opens every kind of file. Files can't be dragged onto BadZX.</p>
+<p>Press <kbd>F3</kbd>, or choose <b>Open media</b> in either menu. The same window opens every kind of file.</p>
+<p>There are two other ways to open a file. Both use the current model and the <b>Auto load media</b> option of that window:</p>
+<ul>
+    <li><b>Drop it on BadZX.</b> If you drop several, only the first one is opened. Close the open window or message of BadZX first, if there is one.</li>
+    <li><b>Open it with BadZX</b> from the file manager, or type its name after the one of the program in a terminal: <code>BadZX.exe game.tap</code>. This always starts a new BadZX. On Windows, right-click the file, choose <b>Open with</b> and look for <code>BadZX.exe</code>. On Linux, BadZX has to be <a href="#install">in the applications menu</a>. On macOS it only works from a terminal for now.</li>
+</ul>
+<p>A <code>.zip</code> with only one file for BadZX opens it directly. With more, the open window shows them.</p>
 
 <h3 id="formats">Supported files</h3>
 <div class="scroll">

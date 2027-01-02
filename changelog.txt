@@ -1,3 +1,13 @@
+BadZX v0.12.0-alpha - changes since v0.11.0-alpha
+=================================================
+
+Opening files
+-------------
+- Drop a tape, disk, snapshot, recording, .pok or .zip on the window to open it.
+- "Open with" of Windows and Linux, and the name of a file after the one of the program in
+  a terminal. On Linux, run add-to-menu.sh again to have it in the file manager.
+
+
 BadZX v0.11.0-alpha - changes since v0.10.0-alpha (2 January 2027)
 ==================================================================
 

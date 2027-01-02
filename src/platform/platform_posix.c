@@ -758,6 +758,17 @@ char* Platform_get_user_folder(Platform_UserFolder folder)
     return path;
 }
 
+char* Platform_get_argument_path(char** arguments, int index)
+{
+    char folder[PATH_MAX];
+    if (arguments[index][0] == '/' || getcwd(folder, sizeof(folder)) == NULL)
+    {
+        return string_copy(arguments[index]);
+    }
+
+    return string_format("%s/%s", folder, arguments[index]);
+}
+
 char* Platform_get_program_folder(void)
 {
     char path[PATH_MAX];

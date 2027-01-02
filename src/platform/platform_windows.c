@@ -434,6 +434,30 @@ uint32_t Platform_lower_case(uint32_t character)
     return character < 0x10000 ? (uint32_t)(uintptr_t)CharLowerW((LPWSTR)(uintptr_t)character) : character;
 }
 
+char* Platform_get_argument_path(char** arguments, int index)
+{
+    (void)arguments;
+
+    int count;
+    wchar_t** wide_arguments = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (wide_arguments == NULL)
+    {
+        return NULL;
+    }
+
+    char* result = NULL;
+    const DWORD size = index < count ? GetFullPathNameW(wide_arguments[index], 0, NULL, NULL) : 0;
+    wchar_t* path = size > 0 ? malloc(size * sizeof(wchar_t)) : NULL;
+    if (path != NULL && GetFullPathNameW(wide_arguments[index], size, path, NULL) > 0)
+    {
+        result = Code_page_wide_to_utf8(path);
+    }
+
+    free(path);
+    LocalFree(wide_arguments);
+    return result;
+}
+
 char* Platform_get_program_folder(void)
 {
     wchar_t path[MAX_PATH + 1];

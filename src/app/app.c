@@ -852,6 +852,9 @@ NO_INLINE int App_main(int argument_count, char** arguments)
         Debug_server_set_port(argument_count == 3 ? atoi(arguments[2]) : 0);
     }
 
+    // The file of "Open with" or of a terminal
+    char* file_to_open = argument_count >= 2 && arguments[1][0] != '-' ? Platform_get_argument_path(arguments, 1) : NULL;
+
     int exit_code = 1;
 
     Platform_keep_awake(true);
@@ -870,6 +873,11 @@ NO_INLINE int App_main(int argument_count, char** arguments)
             if (Main_start())
             {
                 session_started = true;
+
+                if (file_to_open != NULL)
+                {
+                    UI_process_input_open_file(file_to_open);
+                }
 
                 while (!glfwWindowShouldClose(App_main_window))
                 {
@@ -896,6 +904,7 @@ NO_INLINE int App_main(int argument_count, char** arguments)
         free(replace_copied_text(NULL));
     }
 
+    free(file_to_open);
     glfwTerminate();
 
     // Without the window, so that it doesn't seem to be hung

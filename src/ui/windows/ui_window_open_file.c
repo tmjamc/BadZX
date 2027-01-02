@@ -30,6 +30,7 @@
 #include "ui_rect.h"
 #include "ui_window_choose_game.h"
 #include "ui_window_confirm.h"
+#include "ui_window_notification.h"
 
 #ifdef _CRTDBG_MAP_ALLOC
 #include <crtdbg.h>
@@ -58,6 +59,8 @@
 
 #define SEARCH_SIZE         256
 #define SEARCH_TIMEOUT      PLATFORM_TICKS_PER_SECOND // Characters typed after this time start a new search
+
+#define MESSAGE_ZIP_EMPTY   UI_TEXT_ICON_WARNING " File not opened." UI_TEXT_DETAIL "The .zip has nothing that BadZX can open."
 
 enum
 {
@@ -212,6 +215,7 @@ static bool game_zip_listing = false;
 static int64_t game_ticks = 0;
 
 static void(*on_select_file)(const char*);
+static void(*on_open_zip)(const char*);
 static bool keep_open = false;
 
 #pragma region Rows of the table
@@ -1483,6 +1487,50 @@ void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*
     {
         ask_game_lookup();
     }
+}
+
+static void open_zip_done(void* data, bool completed)
+{
+    Listing* listing = data;
+
+    // Another window can have opened meanwhile
+    if (completed && !UI_modal_count)
+    {
+        char* file_name = has_single_file(listing) ? Paths_join(listing->path, listing->zip_file) : NULL;
+        if (file_name != NULL)
+        {
+            UI_window_open_file_selected_model = Model_current_choice();
+            on_open_zip(file_name);
+            free(file_name);
+        }
+        else if (listing->count > 0)
+        {
+            UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, listing->filter, on_open_zip);
+            get_files(listing->path, NULL);
+        }
+        else
+        {
+            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_ZIP_EMPTY);
+        }
+    }
+
+    free_rows(listing->rows, listing->count);
+    free(listing->zip_file);
+    free(listing);
+}
+
+void UI_window_open_file_open_zip(const char* path, uint16_t filter, void(*callback)(const char*))
+{
+    Listing* listing = calloc(1, sizeof(Listing));
+    if (listing == NULL)
+    {
+        return;
+    }
+
+    snprintf(listing->path, sizeof(listing->path), "%s", path);
+    listing->filter = filter;
+    on_open_zip = callback;
+    Jobs_run(listing_work, open_zip_done, listing);
 }
 
 void UI_window_open_file_clean_up(void)

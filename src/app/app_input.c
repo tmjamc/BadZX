@@ -459,6 +459,16 @@ bool App_is_mouse_captured(void)
 }
 #pragma endregion
 
+// Only the first one
+static void on_drop(GLFWwindow* window, int count, const char** paths)
+{
+    if (count > 0)
+    {
+        glfwFocusWindow(window); // The keys go on going to the file manager without it
+        UI_process_input_open_file(paths[0]);
+    }
+}
+
 void App_set_input_callbacks(GLFWwindow* window)
 {
     glfwSetKeyCallback(window, on_key);
@@ -468,4 +478,5 @@ void App_set_input_callbacks(GLFWwindow* window)
     glfwSetMouseButtonCallback(window, on_mouse_button);
     glfwSetScrollCallback(window, on_scroll);
     glfwSetWindowFocusCallback(window, on_focus);
+    glfwSetDropCallback(window, on_drop);
 }

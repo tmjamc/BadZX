@@ -24,6 +24,9 @@ void UI_window_open_file_clean_up(void);
 // After opening it to save: another title, and a name that isn't kept for the next time
 void UI_window_open_file_suggest_name(const char* title, const char* name);
 // Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file
+// Calls the callback with the only file of a zip, without the dialog. If it has several, opens the dialog to choose one
+void UI_window_open_file_open_zip(const char* path, uint16_t filter, void(*callback)(const char*));
+
 void UI_window_open_file_keep_open(void);
 
 #endif

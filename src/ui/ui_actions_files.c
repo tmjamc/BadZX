@@ -35,6 +35,11 @@
 #include <crtdbg.h>
 #endif
 
+#define MEDIA_TYPES                    (FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK | FILE_TYPE_SNAPSHOTS | FILE_TYPE_RZX | FILE_TYPE_POK)
+
+#define MESSAGE_FILE_WINDOW_OPEN       UI_TEXT_ICON_WARNING " File not opened." UI_TEXT_DETAIL "Close the window that is open first."
+#define MESSAGE_FILE_NOT_SUPPORTED     UI_TEXT_ICON_WARNING " File not opened." UI_TEXT_DETAIL "BadZX can't open this type of file."
+
 #define MESSAGE_SNAPSHOT_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Snapshot not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_PATH_TOO_LONG      UI_TEXT_ICON_WARNING " Recording not started." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_RZX_FINISH_PATH_TOO_LONG UI_TEXT_ICON_WARNING " Small copy not saved." UI_TEXT_DETAIL "The path of the file is too long."
@@ -717,7 +722,30 @@ static void open_record_dialog(void)
 void UI_action_open_media(void)
 {
     UI_action_close_context();
-    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS | FILE_TYPE_DSK | FILE_TYPE_SNAPSHOTS | FILE_TYPE_RZX | FILE_TYPE_POK, on_select_file);
+    UI_window_open_file_open(UI_OPEN_FILE_MODE_OPEN, MEDIA_TYPES, on_select_file);
+}
+
+void UI_action_open_file(const char* path)
+{
+    UI_action_close_context();
+
+    if (UI_modal_count)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_FILE_WINDOW_OPEN);
+    }
+    else if (Paths_has_file_extension(path, "zip"))
+    {
+        UI_window_open_file_open_zip(path, MEDIA_TYPES, on_select_file);
+    }
+    else if (File_type_get(path) & MEDIA_TYPES)
+    {
+        UI_window_open_file_selected_model = Model_current_choice();
+        on_select_file(path);
+    }
+    else
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_FILE_NOT_SUPPORTED);
+    }
 }
 
 void UI_action_save_media(void)

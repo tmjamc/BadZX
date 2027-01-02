@@ -26,7 +26,7 @@ mkdir -p "$menu" && cat > "$launcher" << END || exit 1
 Type=Application
 Name=BadZX
 Comment=ZX Spectrum emulator
-Exec="$program"
+Exec="$program" %f
 Icon=$icon
 StartupWMClass=BadZX
 Terminal=false

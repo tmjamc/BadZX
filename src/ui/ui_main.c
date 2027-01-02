@@ -33,6 +33,7 @@
 #include "ui_window_keyboard.h"
 #include "ui_window_basic_keys.h"
 #include "ui_window_notification.h"
+#include "paths.h"
 #include "ui_window_rewind.h"
 #include "ui_window_context_menu.h"
 #include "app.h"
@@ -74,7 +75,8 @@ typedef enum
     INPUT_SPECTRUM_MOUSE_WHEEL,
     INPUT_SCREEN_CLICK,
     INPUT_FORGET_MOUSE_POSITION,
-    INPUT_PASTE
+    INPUT_PASTE,
+    INPUT_OPEN_FILE
 } InputType;
 
 typedef struct
@@ -144,6 +146,7 @@ static int key_shortcuts[KEYBOARD_KEY_COUNT]; // The action of each held key plu
 static bool space_for_modal = false; // SPACE was pressed with a modal window, and isn't for the Spectrum until it's released
 static bool space_used = false; // SPACE pressed a control, so its character isn't for the text of the window that it opens
 static char pasted_text[UI_EDIT_MAX_LENGTH + 1]; // Also of input_lock
+static char file_to_open[PATHS_SIZE];            // The same
 
 static int64_t last_tick;
 static int64_t hide_windows_delay_ticks = 0;
@@ -661,6 +664,17 @@ static void process_key(const InputEvent* event)
     }
 }
 
+static void open_file(void)
+{
+    char path[PATHS_SIZE];
+
+    Platform_lock(&input_lock);
+    memcpy(path, file_to_open, sizeof(path));
+    Platform_unlock(&input_lock);
+
+    UI_action_open_file(path);
+}
+
 static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
@@ -757,6 +771,10 @@ static void process_input(void)
                     UI_edit_paste_event(UI_active_editor, text);
                     notify_change(UI_active_editor);
                 }
+                break;
+
+            case INPUT_OPEN_FILE:
+                open_file();
                 break;
         }
     }
@@ -1251,6 +1269,15 @@ void UI_process_input_paste(const char* text)
     Platform_unlock(&input_lock);
 
     add_input((InputEvent){ .type = INPUT_PASTE });
+}
+
+void UI_process_input_open_file(const char* path)
+{
+    Platform_lock(&input_lock);
+    snprintf(file_to_open, sizeof(file_to_open), "%s", path);
+    Platform_unlock(&input_lock);
+
+    add_input((InputEvent){ .type = INPUT_OPEN_FILE });
 }
 
 void UI_forget_mouse_position(void)

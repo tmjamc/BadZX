@@ -30,6 +30,7 @@ void UI_action_run(Shortcuts_Action action);
 void UI_action_close_context(void); // Before an action that the context menu can call
 
 void UI_action_open_media(void);
+void UI_action_open_file(const char* path); // As if it was chosen in the window of UI_action_open_media, with the current model
 void UI_action_save_media(void);
 void UI_action_rewind(void);
 void UI_action_screenshot(void);

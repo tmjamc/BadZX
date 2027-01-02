@@ -179,6 +179,10 @@ char* Platform_get_user_folder(Platform_UserFolder folder);
 // Of a Unicode character of any alphabet: the functions of the C library only change the ASCII letters
 uint32_t Platform_lower_case(uint32_t character);
 
+// The whole path of a file given in the command line, in UTF-8, as the arguments of main have other letters on Windows. The file can be missing.
+// The caller frees it. Call it before GLFW starts, which changes the current folder on macOS
+char* Platform_get_argument_path(char** arguments, int index);
+
 // The folder where the applications keep their settings. The caller frees it
 char* Platform_get_app_data_folder(void);
 

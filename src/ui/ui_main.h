@@ -54,6 +54,7 @@ void UI_process_input_screen_click(uint8_t button); // In the main window, with 
 void UI_process_input_mouse_leave(void);
 void UI_process_input_mouse_enter(void);
 void UI_process_input_paste(const char* text);
+void UI_process_input_open_file(const char* path); // Dropped on a window or given in the command line. Also before UI_init
 void UI_forget_mouse_position(void);
 void UI_window_open(UI_Window* window);
 void UI_window_close(UI_Window* window, bool force);

@@ -42,7 +42,7 @@
 #define VIEW_WIDTH          152.0f
 #define ADDRESS_WIDTH       64.0f
 #define ADDRESS_TEXT_LENGTH 5 // $ and four digits
-#define VIEWS_MAX           16
+#define VIEWS_MAX           24
 #define WHEEL_LINE          40 // Three rows in each step of the wheel
 #define NO_ADDRESS          -1
 

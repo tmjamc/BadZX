@@ -139,7 +139,7 @@ static uint8_t device_io_read(uint16_t addr)
     }
 
     // The +2A and +3 only show their bus on the ports 0000xxxxxxxxxx01, and only until the paging is locked (Float+3, Hikaru's test)
-    if (Model_current->has_port_1ffd)
+    if (Model_current->has_gate_array)
     {
         return ((addr & GATE_ARRAY_BUS_PORT_MASK) == GATE_ARRAY_BUS_PORT && !Memory_is_paging_locked()) ? ULA_read_gate_array_bus() : 0xff;
     }
@@ -154,7 +154,7 @@ static void device_io_write(uint16_t addr, uint8_t data)
         UPD_io_write(addr, data);
     }
 
-    if (Model_current->has_port_1ffd)
+    if (Model_current->has_gate_array)
     {
         if ((addr & PLUS2A_PORT_7FFD_MASK) == PLUS2A_PORT_7FFD)
         {

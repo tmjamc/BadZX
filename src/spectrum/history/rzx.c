@@ -863,7 +863,7 @@ static bool is_block_state(const Rzx_Block* block)
                       state->port_7ffd_value == snapshot->port_7ffd_value && state->port_1ffd_value == snapshot->port_1ffd_value &&
                       (!Model_current->ay_3_8912 || (state->ay_selected_register == snapshot->ay_selected_register &&
                           memcmp(state->ay_registers_values, snapshot->ay_registers_values, sizeof(state->ay_registers_values)) == 0)) &&
-                      memcmp(state->ram, snapshot->ram, sizeof(state->ram)) == 0;
+                      memcmp(state->ram, snapshot->ram, (size_t)snapshot->model->ram_pages_count * SNAPSHOT_BANK_SIZE) == 0;
 
     Snapshot_z80_free(state);
     return same;

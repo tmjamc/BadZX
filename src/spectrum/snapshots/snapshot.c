@@ -38,7 +38,6 @@
 
 #define PORT_1FFD_MOTOR            0x08
 #define PORT_7FFD_SCREEN           0x08 // The screen is in bank 7
-#define ADDRESS_PAGED_BANK         0xc000
 #define TRD_RUN_NAME_BANK          5      // The file name in the RUN command of the Beta disk snapshot, at 0x5d3e
 #define TRD_RUN_NAME_OFFSET        0x1d3e
 
@@ -84,9 +83,15 @@ static const struct
 
 #define FORMAT_COUNT (sizeof(FORMATS) / sizeof(FORMATS[0]))
 
+static size_t snapshot_size(int bank_count)
+{
+    return sizeof(Snapshot_Z80) + (size_t)max(bank_count, SNAPSHOT_BANKS_MIN) * SNAPSHOT_BANK_SIZE;
+}
+
 static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Format format, Snapshot_Z80Result* result)
 {
-    Snapshot_Z80* s = calloc(1, sizeof(Snapshot_Z80));
+    // The model isn't known yet
+    Snapshot_Z80* s = calloc(1, snapshot_size(SNAPSHOT_BANKS_MAX));
     if (s == NULL)
     {
         *result = SNAPSHOT_Z80_ERR_NO_MEMORY;
@@ -107,7 +112,9 @@ static Snapshot_Z80* load_from_buffer(const uint8_t* buffer, size_t length, Form
         free(s);
         return NULL;
     }
-    return s;
+
+    Snapshot_Z80* fitted = realloc(s, snapshot_size(s->model->ram_pages_count));
+    return fitted != NULL ? fitted : s;
 }
 
 static Snapshot_Z80* load_from_file(const char* file_name, Format format, Snapshot_Z80Result* result)
@@ -234,16 +241,9 @@ void Snapshot_z80_restore(const Snapshot_Z80* snapshot)
 
     if (snapshot->model->paging_enabled)
     {
-        for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+        for (int bank = 0; bank < snapshot->model->ram_pages_count; bank++)
         {
-            const uint8_t* src = snapshot->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE);
-
-            Memory_set_paging_7ffd((uint8_t)bank);
-
-            for (int i = 0, addr = ADDRESS_PAGED_BANK; i < SNAPSHOT_BANK_SIZE; i++, addr++)
-            {
-                Memory_write((uint16_t)addr, src[i]);
-            }
+            Memory_set_ram_page(bank, snapshot->ram + (size_t)(bank * SNAPSHOT_BANK_SIZE));
         }
 
         if (snapshot->model->has_port_1ffd)
@@ -335,13 +335,14 @@ const uint8_t* Snapshot_get_screen(const Snapshot_Z80* snapshot)
 
 Snapshot_Z80* Snapshot_z80_capture(void)
 {
-    Snapshot_Z80* s = calloc(1, sizeof(Snapshot_Z80));
+    const Model_Info* model = file_model(Model_current);
+    Snapshot_Z80* s = calloc(1, snapshot_size(model->ram_pages_count));
     if (s == NULL)
     {
         return NULL;
     }
 
-    s->model = file_model(Model_current);
+    s->model = model;
     s->registers = Z80_registers;
     s->border = ULA_port_data & BORDER_MASK;
     s->ula_tact = (ULA_current_tact - Model_current->interrupt_tact + Model_current->tacts_per_frame) % Model_current->tacts_per_frame;
@@ -351,7 +352,7 @@ Snapshot_Z80* Snapshot_z80_capture(void)
     {
         s->port_7ffd_value = Memory_get_paging_7ffd();
         s->port_1ffd_value = s->model->has_port_1ffd ? Memory_get_paging_1ffd() : 0;
-        for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+        for (int bank = 0; bank < s->model->ram_pages_count; bank++)
         {
             const uint8_t* page = Memory_get_ram_page(bank);
             if (page != NULL)

@@ -715,7 +715,7 @@ static bool same_state(const Snapshot_Z80* a, const Snapshot_Z80* b)
            x->ix.w == y->ix.w && x->iy.w == y->iy.w && x->sp.w == y->sp.w && x->pc.w == y->pc.w && x->mem_ptr.w == y->mem_ptr.w &&
            x->i == y->i && ((x->r ^ y->r) & 0x7f) == 0 && ((x->r7 ^ y->r7) & 0x80) == 0 && x->q == y->q && x->iff1 == y->iff1 && x->iff2 == y->iff2 && x->im == y->im &&
            a->ula_tact == b->ula_tact && a->border == b->border && a->port_7ffd_value == b->port_7ffd_value &&
-           a->port_1ffd_value == b->port_1ffd_value && a->model == b->model && memcmp(a->ram, b->ram, sizeof(a->ram)) == 0;
+           a->port_1ffd_value == b->port_1ffd_value && a->model == b->model && memcmp(a->ram, b->ram, (size_t)a->model->ram_pages_count * SNAPSHOT_BANK_SIZE) == 0;
 }
 
 // The run stopped at the end of a frame of the ULA, inside the last frame of the recording: the playback stops there too

@@ -7,7 +7,8 @@
 #include "models.h"
 
 #define SNAPSHOT_AY_REGISTER_COUNT  16
-#define SNAPSHOT_BANKS_MAX          8
+#define SNAPSHOT_BANKS_MIN          8  // Also in the models with less: the Inves keeps in the fourth the RAM under its ROM
+#define SNAPSHOT_BANKS_MAX          16
 #define SNAPSHOT_BANK_SIZE          0x4000
 
 typedef enum
@@ -37,7 +38,7 @@ typedef struct
     uint8_t ay_registers_values[SNAPSHOT_AY_REGISTER_COUNT];
     int ula_tact; // Since the start of the interrupt
     bool trdos_paged; // Only saved in .sna files
-    uint8_t ram[SNAPSHOT_BANKS_MAX * SNAPSHOT_BANK_SIZE];
+    uint8_t ram[]; // The banks of its model, at least SNAPSHOT_BANKS_MIN
 } Snapshot_Z80;
 
 // A snapshot in the format of the extension of the file (z80, sna, szx, sp or sem). The machines that a .szx can have and BadZX does not

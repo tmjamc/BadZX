@@ -19,6 +19,7 @@
 #define SNA_128K_SCREEN_BANK       5
 #define SNA_128K_FIXED_BANK        2
 #define PORT_7FFD_RAM_PAGE         0x07
+#define SNA_128K_BANK_COUNT        8
 #define SNA_128K_MAX_SIZE          (SNA_128K_MIN_SIZE + 6 * SNAPSHOT_BANK_SIZE)
 
 static Snapshot_Z80Result parse_sna_header(const uint8_t* buffer, Snapshot_Z80* s)
@@ -91,7 +92,7 @@ static Snapshot_Z80Result parse_sna_128k(const uint8_t* buffer, size_t length, S
     {
         s->model = Model_get_info(MODEL_PENTAGON_128K_ID);
     }
-    else if (Model_current->paging_enabled && !Model_current->has_port_1ffd)
+    else if (Model_current->paging_enabled && !Model_current->has_gate_array)
     {
         s->model = Model_get_info(Model_current->id);
     }
@@ -110,7 +111,7 @@ static Snapshot_Z80Result parse_sna_128k(const uint8_t* buffer, size_t length, S
     src = buffer + SNA_128K_MIN_SIZE;
     const uint8_t* end = buffer + length;
 
-    for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+    for (int bank = 0; bank < SNA_128K_BANK_COUNT; bank++)
     {
         if (bank == SNA_128K_SCREEN_BANK || bank == SNA_128K_FIXED_BANK || bank == paged_bank)
         {
@@ -205,7 +206,7 @@ static size_t build_sna_128k(const Snapshot_Z80* s, uint8_t* buffer)
     extra[3] = s->trdos_paged ? 1 : 0;
 
     dst = buffer + SNA_128K_MIN_SIZE;
-    for (int bank = 0; bank < SNAPSHOT_BANKS_MAX; bank++)
+    for (int bank = 0; bank < SNA_128K_BANK_COUNT; bank++)
     {
         if (bank == SNA_128K_SCREEN_BANK || bank == SNA_128K_FIXED_BANK || bank == paged_bank)
         {

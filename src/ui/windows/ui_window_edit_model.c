@@ -42,7 +42,7 @@ static int get_page_count(void)
 // The +2A and the +3 can't have the Beta Disk (see Model_set_custom)
 static bool can_have_beta_disk(void)
 {
-    return !Model_models[base_choice]->has_port_1ffd;
+    return !Model_models[base_choice]->has_gate_array;
 }
 
 static bool has_name(void)

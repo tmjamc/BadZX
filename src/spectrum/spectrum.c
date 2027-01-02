@@ -34,7 +34,6 @@
 
 #define BETA_DISK_ROM_EXIT_ADDRESS          0x4000
 #define BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE    0x3d
-#define ROM_PAGE_48K_BASIC                  1
 
 #define SEEK_DRAWN_FRAMES                   6 // The last ones, for GigaScreen and the flash bug, which use the previous ones. The frames of a recording around a cut can be very short
 
@@ -62,7 +61,7 @@ static inline void update_beta_disk_rom(void)
             Memory_set_beta_disk_rom(false);
         }
     }
-    else if ((!Model_current->paging_enabled || Memory_active_rom_page == ROM_PAGE_48K_BASIC) && Z80_registers.pc.b.h == BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE)
+    else if (Memory_active_rom_page == Model_current->basic_rom_page && Z80_registers.pc.b.h == BETA_DISK_ROM_ENTRY_PC_HIGH_BYTE)
     {
         Memory_set_beta_disk_rom(true);
     }

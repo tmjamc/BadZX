@@ -72,7 +72,7 @@ static bool is_128k_basic(void)
 
 static bool is_48k_basic(void)
 {
-    return is_rom_running() && !is_128k_basic() && Memory_active_rom_page == Model_current->rom_pages_count - 1;
+    return is_rom_running() && !is_128k_basic() && Memory_active_rom_page == Model_current->basic_rom_page;
 }
 
 // One character, of one or two bytes

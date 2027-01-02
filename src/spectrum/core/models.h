@@ -47,8 +47,10 @@ typedef struct
     int rom_pages_count;
     bool paging_enabled;
     bool has_port_1ffd;
+    bool has_gate_array;         // The +2A and +3: its special paging, its bus, and no speaker in the EAR input
     const uint8_t* default_bank_pages;
     int active_screen_page;
+    int basic_rom_page;          // The 48K BASIC
     const int* rom_resource_ids;
     const uint8_t* rom_pages[MODEL_ROM_PAGES_MAX]; // Custom models: the 16K that replace each page of rom_resource_ids, NULL to keep it
     bool locked_subcarrier;      // The pixels and the PAL colour subcarrier come from the same crystal: 1.25 cycles per T-state (display.c)

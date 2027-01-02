@@ -546,7 +546,7 @@ static void set_tact_floating_bus(void)
 {
     const int tacts_per_line = Model_current->tacts_per_line;
     const int first_screen_byte = Model_current->tacts_to_first_screen_byte;
-    const bool gate_array = Model_current->has_port_1ffd;
+    const bool gate_array = Model_current->has_gate_array;
     int extra_fetch_tacts[SCREEN_LINES];
     int16_t extra_fetch_addresses[SCREEN_LINES];
     int line = 0;
@@ -613,7 +613,7 @@ static void build_tact_info(void)
         set_tact_contention();
     }
 
-    if (Model_current->floating_bus || Model_current->has_port_1ffd)
+    if (Model_current->floating_bus || Model_current->has_gate_array)
     {
         set_tact_floating_bus();
     }
@@ -925,7 +925,7 @@ uint8_t ULA_io_read(uint16_t addr)
 {
     // The EAR input also sees the speaker output (bit 4 of the last write, as an Issue 3 48K), except on the +2A and +3 (Fuse, Es.pectrum).
     // Not while the tape plays: its signal drives the input (azesmbog's Non-Standard Tape Test writes bit 4 while it loads)
-    const bool speaker = !Model_current->has_port_1ffd && !Tape_player_is_playing && (ULA_port_data & PORT_FE_SPEAKER) != 0;
+    const bool speaker = !Model_current->has_gate_array && !Tape_player_is_playing && (ULA_port_data & PORT_FE_SPEAKER) != 0;
     uint8_t data = PORT_FE_UNUSED_BITS | PORT_FE_KEY_BITS | (Tape_player_get_signal(true) != speaker ? PORT_FE_EAR : 0);
 
     Tape_player_detect_loader();

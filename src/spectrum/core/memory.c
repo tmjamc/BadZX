@@ -179,7 +179,7 @@ static void update_banks(void)
 {
     Memory_screen = ram + ((port_7ffd & PAGING_SCREEN) ? SCREEN_PAGE_SHADOW : SCREEN_PAGE_NORMAL) * PAGE_SIZE;
 
-    if (Model_current->has_port_1ffd && (port_1ffd & PAGING_SPECIAL))
+    if (Model_current->has_gate_array && (port_1ffd & PAGING_SPECIAL))
     {
         const int* pages = SPECIAL_CONFIGURATIONS[(port_1ffd & PAGING_SPECIAL_MASK) >> 1];
         for (int bank = 0; bank < BANK_COUNT; bank++)
@@ -189,7 +189,7 @@ static void update_banks(void)
     }
     else
     {
-        Memory_active_rom_page = ((port_7ffd & PAGING_ROM) >> 4) | (Model_current->has_port_1ffd ? (port_1ffd & PAGING_ROM_HIGH) >> 1 : 0);
+        Memory_active_rom_page = ((port_7ffd & PAGING_ROM) >> 4) | (Model_current->has_gate_array ? (port_1ffd & PAGING_ROM_HIGH) >> 1 : 0);
         set_rom_bank(Memory_active_rom_page);
         set_ram_bank(1, PAGED_BANK_1_PAGE);
         set_ram_bank(2, PAGED_BANK_2_PAGE);
@@ -219,12 +219,12 @@ static void init_ram(void)
     }
 }
 
-// The 48K BASIC ROM is always the last ROM page of the model (48.rom, 128-1.rom, plus3-3.rom...). The one of the user can be another
+// The ROM of the user can have other routines
 static void check_tape_routines(void)
 {
     size_t size;
     const uint8_t* original = File_get_resource(IDR_ROM_48K, ROM_RESOURCE_TYPE, &size);
-    const uint8_t* basic_rom = rom + (Model_current->rom_pages_count - 1) * PAGE_SIZE;
+    const uint8_t* basic_rom = rom + Model_current->basic_rom_page * PAGE_SIZE;
 
     const bool found = original != NULL && size == PAGE_SIZE;
     has_original_ld_bytes = found && memcmp(basic_rom + LD_BYTES_ADDRESS, original + LD_BYTES_ADDRESS, LD_BYTES_SIZE) == 0;
@@ -416,6 +416,17 @@ const uint8_t* Memory_get_beta_disk_rom(void)
     return (size_t)rom_count > size ? rom + size : NULL;
 }
 
+void Memory_set_ram_page(int page, const uint8_t* data)
+{
+    if (page < 0 || page >= Model_current->ram_pages_count)
+    {
+        return;
+    }
+
+    ULA_render_catch_up();
+    memcpy(ram + page * PAGE_SIZE, data, PAGE_SIZE);
+}
+
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data)
 {
     if (page < 0 || page >= Model_current->ram_pages_count || offset >= PAGE_SIZE)
@@ -459,7 +470,7 @@ uint8_t Memory_read_inves_ram(uint16_t addr)
 
 static bool is_basic_rom_paged(void)
 {
-    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->rom_pages_count - 1;
+    return !Memory_beta_disk_rom_enabled && !Memory_device_paged && bank_ram_pages[0] == READ_ONLY_PAGE && Memory_active_rom_page == Model_current->basic_rom_page;
 }
 
 bool Memory_is_ld_bytes_paged(void)

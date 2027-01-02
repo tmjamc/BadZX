@@ -178,8 +178,8 @@ static uint8_t read_bank(uint8_t bank, uint16_t offset)
         return 0xff;
     }
 
-    // The last two
-    const int first_rom = Model_current->rom_pages_count - 2;
+    // The 48K BASIC and the one before
+    const int first_rom = Model_current->basic_rom_page - 1;
     return bank < BANK_128K_ROM ? Memory_get_ram_page(bank)[offset] : Memory_get_rom_page(first_rom + bank - BANK_128K_ROM)[offset];
 }
 #pragma endregion

@@ -41,8 +41,6 @@
 #define SZX_RAMP_HEADER_SIZE        3
 #define SZX_RAMP_COMPRESSED         0x0001
 
-#define SZX_PAGE_COUNT_128K         8
-
 static const char SZX_MAGIC[] = { 'Z', 'X', 'S', 'T' };
 
 static int model_for_machine(uint8_t machine)
@@ -138,7 +136,7 @@ static int page_offset(const Model_Info* model, uint8_t page)
 {
     if (model->paging_enabled)
     {
-        return page < SZX_PAGE_COUNT_128K ? page * SNAPSHOT_BANK_SIZE : -1;
+        return page < model->ram_pages_count ? page * SNAPSHOT_BANK_SIZE : -1;
     }
 
     switch (page)
@@ -194,7 +192,7 @@ static uint32_t pages_needed(const Model_Info* model)
 {
     if (model->paging_enabled)
     {
-        return (1u << SZX_PAGE_COUNT_128K) - 1;
+        return (1u << model->ram_pages_count) - 1;
     }
     return model->id == MODEL_ZX_SPECTRUM_16K_ID ? (1u << 5) : (1u << 5) | (1u << 2) | (1u << 0);
 }

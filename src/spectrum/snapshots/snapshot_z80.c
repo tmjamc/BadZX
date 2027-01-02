@@ -60,7 +60,6 @@
 #define PAGE_48K_8000              4
 #define PAGE_48K_C000              5
 #define PAGE_128K_FIRST            3
-#define PAGE_128K_LAST             10
 
 static bool decompress(const uint8_t* src, size_t src_size, uint8_t* dst, size_t dst_size, bool has_end_marker)
 {
@@ -186,7 +185,7 @@ static int page_chunk(const Model_Info* model, uint8_t page)
         return -1;
     }
 
-    if (page >= PAGE_128K_FIRST && page <= PAGE_128K_LAST)
+    if (page >= PAGE_128K_FIRST && page < PAGE_128K_FIRST + model->ram_pages_count)
     {
         return page - PAGE_128K_FIRST;
     }
@@ -232,10 +231,10 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
 // Reads the memory pages, which start at index, after the header
 static Snapshot_Z80Result read_pages(const uint8_t* buffer, size_t length, size_t index, Snapshot_Z80* s)
 {
-    uint8_t found_chunks = 0;
+    uint32_t found_chunks = 0;
     // The Inves has 4 pages, but the one under the ROM is not in the file
     const int ram_pages_count = s->model->ram_pages_count == 4 ? 3 : s->model->ram_pages_count;
-    const uint8_t required_chunks = (uint8_t)((1 << ram_pages_count) - 1);
+    const uint32_t required_chunks = (1u << ram_pages_count) - 1;
 
     while (length - index >= SNAP_BLOCK_HEADER_SIZE)
     {
@@ -265,7 +264,7 @@ static Snapshot_Z80Result read_pages(const uint8_t* buffer, size_t length, size_
                 return SNAPSHOT_Z80_ERR_BAD_DATA;
             }
 
-            found_chunks |= (uint8_t)(1 << chunk);
+            found_chunks |= 1u << chunk;
         }
 
         index += stored;

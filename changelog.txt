@@ -3,10 +3,19 @@ BadZX v0.11.0-alpha - changes since v0.10.0-alpha (2 January 2027)
 
 New model: Scorpion ZS-256
 --------------------------
-- A Russian clone with 256K of RAM, the AY, a Beta Disk and its service monitor.
-- To run a TR-DOS disk on it, choose it in the open window. BadZX proposes it when the disk was made for it.
+- A Russian clone with 256K of RAM, the AY, a Beta Disk and its service monitor, with
+  the exact timings of its yellow board.
+- To run a TR-DOS disk on it, choose it in the open window. BadZX proposes it
+  when the disk was made for it.
 - F4 presses its Magic button, which stops the program and opens the monitor.
 - The Covox uses its port there, 221, and port 255 returns what is being drawn.
+- Its snapshots are saved as .z80, and .szx ones open too. They can't be .sna, which has
+  no room for 256K.
+
+Fixes
+-----
+- Debugger: on the 128K, +2 and Pentagon, the ROM routine of Tape Loader had the name of
+  the one of 48 BASIC.
 
 
 BadZX v0.10.0-alpha - changes since v0.9.0-alpha (1 January 2027)

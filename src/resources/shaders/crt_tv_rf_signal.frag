@@ -56,7 +56,7 @@ vec3 lowPass(float x, float v, float sigma, int taps)
     {
         float o = float(j) * spacing;
         float w = exp(-0.5 * o * o / (sigma * sigma));
-        // explicit LOD 0: no derivative / LOD computation per fetch
+        // Explicit LOD 0: no derivative / LOD computation per fetch
         acc     += w * textureLod(u_frame, vec2((x + o) / u_frame_size.x, v), 0.0).rgb;
         weights += w;
     }
@@ -122,13 +122,13 @@ void main()
     float v   = gl_FragCoord.y / u_frame_size.y;
     float vUp = (gl_FragCoord.y - 1.0) / u_frame_size.y;    // the texture repeats its first line above it
 
-    // chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
+    // Chroma: narrow band and late. Its wide low-pass also gives the base of the luma peaking.
     vec3 wide    = RGB_TO_YUV * lowPass(x - rfChromaDelay, v,   rfChromaSigma, CHROMA_TAPS);
     vec2 uvAbove = (RGB_TO_YUV * lowPass(x - rfChromaDelay, vUp, rfChromaSigma, CHROMA_TAPS)).yz;
     vec2 chroma  = mix(wide.yz, uvAbove, rfPalAverage);                  // the PAL delay line averages two lines
     chroma = (chroma + rfCrossColour * crossColour(x - rfChromaDelay, floor(gl_FragCoord.y))) * rfSaturation;
 
-    // luma: soft, sharpened again by the TV, plus the ghost (only its edges: the AGC keeps the flat areas)
+    // Luma: soft, sharpened again by the TV, plus the ghost (only its edges: the AGC keeps the flat areas)
     float y      = (RGB_TO_YUV * lowPass(x, v, rfLumaSigma, LUMA_TAPS)).x;
     float yGhost = (RGB_TO_YUV * lowPass(x - rfGhostDelay, v, rfLumaSigma, LUMA_TAPS)).x;
     y += rfPeaking * (y - wide.x) + rfGhostLevel * (yGhost - y);

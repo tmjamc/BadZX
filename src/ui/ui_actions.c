@@ -498,7 +498,7 @@ void UI_action_run(Shortcuts_Action action)
     {
         [SHORTCUTS_ACTION_OPEN_MEDIA]    = UI_action_open_media,
         [SHORTCUTS_ACTION_SAVE_SNAPSHOT] = UI_action_save_media,
-        [SHORTCUTS_ACTION_REWIND]        = UI_action_rewind, // main.c looks at whether it's still held
+        [SHORTCUTS_ACTION_REWIND]        = UI_action_rewind, // main_rzx.c looks at whether it's still held
         [SHORTCUTS_ACTION_SCREENSHOT]    = UI_action_screenshot,
         [SHORTCUTS_ACTION_RESET]         = UI_action_reset,
         [SHORTCUTS_ACTION_NMI]           = UI_action_nmi,

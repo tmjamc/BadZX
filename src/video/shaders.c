@@ -77,7 +77,6 @@ GLuint Shader_compile(const int vertex_resource_id, const int fragment_resource_
     const GLuint vertex = compile(GL_VERTEX_SHADER, vertex_resource_id, "VERTEX");
     const GLuint fragment = compile(GL_FRAGMENT_SHADER, fragment_resource_id, "FRAGMENT");
 
-    // Shader Program
     GLuint shader_id = glCreateProgram();
     glAttachShader(shader_id, vertex);
     glAttachShader(shader_id, fragment);

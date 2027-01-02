@@ -16,7 +16,7 @@
 #define BUSY_TIMEOUT           5000 // Milliseconds, while another BadZX writes
 #define DAMAGED_FILE_EXTENSION ".damaged"
 
-// The columns of find_file and save_game are in this order
+// The columns of Game_database_find_file and save_game are in this order
 static const char* CREATE_TABLES =
     "CREATE TABLE games (id INTEGER PRIMARY KEY, year INTEGER NOT NULL, title TEXT NOT NULL, publisher TEXT NOT NULL, authors TEXT NOT NULL, genre TEXT NOT NULL, machine TEXT NOT NULL);"
     "CREATE TABLE files (md5 BLOB PRIMARY KEY, game_id INTEGER, look_again INTEGER NOT NULL) WITHOUT ROWID;" // Without a game, game_id is NULL

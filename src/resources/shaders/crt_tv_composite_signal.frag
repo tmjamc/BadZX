@@ -59,7 +59,7 @@ Lines startLines(vec2 lines, float framePhase, float firstVSign)
 // carrier (sine and cosine)
 void addPixels(inout Lines l, sampler2D frame, float u, vec2 rows, vec3 lumaWeights, vec3 sinWeights, vec3 cosWeights)
 {
-    // explicit LOD 0: no derivative / LOD computation per fetch
+    // Explicit LOD 0: no derivative / LOD computation per fetch
     mat2x3 yuv = RGB_TO_YUV * mat2x3(textureLod(frame, vec2(u, rows.x), 0.0).rgb,
                                      textureLod(frame, vec2(u, rows.y), 0.0).rgb);
 

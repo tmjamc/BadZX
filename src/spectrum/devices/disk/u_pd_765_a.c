@@ -500,7 +500,7 @@ static void seek_eval(int unit)
 
     if (d->pcn == d->ncn && d->seek_kind == SEEK_RECALIBRATE && !tr00)
     {
-        // recalibrate failed: no TR00 after 77 steps
+        // Recalibrate failed: no TR00 after 77 steps
         seek_done(unit, (uint8_t)(ST0_IC_ABNORMAL | ST0_SE | ST0_EC | unit));
     }
     else if (d->pcn == d->ncn || (d->seek_kind == SEEK_RECALIBRATE && tr00))
@@ -525,7 +525,7 @@ static void seek_eval(int unit)
     {
         const bool out = d->pcn > d->ncn;
 
-        // the head stops at the end stops, the PCN keeps counting
+        // The head stops at the end stops, the PCN keeps counting
         if (out)
         {
             if (d->cyl > 0)
@@ -683,7 +683,7 @@ static void begin_sector(UPD_Sector* s)
 
     if (s->st2 & ST2_MD)
     {
-        // no data address mark
+        // No data address mark
         finish(ST0_IC_ABNORMAL, 0, ST2_MD);
         return;
     }
@@ -909,7 +909,7 @@ static bool read_sector_done(const UPD_Sector* s)
 
     if (op.cm_stop)
     {
-        // a sector with the "wrong" kind of data mark was read: abnormal only if more were wanted
+        // A sector with the "wrong" kind of data mark was read: abnormal only if more were wanted
         finish(op.eot > op.r ? ST0_IC_ABNORMAL : 0, 0, ST2_CM);
         return false;
     }
@@ -1950,7 +1950,7 @@ void UPD_eject_disk(int unit)
         return;
     }
 
-    // abort a running command on this drive, as the disk is gone
+    // Abort a running command on this drive, as the disk is gone
     if (phase == PH_EXEC && op.unit == unit)
     {
         op.trk = NULL;

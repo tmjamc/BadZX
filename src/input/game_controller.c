@@ -203,7 +203,7 @@ static void get_hidapi_devices(Update* update)
 
 static void parse_hat(uint8_t hat, Game_controller_JoystickData* data)
 {
-    // hat switch: 0 = N, 1 = NE, 2 = E, 3 = SE, 4 = S, 5 = SW, 6 = W, 7 = NW
+    // Hat switch: 0 = N, 1 = NE, 2 = E, 3 = SE, 4 = S, 5 = SW, 6 = W, 7 = NW
 
     data->left = (hat == 5 || hat == 6 || hat == 7);
     data->right = (hat == 1 || hat == 2 || hat == 3);
@@ -282,7 +282,7 @@ static void parse_dragonrise(const uint8_t* report, int count, Game_controller_J
     // [5] bits 0-3: hat switch (0-7, anything else = released); bits 4-7: buttons 1-4
     // [6] buttons 5-12 (1 bit each)
     // [7] vendor defined byte (ignored)
-    // The hat/face-button nibbles are laid out like the Sony ones, so sony_to_kempston() can be reused.
+    // The byte 5 is like the one of the Sony controllers, so parse_joystick reads it too
 
     if (count < 7)
     {

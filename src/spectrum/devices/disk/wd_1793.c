@@ -479,7 +479,7 @@ static void disk_step_read(void)
         return;
     }
 
-    if (disk->index != 0xffffffff && disk->index >= /*6417*/ 6663)
+    if (disk->index != 0xffffffff && disk->index >= 6663)
     {
         disk->index = 0xffffffff;
         disk->sector_buffer_index = 0xff;

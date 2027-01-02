@@ -24,9 +24,9 @@ uniform float u_time;            // seconds, drives the RF noise animation
 
 #define rfSnowLuma        0.10   // brightness snow
 #define rfSnowChroma      0.04   // coloured snow
-#define rfSnowGrain       1.0    // luma speck width, in source pixels   (was 1.5)
-#define rfSnowChromaGrain 2.0    // chroma speck width, in source pixels (was 6.0)
-#define rfSnowRows        2.0    // noise rows per source line, 2.0 = half-height specks (was 1.0)
+#define rfSnowGrain       1.0    // luma speck width, in source pixels
+#define rfSnowChromaGrain 2.0    // chroma speck width, in source pixels
+#define rfSnowRows        2.0    // noise rows per source line, 2.0 = half-height specks
 
 // The position to sample (in source lines), which only blends two lines close to the edge between them
 float evenLine(float y)
@@ -51,14 +51,14 @@ uint pcg(uint v)
     return (w >> 22u) ^ w;
 }
 
-// one hash -> two independent values in -1..1 (low / high 16 bits)
+// One hash -> two independent values in -1..1 (low / high 16 bits)
 vec2 lattice(uint i, uint seed)
 {
     uint h = pcg(i + seed);
     return vec2(float(h & 0xffffu), float(h >> 16u)) * (2.0 / 65535.0) - 1.0;
 }
 
-// returns an RGB offset to add to the picture
+// Returns an RGB offset to add to the picture
 vec3 rfNoise(vec2 tc)
 {
     vec2 px   = tc * u_frame_size;                              // source pixel coordinates
@@ -66,7 +66,7 @@ vec3 rfNoise(vec2 tc)
     uint fr   = uint(max(u_time * rfFps, 0.0));
     uint seed = pcg(row * 0x9e3779b1u + fr * 0x85ebca6bu);      // one seed per noise row per frame
 
-    // luma snow: value noise along x. The second hash half drives the dash noise.
+    // Luma snow: value noise along x. The second hash half drives the dash noise.
     float xl = px.x * (1.0 / rfSnowGrain);
     float fl = fract(xl);  fl = fl * fl * (3.0 - 2.0 * fl);
     uint  il = uint(floor(xl));
@@ -74,13 +74,13 @@ vec3 rfNoise(vec2 tc)
     vec2  lb = lattice(il + 1u, seed);
     vec2  nl = mix(la, lb, fl);                                  // x = snow, y = dash noise
 
-    // chroma snow: wider specks, independent I / Q from one hash
+    // Chroma snow: wider specks, independent I / Q from one hash
     float xc = px.x * (1.0 / rfSnowChromaGrain);
     float fc = fract(xc);  fc = fc * fc * (3.0 - 2.0 * fc);
     uint  ic = uint(floor(xc));
     vec2  nc = mix(lattice(ic, seed + 0x7f4a7c15u), lattice(ic + 1u, seed + 0x7f4a7c15u), fc) * rfSnowChroma;
 
-    // standard YIQ -> RGB for the chroma noise
+    // Standard YIQ -> RGB for the chroma noise
     vec3 n = vec3(nl.x * rfSnowLuma)
            + vec3( 0.956 * nc.x + 0.621 * nc.y,
                   -0.272 * nc.x - 0.647 * nc.y,

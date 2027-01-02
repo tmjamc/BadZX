@@ -917,7 +917,7 @@ static void choose_seek_points(SeekPoint* order, uint32_t total)
     }
 }
 
-// whole: the end of a run without seeks
+// whole is the end of a run without seeks
 static void check_seeks_after_whole_run(const char* name, const SeekPoint* order, const SeekPoint* sorted, const Snapshot_Z80* whole, Rzx_PlaybackEnd whole_end)
 {
     int same_machines = 0;

@@ -11,7 +11,7 @@ static const struct
 {
     const char* extension;
     uint16_t type;
-} EXTENSIONS[] =
+} EXTENSIONS[] = // The ones of the open window are also in Info.plist, for the Finder
 {
     { "tap", FILE_TYPE_TAP },
     { "tzx", FILE_TYPE_TZX },

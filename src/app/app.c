@@ -728,6 +728,10 @@ static void on_shutdown(void)
 
 static bool create_windows(void)
 {
+#ifdef __APPLE__
+    Window_macos_set_open_file_action(UI_process_input_open_file);
+#endif
+
     if (!glfwInit())
     {
         return App_show_error("Error starting GLFW");

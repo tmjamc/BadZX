@@ -7,6 +7,10 @@
 
 // These are only for the main thread
 
+// Call it before glfwInit. The action receives the file of "Open with", a double click or the icon of the dock: macOS sends it to the BadZX that
+// is already open or, when it starts, during glfwInit
+void Window_macos_set_open_file_action(void (*action)(const char* path));
+
 // The menu has an "Enter Full Screen" item (Control + Command + F) for the full screen of the system. It calls this function instead
 void Window_macos_set_full_screen_action(void (*action)(void));
 

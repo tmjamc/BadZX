@@ -35,6 +35,35 @@
 }
 @end
 
+static void (*open_file_action)(const char* path);
+
+// Only the first one
+static void open_files(id self, SEL command, NSApplication* application, NSArray<NSString*>* files)
+{
+    (void)self;
+    (void)command;
+
+    if ([files count] > 0)
+    {
+        open_file_action([[files objectAtIndex:0] UTF8String]);
+    }
+    [application replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
+}
+
+void Window_macos_set_open_file_action(void (*action)(const char* path))
+{
+    @autoreleasepool
+    {
+        open_file_action = action;
+
+        // GLFW has no callback for it, and its delegate receives the file before glfwInit returns
+        class_addMethod(objc_getClass("GLFWApplicationDelegate"), @selector(application:openFiles:), (IMP)open_files, "v@:@@");
+
+        // It would also send the files of the command line, which App_main opens as in the other systems
+        [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"NSTreatUnknownArgumentsAsOpen": @"NO" }];
+    }
+}
+
 void Window_macos_set_full_screen_action(void (*action)(void))
 {
     @autoreleasepool

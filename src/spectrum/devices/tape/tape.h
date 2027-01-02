@@ -52,14 +52,14 @@ typedef struct
     uint16_t sync2_pulse;
     uint16_t zero_pulse;
     uint16_t one_pulse;
-    uint8_t used_bits_mask;
+    uint8_t used_bits_mask; // The bit after the last one used in the last byte, 0 if it uses all of them
     uint16_t pause_ms;
-    int value;
-    const uint8_t* data;
+    int value; // Of each type: the pulses of a sequence, the T-states of a sample, the blocks of a jump, the turns of a loop...
+    const uint8_t* data; // Inside the data of the tape
     uint32_t data_length;
     uint32_t* pulses; // Only of the CSW recordings and the generalized data (tape_pulses.h)
     uint32_t pulse_count;
-    char description[TAPE_DESCRIPTION_SIZE];
+    char description[TAPE_DESCRIPTION_SIZE]; // For the tape manager
 } Tape_Block;
 
 typedef struct
@@ -85,23 +85,26 @@ typedef struct
 {
     Tape_Block* blocks;
     int block_count;
-    uint8_t* data;
+    uint8_t* data; // The whole file, already unpacked and converted
     char* file_name;
 } Tape_Image;
 
+// The inserted tape, with its blocks as they are in the file. The ones that are played are in tape_player.h
 extern Tape_Block* Tape_blocks;
 extern int Tape_block_count;
 extern uint8_t* Tape_data;
 extern char* Tape_file_name;
 
+// Reads a .tap, .tzx, .pzx or .wav without touching the inserted tape. Returns NULL if it fails, with the reason in result
 Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result);
 void Tape_free_image(Tape_Image* image);
-void Tape_insert(Tape_Image* image);
+void Tape_insert(Tape_Image* image); // Takes the image, which is freed here
 void Tape_eject(void);
 void Tape_clean_up(void);
 bool Tape_block_is_rom_loader_header(const Tape_Block* block);
 bool Tape_block_is_rom_loader_data(const Tape_Block* block);
-bool Tape_block_loads_bytes(const Tape_Block* block);
+bool Tape_block_loads_bytes(const Tape_Block* block); // It has bytes, not only tones or pulses
+// Returns how many texts it has read, 0 if the block is of another type
 int Tape_read_archive_info(const Tape_Block* block, Tape_ArchiveText* texts, int max_count);
 
 #endif

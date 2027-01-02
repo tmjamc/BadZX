@@ -65,29 +65,35 @@ extern const uint32_t* ULA_previous_frame; // And the one before, which GigaScre
 extern int ULA_frame_number;               // ULA_current_frame at the end of each one
 extern int ULA_previous_frame_number;
 extern const uint8_t* ULA_bus_noise;
-extern int ULA_current_tact;
-extern int64_t ULA_tacts;
+extern int ULA_current_tact; // Inside the frame, which starts at the top border
+extern int64_t ULA_tacts; // The clock of the devices, which goes on from a frame to the next
 extern int64_t ULA_contended_tacts;        // The ones that the CPU has waited, since BadZX was started: only to compare two moments
 extern int ULA_current_frame;
-extern uint8_t ULA_port_data;
+extern uint8_t ULA_port_data; // The last value written to the port 0xfe
 extern int64_t ULA_border_snow_tact;
 extern uint8_t ULA_border_snow_data;
 
 void ULA_init(void);
 void ULA_clean_up(void);
-void ULA_tact(void);
+// These move the clock, and everything with it, as the CPU uses the bus. With contention they also wait, if addr is in contended memory
+void ULA_tact(void); // One T-state without contention
+// A cycle of this many T-states, which can only wait before the first one
 void ULA_memory_tacts(uint16_t addr, int tacts);
+// T-states of the CPU without an access, but with addr on the bus: they wait one by one, except on the +2A and +3
 void ULA_internal_tacts(uint16_t addr, int tacts);
+// A read or a write, which takes 1 + tacts. It also stores the bus noise
 void ULA_memory_access_tacts(uint16_t addr, int tacts);
+// The whole fetch of an opcode, 4 T-states, with the refresh and its snow
 void ULA_m1_t4_tact(uint16_t addr);
+// An access to a port: its first T-state, the wait before a write, and the next two. The last one is a ULA_tact
 void ULA_io_pre_tacts(uint16_t addr);
 void ULA_io_write_wait(uint16_t addr);
 void ULA_io_post_tacts(uint16_t addr);
-uint8_t ULA_io_read(uint16_t addr);
-uint8_t ULA_read_bus(void);
-uint8_t ULA_read_gate_array_bus(void);
+uint8_t ULA_io_read(uint16_t addr); // The port 0xfe: the keyboard and the EAR. It also looks for loaders (tape_player.h)
+uint8_t ULA_read_bus(void); // The floating bus: what the ULA is reading now, or 0xff
+uint8_t ULA_read_gate_array_bus(void); // The one of the +2A and +3
 void ULA_port_write(uint8_t data);
-void ULA_set_current_tact(int tact);
+void ULA_set_current_tact(int tact); // After loading a snapshot, for example. What is before it isn't drawn
 // Moves the clock without the CPU (RZX playback, up to an interrupt that the recording places later)
 void ULA_advance_tacts(int tacts);
 void ULA_ulaplus_register_write(uint8_t value);
@@ -95,9 +101,9 @@ void ULA_ulaplus_data_write(uint8_t value);
 uint8_t ULA_ulaplus_data_read(void);
 void ULA_set_keyboard_rows(const uint8_t* rows);
 bool ULA_is_space_pressed(void);
-void ULA_update_render_skipping(bool throttle);
-void ULA_start_bus_noise(void);
-void ULA_render_catch_up(void);
+void ULA_update_render_skipping(bool throttle); // Once per frame: with throttle, most of the frames aren't drawn
+void ULA_start_bus_noise(void); // Once per frame, after ULA_update_render_skipping
+void ULA_render_catch_up(void); // Draws up to the current T-state. To be called before changing anything that is seen
 // The pixel of the frame where the beam is, two for each T-state. Returns false if it's outside the frame
 bool ULA_get_beam_position(int* x, int* y);
 // The frame as a TV would show it at this moment: what is already drawn of the new one over the last one, and the same for the one before

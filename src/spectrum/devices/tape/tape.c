@@ -660,7 +660,6 @@ bool Tape_block_loads_bytes(const Tape_Block* block)
     return (block->type == TAPE_BLOCK_STANDARD || block->type == TAPE_BLOCK_TURBO) || block->type == TAPE_BLOCK_PURE_DATA;
 }
 
-// Reads the texts of an archive info block (TZX 0x32): a count, then an id, a length and the text of each one. Returns how many were read
 int Tape_read_archive_info(const Tape_Block* block, Tape_ArchiveText* texts, int max_count)
 {
     if (block->type != TAPE_BLOCK_ARCHIVE_INFO || block->data_length < 1)
@@ -668,6 +667,7 @@ int Tape_read_archive_info(const Tape_Block* block, Tape_ArchiveText* texts, int
         return 0;
     }
 
+    // A count, then an id, a length and the text of each one
     const uint8_t* p = block->data;
     const uint8_t* end = block->data + block->data_length;
     const int count = *p++;

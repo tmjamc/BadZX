@@ -423,7 +423,6 @@ void UI_edit_cut(UI_Edit* edit)
     }
 }
 
-// The text arrives a moment later, with UI_edit_paste_event
 void UI_edit_paste(UI_Edit* edit)
 {
     if (is_editable(edit))

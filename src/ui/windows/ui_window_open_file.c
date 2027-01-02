@@ -1090,25 +1090,9 @@ static void select_next_model(void)
 #pragma endregion
 
 #pragma region Drawing
-static void render(UI_Window* window)
+// Returns the x after them
+static float render_folders(UI_Window* window, float x, float y)
 {
-    if (!UI_window_render(window))
-    {
-        return;
-    }
-
-    // The name being edited is for a file, not for the selected folder, that the save button would open
-    if (mode == UI_OPEN_FILE_MODE_SAVE && UI_active_editor == &edit_file_name)
-    {
-        files_table.selected_row_id = -1;
-        files_table.row_clicked_count = 0;
-    }
-
-    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
-
-    float top_y = y;
-
     // Narrower in a small dialog, as the buttons, to leave room for the auto load options
     const float lists_width = min(window->width - 540.0f, 200.0f);
     volumes_list.width = lists_width;
@@ -1120,7 +1104,7 @@ static void render(UI_Window* window)
     y += UI_theme_current->CONTROLS_MARGIN;
     UI_list_render(window, &user_folders_list, &x, &y);
 
-    float left_x = x + volumes_list.width + UI_theme_current->CONTROLS_MARGIN;
+    const float right_x = x + volumes_list.width + UI_theme_current->CONTROLS_MARGIN;
 
     if (recent_folders_table.row_clicked_count)
     {
@@ -1132,10 +1116,16 @@ static void render(UI_Window* window)
     recent_folders_table.height = window->height + window->y - y - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->BUTTON_HEIGHT;
     UI_table_render(window, &recent_folders_table, &x, &y);
 
+    return right_x;
+}
+
+// Returns the y of their bottom, with the panel of the game
+static float render_files(UI_Window* window, float left_x, float top_y)
+{
     files_table.width = window->width - volumes_list.width - UI_theme_current->CONTROLS_MARGIN - UI_theme_current->WINDOW_CLIENT_PADDING * 2.0f;
 
-    x = left_x;
-    y = top_y;
+    float x = left_x;
+    float y = top_y;
     UI_tool_button_render(window, &(UI_Button){ .text = UI_TEXT_ICON_ENTER_UP, .flags = UI_SMALL_BUTTON, .click = button_parent_click }, "Go to parent folder", &x, &y);
 
     x += UI_theme_current->TOOL_BUTTON_MARGIN;
@@ -1167,8 +1157,12 @@ static void render(UI_Window* window)
         render_game(window, left_x, table_bottom - GAME_PANEL_HEIGHT, files_table.width);
     }
 
-    x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
-    y = table_bottom + UI_theme_current->CONTROLS_MARGIN + 2.0f;
+    return table_bottom;
+}
+
+static void render_bottom_row(UI_Window* window, float left_x, float y)
+{
+    float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
     UI_check_render(window, &(UI_Check){ "Show hidden files", 0.0f, UI_theme_current->TOOL_BUTTON_SIZE, 0, show_hidden_files, show_hidden_files_click }, &x, &y);
 
     const float button_width = min((window->width - (left_x - window->x) - AUTO_LOAD_WIDTH - UI_theme_current->WINDOW_CLIENT_PADDING - UI_theme_current->CONTROLS_MARGIN * 2.0f) / 2.0f, 100.0f);
@@ -1205,7 +1199,10 @@ static void render(UI_Window* window)
         { .text = mode == UI_OPEN_FILE_MODE_OPEN ? "Open file" : "Save file", .width = button_width, .click = button_ok_click },
         { .text = "Cancel", .width = button_width, .click = button_cancel_click }
     }, 2, buttons_x, y - 2.0f);
+}
 
+static void process_clicked_file(void)
+{
     if (mode == UI_OPEN_FILE_MODE_SAVE && files_table.row_clicked_count == 1)
     {
         files_table.row_clicked_count = 0;
@@ -1223,6 +1220,28 @@ static void render(UI_Window* window)
         files_table.row_clicked_count = 0;
         button_ok_click();
     }
+}
+
+static void render(UI_Window* window)
+{
+    if (!UI_window_render(window))
+    {
+        return;
+    }
+
+    // The name being edited is for a file, not for the selected folder, that the save button would open
+    if (mode == UI_OPEN_FILE_MODE_SAVE && UI_active_editor == &edit_file_name)
+    {
+        files_table.selected_row_id = -1;
+        files_table.row_clicked_count = 0;
+    }
+
+    const float x = window->x + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float y = window->y + UI_theme_current->WINDOW_TITLE_BAR_HEIGHT + UI_theme_current->WINDOW_CLIENT_PADDING;
+    const float files_x = render_folders(window, x, y);
+    const float files_bottom = render_files(window, files_x, y);
+    render_bottom_row(window, files_x, files_bottom + UI_theme_current->CONTROLS_MARGIN + 2.0f);
+    process_clicked_file();
 }
 #pragma endregion
 

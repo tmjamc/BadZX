@@ -551,9 +551,91 @@ static void mouse_dragged(UI_Edit* edit, float x)
         }
     }
 }
+
+// x: where the text starts
+static void process_mouse(UI_Edit* edit, float x)
+{
+    if (dragging && drag_edit == edit)
+    {
+        edit->clicked_x = (float)UI_mouse_x;
+    }
+
+    if (edit->clicked_x != 0.0f)
+    {
+        const float text_x = edit->clicked_x - x - edit->offset_x;
+
+        if (dragging && drag_edit == edit)
+        {
+            mouse_dragged(edit, text_x);
+        }
+        else
+        {
+            mouse_pressed(edit, text_x);
+        }
+
+        edit->clicked_x = 0.0f;
+        reset_caret_blink();
+    }
+}
 #pragma endregion
 
 #pragma region Drawing
+static void scroll_to_caret(UI_Edit* edit, float caret_x)
+{
+    const float view_width = edit->width - 12.0f;
+    const float text_width = width_of(edit, text_length(edit));
+
+    if (caret_x + edit->offset_x > view_width)
+    {
+        edit->offset_x = view_width - caret_x;
+    }
+
+    if (caret_x + edit->offset_x < 0.0f)
+    {
+        edit->offset_x = 1.0f - caret_x;
+    }
+
+    if (text_width + 1.0f + edit->offset_x < view_width)
+    {
+        edit->offset_x = view_width - text_width - 1.0f;
+    }
+
+    if (edit->offset_x > 0.0f)
+    {
+        edit->offset_x = 0.0f;
+    }
+}
+
+static void render_edited_text(UI_Edit* edit, float x, float y)
+{
+    clamp_carets(edit);
+
+    process_mouse(edit, x);
+
+    const float caret_x = width_of(edit, edit->caret_position) + 1.0f;
+    const float caret_start_x = edit->caret_start == edit->caret_position ? caret_x : width_of(edit, edit->caret_start) + 1.0f;
+
+    scroll_to_caret(edit, caret_x);
+
+    if (caret_start_x < caret_x)
+    {
+        UI_rect_fill(x + caret_start_x + edit->offset_x, y - 2, caret_x - caret_start_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
+    }
+    else if (caret_start_x > caret_x)
+    {
+        UI_rect_fill(x + caret_x + edit->offset_x, y - 2, caret_start_x - caret_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
+    }
+
+    UI_text_render(edit->text, x + edit->offset_x, y, UI_theme_current->CONTROLS_TEXT_COLOR);
+
+    current_tick = Platform_get_ticks();
+
+    if (current_tick < idle_tick || ((current_tick - idle_tick) % UI_CARET_BLINK_TICKS) > UI_CARET_BLINK_TICKS_HALF)
+    {
+        UI_line_render(x + caret_x + edit->offset_x, y - 2, x + caret_x + edit->offset_x, y + edit->height - 8.0f, UI_theme_current->EDIT_CARET_COLOR);
+    }
+}
+
 bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, float* y)
 {
     if (dragging && !UI_mouse_button_pressed[0])
@@ -574,73 +656,7 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
     if (UI_active_editor == edit)
     {
-        clamp_carets(edit);
-
-        if (dragging && drag_edit == edit)
-        {
-            edit->clicked_x = (float)UI_mouse_x;
-        }
-
-        if (edit->clicked_x != 0.0f)
-        {
-            const float text_x = edit->clicked_x - *x - edit->offset_x;
-
-            if (dragging && drag_edit == edit)
-            {
-                mouse_dragged(edit, text_x);
-            }
-            else
-            {
-                mouse_pressed(edit, text_x);
-            }
-
-            edit->clicked_x = 0.0f;
-            reset_caret_blink();
-        }
-
-        const int len = text_length(edit);
-        const float view_width = edit->width - 12.0f;
-        const float text_width = width_of(edit, len);
-        const float caret_x = width_of(edit, edit->caret_position) + 1.0f;
-        const float caret_start_x = edit->caret_start == edit->caret_position ? caret_x : width_of(edit, edit->caret_start) + 1.0f;
-
-        if (caret_x + edit->offset_x > view_width)
-        {
-            edit->offset_x = view_width - caret_x;
-        }
-
-        if (caret_x + edit->offset_x < 0.0f)
-        {
-            edit->offset_x = 1.0f - caret_x;
-        }
-
-        if (text_width + 1.0f + edit->offset_x < view_width)
-        {
-            edit->offset_x = view_width - text_width - 1.0f;
-        }
-
-        if (edit->offset_x > 0.0f)
-        {
-            edit->offset_x = 0.0f;
-        }
-
-        if (caret_start_x < caret_x)
-        {
-            UI_rect_fill(*x + caret_start_x + edit->offset_x, *y - 2, caret_x - caret_start_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
-        }
-        else if (caret_start_x > caret_x)
-        {
-            UI_rect_fill(*x + caret_x + edit->offset_x, *y - 2, caret_start_x - caret_x, edit->height - 6.0f, 0.0f, UI_theme_current->EDIT_SELECTION_BACKGROUND_COLOR);
-        }
-
-        UI_text_render(edit->text, *x + edit->offset_x, *y, UI_theme_current->CONTROLS_TEXT_COLOR);
-
-        current_tick = Platform_get_ticks();
-
-        if (current_tick < idle_tick || ((current_tick - idle_tick) % UI_CARET_BLINK_TICKS) > UI_CARET_BLINK_TICKS_HALF)
-        {
-            UI_line_render(*x + caret_x + edit->offset_x, *y - 2, *x + caret_x + edit->offset_x, *y + edit->height - 8.0f, UI_theme_current->EDIT_CARET_COLOR);
-        }
+        render_edited_text(edit, *x, *y);
     }
     else
     {

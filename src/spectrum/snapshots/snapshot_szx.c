@@ -31,6 +31,7 @@
 #define SZX_MACHINE_PLUS2A          4
 #define SZX_MACHINE_PLUS3           5
 #define SZX_MACHINE_PENTAGON_128K   7
+#define SZX_MACHINE_SCORPION        10
 
 #define SZX_Z80R_SIZE               37
 #define SZX_Z80R_CYCLES_START       29
@@ -54,6 +55,7 @@ static int model_for_machine(uint8_t machine)
         case SZX_MACHINE_PLUS2A:        return MODEL_ZX_SPECTRUM_128K_PLUS2A_ID;
         case SZX_MACHINE_PLUS3:         return MODEL_ZX_SPECTRUM_128K_PLUS3_ID;
         case SZX_MACHINE_PENTAGON_128K: return MODEL_PENTAGON_128K_ID;
+        case SZX_MACHINE_SCORPION:      return MODEL_SCORPION_256K_ID;
         default:                        return -1;
     }
 }

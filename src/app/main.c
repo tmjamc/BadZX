@@ -138,6 +138,7 @@ static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
         case SNAPSHOT_Z80_ERR_WRITE:        return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "The file could not be written.";
         case SNAPSHOT_Z80_ERR_NO_MEMORY:    return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "Not enough memory.";
         case SNAPSHOT_Z80_ERR_STACK_IN_ROM: return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "The stack is in the ROM: save it as .z80.";
+        case SNAPSHOT_Z80_ERR_TOO_MUCH_RAM: return MESSAGE_SNAPSHOT_NOT_SAVED UI_TEXT_DETAIL "A .sna can't hold 256K: save it as .z80.";
         default:                            return MESSAGE_SNAPSHOT_NOT_SAVED;
     }
 }

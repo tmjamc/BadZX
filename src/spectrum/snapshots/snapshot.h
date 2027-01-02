@@ -24,7 +24,8 @@ typedef enum
     SNAPSHOT_Z80_ERR_BAD_DATA,
     SNAPSHOT_Z80_ERR_MISSING_PAGE,
     SNAPSHOT_Z80_ERR_UNSUPPORTED_MACHINE,
-    SNAPSHOT_Z80_ERR_STACK_IN_ROM // A 48K .sna keeps PC on the stack
+    SNAPSHOT_Z80_ERR_STACK_IN_ROM, // A 48K .sna keeps PC on the stack
+    SNAPSHOT_Z80_ERR_TOO_MUCH_RAM  // A .sna has up to 128K
 } Snapshot_Z80Result;
 
 typedef struct
@@ -63,7 +64,7 @@ Snapshot_Z80Result Snapshot_z80_write(const Snapshot_Z80* snapshot, const char* 
 // The .z80 file in memory (malloc), NULL without memory
 uint8_t* Snapshot_z80_write_to_buffer(const Snapshot_Z80* snapshot, size_t* length);
 // 48K .sna for the models without paging (the 16K and the Inves as a 48K), 128K .sna for the others (without port 1ffd and
-// the T-state of the frame, which the format doesn't have)
+// the T-state of the frame, which the format doesn't have). Not for the models with more than 128K
 Snapshot_Z80Result Snapshot_sna_write(const Snapshot_Z80* snapshot, const char* file_name);
 
 #endif

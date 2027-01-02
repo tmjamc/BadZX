@@ -222,6 +222,11 @@ static size_t build_sna_128k(const Snapshot_Z80* s, uint8_t* buffer)
 
 Snapshot_Z80Result Snapshot_sna_write(const Snapshot_Z80* snapshot, const char* file_name)
 {
+    if (snapshot->model->ram_pages_count > SNA_128K_BANK_COUNT)
+    {
+        return SNAPSHOT_Z80_ERR_TOO_MUCH_RAM;
+    }
+
     uint8_t* buffer = calloc(1, SNA_128K_MAX_SIZE);
     if (buffer == NULL)
     {

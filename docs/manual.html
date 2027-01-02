@@ -372,7 +372,7 @@ function toggleTheme()
 <p>To undo a mistake of the last minute you don't need a snapshot: <a href="#rewind">go back</a> with <kbd>F6</kbd>.</p>
 <p>About the snapshots:</p>
 <ul>
-    <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was.</li>
+    <li>Snapshots are saved as <code>.z80</code>, the best choice. If a program only reads <code>.sna</code>, end the name with <code>.sna</code>, but that format keeps less: it opens as a 48K or a 128K, whatever the model was. The Scorpion can't be saved as <code>.sna</code>, which has no room for its 256K.</li>
     <li>Snapshots of the Inves are saved as 48K ones, because the formats have no code for it. If the Inves is the current model when you open one, it stays on the Inves.</li>
     <li>A snapshot doesn't include the tape or the disks. If the game still needs them, insert them again with auto load unchecked.</li>
 </ul>
@@ -793,7 +793,7 @@ function toggleTheme()
     <dt>macOS doesn't let you open BadZX</dt>
     <dd>Allow it as in <a href="#install">Installing and starting</a>.</dd>
     <dt>A snapshot isn't saved</dt>
-    <dd>The message says why. If it's about the stack, save it as <code>.z80</code> instead of <code>.sna</code>.</dd>
+    <dd>The message says why. If it's about the stack or the 256K, save it as <code>.z80</code> instead of <code>.sna</code>.</dd>
     <dt>A recording stops because it lost sync</dt>
     <dd>What the emulator did no longer matches the recording, so it can't go on from there. It can happen with files made by other emulators.</dd>
 </dl>

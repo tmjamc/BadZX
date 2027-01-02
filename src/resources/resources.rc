@@ -35,6 +35,7 @@ IDR_SHADER_CRT_MONITOR_S_VIDEO_FRAG  SHADER "shaders/crt_monitor_s_video.frag"
 
 IDR_SHADER_CRT_TV_COMPOSITE_VERT     SHADER "shaders/display.vert"
 IDR_SHADER_CRT_TV_COMPOSITE_FRAG     SHADER "shaders/crt_tv_composite.frag"
+IDR_SHADER_CRT_TV_COMPOSITE_SIGNAL_FRAG SHADER "shaders/crt_tv_composite_signal.frag"
 
 IDR_SHADER_CRT_TV_RF_VERT            SHADER "shaders/display.vert"
 IDR_SHADER_CRT_TV_RF_FRAG            SHADER "shaders/crt_tv_rf.frag"

@@ -39,8 +39,9 @@
 #define SUBCARRIER_HZ               4433618.75  // Of the colour in PAL
 #define LOCKED_CYCLES_PER_TACT      1.25
 #define PIXELS_PER_TACT             2
-// Of the picture decoded by the RF filter. With 5 the difference with decoding each pixel of the window is a third of a level out of 255
-#define RF_TEXELS_PER_PIXEL         5
+// Of the picture decoded by the composite and RF filters. With 5 the difference with decoding each pixel of the window is a third of a level
+// out of 255
+#define SIGNAL_TEXELS_PER_PIXEL     5
 // Without a common crystal, the tolerance of the two adds up to some cycles per frame, another number in each machine: a slow drift
 #define UNLOCKED_CYCLES_PER_FRAME   0.02
 // The mark of the beam: a border of one pixel of the Spectrum around the two of its T-state
@@ -74,15 +75,16 @@ typedef struct
     float v;
 } Vertex;
 
-// Of a shader that decodes a PAL signal. -1, ignored, in the others
+// A shader that decodes a PAL signal
 typedef struct
 {
+    GLuint id;
     GLint pixels_per_cycle;
     GLint line_phase;
     GLint frame_phases;
     GLint first_v_signs;
     GLint previous_weight;
-} SignalUniforms;
+} SignalShader;
 
 float Display_viewport_width;
 float Display_viewport_height;
@@ -100,10 +102,10 @@ static GLint u_power_ripple_level;
 static GLint u_noise_time;
 static GLint u_line_pixels;
 static GLint u_mix_weight;
-static GLuint rf_texture;                  // The picture decoded by the RF filter, drawn by rf_shader_id
-static GLuint rf_framebuffer;
-static GLuint rf_shader_id;
-static SignalUniforms rf_uniforms;
+static GLuint signal_texture;              // The picture decoded by the composite or the RF filter, drawn by one of these shaders
+static GLuint signal_framebuffer;
+static SignalShader composite_signal;
+static SignalShader rf_signal;
 static GLuint bus_noise_texture;           // The noise of the CPU's bus (ULA_bus_noise), one texel per T-state
 static GLuint VAO;
 static GLuint VBO;
@@ -117,7 +119,6 @@ static Platform_Atomic swap_interval;
 static int current_swap_interval = 0;
 static int u_time = -1;
 static int u_scanlines = -1;
-static SignalUniforms shader_uniforms;
 
 static Vertex vertices[VERTEX_COUNT] =
 {
@@ -146,17 +147,6 @@ static GLuint ui_window_framebuffer = 0; // Of the context of the window
 static int ui_texture_width = 0;
 static int ui_texture_height = 0;
 
-static SignalUniforms get_signal_uniforms(GLuint id)
-{
-    return (SignalUniforms){
-        .pixels_per_cycle = glGetUniformLocation(id, "u_pixels_per_cycle"),
-        .line_phase = glGetUniformLocation(id, "u_line_phase"),
-        .frame_phases = glGetUniformLocation(id, "u_frame_phases"),
-        .first_v_signs = glGetUniformLocation(id, "u_first_v_signs"),
-        .previous_weight = glGetUniformLocation(id, "u_previous_weight")
-    };
-}
-
 static void update_shader(void)
 {
     if (shader_id != 0)
@@ -171,8 +161,6 @@ static void update_shader(void)
     u_viewport_size = glGetUniformLocation(shader_id, "u_viewport_size");
     u_time = glGetUniformLocation(shader_id, "u_time");
     u_scanlines = glGetUniformLocation(shader_id, "u_scanlines"); // -1, ignored, in the shaders without scanlines
-    shader_uniforms = get_signal_uniforms(shader_id);
-    glUniform1i(glGetUniformLocation(shader_id, "u_previous_frame"), PREVIOUS_FRAME_TEXTURE_UNIT);
 
     Platform_atomic_store(&viewport_changed, true);
 }
@@ -184,16 +172,16 @@ static float get_fraction(double value)
 }
 
 // The colour subcarrier in the two last frames, and the part of the previous one in the picture
-static void set_signal_uniforms(const SignalUniforms* uniforms, float previous_weight)
+static void set_signal_uniforms(const SignalShader* shader, float previous_weight)
 {
     const Model_Info* model = Model_current;
     const double cycles_per_tact = model->locked_subcarrier ? LOCKED_CYCLES_PER_TACT : SUBCARRIER_HZ / model->cpu_hz;
     // V is inverted on every other line, so with an odd number of lines it starts each frame with the other sign
     const bool odd_lines = ((model->tacts_per_frame / model->tacts_per_line) & 1) != 0;
 
-    glUniform1f(uniforms->previous_weight, previous_weight);
-    glUniform1f(uniforms->pixels_per_cycle, (float)(PIXELS_PER_TACT / cycles_per_tact));
-    glUniform1f(uniforms->line_phase, get_fraction(cycles_per_tact * model->tacts_per_line));
+    glUniform1f(shader->previous_weight, previous_weight);
+    glUniform1f(shader->pixels_per_cycle, (float)(PIXELS_PER_TACT / cycles_per_tact));
+    glUniform1f(shader->line_phase, get_fraction(cycles_per_tact * model->tacts_per_line));
 
     const int numbers[FRAME_COUNT] = { ULA_frame_number, ULA_previous_frame_number };
     float phases[FRAME_COUNT];
@@ -204,8 +192,8 @@ static void set_signal_uniforms(const SignalUniforms* uniforms, float previous_w
         phases[i] = get_fraction(SUBCARRIER_START + frame_cycles);
         v_signs[i] = odd_lines && (numbers[i] & 1) != 0 ? -1.0f : 1.0f;
     }
-    glUniform2f(uniforms->frame_phases, phases[CURRENT_FRAME], phases[PREVIOUS_FRAME]);
-    glUniform2f(uniforms->first_v_signs, v_signs[CURRENT_FRAME], v_signs[PREVIOUS_FRAME]);
+    glUniform2f(shader->frame_phases, phases[CURRENT_FRAME], phases[PREVIOUS_FRAME]);
+    glUniform2f(shader->first_v_signs, v_signs[CURRENT_FRAME], v_signs[PREVIOUS_FRAME]);
 }
 
 static void update_screen_quad(void)
@@ -290,25 +278,39 @@ static void init_jailbars(void)
     u_line_pixels = glGetUniformLocation(jailbars_shader_id, "u_line_pixels");
 }
 
-// The RF filter decodes the picture once per line of the Spectrum, not once per row of the window, which is too much for the graphics of
-// some computers in full screen
-static void init_rf_signal(void)
+static SignalShader load_signal_shader(int resource_id)
 {
-    rf_texture = Texture_create(GL_LINEAR, GL_LINEAR);
-    // Floating point: it has values under 0 and over 1
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, ULA_FRAME_WIDTH * RF_TEXELS_PER_PIXEL, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+    const GLuint id = Shader_compile(IDR_SHADER_JAILBARS_VERT, resource_id);
+    glUseProgram(id);
+    glUniform2f(glGetUniformLocation(id, "u_frame_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
+    glUniform1f(glGetUniformLocation(id, "u_texels_per_pixel"), (float)SIGNAL_TEXELS_PER_PIXEL);
+    glUniform1i(glGetUniformLocation(id, "u_previous_frame"), PREVIOUS_FRAME_TEXTURE_UNIT);
 
-    glGenFramebuffers(1, &rf_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, rf_framebuffer);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rf_texture, 0);
+    return (SignalShader){
+        .id = id,
+        .pixels_per_cycle = glGetUniformLocation(id, "u_pixels_per_cycle"),
+        .line_phase = glGetUniformLocation(id, "u_line_phase"),
+        .frame_phases = glGetUniformLocation(id, "u_frame_phases"),
+        .first_v_signs = glGetUniformLocation(id, "u_first_v_signs"),
+        .previous_weight = glGetUniformLocation(id, "u_previous_weight")
+    };
+}
+
+// The composite and RF filters decode the picture once per line of the Spectrum, not once per row of the window, which is too much for the
+// graphics of some computers in full screen
+static void init_signals(void)
+{
+    signal_texture = Texture_create(GL_LINEAR, GL_LINEAR);
+    // Floating point: with the RF filter it has values under 0 and over 1
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, ULA_FRAME_WIDTH * SIGNAL_TEXELS_PER_PIXEL, ULA_FRAME_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+
+    glGenFramebuffers(1, &signal_framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, signal_framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, signal_texture, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-    rf_shader_id = Shader_compile(IDR_SHADER_JAILBARS_VERT, IDR_SHADER_CRT_TV_RF_SIGNAL_FRAG);
-    glUseProgram(rf_shader_id);
-    glUniform2f(glGetUniformLocation(rf_shader_id, "u_frame_size"), TEXTURE_WIDTH, TEXTURE_HEIGHT);
-    glUniform1f(glGetUniformLocation(rf_shader_id, "u_texels_per_pixel"), (float)RF_TEXELS_PER_PIXEL);
-    glUniform1i(glGetUniformLocation(rf_shader_id, "u_previous_frame"), PREVIOUS_FRAME_TEXTURE_UNIT);
-    rf_uniforms = get_signal_uniforms(rf_shader_id);
+    composite_signal = load_signal_shader(IDR_SHADER_CRT_TV_COMPOSITE_SIGNAL_FRAG);
+    rf_signal = load_signal_shader(IDR_SHADER_CRT_TV_RF_SIGNAL_FRAG);
 }
 
 static void bind_texture(int unit, GLuint id)
@@ -346,7 +348,7 @@ float Display_get_previous_frame_weight(void)
 }
 
 // Uploads the last frame, mixes it with the one before (GigaScreen), adds the jailbars and the other noises, and binds the result for the
-// display shader. The shaders with a PAL signal also need the previous frame, and the composite one mixes them itself, so its last one isn't
+// next shader. The ones that decode a PAL signal also need the previous frame, and the composite one mixes them itself, so its last one isn't
 // mixed. Returns the weight that the shader has to use.
 static float prepare_frames(void)
 {
@@ -403,18 +405,18 @@ static float prepare_frames(void)
 }
 
 // From the frames bound by prepare_frames. Leaves its picture bound, for the display shader
-static void draw_rf_signal(float previous_weight)
+static void draw_signal(const SignalShader* shader, float previous_weight)
 {
-    glBindFramebuffer(GL_FRAMEBUFFER, rf_framebuffer);
-    glViewport(0, 0, ULA_FRAME_WIDTH * RF_TEXELS_PER_PIXEL, ULA_FRAME_HEIGHT);
-    glUseProgram(rf_shader_id);
-    set_signal_uniforms(&rf_uniforms, previous_weight);
+    glBindFramebuffer(GL_FRAMEBUFFER, signal_framebuffer);
+    glViewport(0, 0, ULA_FRAME_WIDTH * SIGNAL_TEXELS_PER_PIXEL, ULA_FRAME_HEIGHT);
+    glUseProgram(shader->id);
+    set_signal_uniforms(shader, previous_weight);
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, FULL_TARGET_VERTEX_COUNT);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
-    glBindTexture(GL_TEXTURE_2D, rf_texture);
+    glBindTexture(GL_TEXTURE_2D, signal_texture);
 }
 
 bool Display_init(void)
@@ -480,7 +482,7 @@ void Display_in_thread_init(void)
     }
 
     init_jailbars();
-    init_rf_signal();
+    init_signals();
 
     glClear(GL_COLOR_BUFFER_BIT);
     glfwSwapBuffers(App_main_window);
@@ -539,9 +541,13 @@ void Display_in_thread_render(bool frame_in_progress)
     glClear(GL_COLOR_BUFFER_BIT);
 
     const float previous_weight = prepare_frames();
-    if (shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_RF)
+    if (shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_COMPOSITE)
     {
-        draw_rf_signal(previous_weight);
+        draw_signal(&composite_signal, previous_weight);
+    }
+    else if (shader_resource_id == DISPLAY_SHADER_ID_CRT_TV_RF)
+    {
+        draw_signal(&rf_signal, previous_weight);
     }
 
     glUseProgram(shader_id); // The uniforms are set in the current program
@@ -554,9 +560,8 @@ void Display_in_thread_render(bool frame_in_progress)
 
     glUniform1i(u_scanlines, Settings_current.display.scanlines);
 
-    // Ignored by the shaders that don't have them
+    // Ignored by the shaders that don't have it
     glUniform1f(u_time, (float)ULA_current_frame / FRAMES_PER_SECOND);
-    set_signal_uniforms(&shader_uniforms, previous_weight);
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
@@ -691,9 +696,10 @@ void Display_in_thread_clean_up(void)
     glDeleteTextures(1, &bus_noise_texture);
     glDeleteFramebuffers(FRAME_COUNT, prepared_framebuffers);
     glDeleteProgram(jailbars_shader_id);
-    glDeleteTextures(1, &rf_texture);
-    glDeleteFramebuffers(1, &rf_framebuffer);
-    glDeleteProgram(rf_shader_id);
+    glDeleteTextures(1, &signal_texture);
+    glDeleteFramebuffers(1, &signal_framebuffer);
+    glDeleteProgram(composite_signal.id);
+    glDeleteProgram(rf_signal.id);
     glDeleteBuffers(1, &EBO);
     glDeleteBuffers(1, &VBO);
     glDeleteVertexArrays(1, &VAO);

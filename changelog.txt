@@ -28,8 +28,8 @@ Kempston mouse
 
 Fixes
 -----
-- The default filter, CRT TV (RF), takes much less work from the graphics card in full
-  screen. It had become heavier in v0.8.0.
+- The two CRT TV filters, RF (the default one) and Composite, take much less work from
+  the graphics card in full screen. They had become heavier in v0.8.0.
 
 Other
 -----

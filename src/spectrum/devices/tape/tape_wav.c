@@ -28,6 +28,7 @@
 #define PILOT_GAP_TACTS         4500
 #define PILOT_GAP_PULSES        8
 #define PILOT_MAX_GLITCH        64    // Pulses. Two pilot tones closer than this are one, with a defect
+#define PILOT_SILENCE_TACTS     350000 // With one between them, there is a very short block
 
 // The timings of the ROM, relative to its pilot pulse, as the speed of the tapes changes
 #define ROM_PILOT_TACTS         2168.0f
@@ -52,10 +53,16 @@
 #define TZX_STANDARD_HEADER     5
 #define TZX_RECORDING_HEADER    9
 #define TZX_RECORDING_MAX       0xffffffu
+#define TZX_CSW_HEADER          15
+#define TZX_CSW_RLE             1
+#define TZX_CSW_LONG_PULSE      5
+#define TZX_CSW_BLOCK_START     5     // Type and length
+
+#define ROM_BLOCK_MAX           0xffff
 
 typedef struct
 {
-    const uint8_t* data;
+    const uint8_t* data; // NULL if only the edges are known
     uint32_t count;
     int frame_size;
     int bits;
@@ -345,6 +352,19 @@ static bool find_pilot(const Samples* samples, const Signal* signal, uint32_t ed
     return false;
 }
 
+// Only for the exact signals: the defect of a cassette can also be a silence
+static bool has_silence(const Samples* samples, const Signal* signal, uint32_t first, uint32_t last)
+{
+    for (uint32_t i = first; i < last; i++)
+    {
+        if (to_tacts(samples, get_pulse(signal, i)) > PILOT_SILENCE_TACTS)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Goes on over the defects of a pilot tone
 static bool find_whole_pilot(const Samples* samples, const Signal* signal, uint32_t edge, Pilot* pilot)
 {
@@ -355,7 +375,8 @@ static bool find_whole_pilot(const Samples* samples, const Signal* signal, uint3
 
     Pilot next;
     while (find_pilot(samples, signal, pilot->last, &next) && next.first - pilot->last < PILOT_MAX_GLITCH &&
-           next.pulse > pilot->pulse * 0.9f && next.pulse < pilot->pulse * 1.1f)
+           next.pulse > pilot->pulse * 0.9f && next.pulse < pilot->pulse * 1.1f &&
+           (samples->data != NULL || !has_silence(samples, signal, pilot->last, next.first)))
     {
         pilot->last = next.last;
         pilot->pulse = next.pulse;
@@ -393,7 +414,7 @@ static uint32_t read_rom_block(const Samples* samples, const Signal* signal, con
 
     // After the two pulses of the sync
     uint32_t edge = pilot->last + 2;
-    for (; edge + 2 < signal->count && signal->edges[edge] < end_sample; edge += 2)
+    for (; edge + 2 < signal->count && signal->edges[edge] < end_sample && bits / 8 <= ROM_BLOCK_MAX; edge += 2)
     {
         const float pair = (get_pulse(signal, edge) + get_pulse(signal, edge + 1)) / pilot->pulse;
         if (pair < ROM_PAIR_MIN || pair > ROM_PAIR_MAX)
@@ -416,7 +437,7 @@ static uint32_t read_rom_block(const Samples* samples, const Signal* signal, con
     // The end of the signal can leave one more pair
     const uint32_t length = bits / 8;
     const uint32_t zeros = bits - ones;
-    if (length < 2 || length > 0xffff || (bits & 7) > 1 || parity != 0 || ones == 0 || zeros == 0)
+    if (length < 2 || length > ROM_BLOCK_MAX || (bits & 7) > 1 || parity != 0 || ones == 0 || zeros == 0)
     {
         return 0;
     }
@@ -479,6 +500,51 @@ static float rate_signal(const Samples* samples, const Signal* signal, uint32_t 
         best = max(best, rating);
     }
     return best;
+}
+
+// The pulses from one sample to another, as they are
+static bool write_csw_recording(Output* output, const Samples* samples, const Signal* signal, uint32_t start, uint32_t end)
+{
+    if (start == end)
+    {
+        return true;
+    }
+
+    uint32_t edge = find_edge(signal, start + 1);
+    const uint32_t count = find_edge(signal, end) - edge + 1;
+    if (!reserve(output, TZX_CSW_HEADER + (size_t)count * TZX_CSW_LONG_PULSE))
+    {
+        return false;
+    }
+
+    uint8_t* block = output->data + output->length;
+    uint8_t* p = block + TZX_CSW_HEADER;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const uint32_t next = i + 1 < count ? signal->edges[edge++] : end;
+        const uint32_t length = next - start;
+        if (length <= 0xff)
+        {
+            *p++ = (uint8_t)length;
+        }
+        else
+        {
+            *p++ = 0;
+            bytes_write32(p, length);
+            p += 4;
+        }
+        start = next;
+    }
+
+    block[0] = 0x18;
+    bytes_write32(block + 1, (uint32_t)(p - block) - TZX_CSW_BLOCK_START);
+    bytes_write16(block + 5, 0);
+    bytes_write16(block + 7, samples->hz & 0xffff);
+    block[9] = (uint8_t)(samples->hz >> 16);
+    block[10] = TZX_CSW_RLE;
+    bytes_write32(block + 11, count);
+    output->length += (size_t)(p - block);
+    return true;
 }
 
 static bool write_recording(Output* output, const Samples* samples, const Signal* signal, uint32_t start, uint32_t end)
@@ -585,6 +651,11 @@ static int choose_reader(const Samples* samples, const Signal* signals, uint32_t
 
 static bool write_best_recording(Output* output, const Samples* samples, const Signal* signals, uint32_t start, uint32_t end)
 {
+    if (samples->data == NULL)
+    {
+        return write_csw_recording(output, samples, &signals[0], start, end);
+    }
+
     int reader = choose_reader(samples, signals, start, end);
     return write_recording(output, samples, &signals[reader], start, end);
 }
@@ -592,7 +663,7 @@ static bool write_best_recording(Output* output, const Samples* samples, const S
 // Writes the part of the recording that starts with a pilot tone and ends before the next one
 static bool write_part(Output* output, const Samples* samples, const Signal* signals, uint32_t start, uint32_t end)
 {
-    const uint32_t max_length = (end - start) / 2 / 8 + 1;
+    const uint32_t max_length = min((end - start) / 2 / 8, ROM_BLOCK_MAX) + 1;
     if (Platform_atomic_load(&cancelled) || !reserve(output, TZX_STANDARD_HEADER + (size_t)max_length))
     {
         return false;
@@ -677,6 +748,20 @@ static bool write_tzx(Output* output, const Samples* samples, const Signal* sign
     return write_part(output, samples, signals, start, samples->count);
 }
 
+static Tape_WavResult convert(const Samples* samples, const Signal* signals, uint8_t** tzx, size_t* tzx_length)
+{
+    Output output = { 0 };
+    if (!write_tzx(&output, samples, signals))
+    {
+        free(output.data);
+        return TAPE_WAV_ERR_NO_MEMORY;
+    }
+
+    *tzx = output.data;
+    *tzx_length = output.length;
+    return TAPE_WAV_OK;
+}
+
 bool Tape_wav_is_wav(const uint8_t* file, size_t length)
 {
     return length >= 12 && memcmp(file, "RIFF", 4) == 0 && memcmp(file + 8, "WAVE", 4) == 0;
@@ -685,7 +770,7 @@ bool Tape_wav_is_wav(const uint8_t* file, size_t length)
 Tape_WavResult Tape_wav_to_tzx(const uint8_t* file, size_t length, uint8_t** tzx, size_t* tzx_length)
 {
     Samples samples = { 0 };
-    const Tape_WavResult result = read_header(file, length, &samples);
+    Tape_WavResult result = read_header(file, length, &samples);
     if (result != TAPE_WAV_OK)
     {
         return result;
@@ -698,28 +783,31 @@ Tape_WavResult Tape_wav_to_tzx(const uint8_t* file, size_t length, uint8_t** tzx
     }
 
     Signal signals[READER_COUNT] = { 0 };
-    Output output = { 0 };
     bool completed = true;
     for (int i = 0; i < READER_COUNT && completed; i++)
     {
         completed = read_signal(&samples, (Reader)i, &signals[i]);
     }
-    completed = completed && write_tzx(&output, &samples, signals);
+    result = completed ? convert(&samples, signals, tzx, tzx_length) : TAPE_WAV_ERR_NO_MEMORY;
 
     for (int i = 0; i < READER_COUNT; i++)
     {
         free(signals[i].edges);
     }
+    return result;
+}
 
-    if (!completed)
+Tape_WavResult Tape_wav_edges_to_tzx(uint32_t* edges, uint32_t edge_count, uint32_t sample_count, int hz, uint8_t** tzx, size_t* tzx_length)
+{
+    const Samples samples = { .count = sample_count, .hz = hz };
+
+    // There is nothing to choose: every reader sees the same
+    Signal signals[READER_COUNT];
+    for (int i = 0; i < READER_COUNT; i++)
     {
-        free(output.data);
-        return TAPE_WAV_ERR_NO_MEMORY;
+        signals[i] = (Signal){ edges, edge_count, 0 };
     }
-
-    *tzx = output.data;
-    *tzx_length = output.length;
-    return TAPE_WAV_OK;
+    return convert(&samples, signals, tzx, tzx_length);
 }
 
 void Tape_wav_cancel(void)

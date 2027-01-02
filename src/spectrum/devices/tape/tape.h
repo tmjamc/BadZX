@@ -95,7 +95,7 @@ extern int Tape_block_count;
 extern uint8_t* Tape_data;
 extern char* Tape_file_name;
 
-// Reads a .tap, .tzx, .pzx or .wav without touching the inserted tape. Returns NULL if it fails, with the reason in result
+// Reads a .tap, .tzx, .pzx, .csw or .wav without touching the inserted tape. Returns NULL if it fails, with the reason in result
 Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result);
 void Tape_free_image(Tape_Image* image);
 void Tape_insert(Tape_Image* image); // Takes the image, which is freed here

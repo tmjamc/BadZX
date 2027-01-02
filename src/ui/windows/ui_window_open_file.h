@@ -19,13 +19,13 @@ extern UI_Window UI_window_open_file;
 
 // The filter has the types of the files that it shows (FILE_TYPE_*).
 // Not over another modal window, except to open a ROM, from the window that edits a model, or a .pok, from the one of the pokes
-void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*));
+void UI_window_open_file_open(UI_OpenFileMode file_mode, uint32_t filter, void(*callback)(const char*));
 void UI_window_open_file_clean_up(void);
 // After opening it to save: another title, and a name that isn't kept for the next time
 void UI_window_open_file_suggest_name(const char* title, const char* name);
 // Called by the callback to keep the dialog open, e.g. while it asks whether to replace the file
 // Calls the callback with the only file of a zip, without the dialog. If it has several, opens the dialog to choose one
-void UI_window_open_file_open_zip(const char* path, uint16_t filter, void(*callback)(const char*));
+void UI_window_open_file_open_zip(const char* path, uint32_t filter, void(*callback)(const char*));
 
 void UI_window_open_file_keep_open(void);
 

@@ -20,11 +20,12 @@
 #define FILE_TYPE_POK       0x2000
 #define FILE_TYPE_ROM       0x4000
 #define FILE_TYPE_CARD      0x8000 // The image of an SD card
+#define FILE_TYPE_CSW       0x10000
 
-#define FILE_TYPE_TAPES       (FILE_TYPE_TAP | FILE_TYPE_TZX | FILE_TYPE_PZX | FILE_TYPE_WAV)
+#define FILE_TYPE_TAPES       (FILE_TYPE_TAP | FILE_TYPE_TZX | FILE_TYPE_PZX | FILE_TYPE_CSW | FILE_TYPE_WAV)
 #define FILE_TYPE_BETA_DISKS  (FILE_TYPE_TRD | FILE_TYPE_SCL)
 #define FILE_TYPE_SNAPSHOTS   (FILE_TYPE_Z80 | FILE_TYPE_SNA | FILE_TYPE_SZX | FILE_TYPE_SP | FILE_TYPE_SEM)
 
-uint16_t File_type_get(const char* file_name); // 0 if it's another file. Ignores a final .gz
+uint32_t File_type_get(const char* file_name); // 0 if it's another file. Ignores a final .gz
 
 #endif

@@ -7,6 +7,7 @@
 #include "str.h"
 #include "tape_player.h"
 #include "tape_pulses.h"
+#include "tape_csw.h"
 #include "tape_pzx.h"
 #include "tape_wav.h"
 #include "paths.h"
@@ -524,14 +525,40 @@ static Tape_LoadResult get_pzx_load_result(Tape_PzxResult result)
     }
 }
 
-// Replaces a .wav or a .pzx by the .tzx made from it
-static Tape_LoadResult convert_to_tzx(bool is_wav, uint8_t** buffer, size_t* length)
+static Tape_LoadResult get_csw_load_result(Tape_CswResult result)
+{
+    switch (result)
+    {
+        case TAPE_CSW_OK:            return TAPE_LOAD_OK;
+        case TAPE_CSW_ERR_HEADER:    return TAPE_LOAD_ERR_BAD_HEADER;
+        case TAPE_CSW_ERR_EMPTY:     return TAPE_LOAD_ERR_EMPTY;
+        case TAPE_CSW_ERR_TOO_BIG:   return TAPE_LOAD_ERR_TOO_BIG;
+        case TAPE_CSW_ERR_NO_MEMORY: return TAPE_LOAD_ERR_NO_MEMORY;
+        default:                     return TAPE_LOAD_ERR_TRUNCATED;
+    }
+}
+
+// Replaces a .wav, a .pzx or a .csw by the .tzx made from it. The others stay as they are
+static Tape_LoadResult convert_to_tzx(uint8_t** buffer, size_t* length)
 {
     uint8_t* tzx = NULL;
     size_t tzx_length = 0;
 
-    const Tape_LoadResult result = is_wav ? get_wav_load_result(Tape_wav_to_tzx(*buffer, *length, &tzx, &tzx_length)) : get_pzx_load_result(Tape_pzx_to_tzx(*buffer, *length, &tzx, &tzx_length));
-    if (result == TAPE_LOAD_OK)
+    Tape_LoadResult result = TAPE_LOAD_OK;
+    if (Tape_wav_is_wav(*buffer, *length))
+    {
+        result = get_wav_load_result(Tape_wav_to_tzx(*buffer, *length, &tzx, &tzx_length));
+    }
+    else if (Tape_pzx_is_pzx(*buffer, *length))
+    {
+        result = get_pzx_load_result(Tape_pzx_to_tzx(*buffer, *length, &tzx, &tzx_length));
+    }
+    else if (Tape_csw_is_csw(*buffer, *length))
+    {
+        result = get_csw_load_result(Tape_csw_to_tzx(*buffer, *length, &tzx, &tzx_length));
+    }
+
+    if (tzx != NULL)
     {
         free(*buffer);
         *buffer = tzx;
@@ -554,10 +581,9 @@ Tape_Image* Tape_read_file(const char* file_name, Tape_LoadResult* result)
         return NULL;
     }
 
-    const bool is_wav = !is_new && Tape_wav_is_wav(buffer, length);
-    if (is_wav || (!is_new && Tape_pzx_is_pzx(buffer, length)))
+    if (!is_new)
     {
-        *result = convert_to_tzx(is_wav, &buffer, &length);
+        *result = convert_to_tzx(&buffer, &length);
         if (*result != TAPE_LOAD_OK)
         {
             free(buffer);

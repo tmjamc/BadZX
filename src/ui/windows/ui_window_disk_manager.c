@@ -45,7 +45,7 @@ typedef struct
 typedef struct
 {
     const char* title;
-    uint16_t file_types;
+    uint32_t file_types;
     const char* message_not_loaded;
     bool(*is_enabled)(void); // The model has it
     DiskState(*get_disk)(int drive);

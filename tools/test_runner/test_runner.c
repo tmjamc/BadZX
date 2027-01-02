@@ -1188,7 +1188,7 @@ static bool load_test(const Test_ListModel* model, const char* path)
         return load_rom(path);
     }
 
-    const uint16_t type = File_type_get(path);
+    const uint32_t type = File_type_get(path);
     if (type & FILE_TYPE_BETA_DISKS)
     {
         return load_disk(model, path, DISK_BETA);

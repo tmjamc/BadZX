@@ -76,6 +76,7 @@ set(badzx_core_sources
     src/spectrum/devices/tape/tape_saver.c
     src/spectrum/devices/tape/tape_ear_tracker.c
     src/spectrum/devices/tape/tape_pulses.c
+    src/spectrum/devices/tape/tape_csw.c
     src/spectrum/devices/tape/tape_pzx.c
     src/spectrum/devices/tape/tape_wav.c
     src/spectrum/devices/input/joystick.c

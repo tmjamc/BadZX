@@ -115,7 +115,7 @@ static void on_select_file(const char* file_name)
         return;
     }
 
-    const uint16_t type = File_type_get(file_name);
+    const uint32_t type = File_type_get(file_name);
 
     if (type & FILE_TYPE_TAPES)
     {

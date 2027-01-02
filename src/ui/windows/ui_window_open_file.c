@@ -77,7 +77,7 @@ typedef struct
     char previous_path[PATHS_SIZE];
     bool show_hidden;
     bool show_archives;
-    uint16_t filter;
+    uint32_t filter;
     char selected_file[PATHS_SIZE]; // File or folder to select, or empty
     UI_TableRow* rows;
     int count;
@@ -134,7 +134,7 @@ static float min_column_name_width = 0.0f;
 static float min_column_size_width = 0.0f;
 static float min_column_date_width = 0.0f;
 static bool show_hidden_files = false;
-static uint16_t file_filter;
+static uint32_t file_filter;
 static int model_choice = 0;
 static int user_model_choice = 0;             // The current model, or the last one that the user chose in the dialog
 static bool is_model_chosen_for_file = false; // The user chose it with the selected file, so it isn't changed for its game
@@ -190,7 +190,7 @@ static char suggested_name[UI_EDIT_MAX_LENGTH + 1] = "";
 // What is saved with each filter. The last one is for all the others
 static const struct
 {
-    uint16_t filter;
+    uint32_t filter;
     const char* title;
     char* name;
 } SAVE_DIALOGS[] =
@@ -236,9 +236,9 @@ static void free_rows(UI_TableRow* rows, int count)
 }
 
 // Returns NULL if the filter doesn't have the type of the file
-static char* file_icon(const char* name, uint16_t filter)
+static char* file_icon(const char* name, uint32_t filter)
 {
-    const uint16_t type = File_type_get(name) & filter;
+    const uint32_t type = File_type_get(name) & filter;
 
     if (type & FILE_TYPE_TAPES)
     {
@@ -818,7 +818,7 @@ static void button_cancel_click(void)
 
 #pragma region Panel of the game
 // The files that are chosen from another window, which aren't games
-static bool is_part_filter(uint16_t filter)
+static bool is_part_filter(uint32_t filter)
 {
     return filter == FILE_TYPE_ROM || filter == FILE_TYPE_POK || filter == FILE_TYPE_CARD;
 }
@@ -962,7 +962,7 @@ static void render_candidates(const Game_Lookup* lookup, float x, float y, float
 // The model for the auto load of a tape or a Beta disk: the one of the user if it's right for the game, otherwise the best one for it
 static int get_model_for_game(const Game_Lookup* lookup)
 {
-    const uint16_t type = File_type_get(Game_lookup_get_path());
+    const uint32_t type = File_type_get(Game_lookup_get_path());
     if (!(type & (FILE_TYPE_TAPES | FILE_TYPE_BETA_DISKS)) || lookup->state != GAME_LOOKUP_FOUND)
     {
         return user_model_choice;
@@ -1394,7 +1394,7 @@ void UI_window_open_file_suggest_name(const char* title, const char* name)
     edit_file_name.has_undo = false;
 }
 
-void UI_window_open_file_open(UI_OpenFileMode file_mode, uint16_t filter, void(*callback)(const char*))
+void UI_window_open_file_open(UI_OpenFileMode file_mode, uint32_t filter, void(*callback)(const char*))
 {
     if (UI_modal_count && !is_part_filter(filter))
     {
@@ -1519,7 +1519,7 @@ static void open_zip_done(void* data, bool completed)
     free(listing);
 }
 
-void UI_window_open_file_open_zip(const char* path, uint16_t filter, void(*callback)(const char*))
+void UI_window_open_file_open_zip(const char* path, uint32_t filter, void(*callback)(const char*))
 {
     Listing* listing = calloc(1, sizeof(Listing));
     if (listing == NULL)

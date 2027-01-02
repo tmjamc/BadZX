@@ -8,6 +8,11 @@ Opening files
   a terminal. On macOS, also dropping it on the icon of the Dock. On Linux, run
   add-to-menu.sh again to have it in the file manager.
 
+Tapes
+-----
+- Opens .csw tapes, versions 1 and 2, which are recordings of the signal of a tape. The blocks
+  with the normal speed have their names, and auto load and the Fastest speed work with them.
+
 Context menu
 ------------
 - It's shorter: the managers, the tools and the options of the view are in submenus.

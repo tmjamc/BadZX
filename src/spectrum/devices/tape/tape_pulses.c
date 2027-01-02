@@ -35,10 +35,16 @@ typedef struct
 {
     PulseList list;
     uint32_t rate;
-    uint64_t remainder;     // Of the times in samples, so their errors don't add up
+    uint64_t remainder; // Of the times in samples, so their errors don't add up
+} CswReader;
+
+typedef struct
+{
+    Tape_PulsesAddCsw add;
+    void* user;
     uint32_t long_pulse;
     int long_pulse_missing; // Bytes that are still missing of a pulse of 4 bytes
-} CswReader;
+} CswUnpacker;
 
 // The symbols of the pilot or of the data: a byte with what the first pulse does with the level, and the times of the pulses
 typedef struct
@@ -102,8 +108,10 @@ static Tape_PulsesResult finish_list(const PulseList* list)
     return list->result;
 }
 
-static bool add_csw_pulse(CswReader* reader, uint32_t samples)
+static bool add_csw_pulse(void* user, uint32_t samples)
 {
+    CswReader* reader = user;
+
     if (samples / reader->rate >= CSW_PULSE_SECONDS_MAX)
     {
         reader->list.result = TAPE_PULSES_ERR_DAMAGED;
@@ -116,26 +124,26 @@ static bool add_csw_pulse(CswReader* reader, uint32_t samples)
 }
 
 // Each byte is the time of a pulse in samples. After a 0, the time has 4 bytes. Called by miniz too, which stops when it returns 0
-static int read_csw_bytes(const void* data, int length, void* user)
+static int unpack_csw_bytes(const void* data, int length, void* user)
 {
-    CswReader* reader = user;
+    CswUnpacker* unpacker = user;
     const uint8_t* bytes = data;
 
     for (int i = 0; i < length; i++)
     {
-        if (reader->long_pulse_missing > 0)
+        if (unpacker->long_pulse_missing > 0)
         {
-            reader->long_pulse = (reader->long_pulse >> 8) | ((uint32_t)bytes[i] << 24);
-            if (--reader->long_pulse_missing == 0 && !add_csw_pulse(reader, reader->long_pulse))
+            unpacker->long_pulse = (unpacker->long_pulse >> 8) | ((uint32_t)bytes[i] << 24);
+            if (--unpacker->long_pulse_missing == 0 && !unpacker->add(unpacker->user, unpacker->long_pulse))
             {
                 return 0;
             }
         }
         else if (bytes[i] == 0)
         {
-            reader->long_pulse_missing = CSW_LONG_PULSE_SIZE;
+            unpacker->long_pulse_missing = CSW_LONG_PULSE_SIZE;
         }
-        else if (!add_csw_pulse(reader, bytes[i]))
+        else if (!unpacker->add(unpacker->user, bytes[i]))
         {
             return 0;
         }
@@ -221,6 +229,23 @@ static void add_data(PulseList* list, const Alphabet* alphabet, const uint8_t* d
     }
 }
 
+bool Tape_pulses_unpack_csw(const uint8_t* data, size_t length, int compression, Tape_PulsesAddCsw add, void* user)
+{
+    CswUnpacker unpacker = { .add = add, .user = user };
+    bool complete = false;
+
+    if (compression == CSW_COMPRESSION_RLE)
+    {
+        complete = unpack_csw_bytes(data, (int)length, &unpacker) == 1;
+    }
+    else if (compression == CSW_COMPRESSION_Z_RLE)
+    {
+        complete = tinfl_decompress_mem_to_callback(data, &length, unpack_csw_bytes, &unpacker, TINFL_FLAG_PARSE_ZLIB_HEADER) == 1;
+    }
+
+    return complete && unpacker.long_pulse_missing == 0;
+}
+
 Tape_PulsesResult Tape_pulses_read_csw(const uint8_t* data, size_t length, uint32_t max_count, Tape_Pulses* pulses)
 {
     CswReader reader = { .list = create_list(max_count, pulses) };
@@ -232,19 +257,13 @@ Tape_PulsesResult Tape_pulses_read_csw(const uint8_t* data, size_t length, uint3
 
     reader.rate = bytes_read24(data + 2);
     reader.remainder = reader.rate / 2;
-    const uint8_t compression = data[5];
-    if (reader.rate == 0 || (compression != CSW_COMPRESSION_RLE && compression != CSW_COMPRESSION_Z_RLE))
+    if (reader.rate == 0)
     {
         return TAPE_PULSES_ERR_DAMAGED;
     }
 
-    data += CSW_HEADER_SIZE;
-    length -= CSW_HEADER_SIZE;
-
-    const bool complete = compression == CSW_COMPRESSION_RLE ? read_csw_bytes(data, (int)length, &reader) == 1
-                                                             : tinfl_decompress_mem_to_callback(data, &length, read_csw_bytes, &reader, TINFL_FLAG_PARSE_ZLIB_HEADER) == 1;
-
-    if (reader.list.result == TAPE_PULSES_OK && (!complete || reader.long_pulse_missing > 0))
+    const bool complete = Tape_pulses_unpack_csw(data + CSW_HEADER_SIZE, length - CSW_HEADER_SIZE, data[5], add_csw_pulse, &reader);
+    if (reader.list.result == TAPE_PULSES_OK && !complete)
     {
         reader.list.result = TAPE_PULSES_ERR_DAMAGED;
     }

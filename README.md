@@ -96,7 +96,7 @@ The following features are implemented in the current version.
 
 | Type | Supported formats |
 | --- | --- |
-| Tape images | `.tap` and `.tzx` (load and save), `.pzx`, `.wav` |
+| Tape images | `.tap` and `.tzx` (load and save), `.pzx`, `.csw`, `.wav` |
 | Snapshots | `.z80` and `.sna` (load and save), `.szx`, `.sp` and `.sem` (load) |
 | Disk images | `.trd` and `.dsk` (load and save), `.scl` |
 | Input recordings | `.rzx` (play and record) |

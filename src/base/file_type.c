@@ -10,12 +10,13 @@
 static const struct
 {
     const char* extension;
-    uint16_t type;
+    uint32_t type;
 } EXTENSIONS[] = // The ones of the open window are also in Info.plist, for the Finder
 {
     { "tap", FILE_TYPE_TAP },
     { "tzx", FILE_TYPE_TZX },
     { "pzx", FILE_TYPE_PZX },
+    { "csw", FILE_TYPE_CSW },
     { "wav", FILE_TYPE_WAV },
     { "trd", FILE_TYPE_TRD },
     { "scl", FILE_TYPE_SCL },
@@ -33,7 +34,7 @@ static const struct
     { "mmc", FILE_TYPE_CARD }
 };
 
-uint16_t File_type_get(const char* file_name)
+uint32_t File_type_get(const char* file_name)
 {
     for (size_t i = 0; i < sizeof(EXTENSIONS) / sizeof(EXTENSIONS[0]); i++)
     {

@@ -1,6 +1,7 @@
 #ifndef TAPE_PULSES_H
 #define TAPE_PULSES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 
@@ -31,6 +32,12 @@ typedef struct
     uint32_t count;
     int64_t tacts;
 } Tape_Pulses;
+
+// Receives the pulses of a CSW recording. Returns false to stop
+typedef bool (*Tape_PulsesAddCsw)(void* user, uint32_t samples);
+
+// Unpacks the pulses of a CSW recording, also the one of a .csw file. Returns false if it's damaged, its compression is unknown or add stopped it
+bool Tape_pulses_unpack_csw(const uint8_t* data, size_t length, int compression, Tape_PulsesAddCsw add, void* user);
 
 // The data is what follows the length of the block
 Tape_PulsesResult Tape_pulses_read_csw(const uint8_t* data, size_t length, uint32_t max_count, Tape_Pulses* pulses);

@@ -138,6 +138,7 @@ add_executable(BadZX
 WIN32
     ${badzx_system_sources}
     src/app/main.c
+    src/app/main_rzx.c
     src/app/settings.c
     src/app/app.c
     src/app/pgo_train.c

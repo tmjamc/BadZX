@@ -41,6 +41,7 @@ set(badzx_core_sources
     src/libs/miniz/miniz.c
     src/spectrum/spectrum.c
     src/spectrum/history/rzx.c
+    src/spectrum/history/rzx_file.c
     src/spectrum/pokes.c
     src/spectrum/snapshots/snapshot.c
     src/spectrum/history/machine_state.c

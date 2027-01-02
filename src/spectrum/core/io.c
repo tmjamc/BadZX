@@ -25,6 +25,9 @@
 #define PLUS2A_PORT_7FFD            0x4000
 #define PLUS2A_PORT_1FFD_MASK       0xf002
 #define PLUS2A_PORT_1FFD            0x1000
+#define SCORPION_PORT_MASK          0xc023 // The two paging ports (MAME)
+#define SCORPION_PORT_7FFD          0x4021
+#define SCORPION_PORT_1FFD          0x0021
 #define GATE_ARRAY_BUS_PORT_MASK    0xf003
 #define GATE_ARRAY_BUS_PORT         0x0001
 #define AY_PORT_MASK                0xc007
@@ -162,6 +165,19 @@ static void device_io_write(uint16_t addr, uint8_t data)
             return;
         }
         if ((addr & PLUS2A_PORT_1FFD_MASK) == PLUS2A_PORT_1FFD)
+        {
+            Memory_set_paging_1ffd(data);
+            return;
+        }
+    }
+    else if (Model_current->id == MODEL_SCORPION_256K_ID)
+    {
+        if ((addr & SCORPION_PORT_MASK) == SCORPION_PORT_7FFD)
+        {
+            Memory_set_paging_7ffd(data);
+            return;
+        }
+        if ((addr & SCORPION_PORT_MASK) == SCORPION_PORT_1FFD)
         {
             Memory_set_paging_1ffd(data);
             return;

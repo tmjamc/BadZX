@@ -55,7 +55,7 @@ uint8_t Memory_get_paging_1ffd(void);
 Memory_Page Memory_get_page(int bank); // What the CPU reads in each 16K
 const uint8_t* Memory_get_ram_page(int page);
 const uint8_t* Memory_get_rom_page(int page);
-const uint8_t* Memory_get_beta_disk_rom(void); // NULL without the Beta disk
+const uint8_t* Memory_get_beta_disk_rom(void); // NULL without the Beta disk, and in the Scorpion, where it's one of its ROMs
 void Memory_set_ram_page(int page, const uint8_t* data); // The 16K, also if they aren't in the map
 void Memory_write_ram_page(int page, uint16_t offset, uint8_t data); // Also if it isn't in the map
 bool Memory_is_ram(uint16_t addr); // The CPU can write there and read it back

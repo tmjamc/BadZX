@@ -316,6 +316,7 @@ function toggleTheme()
     <tr><td>ZX Spectrum +3</td><td>128K</td><td>Beeper and AY</td><td>+3 disks</td></tr>
     <tr><td>Inves Spectrum+</td><td>48K</td><td>Beeper</td><td>None</td></tr>
     <tr><td>Pentagon 128K</td><td>128K</td><td>Beeper and AY</td><td>Beta Disk (TR-DOS)</td></tr>
+    <tr><td>Scorpion ZS-256</td><td>256K</td><td>Beeper and AY</td><td>Beta Disk (TR-DOS)</td></tr>
 </table>
 </div>
 <p>If you don't know which one to use:</p>
@@ -323,6 +324,7 @@ function toggleTheme()
     <li><b>48K</b> for most games.</li>
     <li><b>128K</b> for games with AY music or marked as 128K.</li>
     <li><b>Pentagon</b> for Russian games and many modern demos.</li>
+    <li><b>Scorpion</b> for the programs made for it, or that need 256K.</li>
 </ul>
 <p>If a game made for the 48K fails on a 128K model, try it on the 48K. The Inves, a Spanish clone, also has small differences that some games don't expect.</p>
 
@@ -340,7 +342,7 @@ function toggleTheme()
 <ul>
     <li><b>Based on:</b> the model it copies. The memory and the timing are always the ones of that model.</li>
     <li><b>AY-3-8912 sound chip</b> and <b>Beta Disk interface:</b> with or without them. The +2A and the +3 can't have the Beta Disk.</li>
-    <li><b>ROM:</b> choose the folder button to open a <code>.rom</code> or <code>.bin</code> file, also inside a zip, and the cross to go back to the original ROM. The 128K, the +2 and the Pentagon have two ROMs, and the +2A and the +3 have four. A file can have one ROM (16K) or all the ROMs of the model together, and then it fills all of them.</li>
+    <li><b>ROM:</b> choose the folder button to open a <code>.rom</code> or <code>.bin</code> file, also inside a zip, and the cross to go back to the original ROM. The 128K, the +2 and the Pentagon have two ROMs, and the +2A, the +3 and the Scorpion have four. A file can have one ROM (16K) or all the ROMs of the model together, and then it fills all of them.</li>
 </ul>
 <p><b>Edit</b> changes a custom model and <b>Delete</b> removes it from the list, but never its ROM files. If the model is running, the changes start with <b>OK</b>, or later with a double click on the model. <b>New</b>, <b>Edit</b> and <b>Delete</b> are saved at once: <b>Cancel</b> doesn't undo them. You can have up to 16 custom models.</p>
 <p>BadZX doesn't copy the ROM files. If you move or delete one, an error shows which file is missing, and the model can't start until you choose the file again with <b>Edit</b>. If it happens when you open BadZX, it starts on the model yours is based on. Your custom model stays in the list.</p>
@@ -470,7 +472,7 @@ function toggleTheme()
 <h3 id="disk-manager">Floppy disk manager</h3>
 <p>It has the disks of the two interfaces. Each one works only on its own model:</p>
 <ul>
-    <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon and the <a href="#custom-models">custom models</a> that have it.</li>
+    <li><b>Beta disk interface:</b> four drives, A to D, on the Pentagon, the Scorpion and the <a href="#custom-models">custom models</a> that have it.</li>
     <li><b>+3 dos interface:</b> two drives, A and B, on the +3.</li>
 </ul>
 <p>Opening a disk in drive A with auto load checked restarts the machine. The other drives never do.</p>
@@ -512,7 +514,7 @@ function toggleTheme()
     <li><b>With a folder,</b> the files that you add, change or delete are noticed when it's inserted again or BadZX starts. Hidden files aren't shown, nor the ones of 4 GB or more. The names that don't have 8 letters and an extension of 3 are shortened, as <code>LONGNA~1.TAP</code>. A folder with more than 200,000 files can't be used.</li>
     <li>If esxDOS shows an error beside <code>NMI.SYS</code> and <kbd>F4</kbd> does nothing, the card may be prepared for an interface with a Z80 DMA, as the MB03+. In its file <code>SYS\CONFIG\ESXDOS.CFG</code>, change <code>DMA=1</code> to <code>DMA=0</code>.</li>
     <li>If you open a tape or a snapshot before esxDOS has started, the button doesn't work until you reset the Spectrum.</li>
-    <li>It isn't connected on the models with a Beta Disk, such as the Pentagon, because both use the same addresses.</li>
+    <li>It isn't connected on the models with a Beta Disk, such as the Pentagon and the Scorpion, because both use the same addresses.</li>
     <li>You can't make an RZX recording while it's connected. You can play one: the interface does nothing meanwhile.</li>
     <li>A snapshot saved while the file browser is open won't work. Leave the browser first.</li>
 </ul>

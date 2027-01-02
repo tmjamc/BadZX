@@ -23,6 +23,7 @@ static const int MODEL_128K_ROM_IDS[2] = { IDR_ROM_128K_0, IDR_ROM_128K_1 };
 static const int MODEL_128K_PLUS2_ROM_IDS[2] = { IDR_ROM_PLUS2_0, IDR_ROM_PLUS2_1 };
 static const int MODEL_128K_PLUS3_ROM_IDS[4] = { IDR_ROM_PLUS3_0, IDR_ROM_PLUS3_1, IDR_ROM_PLUS3_2, IDR_ROM_PLUS3_3 };
 static const int MODEL_PENTAGON_128K_ROM_IDS[2] = { IDR_ROM_PENTAGON_0, IDR_ROM_PENTAGON_1 };
+static const int MODEL_SCORPION_256K_ROM_IDS[4] = { IDR_ROM_SCORPION_0, IDR_ROM_SCORPION_1, IDR_ROM_SCORPION_2, IDR_ROM_SCORPION_3 };
 
 static const uint8_t ULA_CONTENTION_PATTERN[8] = { 6, 5, 4, 3, 2, 1, 0, 0 };
 static const uint8_t GATE_ARRAY_CONTENTION_PATTERN[8] = { 1, 0, 7, 6, 5, 4, 3, 2 };
@@ -345,6 +346,44 @@ const Model_Info MODEL_PENTAGON_128K =
     .beta_disk = true
 };
 
+// The timings are the ones of Fuse. The ROMs are the 128K BASIC, the 48K BASIC, the service monitor and its own TR-DOS
+const Model_Info MODEL_SCORPION_256K =
+{
+    .id = MODEL_SCORPION_256K_ID,
+    .name = "Scorpion ZS-256",
+    .tacts_per_frame = 69888,
+    .tacts_per_line = 224,
+    .tacts_to_first_screen_byte = 14335,
+    .interrupt_tact = 0,
+    .interrupt_signal_tacts = 36,
+    .cpu_hz = 3500000,
+    .hires_border = true,
+    .contended_memory = false,
+    .contended_pages = 0x00,
+    .contention_pattern = ULA_CONTENTION_PATTERN,
+    .contention_line_tacts = ULA_CONTENTION_LINE_TACTS,
+    .contends_mreq_only = false,
+    .floating_bus = false,
+    .banks_count = 4,
+    .ram_pages_count = 16,
+    .rom_pages_count = 4,
+    .paging_enabled = true,
+    .has_port_1ffd = true,
+    .has_gate_array = false,
+    .default_bank_pages = MODEL_128K_DEFAULT_BANK_PAGES,
+    .active_screen_page = 5,
+    .basic_rom_page = 1,
+    .rom_resource_ids = MODEL_SCORPION_256K_ROM_IDS,
+    .locked_subcarrier = false,
+    .has_bus_noise = false,
+    .has_jailbars = false,
+    .has_snow = false,
+    .has_flash_bug = false,
+    .has_narrow_ink = false,
+    .ay_3_8912 = true,
+    .beta_disk = true
+};
+
 const Model_Info* Model_models[MODEL_COUNT] =
 {
     &MODEL_ZX_SPECTRUM_16K,
@@ -354,7 +393,8 @@ const Model_Info* Model_models[MODEL_COUNT] =
     &MODEL_ZX_SPECTRUM_128K_PLUS2A,
     &MODEL_ZX_SPECTRUM_128K_PLUS3,
     &MODEL_INVES_SPECTRUM_PLUS,
-    &MODEL_PENTAGON_128K
+    &MODEL_PENTAGON_128K,
+    &MODEL_SCORPION_256K
 };
 
 const Model_Info* Model_get_info(Model_Id id)

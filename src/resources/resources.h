@@ -69,6 +69,10 @@
 #define IDR_ROM_PENTAGON_1                   3041
 #define IDR_ROM_TRDOS                        3050
 #define IDR_ROM_INVES                        3060
+#define IDR_ROM_SCORPION_0                   3070
+#define IDR_ROM_SCORPION_1                   3071
+#define IDR_ROM_SCORPION_2                   3072
+#define IDR_ROM_SCORPION_3                   3073
 
 #define IDR_SOUND_FLOPPY_525_STEP            4000
 #define IDR_SOUND_FLOPPY_525_SPIN_START_EMPTY 4001

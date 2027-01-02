@@ -13,3 +13,4 @@ plus2a | 200 | snapshots\128k_p2a_load.z80
 plus3 | 200 | roms\plus3-0.rom | ROM
 pentagon | 200 | roms\128p-0.rom | ROM
 pentagon | 400 | snapshots\128k_pentagon_trd_run.z80
+scorpion | 250 | roms\scorpion-0.rom | ROM

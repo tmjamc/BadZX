@@ -36,6 +36,7 @@ The following features are implemented in the current version.
 - Sinclair ZX Spectrum +3
 - Inves Spectrum+
 - Pentagon 128K
+- Scorpion ZS-256
 - Custom models based on any of these, with other ROMs, and with or without the AY and the Beta Disk
 - **DivMMC**, with the image of an SD card, to read and write, or a folder of the computer, read only. It needs the ROM of esxDOS, which isn't included.
 - **ZX Printer**, with its paper in a window, which can be saved as a picture.

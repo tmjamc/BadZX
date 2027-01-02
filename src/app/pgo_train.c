@@ -2,7 +2,7 @@
 
 // Each line of the list is "model | frames | file | speed", the file relative to the base folder (a path inside a zip
 // works too). Empty lines and lines starting with # are ignored. The list is UTF-8.
-//   model: 16k, 48k, 128k, plus2, plus2a, plus3, inves or pentagon. A .z80 or .sna file uses its own model.
+//   model: 16k, 48k, 128k, plus2, plus2a, plus3, inves, pentagon or scorpion. A .z80 or .sna file uses its own model.
 //   speed: of a tape, optional: normal, fast (the default) or fastest. A tape is loaded with the LOAD "" snapshot of
 //          the model, starts and stops on its own, and the emulator throttles while it loads fast, as in the app.
 // The settings are the defaults (never read nor saved), the frames run as fast as possible, and the audio device is

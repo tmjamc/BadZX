@@ -32,6 +32,16 @@
 #define PAGING_SPECIAL_MASK 0x06
 #define PAGING_ROM_HIGH     0x04
 
+// Port 1ffd of the Scorpion
+#define SCORPION_RAM_AT_0       0x01
+#define SCORPION_MONITOR        0x02
+#define SCORPION_RAM_PAGE_HIGH  0x10
+
+#define SCORPION_MONITOR_PAGE   2
+#define SCORPION_TR_DOS_PAGE    3
+
+#define NO_ROM_PAGE         -1
+
 #define SCREEN_PAGE_NORMAL  5
 #define SCREEN_PAGE_SHADOW  7
 
@@ -145,10 +155,39 @@ static void set_rom_bank(int page)
     bank_ram_pages[0] = READ_ONLY_PAGE;
 }
 
+static bool is_scorpion(void)
+{
+    return Model_current->id == MODEL_SCORPION_256K_ID;
+}
+
+// TR-DOS is one of its ROMs: the signal of the Beta disk only changes which one is read. The TR-DOS ROM pages the monitor and goes on in
+// it, so the monitor goes first. The rest of the order is the one of MAME
+static void set_scorpion_bank_0(void)
+{
+    const bool basic_48k = (port_7ffd & PAGING_ROM) != 0;
+
+    if (port_1ffd & SCORPION_RAM_AT_0)
+    {
+        Memory_active_rom_page = NO_ROM_PAGE;
+        set_ram_bank(0, 0);
+        return;
+    }
+
+    if ((port_1ffd & SCORPION_MONITOR) || (Memory_beta_disk_rom_enabled && !basic_48k))
+    {
+        Memory_active_rom_page = SCORPION_MONITOR_PAGE;
+    }
+    else
+    {
+        Memory_active_rom_page = Memory_beta_disk_rom_enabled ? SCORPION_TR_DOS_PAGE : basic_48k;
+    }
+    set_rom_bank(Memory_active_rom_page);
+}
+
 // What a device puts over the ROM of the model, which stays there when the model pages its banks
 static void map_device(void)
 {
-    if (Memory_beta_disk_rom_enabled)
+    if (Memory_beta_disk_rom_enabled && !is_scorpion())
     {
         map_bank(Memory_map.read, 0, rom + beta_disk_rom_page * PAGE_SIZE);
     }
@@ -186,6 +225,13 @@ static void update_banks(void)
         {
             set_ram_bank(bank, pages[bank]);
         }
+    }
+    else if (is_scorpion())
+    {
+        set_scorpion_bank_0();
+        set_ram_bank(1, PAGED_BANK_1_PAGE);
+        set_ram_bank(2, PAGED_BANK_2_PAGE);
+        set_ram_bank(3, (port_7ffd & PAGING_RAM_PAGE) | ((port_1ffd & SCORPION_RAM_PAGE_HIGH) >> 1));
     }
     else
     {
@@ -235,7 +281,7 @@ static void init_rom(void)
 {
     rom_count = Model_current->rom_pages_count * PAGE_SIZE;
 
-    if (Settings_current.devices.beta_disk)
+    if (Settings_current.devices.beta_disk && !is_scorpion())
     {
         beta_disk_rom_page = Model_current->rom_pages_count;
         rom_count += PAGE_SIZE;
@@ -255,7 +301,7 @@ static void init_rom(void)
         }
     }
 
-    if (Settings_current.devices.beta_disk)
+    if (Settings_current.devices.beta_disk && !is_scorpion())
     {
         load_rom_page(beta_disk_rom_page, IDR_ROM_TRDOS);
     }
@@ -356,7 +402,8 @@ void Memory_set_paging_1ffd(uint8_t data)
 {
     ULA_render_catch_up();
 
-    if (!paging_enabled)
+    // In the Scorpion the lock is only of the port 7ffd
+    if (!paging_enabled && !is_scorpion())
     {
         return;
     }
@@ -377,7 +424,7 @@ uint8_t Memory_get_paging_1ffd(void)
 
 Memory_Page Memory_get_page(int bank)
 {
-    if (bank == 0 && Memory_beta_disk_rom_enabled)
+    if (bank == 0 && Memory_beta_disk_rom_enabled && !is_scorpion())
     {
         return (Memory_Page){ MEMORY_PAGE_BETA_DISK, 0 };
     }
@@ -446,7 +493,14 @@ bool Memory_is_ram(uint16_t addr)
 void Memory_set_beta_disk_rom(bool enable)
 {
     Memory_beta_disk_rom_enabled = enable;
-    set_rom_bank(Memory_active_rom_page);
+    if (is_scorpion())
+    {
+        set_scorpion_bank_0();
+    }
+    else
+    {
+        set_rom_bank(Memory_active_rom_page);
+    }
     map_device();
 }
 

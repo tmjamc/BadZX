@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MODEL_COUNT 8
+#define MODEL_COUNT 9
 
 #define MODEL_NAME_SIZE 64 // Bytes, with the final zero
 
@@ -22,7 +22,8 @@ typedef enum
     MODEL_ZX_SPECTRUM_128K_PLUS2A_ID = 0x12,
     MODEL_ZX_SPECTRUM_128K_PLUS3_ID  = 0x13,
     MODEL_INVES_SPECTRUM_PLUS_ID     = 0x20,
-    MODEL_PENTAGON_128K_ID           = 0x30
+    MODEL_PENTAGON_128K_ID           = 0x30,
+    MODEL_SCORPION_256K_ID           = 0x31
 } Model_Id;
 
 typedef struct
@@ -89,6 +90,7 @@ extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A;
 extern const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3;
 extern const Model_Info MODEL_INVES_SPECTRUM_PLUS;
 extern const Model_Info MODEL_PENTAGON_128K;
+extern const Model_Info MODEL_SCORPION_256K;
 
 extern const Model_Info* Model_models[MODEL_COUNT];
 

@@ -53,6 +53,7 @@
 #define HARDWARE_PLUS3             7
 #define HARDWARE_PLUS3_ALTERNATE   8
 #define HARDWARE_PENTAGON          9
+#define HARDWARE_SCORPION          10
 #define HARDWARE_PLUS2             12
 #define HARDWARE_PLUS2A            13
 
@@ -223,6 +224,11 @@ static int model_for_hardware(int version, uint8_t hardware, bool modified)
     if (hardware == HARDWARE_PENTAGON)
     {
         return MODEL_PENTAGON_128K_ID;
+    }
+
+    if (hardware == HARDWARE_SCORPION)
+    {
+        return MODEL_SCORPION_256K_ID;
     }
 
     return MODEL_NOT_SUPPORTED;
@@ -421,6 +427,8 @@ static uint8_t hardware_mode(int model_id)
             return HARDWARE_PLUS3;
         case MODEL_PENTAGON_128K_ID:
             return HARDWARE_PENTAGON;
+        case MODEL_SCORPION_256K_ID:
+            return HARDWARE_SCORPION;
     }
 
     return HARDWARE_48K;

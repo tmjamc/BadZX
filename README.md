@@ -50,6 +50,7 @@ The following features are implemented in the current version.
 - **Flash bug of the ULA** (16K, 48K, 128K, +2): the flash signal is not in sync with the pixels, so the last pixel of a cell follows the flash of the next cell where its pixel changes between the two cells (the flashing cursor isn't affected).
 - **Narrower ink pixels** (16K, 48K, 128K, +2): the ULA selects the paper 8 ns later than the ink, so dark ink on a bright paper is a little narrower, as the Bright Miner test shows.
 - **Inves Spectrum+ quirks**: its RAM ANDed with the data written to port 0xFE, EAR xor MIC, RAM corruption during the interrupt acknowledge, and its border snow.
+- **Scorpion ZS-256**: the wait of its instructions for an even T-state, its border in steps of 8 pixels, and its service monitor, which opens with the Magic button.
 - **Ghost keys** of the keyboard: three keys in the corners of a rectangle of the matrix also give the fourth one.
 - The floating bus, the snow, the flash bug, the narrower ink pixels, the border snow of the Inves and the ghost keys can be turned off in the settings.
 - **Analogue video-interference simulation**, each effect with its own level (0 to 10) in the Quirks page of the settings:
@@ -174,7 +175,9 @@ The following projects and references were consulted for ideas and compatibility
 - [Fuse](https://fuse-emulator.sourceforge.net/) — Z80, AY-3-8912 and µPD765A emulation, Instant tape load and RZX playback.
 - [RZX format specification](https://worldofspectrum.net/RZXformat.html), by Ramsoft — RZX playback and recording.
 - [El Inves Spectrum+, a fondo](http://www.zxprojects.com/inves/) — Inves Spectrum+ hardware description and measurements.
-- [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect comparison tests.
+- [Spectramine](https://hype.retroscene.org/blog/1089.html) — Snow effect and Scorpion timing comparison tests.
+- [MAME](https://github.com/mamedev/mame) — Paging, ports and Magic button of the Scorpion.
+- [Russian FAQ of 1997](https://k1.spdns.de/Vintage/Sinclair/86/Clones/Russia/Pentagon%20(%D0%9F%D0%B5%D0%BD%D1%82%D0%B0%D0%B3%D0%BE%D0%BD)/Russian%20FAQ.html), by Vsevolod Potapov — Scorpion hardware description.
 - [Clock Signal (CLK)](https://github.com/TomHarte/CLK) — False colours of the PAL signal.
 - [World of Spectrum forums](https://worldofspectrum.org/forums/discussion/22690/interlace-demo/p2) — Cause of the narrower ink pixels.
 - [Spectrum ROM disassemblies](https://github.com/ZXSpectrumVault/rom-disassemblies), by Dr. Ian Logan, Dr. Frank O'Hara, Geoff Wearmouth, Paul Farrow, Garry Lancaster, Ian Collier, Matthew Wilson, Andrew Owen and others — Names of the ROM routines in the debugger.

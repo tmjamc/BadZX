@@ -25,6 +25,13 @@ typedef struct
 #define BASIC_PLUS2_ROM      0x04
 #define BASIC_PLUS3_ROM      0x08
 #define BASIC_INVES_ROM      0x10
+
+// The Scorpion has the two ROMs of the 128K with a few changes, so both share the entries of the 128K but these:
+#define BASIC_SCORPION_ROM   0x20
+#define BASIC_NO_SCORPION    0x40 // In the 128K and not in the Scorpion
+#define EDITOR_128_ROM       0x01
+#define EDITOR_SCORPION_ROM  0x02
+#define EDITOR_NO_SCORPION   0x04
 #define ONLY_ROM             0x01
 
 #define TABLE(entries)       entries, (int)(sizeof(entries) / sizeof(entries[0]))
@@ -34,23 +41,25 @@ typedef struct
     int rom_resource_id;
     const Entry* entries;
     int count;
-    uint8_t rom;
+    uint8_t rom; // Its bits: an entry with any of them is in this ROM
 } RomTable;
 
 static const RomTable TABLES[] =
 {
     { IDR_ROM_48K,        TABLE(BASIC_48),     BASIC_48_ROM },
-    { IDR_ROM_128K_0,     TABLE(EDITOR_128),   ONLY_ROM },
-    { IDR_ROM_128K_1,     TABLE(BASIC_48),     BASIC_128_ROM },
+    { IDR_ROM_128K_0,     TABLE(EDITOR_128),   EDITOR_128_ROM | EDITOR_NO_SCORPION },
+    { IDR_ROM_128K_1,     TABLE(BASIC_48),     BASIC_128_ROM | BASIC_NO_SCORPION },
     { IDR_ROM_PLUS2_0,    TABLE(EDITOR_PLUS2), ONLY_ROM },
     { IDR_ROM_PLUS2_1,    TABLE(BASIC_48),     BASIC_PLUS2_ROM },
     { IDR_ROM_PLUS3_0,    TABLE(EDITOR_PLUS3), ONLY_ROM },
     { IDR_ROM_PLUS3_1,    TABLE(SYNTAX_PLUS3), ONLY_ROM },
     { IDR_ROM_PLUS3_2,    TABLE(DOS_PLUS3),    ONLY_ROM },
     { IDR_ROM_PLUS3_3,    TABLE(BASIC_48),     BASIC_PLUS3_ROM },
-    { IDR_ROM_PENTAGON_0, TABLE(EDITOR_128),   ONLY_ROM },
-    { IDR_ROM_PENTAGON_1, TABLE(BASIC_48),     BASIC_128_ROM },
-    { IDR_ROM_INVES,      TABLE(BASIC_48),     BASIC_INVES_ROM }
+    { IDR_ROM_PENTAGON_0, TABLE(EDITOR_128),   EDITOR_128_ROM | EDITOR_NO_SCORPION },
+    { IDR_ROM_PENTAGON_1, TABLE(BASIC_48),     BASIC_128_ROM | BASIC_NO_SCORPION },
+    { IDR_ROM_INVES,      TABLE(BASIC_48),     BASIC_INVES_ROM },
+    { IDR_ROM_SCORPION_0, TABLE(EDITOR_128),   EDITOR_128_ROM | EDITOR_SCORPION_ROM },
+    { IDR_ROM_SCORPION_1, TABLE(BASIC_48),     BASIC_128_ROM | BASIC_SCORPION_ROM }
 };
 
 static const RomTable* get_table(void)

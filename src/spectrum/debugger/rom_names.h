@@ -4,7 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// The names of the routines and data of the original ROMs, and which parts aren't code. TR-DOS and the ROMs of a custom model have none
+// The names of the routines and data of the original ROMs, and which parts aren't code. TR-DOS, the monitor of the Scorpion and the ROMs of a
+// custom model have none
 
 typedef enum
 {

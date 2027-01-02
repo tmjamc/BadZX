@@ -624,13 +624,6 @@ bool Tape_player_instant_load(void)
 
     int processed = 0;
 
-    if (!length)
-    {
-        Z80_registers.hl.b.l = Z80_registers.af_.b.l = 0x01;
-        Z80_registers.af.b.l &= 0xfe;
-        goto done;
-    }
-
     bool verify = !(Z80_registers.af_.b.l & 0x01);
     uint8_t requested_flag = Z80_registers.af_.b.h;
     Z80_registers.af.b.h = 0x00;

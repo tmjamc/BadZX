@@ -837,34 +837,111 @@ static void advance_sector(void)
     start_search();
 }
 
+static void read_track_sector_done(const UPD_Sector* s)
+{
+    // A data CRC error is reported but does not stop the command
+    if ((s->st2 & ST2_DD) || op.crc_bad)
+    {
+        op.st1 |= ST1_DE;
+        op.st2 |= ST2_DD;
+    }
+
+    // The expected R advances with every sector read; EOT counts the sectors left. The sectors are taken
+    // in the order they pass under the head, going round the track as many times as needed.
+    op.r++;
+    op.eot--;
+    op.rt_index = (op.rt_index + 1) % op.trk->sector_count;
+
+    if (op.tc || op.eot == 0)
+    {
+        finish(0, 0, 0);
+    }
+    else
+    {
+        op.state = EX_RT_WAIT;
+    }
+}
+
+static void written_sector_done(UPD_Sector* s)
+{
+    if (Rewind_previewing)
+    {
+        return;
+    }
+
+    s->st1 = 0;
+    s->st2 = (op.code == CMD_WRITE_DELETED) ? ST2_CM : 0;
+    if (s->copies > 1 || s->data_length < s->size)
+    {
+        s->data_length = s->size;
+    }
+    s->copies = 1;
+    s->copy_index = 0;
+    UPD_disks[op.unit]->modified = true;
+    Rewind_clear();
+}
+
+// Returns false if the command has finished, as the next one
+static bool scanned_sector_done(const UPD_Sector* s)
+{
+    if ((s->st2 & ST2_DD) || op.crc_bad)
+    {
+        op.st1 |= ST1_DE;
+        op.st2 |= ST2_DD;
+    }
+
+    if (op.cm_stop)
+    {
+        op.r = (uint8_t)(op.r + op.dtl);
+        finish(op.eot >= op.r ? ST0_IC_ABNORMAL : 0, 0, 0);
+        return false;
+    }
+
+    bool satisfied = false;
+
+    switch (op.code)
+    {
+        case CMD_SCAN_EQUAL:           satisfied = op.scan_cmp == 0; break;
+        case CMD_SCAN_LOW_OR_EQUAL:    satisfied = op.scan_cmp <= 0; break;
+        case CMD_SCAN_HIGH_OR_EQUAL:   satisfied = op.scan_cmp >= 0; break;
+    }
+
+    if (satisfied)
+    {
+        finish(0, 0, op.scan_cmp == 0 ? ST2_SH : 0);
+        return false;
+    }
+
+    op.st2 |= ST2_SN;
+    op.st2 &= ~ST2_SH;
+    return true;
+}
+
+static bool read_sector_done(const UPD_Sector* s)
+{
+    if ((s->st2 & ST2_DD) || op.crc_bad)
+    {
+        finish(ST0_IC_ABNORMAL, ST1_DE, ST2_DD);
+        return false;
+    }
+
+    if (op.cm_stop)
+    {
+        // a sector with the "wrong" kind of data mark was read: abnormal only if more were wanted
+        finish(op.eot > op.r ? ST0_IC_ABNORMAL : 0, 0, ST2_CM);
+        return false;
+    }
+
+    return true;
+}
+
 static void sector_done(void)
 {
     UPD_Sector* s = op.sec;
 
     if (op.code == CMD_READ_TRACK)
     {
-        // A data CRC error is reported but does not stop the command
-        if ((s->st2 & ST2_DD) || op.crc_bad)
-        {
-            op.st1 |= ST1_DE;
-            op.st2 |= ST2_DD;
-        }
-
-        // The expected R advances with every sector read; EOT counts the sectors left. The sectors are taken
-        // in the order they pass under the head, going round the track as many times as needed.
-        op.r++;
-        op.eot--;
-        op.rt_index = (op.rt_index + 1) % op.trk->sector_count;
-
-        if (op.tc || op.eot == 0)
-        {
-            finish(0, 0, 0);
-        }
-        else
-        {
-            op.state = EX_RT_WAIT;
-        }
-
+        read_track_sector_done(s);
         return;
     }
 
@@ -876,67 +953,11 @@ static void sector_done(void)
 
     if (op.write)
     {
-        if (!Rewind_previewing)
-        {
-            s->st1 = 0;
-            s->st2 = (op.code == CMD_WRITE_DELETED) ? ST2_CM : 0;
-            if (s->copies > 1 || s->data_length < s->size)
-            {
-                s->data_length = s->size;
-            }
-            s->copies = 1;
-            s->copy_index = 0;
-            UPD_disks[op.unit]->modified = true;
-            Rewind_clear();
-        }
+        written_sector_done(s);
     }
-    else if (op.scan)
+    else if (op.scan ? !scanned_sector_done(s) : !read_sector_done(s))
     {
-        if ((s->st2 & ST2_DD) || op.crc_bad)
-        {
-            op.st1 |= ST1_DE;
-            op.st2 |= ST2_DD;
-        }
-
-        if (op.cm_stop)
-        {
-            op.r = (uint8_t)(op.r + op.dtl);
-            finish(op.eot >= op.r ? ST0_IC_ABNORMAL : 0, 0, 0);
-            return;
-        }
-
-        bool satisfied = false;
-
-        switch (op.code)
-        {
-            case CMD_SCAN_EQUAL:           satisfied = op.scan_cmp == 0; break;
-            case CMD_SCAN_LOW_OR_EQUAL:    satisfied = op.scan_cmp <= 0; break;
-            case CMD_SCAN_HIGH_OR_EQUAL:   satisfied = op.scan_cmp >= 0; break;
-        }
-
-        if (satisfied)
-        {
-            finish(0, 0, op.scan_cmp == 0 ? ST2_SH : 0);
-            return;
-        }
-
-        op.st2 |= ST2_SN;
-        op.st2 &= ~ST2_SH;
-    }
-    else
-    {
-        if ((s->st2 & ST2_DD) || op.crc_bad)
-        {
-            finish(ST0_IC_ABNORMAL, ST1_DE, ST2_DD);
-            return;
-        }
-
-        if (op.cm_stop)
-        {
-            // a sector with the "wrong" kind of data mark was read: abnormal only if more were wanted
-            finish(op.eot > op.r ? ST0_IC_ABNORMAL : 0, 0, ST2_CM);
-            return;
-        }
+        return;
     }
 
     if (op.tc)
@@ -1565,6 +1586,34 @@ static int command_length(uint8_t first)
     }
 }
 
+static void execute_read_id(void)
+{
+    op.code = CMD_READ_ID;
+    op.mf = (cmd[0] & 0x40) != 0;
+    op.mt = op.sk = op.scan = op.write = op.write_dir = false;
+    op.unit = cmd[1] & UPD_UNIT_MASK;
+    op.head = (cmd[1] >> 2) & 1;
+    op.st1 = op.st2 = 0;
+    op.tc = false;
+    op.sec = NULL;
+
+    if (!drive_ready(op.unit))
+    {
+        finish(ST0_IC_ABNORMAL | ST0_NR, 0, 0);
+        return;
+    }
+
+    drives[op.unit].head = op.head;
+    op.trk = op.mf ? get_track(op.unit, op.head) : NULL;
+    if (op.trk)
+    {
+        layout_track(op.trk);
+    }
+
+    led_on(op.unit);
+    start_exec(EX_SEARCH);
+}
+
 static void execute_command(void)
 {
     const uint8_t code = cmd[0] & 0x1f;
@@ -1587,33 +1636,8 @@ static void execute_command(void)
             break;
 
         case CMD_READ_ID:
-        {
-            op.code = CMD_READ_ID;
-            op.mf = (cmd[0] & 0x40) != 0;
-            op.mt = op.sk = op.scan = op.write = op.write_dir = false;
-            op.unit = cmd[1] & UPD_UNIT_MASK;
-            op.head = (cmd[1] >> 2) & 1;
-            op.st1 = op.st2 = 0;
-            op.tc = false;
-            op.sec = NULL;
-
-            if (!drive_ready(op.unit))
-            {
-                finish(ST0_IC_ABNORMAL | ST0_NR, 0, 0);
-                break;
-            }
-
-            drives[op.unit].head = op.head;
-            op.trk = op.mf ? get_track(op.unit, op.head) : NULL;
-            if (op.trk)
-            {
-                layout_track(op.trk);
-            }
-
-            led_on(op.unit);
-            start_exec(EX_SEARCH);
+            execute_read_id();
             break;
-        }
 
         case CMD_SPECIFY:
             specify(cmd[1], cmd[2]);
@@ -2110,6 +2134,100 @@ static void put_disk(int unit, UPD_Disk* disk)
     jitter_position(unit, UPD_LOAD_FACT);
 }
 
+// The size of each track in the extended format, with its header, or 0 if it has no sectors. Returns false if one is too big for it
+static bool get_track_sizes(const UPD_Disk* disk, uint32_t track_size[UPD_MAX_TRACKS][UPD_MAX_SIDES])
+{
+    for (int t = 0; t < disk->track_count; t++)
+    {
+        for (int s = 0; s < disk->side_count; s++)
+        {
+            const UPD_Track* tr = &disk->tracks[t][s];
+            uint32_t total = 0;
+
+            track_size[t][s] = 0;
+
+            if (tr->sector_count == 0)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < tr->sector_count; i++)
+            {
+                if (tr->sectors[i].data_length > 0xffff)
+                {
+                    return false;
+                }
+
+                total += tr->sectors[i].data_length;
+            }
+
+            track_size[t][s] = 0x100 + ((total + 255) / 256) * 256;
+
+            if (track_size[t][s] > 0xff00)
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+static void write_image_header(uint8_t* header, const UPD_Disk* disk, uint32_t track_size[UPD_MAX_TRACKS][UPD_MAX_SIDES], bool standard,
+    uint32_t standard_size)
+{
+    if (standard)
+    {
+        memcpy(header, "MV - CPCEMU Disk-File\r\nDisk-Info\r\n", 34);
+        bytes_write16(header + 0x32, standard_size);
+    }
+    else
+    {
+        memcpy(header, "EXTENDED CPC DSK File\r\nDisk-Info\r\n", 34);
+
+        for (int t = 0; t < disk->track_count; t++)
+        {
+            for (int s = 0; s < disk->side_count; s++)
+            {
+                header[0x34 + t * disk->side_count + s] = (uint8_t)(track_size[t][s] / 256);
+            }
+        }
+    }
+
+    memcpy(header + 0x22, "BadZX         ", 14);
+    header[0x30] = disk->track_count;
+    header[0x31] = disk->side_count;
+}
+
+static void write_image_track(uint8_t* block, const UPD_Track* tr, int t, int s)
+{
+    memcpy(block, "Track-Info\r\n", 12);
+    block[0x10] = (uint8_t)t;
+    block[0x11] = (uint8_t)s;
+    block[0x14] = tr->sector_size_n;
+    block[0x15] = tr->sector_count;
+    block[0x16] = tr->gap3;
+    block[0x17] = tr->filler;
+
+    uint8_t* data = block + 0x100;
+
+    for (int i = 0; i < tr->sector_count; i++)
+    {
+        const UPD_Sector* sec = &tr->sectors[i];
+        uint8_t* si = block + 0x18 + 8 * i;
+
+        si[0] = sec->c;
+        si[1] = sec->h;
+        si[2] = sec->r;
+        si[3] = sec->n;
+        si[4] = sec->st1;
+        si[5] = sec->st2;
+        bytes_write16(si + 6, sec->data_length);
+        memcpy(data, sec->data, sec->data_length);
+        data += sec->data_length;
+    }
+}
+
 bool UPD_insert_disk(int unit, const char* file_name)
 {
     if (unit >= 4 || file_name == NULL)
@@ -2233,37 +2351,9 @@ bool UPD_save_disk(int unit, const char* file_name)
     uint32_t standard_size = 0;
     const bool standard = can_save_standard(disk, &standard_size);
 
-    for (int t = 0; t < disk->track_count; t++)
+    if (!get_track_sizes(disk, track_size))
     {
-        for (int s = 0; s < disk->side_count; s++)
-        {
-            const UPD_Track* tr = &disk->tracks[t][s];
-            uint32_t total = 0;
-
-            track_size[t][s] = 0;
-
-            if (tr->sector_count == 0)
-            {
-                continue;
-            }
-
-            for (int i = 0; i < tr->sector_count; i++)
-            {
-                if (tr->sectors[i].data_length > 0xffff)
-                {
-                    return false;
-                }
-
-                total += tr->sectors[i].data_length;
-            }
-
-            track_size[t][s] = 0x100 + ((total + 255) / 256) * 256;
-
-            if (track_size[t][s] > 0xff00)
-            {
-                return false;
-            }
-        }
+        return false;
     }
 
     size_t length = 0x100;
@@ -2281,29 +2371,7 @@ bool UPD_save_disk(int unit, const char* file_name)
         return false;
     }
 
-    uint8_t* header = image;
-
-    if (standard)
-    {
-        memcpy(header, "MV - CPCEMU Disk-File\r\nDisk-Info\r\n", 34);
-        bytes_write16(header + 0x32, standard_size);
-    }
-    else
-    {
-        memcpy(header, "EXTENDED CPC DSK File\r\nDisk-Info\r\n", 34);
-
-        for (int t = 0; t < disk->track_count; t++)
-        {
-            for (int s = 0; s < disk->side_count; s++)
-            {
-                header[0x34 + t * disk->side_count + s] = (uint8_t)(track_size[t][s] / 256);
-            }
-        }
-    }
-
-    memcpy(header + 0x22, "BadZX         ", 14);
-    header[0x30] = disk->track_count;
-    header[0x31] = disk->side_count;
+    write_image_header(image, disk, track_size, standard, standard_size);
 
     uint8_t* block = image + 0x100;
 
@@ -2311,39 +2379,12 @@ bool UPD_save_disk(int unit, const char* file_name)
     {
         for (int s = 0; s < disk->side_count; s++)
         {
-            const UPD_Track* tr = &disk->tracks[t][s];
-
             if (track_size[t][s] == 0)
             {
                 continue;
             }
 
-            memcpy(block, "Track-Info\r\n", 12);
-            block[0x10] = (uint8_t)t;
-            block[0x11] = (uint8_t)s;
-            block[0x14] = tr->sector_size_n;
-            block[0x15] = tr->sector_count;
-            block[0x16] = tr->gap3;
-            block[0x17] = tr->filler;
-
-            uint8_t* data = block + 0x100;
-
-            for (int i = 0; i < tr->sector_count; i++)
-            {
-                const UPD_Sector* sec = &tr->sectors[i];
-                uint8_t* si = block + 0x18 + 8 * i;
-
-                si[0] = sec->c;
-                si[1] = sec->h;
-                si[2] = sec->r;
-                si[3] = sec->n;
-                si[4] = sec->st1;
-                si[5] = sec->st2;
-                bytes_write16(si + 6, sec->data_length);
-                memcpy(data, sec->data, sec->data_length);
-                data += sec->data_length;
-            }
-
+            write_image_track(block, &disk->tracks[t][s], t, s);
             block += standard ? standard_size : track_size[t][s];
         }
     }

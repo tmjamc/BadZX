@@ -1527,86 +1527,150 @@ static void write_step(uint8_t disk_index, uint8_t signal)
 #pragma endregion
 
 #pragma region Ports, clock and state
+// The command that stops another one
+static void force_interrupt(uint8_t value)
+{
+    if (status & WD_STATUS_BUSY)
+    {
+        stop_command();
+    }
+    else
+    {
+        status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP;
+    }
+
+    if ((value & 0xf) == 0x0)
+    {
+        control &= ~(WD_INTRQ | WD_FINTRQ);
+    }
+    else
+    {
+        if (value & 0x8)
+        {
+            control |= WD_FINTRQ;
+        }
+        else
+        {
+            control = (control & 0xffff) | ((value & 0xf) << 16); // Set conditions
+        }
+    }
+}
+
+static void start_command(uint8_t value)
+{
+    control &= ~(WD_INTRQ | WD_FINTRQ);
+
+    command = value;
+
+    if (WD_disks[selected_disk_index] && (control & (WD_POWER_0 << selected_disk_index)))
+    {
+        if (command & WD_TYPE_I)
+        {
+            if ((command & 0xc0) == 0x80 || (command & 0xfb) == 0xc0 || (command & 0xfb) == 0xf0 || (command & 0xfb) == 0xe0)
+            {
+                state = WD_TYPE_II_SET_HEAD;
+                status = WD_STATUS_BUSY;
+
+                if (command & WD_VERIFY_BIT)
+                {
+                    step_state = WD_STEP_WAITING;
+                    counter = 937;
+                }
+                else
+                {
+                    process();
+                }
+            }
+            else
+            {
+                control |= WD_INTRQ;
+            }
+        }
+        else
+        {
+            status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP | WD_STATUS_BUSY;
+            state = WD_TYPE_I_0;
+            process();
+        }
+    }
+    else
+    {
+        status = WD_STATUS_NOT_READY;
+        control |= WD_INTRQ;
+    }
+}
+
+static void write_command(uint8_t value)
+{
+    if ((value & 0xf0) == 0xd0)
+    {
+        force_interrupt(value);
+    }
+    else if (!(status & WD_STATUS_BUSY))
+    {
+        start_command(value);
+    }
+}
+
+// The port of the interface: the drive, the side and the reset of the controller
+static void write_system(uint8_t value)
+{
+    if (!(value & 0x4))
+    {
+        WD_reset();
+    }
+
+    if (selected_disk_index != (value & 0x3))
+    {
+        selected_disk_index = value & 0x3;
+        if (WD_disks[selected_disk_index] != NULL && side && WD_disks[selected_disk_index]->side_count == 1)
+        {
+            side = 0;
+        }
+        scl_converted = false;
+    }
+
+    if (value & 0x8)
+    {
+        control |= WD_TEST;
+    }
+    else
+    {
+        control &= ~WD_TEST;
+    }
+
+    if (value & 0x10)
+    {
+        side = 0;
+    }
+    else
+    {
+        if (WD_disks[selected_disk_index] != NULL)
+        {
+            side = WD_disks[selected_disk_index]->side_count == 1 ? 0 : 1;
+        }
+        else
+        {
+            side = 1;
+        }
+    }
+
+    if (value & 0x40)
+    {
+        control |= WD_DDEN;
+    }
+    else
+    {
+        control &= ~WD_DDEN;
+    }
+}
+
 void WD_io_write(uint16_t port, uint8_t value)
 {
     switch (port & 0x00ff)
     {
         case 0x1f:
-
-            if ((value & 0xf0) == 0xd0)
-            {
-                if (status & WD_STATUS_BUSY)
-                {
-                    stop_command();
-                }
-                else
-                {
-                    status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP;
-                }
-
-                if ((value & 0xf) == 0x0)
-                {
-                    control &= ~(WD_INTRQ | WD_FINTRQ);
-                }
-                else
-                {
-                    if (value & 0x8)
-                    {
-                        control |= WD_FINTRQ;
-                    }
-                    else
-                    {
-                        control = (control & 0xffff) | ((value & 0xf) << 16); // Set conditions
-                    }
-                }
-
-                return;
-            }
-
-            if (!(status & WD_STATUS_BUSY))
-            {
-                control &= ~(WD_INTRQ | WD_FINTRQ);
-
-                command = value;
-
-                if (WD_disks[selected_disk_index] && (control & (WD_POWER_0 << selected_disk_index)))
-                {
-                    if (command & WD_TYPE_I)
-                    {
-                        if ((command & 0xc0) == 0x80 || (command & 0xfb) == 0xc0 || (command & 0xfb) == 0xf0 || (command & 0xfb) == 0xe0)
-                        {
-                            state = WD_TYPE_II_SET_HEAD;
-                            status = WD_STATUS_BUSY;
-
-                            if (command & WD_VERIFY_BIT)
-                            {
-                                step_state = WD_STEP_WAITING;
-                                counter = 937;
-                            }
-                            else
-                            {
-                                process();
-                            }
-                        }
-                        else
-                        {
-                            control |= WD_INTRQ;
-                        }
-                    }
-                    else
-                    {
-                        status = WD_STATUS_SET_INDEX | WD_STATUS_SET_TRACK_0 | WD_STATUS_SET_WP | WD_STATUS_BUSY;
-                        state = WD_TYPE_I_0;
-                        process();
-                    }
-                }
-                else
-                {
-                    status = WD_STATUS_NOT_READY;
-                    control |= WD_INTRQ;
-                }
-            }
-
+            write_command(value);
             break;
 
         case 0x3f:
@@ -1623,55 +1687,7 @@ void WD_io_write(uint16_t port, uint8_t value)
             break;
 
         case 0x00ff:
-            if (!(value & 0x4))
-            {
-                WD_reset();
-            }
-
-            if (selected_disk_index != (value & 0x3))
-            {
-                selected_disk_index = value & 0x3;
-                if (WD_disks[selected_disk_index] != NULL && side && WD_disks[selected_disk_index]->side_count == 1)
-                {
-                    side = 0;
-                }
-                scl_converted = false;
-            }
-
-            if (value & 0x8)
-            {
-                control |= WD_TEST;
-            }
-            else
-            {
-                control &= ~WD_TEST;
-            }
-
-            if (value & 0x10)
-            {
-                side = 0;
-            }
-            else
-            {
-                if (WD_disks[selected_disk_index] != NULL)
-                {
-                    side = WD_disks[selected_disk_index]->side_count == 1 ? 0 : 1;
-                }
-                else
-                {
-                    side = 1;
-                }
-            }
-
-            if (value & 0x40)
-            {
-                control |= WD_DDEN;
-            }
-            else
-            {
-                control &= ~WD_DDEN;
-            }
-
+            write_system(value);
             break;
     }
 }
@@ -1993,21 +2009,9 @@ void WD_clean_up(void)
 #pragma endregion
 
 #pragma region Inserting, saving and ejecting disks
-// The disk keeps the buffer, or it's freed if it isn't a right image. The path can be NULL
-static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* path)
+// What the image says of its disk. Returns false if it isn't a right image
+static bool set_geometry(WD_Disk* disk)
 {
-    WD_Disk* disk = calloc(1, sizeof(WD_Disk));
-    if (disk == NULL)
-    {
-        free(buffer);
-        return false;
-    }
-
-    disk->data = buffer;
-    disk->data_length = (int)length;
-    disk->data_size = (int)length;
-    disk->path = path != NULL ? string_copy(path) : NULL;
-
     uint8_t disk_type;
 
     static const uint8_t signature[8] = { 'S', 'I', 'N', 'C', 'L', 'A', 'I', 'R' };
@@ -2016,7 +2020,7 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
     {
         if (disk->data_length < 9 || disk->data[8] > 128 || disk->data_length < 9 + disk->data[8] * 14)
         {
-            goto fail;
+            return false;
         }
 
         disk->scl = true;
@@ -2027,7 +2031,7 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
     {
         if (disk->data_length <= 2048 + 227)
         {
-            goto fail;
+            return false;
         }
 
         disk->scl = false;
@@ -2055,32 +2059,61 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
             disk->side_count = 1;
             break;
         default:
-            goto fail;
+            return false;
     }
 
-    if (!disk->scl)
+    return true;
+}
+
+// A .trd can have more tracks than its type says, or be cut after the last ones with data
+static bool complete_image(WD_Disk* disk)
+{
+    const uint32_t bytes_per_track = (uint32_t)disk->side_count * 16 * 256;
+    const uint32_t tracks_needed = (disk->data_length + bytes_per_track - 1) / bytes_per_track;
+
+    if (tracks_needed > (uint32_t)disk->track_count + 1 && tracks_needed <= 83)
     {
-        const uint32_t bytes_per_track = (uint32_t)disk->side_count * 16 * 256;
-        const uint32_t tracks_needed = (disk->data_length + bytes_per_track - 1) / bytes_per_track;
+        disk->track_count = (uint16_t)(tracks_needed - 1);
+    }
 
-        if (tracks_needed > (uint32_t)disk->track_count + 1 && tracks_needed <= 83)
+    const int full_size = (int)((disk->track_count + 1) * bytes_per_track);
+    if (full_size > disk->data_size)
+    {
+        uint8_t* full_data = realloc(disk->data, full_size);
+        if (full_data == NULL)
         {
-            disk->track_count = (uint16_t)(tracks_needed - 1);
+            return false;
         }
 
-        const int full_size = (int)((disk->track_count + 1) * bytes_per_track);
-        if (full_size > disk->data_size)
-        {
-            uint8_t* full_data = realloc(disk->data, full_size);
-            if (full_data == NULL)
-            {
-                goto fail;
-            }
+        memset(full_data + disk->data_size, 0, full_size - disk->data_size);
+        disk->data = full_data;
+        disk->data_size = full_size;
+    }
 
-            memset(full_data + disk->data_size, 0, full_size - disk->data_size);
-            disk->data = full_data;
-            disk->data_size = full_size;
-        }
+    return true;
+}
+
+// The disk keeps the buffer, or it's freed if it isn't a right image. The path can be NULL
+static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* path)
+{
+    WD_Disk* disk = calloc(1, sizeof(WD_Disk));
+    if (disk == NULL)
+    {
+        free(buffer);
+        return false;
+    }
+
+    disk->data = buffer;
+    disk->data_length = (int)length;
+    disk->data_size = (int)length;
+    disk->path = path != NULL ? string_copy(path) : NULL;
+
+    if (!set_geometry(disk) || (!disk->scl && !complete_image(disk)))
+    {
+        free(disk->path);
+        free(disk->data);
+        free(disk);
+        return false;
     }
 
     disk->data_index = 0;
@@ -2094,12 +2127,6 @@ static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* p
     control |= WD_POWER_0 << unit;
 
     return true;
-
-fail:
-    free(disk->path);
-    free(disk->data);
-    free(disk);
-    return false;
 }
 
 // A disk with the layout of two sides that was formatted with one: its file has only the tracks of side 0, one after the other

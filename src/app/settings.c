@@ -252,6 +252,225 @@ static void write_custom_models(cJSON* object, const Settings_Hardware* hardware
     }
 }
 
+static void read_windows(const cJSON* object, Settings_Windows* windows)
+{
+    read_bool(object, "uiDetached", &windows->ui_detached);
+    read_int(object, "mainStatus", &windows->main_status, INT_MIN, INT_MAX);
+    read_int(object, "mainLeft", &windows->main_left, INT_MIN, INT_MAX);
+    read_int(object, "mainTop", &windows->main_top, INT_MIN, INT_MAX);
+    read_int(object, "mainWidth", &windows->main_width, INT_MIN, INT_MAX);
+    read_int(object, "mainHeight", &windows->main_height, INT_MIN, INT_MAX);
+    read_int(object, "uiStatus", &windows->ui_status, INT_MIN, INT_MAX);
+    read_int(object, "uiLeft", &windows->ui_left, INT_MIN, INT_MAX);
+    read_int(object, "uiTop", &windows->ui_top, INT_MIN, INT_MAX);
+    read_int(object, "uiWidth", &windows->ui_width, INT_MIN, INT_MAX);
+    read_int(object, "uiHeight", &windows->ui_height, INT_MIN, INT_MAX);
+    read_bool(object, "topMenuPinned", &windows->top_menu_pinned);
+    read_bool(object, "rzxInfoExpanded", &windows->rzx_info_expanded);
+
+    read_layout(object, "tapeManager", &windows->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
+    read_layout(object, "diskManager", &windows->disk_manager, LAYOUT_STATE);
+    read_layout(object, "soundManager", &windows->sound_manager, LAYOUT_STATE);
+    read_layout(object, "rzxManager", &windows->rzx_manager, LAYOUT_STATE);
+    read_layout(object, "keyboard", &windows->keyboard, LAYOUT_STATE);
+    read_layout(object, "debugger", &windows->debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
+    read_layout(object, "memorySearch", &windows->memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
+    read_layout(object, "cardManager", &windows->card_manager, LAYOUT_STATE);
+    read_layout(object, "printer", &windows->printer, LAYOUT_STATE | LAYOUT_HEIGHT);
+    read_layout(object, "openFile", &windows->open_file, LAYOUT_HEIGHT);
+    read_string(cJSON_GetObjectItemCaseSensitive(object, "openFilePath"), windows->open_file_path, sizeof(windows->open_file_path));
+
+    int i = 0;
+    const cJSON* entry = NULL;
+    cJSON_ArrayForEach(entry, cJSON_GetObjectItemCaseSensitive(object, "openFileRecentPaths"))
+    {
+        if (i == SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES)
+        {
+            break;
+        }
+        read_string(entry, windows->open_file_recent_paths[i++], sizeof(windows->open_file_recent_paths[0]));
+    }
+}
+
+static void write_windows(cJSON* object, const Settings_Windows* windows)
+{
+    cJSON_AddBoolToObject(object, "uiDetached", windows->ui_detached);
+    cJSON_AddNumberToObject(object, "mainStatus", windows->main_status);
+    cJSON_AddNumberToObject(object, "mainLeft", windows->main_left);
+    cJSON_AddNumberToObject(object, "mainTop", windows->main_top);
+    cJSON_AddNumberToObject(object, "mainWidth", windows->main_width);
+    cJSON_AddNumberToObject(object, "mainHeight", windows->main_height);
+    cJSON_AddNumberToObject(object, "uiStatus", windows->ui_status);
+    cJSON_AddNumberToObject(object, "uiLeft", windows->ui_left);
+    cJSON_AddNumberToObject(object, "uiTop", windows->ui_top);
+    cJSON_AddNumberToObject(object, "uiWidth", windows->ui_width);
+    cJSON_AddNumberToObject(object, "uiHeight", windows->ui_height);
+    cJSON_AddBoolToObject(object, "topMenuPinned", windows->top_menu_pinned);
+    cJSON_AddBoolToObject(object, "rzxInfoExpanded", windows->rzx_info_expanded);
+    write_layout(object, "tapeManager", &windows->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(object, "diskManager", &windows->disk_manager, LAYOUT_STATE);
+    write_layout(object, "soundManager", &windows->sound_manager, LAYOUT_STATE);
+    write_layout(object, "rzxManager", &windows->rzx_manager, LAYOUT_STATE);
+    write_layout(object, "keyboard", &windows->keyboard, LAYOUT_STATE);
+    write_layout(object, "debugger", &windows->debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(object, "memorySearch", &windows->memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(object, "cardManager", &windows->card_manager, LAYOUT_STATE);
+    write_layout(object, "printer", &windows->printer, LAYOUT_STATE | LAYOUT_HEIGHT);
+    write_layout(object, "openFile", &windows->open_file, LAYOUT_HEIGHT);
+    cJSON_AddStringToObject(object, "openFilePath", windows->open_file_path);
+
+    cJSON* open_file_recent_paths = cJSON_AddArrayToObject(object, "openFileRecentPaths");
+    for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
+    {
+        cJSON_AddItemToArray(open_file_recent_paths, cJSON_CreateString(windows->open_file_recent_paths[i]));
+    }
+}
+
+static void read_hardware(const cJSON* object, Settings_Hardware* hardware)
+{
+    read_int(object, "modelId", (int*)&hardware->model_id, INT_MIN, INT_MAX);
+    hardware->model_id = Model_get_info(hardware->model_id)->id; // The 48K if it doesn't exist
+    read_custom_models(object, hardware);
+}
+
+static void write_hardware(cJSON* object, const Settings_Hardware* hardware)
+{
+    cJSON_AddNumberToObject(object, "modelId", hardware->model_id);
+    write_custom_models(object, hardware);
+}
+
+static void read_display(const cJSON* object, Settings_Display* display)
+{
+    read_int(object, "horizontalBorderSize", &display->horizontal_border_size, 0, ULA_FRAME_BORDER);
+    read_int(object, "verticalBorderSize", &display->vertical_border_size, 0, ULA_FRAME_BORDER);
+    read_shader_id(object, "shaderId", &display->shader_id);
+    read_bool(object, "scanlines", &display->scanlines);
+    read_bool(object, "ulaplus", &display->ulaplus);
+    read_int(object, "jailbars", &display->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
+    read_int(object, "busNoise", &display->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
+    read_int(object, "powerRipple", &display->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
+    read_int(object, "gigascreen", (int*)&display->gigascreen, SETTINGS_GIGASCREEN_OFF, SETTINGS_GIGASCREEN_HIGH);
+    read_int(object, "uiScale", &display->ui_scale, 0, SETTINGS_DISPLAY_UI_SCALE_MAX);
+    read_bool(object, "fullScreen", &display->full_screen);
+    read_bool(object, "checkRefreshRate", &display->check_refresh_rate);
+    read_bool(object, "screenshotRaw", &display->screenshot_raw);
+    read_bool(object, "screenshotBorder", &display->screenshot_border);
+    read_bool(object, "screenshotDisableGigascreen", &display->screenshot_disable_gigascreen);
+}
+
+static void write_display(cJSON* object, const Settings_Display* display)
+{
+    cJSON_AddNumberToObject(object, "horizontalBorderSize", display->horizontal_border_size);
+    cJSON_AddNumberToObject(object, "verticalBorderSize", display->vertical_border_size);
+    cJSON_AddNumberToObject(object, "shaderId", display->shader_id);
+    cJSON_AddBoolToObject(object, "scanlines", display->scanlines);
+    cJSON_AddBoolToObject(object, "ulaplus", display->ulaplus);
+    cJSON_AddNumberToObject(object, "jailbars", display->jailbars);
+    cJSON_AddNumberToObject(object, "busNoise", display->bus_noise);
+    cJSON_AddNumberToObject(object, "powerRipple", display->power_ripple);
+    cJSON_AddNumberToObject(object, "gigascreen", display->gigascreen);
+    cJSON_AddNumberToObject(object, "uiScale", display->ui_scale);
+    cJSON_AddBoolToObject(object, "fullScreen", display->full_screen);
+    cJSON_AddBoolToObject(object, "checkRefreshRate", display->check_refresh_rate);
+    cJSON_AddBoolToObject(object, "screenshotRaw", display->screenshot_raw);
+    cJSON_AddBoolToObject(object, "screenshotBorder", display->screenshot_border);
+    cJSON_AddBoolToObject(object, "screenshotDisableGigascreen", display->screenshot_disable_gigascreen);
+}
+
+static void read_devices(const cJSON* object, Settings_Devices* devices)
+{
+    read_bool(object, "ay-3-8912", &devices->ay_3_8912);
+    read_bool(object, "betaDisk", &devices->beta_disk);
+    read_bool(object, "tapeAutoStartStop", &devices->tape_auto_start_stop);
+    read_bool(object, "tapeFastLoading", &devices->tape_fast_loading);
+    read_bool(object, "tapeInstantLoading", &devices->tape_instant_loading);
+    read_bool(object, "tapeFastLoadingMute", &devices->tape_fast_loading_mute);
+    read_bool(object, "tapeExpandBlocks", &devices->tape_expand_blocks);
+    read_bool(object, "tapeArchiveInfoExpanded", &devices->tape_archive_info_expanded);
+    read_bool(object, "autoLoadMedia", &devices->auto_load_media);
+    read_bool(object, "kempstonMouse", &devices->kempston_mouse);
+    read_bool(object, "mouseMiddleButtonCapture", &devices->mouse_middle_button_capture);
+    read_bool(object, "divmmc", &devices->divmmc);
+    read_string(cJSON_GetObjectItemCaseSensitive(object, "divmmcRomPath"), devices->divmmc_rom_path, sizeof(devices->divmmc_rom_path));
+    read_string(cJSON_GetObjectItemCaseSensitive(object, "divmmcCardPath"), devices->divmmc_card_path, sizeof(devices->divmmc_card_path));
+    read_bool(object, "divmmcCardReadOnly", &devices->divmmc_card_read_only);
+    read_bool(object, "zxPrinter", &devices->zx_printer);
+    read_int(object, "joystick1Type", (int*)&devices->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
+    read_int(object, "joystick2Type", (int*)&devices->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
+    read_string(cJSON_GetObjectItemCaseSensitive(object, "joystick1Path"), devices->joysticks[0].path, sizeof(devices->joysticks[0].path));
+    read_string(cJSON_GetObjectItemCaseSensitive(object, "joystick2Path"), devices->joysticks[1].path, sizeof(devices->joysticks[1].path));
+}
+
+static void write_devices(cJSON* object, const Settings_Devices* devices)
+{
+    cJSON_AddBoolToObject(object, "ay-3-8912", devices->ay_3_8912);
+    cJSON_AddBoolToObject(object, "betaDisk", devices->beta_disk);
+    cJSON_AddBoolToObject(object, "tapeAutoStartStop", devices->tape_auto_start_stop);
+    cJSON_AddBoolToObject(object, "tapeFastLoading", devices->tape_fast_loading);
+    cJSON_AddBoolToObject(object, "tapeInstantLoading", devices->tape_instant_loading);
+    cJSON_AddBoolToObject(object, "tapeFastLoadingMute", devices->tape_fast_loading_mute);
+    cJSON_AddBoolToObject(object, "tapeExpandBlocks", devices->tape_expand_blocks);
+    cJSON_AddBoolToObject(object, "tapeArchiveInfoExpanded", devices->tape_archive_info_expanded);
+    cJSON_AddBoolToObject(object, "autoLoadMedia", devices->auto_load_media);
+    cJSON_AddBoolToObject(object, "kempstonMouse", devices->kempston_mouse);
+    cJSON_AddBoolToObject(object, "mouseMiddleButtonCapture", devices->mouse_middle_button_capture);
+    cJSON_AddBoolToObject(object, "divmmc", devices->divmmc);
+    cJSON_AddStringToObject(object, "divmmcRomPath", devices->divmmc_rom_path);
+    cJSON_AddStringToObject(object, "divmmcCardPath", devices->divmmc_card_path);
+    cJSON_AddBoolToObject(object, "divmmcCardReadOnly", devices->divmmc_card_read_only);
+    cJSON_AddBoolToObject(object, "zxPrinter", devices->zx_printer);
+    cJSON_AddNumberToObject(object, "joystick1Type", devices->joysticks[0].type);
+    cJSON_AddNumberToObject(object, "joystick2Type", devices->joysticks[1].type);
+    cJSON_AddStringToObject(object, "joystick1Path", devices->joysticks[0].path);
+    cJSON_AddStringToObject(object, "joystick2Path", devices->joysticks[1].path);
+}
+
+static void read_sound(const cJSON* object, Settings_Sound* sound)
+{
+    read_int(object, "beeperVolume", &sound->beeper_volume, 0, 100);
+    read_int(object, "ayVolume", &sound->ay_volume, 0, 100);
+    read_int(object, "dacVolume", &sound->dac_volume, 0, 100);
+    read_int(object, "tapeVolume", &sound->tape_volume, 0, 100);
+    read_int(object, "diskDriveVolume", &sound->disk_drive_volume, 0, 100);
+    read_int(object, "ayStereoMode", (int*)&sound->ay_stereo_mode, SETTINGS_AY_STEREO_MODE_ACB, SETTINGS_AY_STEREO_MODE_MONO);
+    read_bool(object, "turbosound", &sound->turbosound);
+    read_int(object, "dac", (int*)&sound->dac, SETTINGS_DAC_OFF, SETTINGS_DAC_SPECDRUM);
+    read_int(object, "speaker", (int*)&sound->speaker, SETTINGS_SPEAKER_OFF, SETTINGS_SPEAKER_TV);
+}
+
+static void write_sound(cJSON* object, const Settings_Sound* sound)
+{
+    cJSON_AddNumberToObject(object, "beeperVolume", sound->beeper_volume);
+    cJSON_AddNumberToObject(object, "ayVolume", sound->ay_volume);
+    cJSON_AddNumberToObject(object, "dacVolume", sound->dac_volume);
+    cJSON_AddNumberToObject(object, "tapeVolume", sound->tape_volume);
+    cJSON_AddNumberToObject(object, "diskDriveVolume", sound->disk_drive_volume);
+    cJSON_AddNumberToObject(object, "ayStereoMode", sound->ay_stereo_mode);
+    cJSON_AddBoolToObject(object, "turbosound", sound->turbosound);
+    cJSON_AddNumberToObject(object, "dac", sound->dac);
+    cJSON_AddNumberToObject(object, "speaker", sound->speaker);
+}
+
+static void read_quirks(const cJSON* object, Settings_Quirks* quirks)
+{
+    read_bool(object, "floatingBus", &quirks->floating_bus);
+    read_bool(object, "snow", &quirks->snow);
+    read_bool(object, "flashBug", &quirks->flash_bug);
+    read_bool(object, "invesBorderSnow", &quirks->inves_border_snow);
+    read_bool(object, "ghostKeys", &quirks->ghost_keys);
+    read_bool(object, "narrowInk", &quirks->narrow_ink);
+}
+
+static void write_quirks(cJSON* object, const Settings_Quirks* quirks)
+{
+    cJSON_AddBoolToObject(object, "floatingBus", quirks->floating_bus);
+    cJSON_AddBoolToObject(object, "snow", quirks->snow);
+    cJSON_AddBoolToObject(object, "flashBug", quirks->flash_bug);
+    cJSON_AddBoolToObject(object, "invesBorderSnow", quirks->inves_border_snow);
+    cJSON_AddBoolToObject(object, "ghostKeys", quirks->ghost_keys);
+    cJSON_AddBoolToObject(object, "narrowInk", quirks->narrow_ink);
+}
+
 void Settings_reset_to_defaults(void)
 {
     Settings_current.windows.ui_detached = false;
@@ -386,125 +605,37 @@ void Settings_init(void)
         const cJSON* windows = cJSON_GetObjectItemCaseSensitive(root, "windows");
         if (windows)
         {
-            Settings_Windows* w = &Settings_current.windows;
-            read_bool(windows, "uiDetached", &w->ui_detached);
-            read_int(windows, "mainStatus", &w->main_status, INT_MIN, INT_MAX);
-            read_int(windows, "mainLeft", &w->main_left, INT_MIN, INT_MAX);
-            read_int(windows, "mainTop", &w->main_top, INT_MIN, INT_MAX);
-            read_int(windows, "mainWidth", &w->main_width, INT_MIN, INT_MAX);
-            read_int(windows, "mainHeight", &w->main_height, INT_MIN, INT_MAX);
-            read_int(windows, "uiStatus", &w->ui_status, INT_MIN, INT_MAX);
-            read_int(windows, "uiLeft", &w->ui_left, INT_MIN, INT_MAX);
-            read_int(windows, "uiTop", &w->ui_top, INT_MIN, INT_MAX);
-            read_int(windows, "uiWidth", &w->ui_width, INT_MIN, INT_MAX);
-            read_int(windows, "uiHeight", &w->ui_height, INT_MIN, INT_MAX);
-            read_bool(windows, "topMenuPinned", &w->top_menu_pinned);
-            read_bool(windows, "rzxInfoExpanded", &w->rzx_info_expanded);
-
-            read_layout(windows, "tapeManager", &w->tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
-            read_layout(windows, "diskManager", &w->disk_manager, LAYOUT_STATE);
-            read_layout(windows, "soundManager", &w->sound_manager, LAYOUT_STATE);
-            read_layout(windows, "rzxManager", &w->rzx_manager, LAYOUT_STATE);
-            read_layout(windows, "keyboard", &w->keyboard, LAYOUT_STATE);
-            read_layout(windows, "debugger", &w->debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
-            read_layout(windows, "memorySearch", &w->memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
-            read_layout(windows, "cardManager", &w->card_manager, LAYOUT_STATE);
-            read_layout(windows, "printer", &w->printer, LAYOUT_STATE | LAYOUT_HEIGHT);
-            read_layout(windows, "openFile", &w->open_file, LAYOUT_HEIGHT);
-            read_string(cJSON_GetObjectItemCaseSensitive(windows, "openFilePath"), w->open_file_path, sizeof(w->open_file_path));
-
-            int i = 0;
-            const cJSON* entry = NULL;
-            cJSON_ArrayForEach(entry, cJSON_GetObjectItemCaseSensitive(windows, "openFileRecentPaths"))
-            {
-                if (i == SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES)
-                {
-                    break;
-                }
-                read_string(entry, w->open_file_recent_paths[i++], sizeof(w->open_file_recent_paths[0]));
-            }
+            read_windows(windows, &Settings_current.windows);
         }
 
         const cJSON* hardware = cJSON_GetObjectItemCaseSensitive(root, "hardware");
         if (hardware)
         {
-            read_int(hardware, "modelId", (int*)&Settings_current.hardware.model_id, INT_MIN, INT_MAX);
-            Settings_current.hardware.model_id = Model_get_info(Settings_current.hardware.model_id)->id; // The 48K if it doesn't exist
-            read_custom_models(hardware, &Settings_current.hardware);
+            read_hardware(hardware, &Settings_current.hardware);
         }
 
         const cJSON* display = cJSON_GetObjectItemCaseSensitive(root, "display");
         if (display)
         {
-            Settings_Display* d = &Settings_current.display;
-            read_int(display, "horizontalBorderSize", &d->horizontal_border_size, 0, ULA_FRAME_BORDER);
-            read_int(display, "verticalBorderSize", &d->vertical_border_size, 0, ULA_FRAME_BORDER);
-            read_shader_id(display, "shaderId", &d->shader_id);
-            read_bool(display, "scanlines", &d->scanlines);
-            read_bool(display, "ulaplus", &d->ulaplus);
-            read_int(display, "jailbars", &d->jailbars, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
-            read_int(display, "busNoise", &d->bus_noise, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
-            read_int(display, "powerRipple", &d->power_ripple, 0, SETTINGS_DISPLAY_NOISE_LEVELS);
-            read_int(display, "gigascreen", (int*)&d->gigascreen, SETTINGS_GIGASCREEN_OFF, SETTINGS_GIGASCREEN_HIGH);
-            read_int(display, "uiScale", &d->ui_scale, 0, SETTINGS_DISPLAY_UI_SCALE_MAX);
-            read_bool(display, "fullScreen", &d->full_screen);
-            read_bool(display, "checkRefreshRate", &d->check_refresh_rate);
-            read_bool(display, "screenshotRaw", &d->screenshot_raw);
-            read_bool(display, "screenshotBorder", &d->screenshot_border);
-            read_bool(display, "screenshotDisableGigascreen", &d->screenshot_disable_gigascreen);
+            read_display(display, &Settings_current.display);
         }
 
         const cJSON* devices = cJSON_GetObjectItemCaseSensitive(root, "devices");
         if (devices)
         {
-            Settings_Devices* d = &Settings_current.devices;
-            read_bool(devices, "ay-3-8912", &d->ay_3_8912);
-            read_bool(devices, "betaDisk", &d->beta_disk);
-            read_bool(devices, "tapeAutoStartStop", &d->tape_auto_start_stop);
-            read_bool(devices, "tapeFastLoading", &d->tape_fast_loading);
-            read_bool(devices, "tapeInstantLoading", &d->tape_instant_loading);
-            read_bool(devices, "tapeFastLoadingMute", &d->tape_fast_loading_mute);
-            read_bool(devices, "tapeExpandBlocks", &d->tape_expand_blocks);
-            read_bool(devices, "tapeArchiveInfoExpanded", &d->tape_archive_info_expanded);
-            read_bool(devices, "autoLoadMedia", &d->auto_load_media);
-            read_bool(devices, "kempstonMouse", &d->kempston_mouse);
-            read_bool(devices, "mouseMiddleButtonCapture", &d->mouse_middle_button_capture);
-            read_bool(devices, "divmmc", &d->divmmc);
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcRomPath"), d->divmmc_rom_path, sizeof(d->divmmc_rom_path));
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "divmmcCardPath"), d->divmmc_card_path, sizeof(d->divmmc_card_path));
-            read_bool(devices, "divmmcCardReadOnly", &d->divmmc_card_read_only);
-            read_bool(devices, "zxPrinter", &d->zx_printer);
-            read_int(devices, "joystick1Type", (int*)&d->joysticks[0].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
-            read_int(devices, "joystick2Type", (int*)&d->joysticks[1].type, JOYSTICK_TYPE_NONE, JOYSTICK_TYPE_COUNT - 1);
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick1Path"), d->joysticks[0].path, sizeof(d->joysticks[0].path));
-            read_string(cJSON_GetObjectItemCaseSensitive(devices, "joystick2Path"), d->joysticks[1].path, sizeof(d->joysticks[1].path));
+            read_devices(devices, &Settings_current.devices);
         }
 
         const cJSON* sound = cJSON_GetObjectItemCaseSensitive(root, "sound");
         if (sound)
         {
-            Settings_Sound* s = &Settings_current.sound;
-            read_int(sound, "beeperVolume", &s->beeper_volume, 0, 100);
-            read_int(sound, "ayVolume", &s->ay_volume, 0, 100);
-            read_int(sound, "dacVolume", &s->dac_volume, 0, 100);
-            read_int(sound, "tapeVolume", &s->tape_volume, 0, 100);
-            read_int(sound, "diskDriveVolume", &s->disk_drive_volume, 0, 100);
-            read_int(sound, "ayStereoMode", (int*)&s->ay_stereo_mode, SETTINGS_AY_STEREO_MODE_ACB, SETTINGS_AY_STEREO_MODE_MONO);
-            read_bool(sound, "turbosound", &s->turbosound);
-            read_int(sound, "dac", (int*)&s->dac, SETTINGS_DAC_OFF, SETTINGS_DAC_SPECDRUM);
-            read_int(sound, "speaker", (int*)&s->speaker, SETTINGS_SPEAKER_OFF, SETTINGS_SPEAKER_TV);
+            read_sound(sound, &Settings_current.sound);
         }
 
         const cJSON* quirks = cJSON_GetObjectItemCaseSensitive(root, "quirks");
         if (quirks)
         {
-            Settings_Quirks* q = &Settings_current.quirks;
-            read_bool(quirks, "floatingBus", &q->floating_bus);
-            read_bool(quirks, "snow", &q->snow);
-            read_bool(quirks, "flashBug", &q->flash_bug);
-            read_bool(quirks, "invesBorderSnow", &q->inves_border_snow);
-            read_bool(quirks, "ghostKeys", &q->ghost_keys);
-            read_bool(quirks, "narrowInk", &q->narrow_ink);
+            read_quirks(quirks, &Settings_current.quirks);
         }
 
         const cJSON* game_lookup = cJSON_GetObjectItemCaseSensitive(root, "gameLookup");
@@ -532,107 +663,19 @@ bool Settings_save(void)
         return false;
     }
 
-    cJSON* windows = cJSON_AddObjectToObject(root, "windows");
-    cJSON_AddBoolToObject(windows, "uiDetached", Settings_current.windows.ui_detached);
-    cJSON_AddNumberToObject(windows, "mainStatus", Settings_current.windows.main_status);
-    cJSON_AddNumberToObject(windows, "mainLeft", Settings_current.windows.main_left);
-    cJSON_AddNumberToObject(windows, "mainTop", Settings_current.windows.main_top);
-    cJSON_AddNumberToObject(windows, "mainWidth", Settings_current.windows.main_width);
-    cJSON_AddNumberToObject(windows, "mainHeight", Settings_current.windows.main_height);
-    cJSON_AddNumberToObject(windows, "uiStatus", Settings_current.windows.ui_status);
-    cJSON_AddNumberToObject(windows, "uiLeft", Settings_current.windows.ui_left);
-    cJSON_AddNumberToObject(windows, "uiTop", Settings_current.windows.ui_top);
-    cJSON_AddNumberToObject(windows, "uiWidth", Settings_current.windows.ui_width);
-    cJSON_AddNumberToObject(windows, "uiHeight", Settings_current.windows.ui_height);
-    cJSON_AddBoolToObject(windows, "topMenuPinned", Settings_current.windows.top_menu_pinned);
-    cJSON_AddBoolToObject(windows, "rzxInfoExpanded", Settings_current.windows.rzx_info_expanded);
-    write_layout(windows, "tapeManager", &Settings_current.windows.tape_manager, LAYOUT_STATE | LAYOUT_HEIGHT);
-    write_layout(windows, "diskManager", &Settings_current.windows.disk_manager, LAYOUT_STATE);
-    write_layout(windows, "soundManager", &Settings_current.windows.sound_manager, LAYOUT_STATE);
-    write_layout(windows, "rzxManager", &Settings_current.windows.rzx_manager, LAYOUT_STATE);
-    write_layout(windows, "keyboard", &Settings_current.windows.keyboard, LAYOUT_STATE);
-    write_layout(windows, "debugger", &Settings_current.windows.debugger, LAYOUT_STATE | LAYOUT_HEIGHT);
-    write_layout(windows, "memorySearch", &Settings_current.windows.memory_search, LAYOUT_STATE | LAYOUT_HEIGHT);
-    write_layout(windows, "cardManager", &Settings_current.windows.card_manager, LAYOUT_STATE);
-    write_layout(windows, "printer", &Settings_current.windows.printer, LAYOUT_STATE | LAYOUT_HEIGHT);
-    write_layout(windows, "openFile", &Settings_current.windows.open_file, LAYOUT_HEIGHT);
-    cJSON_AddStringToObject(windows, "openFilePath", Settings_current.windows.open_file_path);
-
-    cJSON* open_file_recent_paths = cJSON_AddArrayToObject(windows, "openFileRecentPaths");
-    for (int i = 0; i < SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES; i++)
-    {
-        cJSON_AddItemToArray(open_file_recent_paths, cJSON_CreateString(Settings_current.windows.open_file_recent_paths[i]));
-    }
-
-    cJSON* hardware = cJSON_AddObjectToObject(root, "hardware");
-    cJSON_AddNumberToObject(hardware, "modelId", Settings_current.hardware.model_id);
-    write_custom_models(hardware, &Settings_current.hardware);
-
-    cJSON* display = cJSON_AddObjectToObject(root, "display");
-    cJSON_AddNumberToObject(display, "horizontalBorderSize", Settings_current.display.horizontal_border_size);
-    cJSON_AddNumberToObject(display, "verticalBorderSize", Settings_current.display.vertical_border_size);
-    cJSON_AddNumberToObject(display, "shaderId", Settings_current.display.shader_id);
-    cJSON_AddBoolToObject(display, "scanlines", Settings_current.display.scanlines);
-    cJSON_AddBoolToObject(display, "ulaplus", Settings_current.display.ulaplus);
-    cJSON_AddNumberToObject(display, "jailbars", Settings_current.display.jailbars);
-    cJSON_AddNumberToObject(display, "busNoise", Settings_current.display.bus_noise);
-    cJSON_AddNumberToObject(display, "powerRipple", Settings_current.display.power_ripple);
-    cJSON_AddNumberToObject(display, "gigascreen", Settings_current.display.gigascreen);
-    cJSON_AddNumberToObject(display, "uiScale", Settings_current.display.ui_scale);
-    cJSON_AddBoolToObject(display, "fullScreen", Settings_current.display.full_screen);
-    cJSON_AddBoolToObject(display, "checkRefreshRate", Settings_current.display.check_refresh_rate);
-    cJSON_AddBoolToObject(display, "screenshotRaw", Settings_current.display.screenshot_raw);
-    cJSON_AddBoolToObject(display, "screenshotBorder", Settings_current.display.screenshot_border);
-    cJSON_AddBoolToObject(display, "screenshotDisableGigascreen", Settings_current.display.screenshot_disable_gigascreen);
-
-    cJSON* devices = cJSON_AddObjectToObject(root, "devices");
-    cJSON_AddBoolToObject(devices, "ay-3-8912", Settings_current.devices.ay_3_8912);
-    cJSON_AddBoolToObject(devices, "betaDisk", Settings_current.devices.beta_disk);
-    cJSON_AddBoolToObject(devices, "tapeAutoStartStop", Settings_current.devices.tape_auto_start_stop);
-    cJSON_AddBoolToObject(devices, "tapeFastLoading", Settings_current.devices.tape_fast_loading);
-    cJSON_AddBoolToObject(devices, "tapeInstantLoading", Settings_current.devices.tape_instant_loading);
-    cJSON_AddBoolToObject(devices, "tapeFastLoadingMute", Settings_current.devices.tape_fast_loading_mute);
-    cJSON_AddBoolToObject(devices, "tapeExpandBlocks", Settings_current.devices.tape_expand_blocks);
-    cJSON_AddBoolToObject(devices, "tapeArchiveInfoExpanded", Settings_current.devices.tape_archive_info_expanded);
-    cJSON_AddBoolToObject(devices, "autoLoadMedia", Settings_current.devices.auto_load_media);
-    cJSON_AddBoolToObject(devices, "kempstonMouse", Settings_current.devices.kempston_mouse);
-    cJSON_AddBoolToObject(devices, "mouseMiddleButtonCapture", Settings_current.devices.mouse_middle_button_capture);
-    cJSON_AddBoolToObject(devices, "divmmc", Settings_current.devices.divmmc);
-    cJSON_AddStringToObject(devices, "divmmcRomPath", Settings_current.devices.divmmc_rom_path);
-    cJSON_AddStringToObject(devices, "divmmcCardPath", Settings_current.devices.divmmc_card_path);
-    cJSON_AddBoolToObject(devices, "divmmcCardReadOnly", Settings_current.devices.divmmc_card_read_only);
-    cJSON_AddBoolToObject(devices, "zxPrinter", Settings_current.devices.zx_printer);
-    cJSON_AddNumberToObject(devices, "joystick1Type", Settings_current.devices.joysticks[0].type);
-    cJSON_AddNumberToObject(devices, "joystick2Type", Settings_current.devices.joysticks[1].type);
-    cJSON_AddStringToObject(devices, "joystick1Path", Settings_current.devices.joysticks[0].path);
-    cJSON_AddStringToObject(devices, "joystick2Path", Settings_current.devices.joysticks[1].path);
-
-    cJSON* sound = cJSON_AddObjectToObject(root, "sound");
-    cJSON_AddNumberToObject(sound, "beeperVolume", Settings_current.sound.beeper_volume);
-    cJSON_AddNumberToObject(sound, "ayVolume", Settings_current.sound.ay_volume);
-    cJSON_AddNumberToObject(sound, "dacVolume", Settings_current.sound.dac_volume);
-    cJSON_AddNumberToObject(sound, "tapeVolume", Settings_current.sound.tape_volume);
-    cJSON_AddNumberToObject(sound, "diskDriveVolume", Settings_current.sound.disk_drive_volume);
-    cJSON_AddNumberToObject(sound, "ayStereoMode", Settings_current.sound.ay_stereo_mode);
-    cJSON_AddBoolToObject(sound, "turbosound", Settings_current.sound.turbosound);
-    cJSON_AddNumberToObject(sound, "dac", Settings_current.sound.dac);
-    cJSON_AddNumberToObject(sound, "speaker", Settings_current.sound.speaker);
-
-    cJSON* quirks = cJSON_AddObjectToObject(root, "quirks");
-    cJSON_AddBoolToObject(quirks, "floatingBus", Settings_current.quirks.floating_bus);
-    cJSON_AddBoolToObject(quirks, "snow", Settings_current.quirks.snow);
-    cJSON_AddBoolToObject(quirks, "flashBug", Settings_current.quirks.flash_bug);
-    cJSON_AddBoolToObject(quirks, "invesBorderSnow", Settings_current.quirks.inves_border_snow);
-    cJSON_AddBoolToObject(quirks, "ghostKeys", Settings_current.quirks.ghost_keys);
-    cJSON_AddBoolToObject(quirks, "narrowInk", Settings_current.quirks.narrow_ink);
+    write_windows(cJSON_AddObjectToObject(root, "windows"), &Settings_current.windows);
+    write_hardware(cJSON_AddObjectToObject(root, "hardware"), &Settings_current.hardware);
+    write_display(cJSON_AddObjectToObject(root, "display"), &Settings_current.display);
+    write_devices(cJSON_AddObjectToObject(root, "devices"), &Settings_current.devices);
+    write_sound(cJSON_AddObjectToObject(root, "sound"), &Settings_current.sound);
+    write_quirks(cJSON_AddObjectToObject(root, "quirks"), &Settings_current.quirks);
 
     if (Settings_current.game_lookup != SETTINGS_GAME_LOOKUP_ASK)
     {
         cJSON_AddBoolToObject(root, "gameLookup", Settings_current.game_lookup == SETTINGS_GAME_LOOKUP_ON);
     }
 
-    cJSON* shortcuts = cJSON_AddObjectToObject(root, "shortcuts");
-    write_shortcuts(shortcuts, Settings_current.shortcuts);
+    write_shortcuts(cJSON_AddObjectToObject(root, "shortcuts"), Settings_current.shortcuts);
 
     char* json_string = cJSON_Print(root);
 

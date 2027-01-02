@@ -869,14 +869,8 @@ static void wait_for_audio_queue(void)
     }
 }
 
-static void thread_run(void* data)
+static void start_display_and_ui(void)
 {
-    (void)data;
-
-    int64_t last_render_tick = 0;
-    int tape_wait_frames = 0;
-    bool frame_in_progress = false; // The debugger stopped in the middle
-
     Display_lock();
     Display_in_thread_init();
     set_ui_viewport(Settings_current.windows.ui_detached); // Some windows are placed when they open
@@ -891,6 +885,138 @@ static void thread_run(void* data)
         UI_window_error_show("The port for DeZog can't be used. Another program may be using it.");
     }
     Display_unlock();
+}
+
+static void stop_display_and_ui(void)
+{
+    Debug_server_clean_up();
+
+    Display_lock();
+    UI_clean_up();
+    Display_in_thread_clean_up();
+    Display_unlock();
+}
+
+static void process_debugger_stop_request(void)
+{
+    // Not in the action: the menu that it closes had paused the emulation, and it resumes it
+    if (debugger_stop_request)
+    {
+        debugger_stop_request = false;
+        if (!Main_paused) // Otherwise it stays as the user paused it, also when the debugger is closed
+        {
+            Debugger_stop();
+            Main_set_paused(true);
+        }
+    }
+}
+
+// False if the debugger has stopped it. frame_in_progress: in the middle of a frame
+static bool emulate_frame(bool* frame_in_progress)
+{
+    if (Rzx_playback_at_end)
+    {
+        (void)Spectrum_seek_rzx(0, 0);
+    }
+
+    if (!*frame_in_progress)
+    {
+        Keyboard_type_frame();
+    }
+
+    *frame_in_progress = !Spectrum_emulate_frame();
+    if (!*frame_in_progress)
+    {
+        if (sound_waits_for_frame)
+        {
+            sound_waits_for_frame = false;
+            Audio_set_paused(false);
+        }
+        Rewind_frame();
+        update_rzx_end();
+    }
+
+    if (Debugger_stopped)
+    {
+        Main_set_paused(true);
+        UI_window_debugger_show();
+    }
+
+    if (WD_led)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_FLOPPY_BETA, NULL);
+    }
+
+    if (UPD_led)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_FLOPPY_PLUS3, NULL);
+    }
+
+    if (Tape_player_is_playing)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_TAPE, NULL);
+    }
+
+    return !Debugger_stopped;
+}
+
+static void update_notices(bool paused)
+{
+    notify_rzx_playback();
+    notify_rzx_recording(); // After it, as closing a recording can also write it
+    update_rzx_autosave(paused);
+    UI_action_update_tape_saving();
+    UI_action_update_disks();
+    UI_action_update_magic_button();
+
+    if (UI_window_tape_manager_is_converting())
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_CONVERTING_TAPE);
+    }
+}
+
+// True if it's synchronized with the monitor
+static bool show_frame(bool throttled, int64_t frame_start_tick, int64_t* last_render_tick)
+{
+    const bool rendered = !throttled || frame_start_tick - *last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
+
+    Display_lock();
+
+    if (rendered)
+    {
+        render_frame();
+        *last_render_tick = frame_start_tick;
+    }
+
+    const int64_t frame_ready_tick = Platform_get_ticks();
+    Main_frame_time = (float)(frame_ready_tick - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
+
+    // In full screen at 50 Hz the monitor sets the pace, otherwise the audio device
+    const bool synchronized = rendered && Display_show_main_window(!throttled);
+    Display_unlock();
+    Audio_set_queue_enabled(synchronized);
+
+    if (throttled)
+    {
+        Measure_skip();
+    }
+    else
+    {
+        Measure_frame(Settings_current.display.full_screen, synchronized, frame_start_tick, frame_ready_tick);
+    }
+
+    return synchronized;
+}
+
+static void thread_run(void* data)
+{
+    (void)data;
+
+    int64_t last_render_tick = 0;
+    int tape_wait_frames = 0;
+    bool frame_in_progress = false; // The debugger stopped in the middle
+
+    start_display_and_ui();
 
     while (Platform_atomic_load(&thread_running))
     {
@@ -910,16 +1036,7 @@ static void thread_run(void* data)
         update_rzx_seek();
         update_rzx_key_wait();
 
-        // Not in the action: the menu that it closes had paused the emulation, and it resumes it
-        if (debugger_stop_request)
-        {
-            debugger_stop_request = false;
-            if (!Main_paused) // Otherwise it stays as the user paused it, also when the debugger is closed
-            {
-                Debugger_stop();
-                Main_set_paused(true);
-            }
-        }
+        process_debugger_stop_request();
 
         // While a tape is converted, it's paused once the Spectrum waits for it and its screen is drawn
         tape_wait_frames = UI_window_tape_manager_is_waiting() ? tape_wait_frames + 1 : 0;
@@ -927,92 +1044,14 @@ static void thread_run(void* data)
 
         if (!paused)
         {
-            if (Rzx_playback_at_end)
-            {
-                (void)Spectrum_seek_rzx(0, 0);
-            }
-
-            if (!frame_in_progress)
-            {
-                Keyboard_type_frame();
-            }
-
-            frame_in_progress = !Spectrum_emulate_frame();
-            if (!frame_in_progress)
-            {
-                if (sound_waits_for_frame)
-                {
-                    sound_waits_for_frame = false;
-                    Audio_set_paused(false);
-                }
-                Rewind_frame();
-                update_rzx_end();
-            }
-
-            if (Debugger_stopped)
-            {
-                Main_set_paused(true);
-                UI_window_debugger_show();
-                paused = true;
-            }
-
-            if (WD_led)
-            {
-                UI_window_notification_notify(UI_NOTIFICATION_TYPE_FLOPPY_BETA, NULL);
-            }
-
-            if (UPD_led)
-            {
-                UI_window_notification_notify(UI_NOTIFICATION_TYPE_FLOPPY_PLUS3, NULL);
-            }
-
-            if (Tape_player_is_playing)
-            {
-                UI_window_notification_notify(UI_NOTIFICATION_TYPE_TAPE, NULL);
-            }
+            paused = !emulate_frame(&frame_in_progress);
         }
 
-        notify_rzx_playback();
-        notify_rzx_recording(); // After it, as closing a recording can also write it
-        update_rzx_autosave(paused);
-        UI_action_update_tape_saving();
-        UI_action_update_disks();
-        UI_action_update_magic_button();
-
-        if (UI_window_tape_manager_is_converting())
-        {
-            UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_CONVERTING_TAPE);
-        }
+        update_notices(paused);
 
         // While throttled the frames run back to back: render about 60 times per second, not after each one
         const bool throttled = (!paused && Spectrum_throttle) || Main_rzx_seeking;
-
-        const bool rendered = !throttled || frame_start_tick - last_render_tick >= PLATFORM_TICKS_PER_MILLISECOND * THROTTLED_RENDER_MILLISECONDS;
-
-        Display_lock();
-
-        if (rendered)
-        {
-            render_frame();
-            last_render_tick = frame_start_tick;
-        }
-
-        const int64_t frame_ready_tick = Platform_get_ticks();
-        Main_frame_time = (float)(frame_ready_tick - frame_start_tick) / (float)PLATFORM_TICKS_PER_MILLISECOND;
-
-        // In full screen at 50 Hz the monitor sets the pace, otherwise the audio device
-        const bool synchronized = rendered && Display_show_main_window(!throttled);
-        Display_unlock();
-        Audio_set_queue_enabled(synchronized);
-
-        if (throttled)
-        {
-            Measure_skip();
-        }
-        else
-        {
-            Measure_frame(Settings_current.display.full_screen, synchronized, frame_start_tick, frame_ready_tick);
-        }
+        const bool synchronized = show_frame(throttled, frame_start_tick, &last_render_tick);
 
         if ((!paused && Spectrum_update_throttling()) || Main_rzx_seeking)
         {
@@ -1029,12 +1068,7 @@ static void thread_run(void* data)
         }
     }
 
-    Debug_server_clean_up();
-
-    Display_lock();
-    UI_clean_up();
-    Display_in_thread_clean_up();
-    Display_unlock();
+    stop_display_and_ui();
 }
 #pragma endregion
 

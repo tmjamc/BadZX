@@ -589,6 +589,78 @@ static void notify_change(const UI_Edit* edit)
     }
 }
 
+static void process_character(const InputEvent* event)
+{
+    if (space_used && event->character == ' ')
+    {
+        return;
+    }
+
+    if (UI_active_editor != NULL)
+    {
+        UI_edit_char_event(UI_active_editor, event->character, event->pressed, event->shift, event->ctrl, event->alt);
+        notify_change(UI_active_editor);
+    }
+    else if (UI_modal_count && event->pressed)
+    {
+        const UI_Window* window = window_list[window_count - 1];
+        if (window->flags & UI_WINDOW_MODAL && window->on_char != NULL)
+        {
+            window->on_char(event->character);
+        }
+    }
+}
+
+static void process_key(const InputEvent* event)
+{
+    if (!event->repeat)
+    {
+        space_used = false;
+    }
+
+    if (event->pressed && event->code == KEYBOARD_KEY_ESCAPE && App_is_mouse_captured())
+    {
+        App_capture_mouse(false);
+        return;
+    }
+
+    if (UI_modal_count && window_list[window_count - 1]->flags & UI_WINDOW_ALL_KEYS && event->code != KEYBOARD_KEY_ESCAPE)
+    {
+        if (event->pressed && !event->repeat)
+        {
+            UI_key_modifiers = get_modifiers(event->shift, event->ctrl, event->alt);
+            window_list[window_count - 1]->on_key(event->code);
+        }
+    }
+    else if (process_shortcut(event))
+    {
+        return;
+    }
+    else if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
+    {
+        accept_modal_window();
+    }
+    else if (!UI_modal_count && UI_active_editor != NULL && event->code == KEYBOARD_KEY_RETURN)
+    {
+        if (event->pressed && UI_active_editor->on_accept != NULL)
+        {
+            UI_active_editor->on_accept();
+        }
+    }
+    else if (process_list_key(event))
+    {
+        return;
+    }
+    else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE || event->code == KEYBOARD_KEY_TAB)
+    {
+        process_keyboard(event->code, event->pressed, event->repeat, event->shift, event->ctrl, event->alt);
+    }
+    else if (!event->pressed || UI_active_editor->on_key == NULL || !UI_active_editor->on_key(event->code))
+    {
+        UI_edit_key_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
+    }
+}
+
 static void process_input(void)
 {
     InputEvent events[INPUT_QUEUE_SIZE];
@@ -614,73 +686,11 @@ static void process_input(void)
         switch (event->type)
         {
             case INPUT_CHAR:
-                if (space_used && event->character == ' ')
-                {
-                    break;
-                }
-
-                if (UI_active_editor != NULL)
-                {
-                    UI_edit_char_event(UI_active_editor, event->character, event->pressed, event->shift, event->ctrl, event->alt);
-                    notify_change(UI_active_editor);
-                }
-                else if (UI_modal_count && event->pressed)
-                {
-                    const UI_Window* window = window_list[window_count - 1];
-                    if (window->flags & UI_WINDOW_MODAL && window->on_char != NULL)
-                    {
-                        window->on_char(event->character);
-                    }
-                }
+                process_character(event);
                 break;
 
             case INPUT_KEY:
-                if (!event->repeat)
-                {
-                    space_used = false;
-                }
-
-                if (event->pressed && event->code == KEYBOARD_KEY_ESCAPE && App_is_mouse_captured())
-                {
-                    App_capture_mouse(false);
-                    break;
-                }
-
-                if (UI_modal_count && window_list[window_count - 1]->flags & UI_WINDOW_ALL_KEYS && event->code != KEYBOARD_KEY_ESCAPE)
-                {
-                    if (event->pressed && !event->repeat)
-                    {
-                        UI_key_modifiers = get_modifiers(event->shift, event->ctrl, event->alt);
-                        window_list[window_count - 1]->on_key(event->code);
-                    }
-                }
-                else if (process_shortcut(event))
-                {
-                    break;
-                }
-                else if (UI_modal_count && event->pressed && event->code == KEYBOARD_KEY_RETURN)
-                {
-                    accept_modal_window();
-                }
-                else if (!UI_modal_count && UI_active_editor != NULL && event->code == KEYBOARD_KEY_RETURN)
-                {
-                    if (event->pressed && UI_active_editor->on_accept != NULL)
-                    {
-                        UI_active_editor->on_accept();
-                    }
-                }
-                else if (process_list_key(event))
-                {
-                    break;
-                }
-                else if (UI_active_editor == NULL || event->code == KEYBOARD_KEY_ESCAPE || event->code == KEYBOARD_KEY_TAB)
-                {
-                    process_keyboard(event->code, event->pressed, event->repeat, event->shift, event->ctrl, event->alt);
-                }
-                else if (!event->pressed || UI_active_editor->on_key == NULL || !UI_active_editor->on_key(event->code))
-                {
-                    UI_edit_key_event(UI_active_editor, event->code, event->pressed, event->shift, event->ctrl, event->alt);
-                }
+                process_key(event);
                 break;
 
             case INPUT_FULL_SCREEN:

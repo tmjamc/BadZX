@@ -14,6 +14,8 @@ typedef struct
     bool asks_value; // The user chooses the value of some of its pokes. It's written when the user wants, not turned on and off
 } Pokes_Trainer;
 
+#define POKES_PAGE_COUNT 8 // The RAM pages that the format can have, 0 to 7
+
 // What the user wants for a trainer
 typedef struct
 {
@@ -25,7 +27,7 @@ typedef struct
 typedef struct
 {
     const char* name; // Empty to call it as the POKE of BASIC that does the same
-    int page;         // Of the RAM, only for an address in the last 16K, or -1 for what the CPU sees
+    int page;         // Of the RAM, less than POKES_PAGE_COUNT, only for an address in the last 16K, or -1 for what the CPU sees
     uint16_t address;
     uint8_t value;
 } Pokes_Value;

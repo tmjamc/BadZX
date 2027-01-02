@@ -62,7 +62,10 @@ void Memory_search_write_frozen(void);
 // After a reset or a snapshot: nothing is frozen, and with another RAM the search and the values are forgotten
 void Memory_search_machine_replaced(void);
 
-// The values as a .pok file, with a trainer for each one. To be freed with free(). NULL without memory
+// The values that a .pok file can have: not the ones in the last 128K of the Scorpion
+int Memory_search_get_poke_count(void);
+
+// Those values as a .pok file, with a trainer for each one. To be freed with free(). NULL without memory
 char* Memory_search_make_pokes(void);
 
 #endif

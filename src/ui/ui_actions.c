@@ -64,6 +64,8 @@
 #define MESSAGE_POKES_PATH_TOO_LONG    UI_TEXT_ICON_WARNING " Pokes not saved." UI_TEXT_DETAIL "The path of the file is too long."
 #define MESSAGE_POKES_NOT_SAVED        UI_TEXT_ICON_WARNING " Pokes not saved." UI_TEXT_DETAIL "The file could not be written."
 #define MESSAGE_POKES_SAVED            UI_TEXT_ICON_FLASH " Pokes saved."
+#define MESSAGE_POKES_SAVED_PART       UI_TEXT_ICON_WARNING " Some pokes not saved." UI_TEXT_DETAIL "A .pok can't hold RAM pages 8 to 15."
+#define MESSAGE_POKES_NOT_IN_FORMAT    UI_TEXT_ICON_WARNING " Pokes not saved." UI_TEXT_DETAIL "A .pok can't hold RAM pages 8 to 15."
 #define MESSAGE_POKES_NOT_LOADED       UI_TEXT_ICON_WARNING " Pokes not loaded." UI_TEXT_DETAIL "The file is not a readable .pok, or it has no pokes."
 
 #define MESSAGE_TAPE_NOT_CREATED       UI_TEXT_ICON_WARNING " Tape not created." UI_TEXT_DETAIL "The file could not be written."
@@ -693,6 +695,7 @@ typedef struct
 {
     char path[PATHS_SIZE];
     char* text;
+    bool has_all; // The values
     bool written;
 } PokesJob;
 
@@ -707,7 +710,7 @@ static void save_pokes_done(void* data, bool completed)
     PokesJob* job = data;
     if (completed)
     {
-        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, job->written ? MESSAGE_POKES_SAVED : MESSAGE_POKES_NOT_SAVED);
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, !job->written ? MESSAGE_POKES_NOT_SAVED : job->has_all ? MESSAGE_POKES_SAVED : MESSAGE_POKES_SAVED_PART);
         if (!job->written)
         {
             UI_action_save_failed();
@@ -731,6 +734,7 @@ static void save_pokes(const char* file_name)
 
     snprintf(job->path, sizeof(job->path), "%s", file_name);
     job->text = text;
+    job->has_all = Memory_search_get_poke_count() == Memory_search_value_count;
     Jobs_run_save(save_pokes_work, save_pokes_done, job);
 }
 
@@ -744,6 +748,12 @@ static void on_save_pokes_file(const char* file_name)
 
 void UI_action_save_pokes(void)
 {
+    if (Memory_search_get_poke_count() == 0)
+    {
+        UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_POKES_NOT_IN_FORMAT);
+        return;
+    }
+
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_POK, on_save_pokes_file);
 }
 

@@ -577,7 +577,7 @@ function toggleTheme()
     <li><b>If you don't know the number,</b> as with an energy bar, start with <b>Any value</b>. Then use <b>Lower</b>, <b>Higher</b>, <b>Changed</b> or <b>Not changed</b>, which compare with the last search.</li>
     <li><b>If nothing is found,</b> the game may keep the number in another way, as one less than what it shows. Choose <b>New</b> and start with <b>Any value</b>.</li>
     <li>The numbers go from 0 to 255, one byte. You can also type them in hexadecimal, with <code>$</code>. The addresses are hexadecimal and, in the models with more memory, have the number of their RAM page before them.</li>
-    <li><b>Save your values</b> with the button of the disk, as a <code>.pok</code> file with one trainer for each. Click the name of a value to change how it's called there. A <code>.pok</code> file writes the value once, it doesn't freeze it.</li>
+    <li><b>Save your values</b> with the button of the disk, as a <code>.pok</code> file with one trainer for each. Click the name of a value to change how it's called there. A <code>.pok</code> file writes the value once, it doesn't freeze it. It can't have the values of the RAM pages 8 to 15, which only the Scorpion has: BadZX leaves them out and tells you.</li>
     <li>A value stays frozen also with the window closed, until you reset the Spectrum, load something else or start or play an RZX recording. During a recording you can search, but not change anything.</li>
     <li>With the debugger open, click the address of one of your values to see it there. A <b>Write</b> breakpoint on that address finds the code that takes your lives.</li>
 </ul>

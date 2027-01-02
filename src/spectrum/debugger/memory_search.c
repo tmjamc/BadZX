@@ -252,16 +252,37 @@ void Memory_search_machine_replaced(void)
     }
 }
 
+static bool can_be_poke(const Memory_SearchValue* v)
+{
+    return v->place.page < POKES_PAGE_COUNT;
+}
+
+int Memory_search_get_poke_count(void)
+{
+    int count = 0;
+    for (int i = 0; i < Memory_search_value_count; i++)
+    {
+        count += can_be_poke(&Memory_search_values[i]);
+    }
+    return count;
+}
+
 char* Memory_search_make_pokes(void)
 {
     Pokes_Value values[MEMORY_SEARCH_VALUES_MAX];
+    int count = 0;
     for (int i = 0; i < Memory_search_value_count; i++)
     {
         const Memory_SearchValue* v = &Memory_search_values[i];
+        if (!can_be_poke(v))
+        {
+            continue;
+        }
+
         const uint16_t address = Memory_search_get_address(v->place);
         const bool is_paged = Model_current->paging_enabled && address >= LAST_BANK * PAGE_SIZE;
-        values[i] = (Pokes_Value){ v->name, is_paged ? v->place.page : -1, address, v->value };
+        values[count++] = (Pokes_Value){ v->name, is_paged ? v->place.page : -1, address, v->value };
     }
-    return Pokes_make_file(values, Memory_search_value_count);
+    return Pokes_make_file(values, count);
 }
 #pragma endregion

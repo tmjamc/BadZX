@@ -24,16 +24,9 @@
 #define STICK_THRESHOLD_8_BIT     0x30      // DS4 / DualSense: 8 bit axes centred on 0x80
 #define NOTIFICATION_MESSAGE_SIZE 300
 
-// GUID_DEVINTERFACE_HID of hidclass.h
-static const GUID HID_INTERFACE_GUID = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
-
-static HCMNOTIFICATION device_notification = NULL;
-
 // What Game_controller_update_devices asks for
 #define UPDATE_REQUESTED          0x01
 #define UPDATE_NOTIFY             0x02
-
-static char notification_message[NOTIFICATION_MESSAGE_SIZE + 1];
 
 typedef struct
 {
@@ -44,6 +37,8 @@ typedef struct
     WORD unk1;
     DWORD unk2;
 } XINPUT_CAPABILITIES_EX;
+
+typedef DWORD(WINAPI* FnXInputGetCapabilitiesEx)(DWORD, DWORD, DWORD, XINPUT_CAPABILITIES_EX*);
 
 // A new list of controllers. A job builds it apart, and when it's finished the emulation thread replaces the current one with it
 typedef struct
@@ -62,6 +57,13 @@ int Game_controller_devices_count = 0;
 
 Game_controller_JoystickData Game_controller_joystick_data[JOYSTICK_COUNT];
 
+// GUID_DEVINTERFACE_HID of hidclass.h
+static const GUID HID_INTERFACE_GUID = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+
+static HCMNOTIFICATION device_notification = NULL;
+
+static char notification_message[NOTIFICATION_MESSAGE_SIZE + 1];
+
 static int active_device_index[JOYSTICK_COUNT] = { -1, -1 };
 
 // Set by any thread, and cleared by the emulation thread when it starts the update
@@ -69,8 +71,6 @@ static Platform_Atomic update_request;
 
 // One update at a time, so the current list doesn't change while a job compares the new one with it
 static bool updating = false;
-
-typedef DWORD(WINAPI* FnXInputGetCapabilitiesEx)(DWORD, DWORD, DWORD, XINPUT_CAPABILITIES_EX*);
 
 static Game_controller_DeviceType identify_device(uint16_t vendor_id, uint16_t product_id)
 {

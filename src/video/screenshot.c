@@ -150,6 +150,31 @@ static void mix_frames(uint32_t* result, const uint32_t* current, const uint32_t
     }
 }
 
+static uint8_t* make_raw_pixels(const uint32_t* frame, bool border, int* width, int* height)
+{
+    Screenshot_get_raw_size(border, width, height);
+
+    uint8_t* pixels = malloc((size_t)*width * (size_t)*height * CHANNELS);
+    if (pixels == NULL)
+    {
+        return NULL;
+    }
+
+    const int margin = border ? 0 : ULA_FRAME_BORDER;
+    uint8_t* out = pixels;
+    for (int y = *height - 1; y >= 0; y--)
+    {
+        const uint32_t* row = frame + (margin + y) * ULA_FRAME_WIDTH + margin;
+        for (int x = 0; x < *width; x++)
+        {
+            *out++ = (uint8_t)(row[x] >> 16);
+            *out++ = (uint8_t)(row[x] >> 8);
+            *out++ = (uint8_t)row[x];
+        }
+    }
+    return pixels;
+}
+
 void Screenshot_take(void)
 {
     requested = true;
@@ -192,31 +217,6 @@ void Screenshot_get_raw_size(bool border, int* width, int* height)
 {
     *width = border ? ULA_FRAME_WIDTH : ULA_FRAME_WIDTH - ULA_FRAME_BORDER * 2;
     *height = border ? ULA_FRAME_HEIGHT : ULA_FRAME_HEIGHT - ULA_FRAME_BORDER * 2;
-}
-
-static uint8_t* make_raw_pixels(const uint32_t* frame, bool border, int* width, int* height)
-{
-    Screenshot_get_raw_size(border, width, height);
-
-    uint8_t* pixels = malloc((size_t)*width * (size_t)*height * CHANNELS);
-    if (pixels == NULL)
-    {
-        return NULL;
-    }
-
-    const int margin = border ? 0 : ULA_FRAME_BORDER;
-    uint8_t* out = pixels;
-    for (int y = *height - 1; y >= 0; y--)
-    {
-        const uint32_t* row = frame + (margin + y) * ULA_FRAME_WIDTH + margin;
-        for (int x = 0; x < *width; x++)
-        {
-            *out++ = (uint8_t)(row[x] >> 16);
-            *out++ = (uint8_t)(row[x] >> 8);
-            *out++ = (uint8_t)row[x];
-        }
-    }
-    return pixels;
 }
 
 void Screenshot_save_picture(uint8_t* pixels, int width, int height, int channels, const char* title, const char* what, uint32_t version, uint32_t* saved_version)

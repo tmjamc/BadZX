@@ -32,6 +32,12 @@ static Local_Socket* create(SOCKET handle)
     return connection;
 }
 
+static bool wait_until_writable(SOCKET handle)
+{
+    WSAPOLLFD poll = { handle, POLLOUT, 0 };
+    return WSAPoll(&poll, 1, SEND_TIMEOUT_MS) > 0;
+}
+
 Local_Socket* Local_socket_listen(int port)
 {
     // Windows frees it when the application ends
@@ -90,12 +96,6 @@ int Local_socket_receive(Local_Socket* connection, void* data, size_t size)
     }
 
     return count < 0 && WSAGetLastError() == WSAEWOULDBLOCK ? 0 : -1;
-}
-
-static bool wait_until_writable(SOCKET handle)
-{
-    WSAPOLLFD poll = { handle, POLLOUT, 0 };
-    return WSAPoll(&poll, 1, SEND_TIMEOUT_MS) > 0;
 }
 
 bool Local_socket_send(Local_Socket* connection, const void* data, size_t length)

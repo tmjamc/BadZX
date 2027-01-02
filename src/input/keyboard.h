@@ -43,9 +43,6 @@ typedef enum
     KEYBOARD_KEY_COUNT     = 0x100
 } Keyboard_Key;
 
-// Keys pressed on the on-screen keyboard (KEYBOARD_KEY_SHIFT is CAPS SHIFT, KEYBOARD_KEY_CONTROL is SYMBOL SHIFT)
-extern bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
-
 typedef struct
 {
     uint8_t key; // 0 for only the shift keys
@@ -53,8 +50,11 @@ typedef struct
     bool symbol_shift;
 } Keyboard_Stroke;
 
-void Keyboard_update(void);
+// Keys pressed on the on-screen keyboard (KEYBOARD_KEY_SHIFT is CAPS SHIFT, KEYBOARD_KEY_CONTROL is SYMBOL SHIFT)
+extern bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
 extern bool Keyboard_key_pressed; // Any key of the Spectrum in the last update
+
+void Keyboard_update(void);
 
 // Keys typed by BadZX, one after the other. Meanwhile, the Spectrum doesn't receive the PC keyboard, the joysticks nor the on-screen keyboard
 void Keyboard_type(const Keyboard_Stroke* new_strokes, int count); // All of them, or none if they don't fit

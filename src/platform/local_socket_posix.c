@@ -45,6 +45,12 @@ static Local_Socket* create(int handle)
     return connection;
 }
 
+static bool wait_until_writable(int handle)
+{
+    struct pollfd poll_handle = { handle, POLLOUT, 0 };
+    return poll(&poll_handle, 1, SEND_TIMEOUT_MS) > 0;
+}
+
 Local_Socket* Local_socket_listen(int port)
 {
     const int handle = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -97,12 +103,6 @@ int Local_socket_receive(Local_Socket* connection, void* data, size_t size)
     }
 
     return count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) ? 0 : -1;
-}
-
-static bool wait_until_writable(int handle)
-{
-    struct pollfd poll_handle = { handle, POLLOUT, 0 };
-    return poll(&poll_handle, 1, SEND_TIMEOUT_MS) > 0;
 }
 
 bool Local_socket_send(Local_Socket* connection, const void* data, size_t length)

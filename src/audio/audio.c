@@ -43,13 +43,6 @@
 #define TV_SPEAKER_HIGH_HZ      4000
 #define TV_SPEAKER_FILTER_ORDER 2
 
-int16_t Audio_waves[AUDIO_WAVE_COUNT][AUDIO_WAVE_SIZE];
-int Audio_wave_sample_count = 0;
-
-static int in_buffer_index;
-static int16_t in_buffer[IN_BUFFER_SIZE];
-static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
-
 // What Audio_init got to create, so that Audio_clean_up only releases that, and only once
 typedef enum
 {
@@ -60,6 +53,13 @@ typedef enum
     INIT_STAGE_HIGH_PASS,
     INIT_STAGE_LOW_PASS
 } InitStage;
+
+int16_t Audio_waves[AUDIO_WAVE_COUNT][AUDIO_WAVE_SIZE];
+int Audio_wave_sample_count = 0;
+
+static int in_buffer_index;
+static int16_t in_buffer[IN_BUFFER_SIZE];
+static int16_t out_buffer[SAMPLES_PER_FRAME * CHANNEL_COUNT];
 
 static InitStage init_stage = INIT_STAGE_NONE;
 static ma_device device;
@@ -150,6 +150,59 @@ static void data_callback(ma_device* device_ptr, void* output, const void* input
     Platform_atomic_store(&next_frame_requested, true);
 
     Measure_sound_request(direct, missing);
+}
+
+// The percentage is squared because loudness is not perceived linearly: this makes the slider feel more even.
+static inline int16_t apply_volume(int16_t sample, int volume)
+{
+    return (int16_t)(sample * volume * volume / (100 * 100));
+}
+
+// Only two AY chips (TurboSound) with other sources at their maximum pass the limits
+static inline int16_t limit_sample(int sample)
+{
+    return (int16_t)max(INT16_MIN, min(sample, INT16_MAX));
+}
+
+// The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.
+static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
+{
+    static float buffer[QUEUE_FRAME_MAX * CHANNEL_COUNT];
+
+    ma_pcm_s16_to_f32(buffer, samples, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
+    ma_hpf_process_pcm_frames(&tv_speaker_high_pass, buffer, buffer, frame_count);
+    ma_lpf_process_pcm_frames(&tv_speaker_low_pass, buffer, buffer, frame_count);
+    ma_pcm_f32_to_s16(samples, buffer, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
+}
+
+// Resamples the frame to about length samples, at most max_count. Returns how many
+static int make_output(int16_t* output, float length, int max_count)
+{
+    // Silence, and the waves of the sound manager keep the last frame
+    if (muted)
+    {
+        memset(output, 0, SAMPLES_PER_FRAME * BYTES_PER_SAMPLE_FRAME);
+        Floppy_sound_mix(output, SAMPLES_PER_FRAME);
+        return SAMPLES_PER_FRAME;
+    }
+
+    Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
+
+    ma_uint64 frames_in = Audio_wave_sample_count;
+    ma_uint64 frames_out = max_count;
+
+    ma_resampler_set_rate_ratio(&resampler, (float)frames_in / length);
+    ma_resampler_process_pcm_frames(&resampler, in_buffer, &frames_in, output, &frames_out);
+
+    if (Settings_current.sound.speaker == SETTINGS_SPEAKER_TV)
+    {
+        apply_tv_speaker(output, frames_out);
+    }
+
+    // After the filter, because the drive isn't heard through the speaker
+    Floppy_sound_mix(output, (int)frames_out);
+
+    return (int)frames_out;
 }
 
 bool Audio_init(void)
@@ -287,18 +340,6 @@ void Audio_start_frame(void)
     muted = Settings_current.devices.tape_fast_loading_mute && Spectrum_throttle && Tape_player_is_fast_loading();
 }
 
-// The percentage is squared because loudness is not perceived linearly: this makes the slider feel more even.
-static inline int16_t apply_volume(int16_t sample, int volume)
-{
-    return (int16_t)(sample * volume * volume / (100 * 100));
-}
-
-// Only two AY chips (TurboSound) with other sources at their maximum pass the limits
-static inline int16_t limit_sample(int sample)
-{
-    return (int16_t)max(INT16_MIN, min(sample, INT16_MAX));
-}
-
 void Audio_tact(void)
 {
     if (ULA_tacts & SAMPLE_TACT_MASK)
@@ -355,47 +396,6 @@ void Audio_tact(void)
 
     in_buffer[in_buffer_index++] = limit_sample(beeper + tape + dac + ay_left);
     in_buffer[in_buffer_index++] = limit_sample(beeper + tape + dac + ay_right);
-}
-
-// The filters work in floating point: with 16 bit samples the high-pass filter isn't accurate at such a low frequency.
-static void apply_tv_speaker(int16_t* samples, ma_uint64 frame_count)
-{
-    static float buffer[QUEUE_FRAME_MAX * CHANNEL_COUNT];
-
-    ma_pcm_s16_to_f32(buffer, samples, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
-    ma_hpf_process_pcm_frames(&tv_speaker_high_pass, buffer, buffer, frame_count);
-    ma_lpf_process_pcm_frames(&tv_speaker_low_pass, buffer, buffer, frame_count);
-    ma_pcm_f32_to_s16(samples, buffer, frame_count * CHANNEL_COUNT, ma_dither_mode_none);
-}
-
-// Resamples the frame to about length samples, at most max_count. Returns how many
-static int make_output(int16_t* output, float length, int max_count)
-{
-    // Silence, and the waves of the sound manager keep the last frame
-    if (muted)
-    {
-        memset(output, 0, SAMPLES_PER_FRAME * BYTES_PER_SAMPLE_FRAME);
-        Floppy_sound_mix(output, SAMPLES_PER_FRAME);
-        return SAMPLES_PER_FRAME;
-    }
-
-    Audio_wave_sample_count = in_buffer_index / CHANNEL_COUNT;
-
-    ma_uint64 frames_in = Audio_wave_sample_count;
-    ma_uint64 frames_out = max_count;
-
-    ma_resampler_set_rate_ratio(&resampler, (float)frames_in / length);
-    ma_resampler_process_pcm_frames(&resampler, in_buffer, &frames_in, output, &frames_out);
-
-    if (Settings_current.sound.speaker == SETTINGS_SPEAKER_TV)
-    {
-        apply_tv_speaker(output, frames_out);
-    }
-
-    // After the filter, because the drive isn't heard through the speaker
-    Floppy_sound_mix(output, (int)frames_out);
-
-    return (int)frames_out;
 }
 
 void Audio_end_frame(void)

@@ -81,22 +81,6 @@ static bool is_character(const char* text)
     return text[1] == '\0' || (uint8_t)text[0] >= 0x80;
 }
 
-// There the keys of some commands move the cursor or erase text
-bool Basic_keys_uses_letters(const Basic_Keys* keys)
-{
-    return !is_character(keys->text) && is_128k_basic();
-}
-
-const char* Basic_keys_get_problem(const Basic_Keys* keys)
-{
-    if (keys->type == BASIC_KEYS_COMMAND && is_48k_basic() && Memory_read(FLAGS_ADDRESS) & FLAGS_L_CURSOR)
-    {
-        return "It can only be typed with the K cursor.";
-    }
-
-    return NULL;
-}
-
 // Also a space, as the letters of a name can't touch the ones of the next
 static int get_letters(const char* text, Keyboard_Stroke* strokes)
 {
@@ -122,6 +106,22 @@ static int get_letters(const char* text, Keyboard_Stroke* strokes)
     }
 
     return count;
+}
+
+// There the keys of some commands move the cursor or erase text
+bool Basic_keys_uses_letters(const Basic_Keys* keys)
+{
+    return !is_character(keys->text) && is_128k_basic();
+}
+
+const char* Basic_keys_get_problem(const Basic_Keys* keys)
+{
+    if (keys->type == BASIC_KEYS_COMMAND && is_48k_basic() && Memory_read(FLAGS_ADDRESS) & FLAGS_L_CURSOR)
+    {
+        return "It can only be typed with the K cursor.";
+    }
+
+    return NULL;
 }
 
 void Basic_keys_type(const Basic_Keys* keys)

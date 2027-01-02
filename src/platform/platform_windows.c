@@ -27,6 +27,44 @@ struct Platform_Thread
 _Static_assert(sizeof(Platform_Lock) == sizeof(SRWLOCK), "Platform_Lock must be a SRWLOCK");
 _Static_assert(sizeof(Platform_Condition) == sizeof(CONDITION_VARIABLE), "Platform_Condition must be a CONDITION_VARIABLE");
 
+// Of <io.h>, which can't be included: the compiler finds the io.h of BadZX
+intptr_t __cdecl _get_osfhandle(int file);
+
+static DWORD WINAPI thread_run(void* param)
+{
+    const Platform_Thread* thread = param;
+    thread->function(thread->data);
+    return 0;
+}
+
+static Platform_VolumeKind get_volume_kind(const wchar_t* drive)
+{
+    switch (GetDriveTypeW(drive))
+    {
+        case DRIVE_REMOVABLE:
+            return PLATFORM_VOLUME_REMOVABLE;
+        case DRIVE_FIXED:
+            return PLATFORM_VOLUME_HARD_DISK;
+        case DRIVE_REMOTE:
+            return PLATFORM_VOLUME_NETWORK;
+        case DRIVE_CDROM:
+            return PLATFORM_VOLUME_CD_DVD;
+        case DRIVE_RAMDISK:
+            return PLATFORM_VOLUME_MEMORY;
+        default:
+            return PLATFORM_VOLUME_UNKNOWN;
+    }
+}
+
+static char* get_known_folder(const KNOWNFOLDERID* id)
+{
+    PWSTR path;
+    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
+    char* result = Code_page_wide_to_utf8(path);
+    CoTaskMemFree(path);
+    return result;
+}
+
 int64_t Platform_get_ticks(void)
 {
     static int64_t frequency = 0; // It never changes, so it doesn't matter if two threads read it at once
@@ -68,13 +106,6 @@ void Platform_wait_briefly(void)
 void Platform_pause_cpu(void)
 {
     YieldProcessor();
-}
-
-static DWORD WINAPI thread_run(void* param)
-{
-    const Platform_Thread* thread = param;
-    thread->function(thread->data);
-    return 0;
 }
 
 Platform_Thread* Platform_thread_start(Platform_ThreadFunction function, void* data)
@@ -190,9 +221,6 @@ int64_t Platform_get_file_length(FILE* file)
 {
     return _fseeki64(file, 0, SEEK_END) == 0 ? _ftelli64(file) : -1;
 }
-
-// Of <io.h>, which can't be included: the compiler finds the io.h of BadZX
-intptr_t __cdecl _get_osfhandle(int file);
 
 bool Platform_flush_file(FILE* file)
 {
@@ -348,25 +376,6 @@ char* Platform_format_date(time_t time)
     return Code_page_wide_to_utf8(text);
 }
 
-static Platform_VolumeKind get_volume_kind(const wchar_t* drive)
-{
-    switch (GetDriveTypeW(drive))
-    {
-        case DRIVE_REMOVABLE:
-            return PLATFORM_VOLUME_REMOVABLE;
-        case DRIVE_FIXED:
-            return PLATFORM_VOLUME_HARD_DISK;
-        case DRIVE_REMOTE:
-            return PLATFORM_VOLUME_NETWORK;
-        case DRIVE_CDROM:
-            return PLATFORM_VOLUME_CD_DVD;
-        case DRIVE_RAMDISK:
-            return PLATFORM_VOLUME_MEMORY;
-        default:
-            return PLATFORM_VOLUME_UNKNOWN;
-    }
-}
-
 int Platform_get_volumes(Platform_Volume* volumes, int max_count)
 {
     wchar_t drives[DRIVES_SIZE];
@@ -396,15 +405,6 @@ int Platform_get_volumes(Platform_Volume* volumes, int max_count)
 
     SetErrorMode(old_mode);
     return count;
-}
-
-static char* get_known_folder(const KNOWNFOLDERID* id)
-{
-    PWSTR path;
-    SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &path);
-    char* result = Code_page_wide_to_utf8(path);
-    CoTaskMemFree(path);
-    return result;
 }
 
 char* Platform_get_user_folder(Platform_UserFolder folder)

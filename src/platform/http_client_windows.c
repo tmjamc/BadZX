@@ -17,39 +17,6 @@
 
 static HINTERNET session;
 
-bool Http_client_init(const char* user_agent)
-{
-    wchar_t* wide_user_agent = Code_page_utf8_to_wide(user_agent);
-    if (wide_user_agent == NULL)
-    {
-        return false;
-    }
-
-    session = WinHttpOpen(wide_user_agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    free(wide_user_agent);
-
-    if (session == NULL)
-    {
-        return false;
-    }
-
-    WinHttpSetTimeouts(session, STEP_TIMEOUT, STEP_TIMEOUT, STEP_TIMEOUT, STEP_TIMEOUT);
-
-    DWORD decompression = WINHTTP_DECOMPRESSION_FLAG_ALL;
-    WinHttpSetOption(session, WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof(decompression));
-
-    return true;
-}
-
-void Http_client_clean_up(void)
-{
-    if (session != NULL)
-    {
-        WinHttpCloseHandle(session);
-        session = NULL;
-    }
-}
-
 // Returns false if it isn't whole
 static bool read_answer(HINTERNET request, int64_t end_ticks, size_t max_length, uint8_t** buffer, size_t* length)
 {
@@ -123,6 +90,39 @@ static int send_request(HINTERNET request, size_t max_length, uint8_t** buffer, 
     const bool has_length = WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &expected_length, &expected_length_size, WINHTTP_NO_HEADER_INDEX);
 
     return has_length && expected_length != *length ? 0 : (int)status;
+}
+
+bool Http_client_init(const char* user_agent)
+{
+    wchar_t* wide_user_agent = Code_page_utf8_to_wide(user_agent);
+    if (wide_user_agent == NULL)
+    {
+        return false;
+    }
+
+    session = WinHttpOpen(wide_user_agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    free(wide_user_agent);
+
+    if (session == NULL)
+    {
+        return false;
+    }
+
+    WinHttpSetTimeouts(session, STEP_TIMEOUT, STEP_TIMEOUT, STEP_TIMEOUT, STEP_TIMEOUT);
+
+    DWORD decompression = WINHTTP_DECOMPRESSION_FLAG_ALL;
+    WinHttpSetOption(session, WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof(decompression));
+
+    return true;
+}
+
+void Http_client_clean_up(void)
+{
+    if (session != NULL)
+    {
+        WinHttpCloseHandle(session);
+        session = NULL;
+    }
 }
 
 int Http_client_get(const char* url, size_t max_length, uint8_t** buffer, size_t* length)

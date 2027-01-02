@@ -91,6 +91,12 @@ float Display_viewport_height;
 const uint32_t* Display_frame = NULL;
 const uint32_t* Display_previous_frame = NULL;
 
+static const uint32_t indices[INDEX_COUNT] =
+{
+    0u, 1u, 3u,
+    3u, 2u, 0u
+};
+
 static uint32_t frames_in_progress[FRAME_COUNT][ULA_FRAME_SIZE];
 static GLuint frame_textures[FRAME_COUNT];
 static GLuint prepared_textures[FRAME_COUNT]; // The frames with the mix of GigaScreen and the jailbars, drawn by jailbars_shader_id
@@ -128,11 +134,6 @@ static Vertex vertices[VERTEX_COUNT] =
     {  1.0f,  1.0f, 1.0f, 0.0f },
 };
 
-static const uint32_t indices[INDEX_COUNT] =
-{
-    0u, 1u, 3u,
-    3u, 2u, 0u
-};
 static float screen_x;
 static float screen_y;
 static float screen_width;
@@ -334,19 +335,6 @@ static void upload_bus_noise(void)
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 }
 
-float Display_get_previous_frame_weight(void)
-{
-    switch (Settings_current.display.gigascreen)
-    {
-        case SETTINGS_GIGASCREEN_LOW:
-            return GIGASCREEN_LOW_WEIGHT;
-        case SETTINGS_GIGASCREEN_HIGH:
-            return GIGASCREEN_HIGH_WEIGHT;
-        default:
-            return 0.0f;
-    }
-}
-
 // Uploads the last frame, mixes it with the one before (GigaScreen), adds the jailbars and the other noises, and binds the result for the
 // next shader. The ones that decode a PAL signal also need the previous frame, and the composite one mixes them itself, so its last one isn't
 // mixed. Returns the weight that the shader has to use.
@@ -417,6 +405,45 @@ static void draw_signal(const SignalShader* shader, float previous_weight)
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, (int)Display_viewport_width, (int)Display_viewport_height);
     glBindTexture(GL_TEXTURE_2D, signal_texture);
+}
+
+// From the beam to the end of the frame
+static void gray_out_undrawn(uint32_t* pixels)
+{
+    int beam_x;
+    int beam_y;
+    (void)ULA_get_beam_position(&beam_x, &beam_y);
+
+    const int first = beam_y < 0 ? 0 : beam_y * ULA_FRAME_WIDTH + min(beam_x + PIXELS_PER_TACT, ULA_FRAME_WIDTH);
+    for (int i = first; i < ULA_FRAME_SIZE; i++)
+    {
+        const uint32_t pixel = pixels[i];
+        const uint32_t luma = (((pixel >> 16) & 0xff) * 77 + ((pixel >> 8) & 0xff) * 150 + (pixel & 0xff) * 29) >> 8;
+        const uint32_t gray = UNDRAWN_BLACK + luma * 3 / 8;
+        pixels[i] = (pixel & 0xff000000) | gray << 16 | gray << 8 | gray;
+    }
+}
+
+// From the top left corner of the viewport, in its pixels
+static void fill_rect(float left, float top, float right, float bottom)
+{
+    const int x = (int)roundf(left);
+    const int y = (int)roundf(Display_viewport_height - bottom);
+    glScissor(x, y, max(1, (int)roundf(right) - x), max(1, (int)roundf(Display_viewport_height - top) - y));
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+float Display_get_previous_frame_weight(void)
+{
+    switch (Settings_current.display.gigascreen)
+    {
+        case SETTINGS_GIGASCREEN_LOW:
+            return GIGASCREEN_LOW_WEIGHT;
+        case SETTINGS_GIGASCREEN_HIGH:
+            return GIGASCREEN_HIGH_WEIGHT;
+        default:
+            return 0.0f;
+    }
 }
 
 bool Display_init(void)
@@ -492,23 +519,6 @@ void Display_in_thread_init(void)
     Display_set_shader(Settings_current.display.shader_id);
 }
 
-// From the beam to the end of the frame
-static void gray_out_undrawn(uint32_t* pixels)
-{
-    int beam_x;
-    int beam_y;
-    (void)ULA_get_beam_position(&beam_x, &beam_y);
-
-    const int first = beam_y < 0 ? 0 : beam_y * ULA_FRAME_WIDTH + min(beam_x + PIXELS_PER_TACT, ULA_FRAME_WIDTH);
-    for (int i = first; i < ULA_FRAME_SIZE; i++)
-    {
-        const uint32_t pixel = pixels[i];
-        const uint32_t luma = (((pixel >> 16) & 0xff) * 77 + ((pixel >> 8) & 0xff) * 150 + (pixel & 0xff) * 29) >> 8;
-        const uint32_t gray = UNDRAWN_BLACK + luma * 3 / 8;
-        pixels[i] = (pixel & 0xff000000) | gray << 16 | gray << 8 | gray;
-    }
-}
-
 void Display_in_thread_render(bool frame_in_progress)
 {
     Display_frame = ULA_frame;
@@ -567,15 +577,6 @@ void Display_in_thread_render(bool frame_in_progress)
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
     glDrawElements(GL_TRIANGLES, INDEX_COUNT, GL_UNSIGNED_INT, NULL);
-}
-
-// From the top left corner of the viewport, in its pixels
-static void fill_rect(float left, float top, float right, float bottom)
-{
-    const int x = (int)roundf(left);
-    const int y = (int)roundf(Display_viewport_height - bottom);
-    glScissor(x, y, max(1, (int)roundf(right) - x), max(1, (int)roundf(Display_viewport_height - top) - y));
-    glClear(GL_COLOR_BUFFER_BIT);
 }
 
 void Display_render_beam(void)

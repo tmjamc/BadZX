@@ -299,26 +299,6 @@ void Platform_create_folder(const char* path)
 #pragma endregion
 
 #pragma region Folders
-char* Platform_get_app_data_folder(void)
-{
-#ifndef __APPLE__
-    const char* config = getenv("XDG_CONFIG_HOME");
-    if (config != NULL && config[0] == '/')
-    {
-        return string_copy(config);
-    }
-#endif
-
-    const char* home = getenv("HOME");
-    return string_format("%s/" SETTINGS_FOLDER, home != NULL ? home : "");
-}
-
-bool Platform_is_folder(const char* path)
-{
-    struct stat status;
-    return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
-}
-
 // macOS can also hide a file without a dot in its name
 static bool is_hidden(const char* name, const struct stat* status)
 {
@@ -372,6 +352,26 @@ static void join_accents(int folder, const char* name, const struct stat* status
 
 #endif
 
+char* Platform_get_app_data_folder(void)
+{
+#ifndef __APPLE__
+    const char* config = getenv("XDG_CONFIG_HOME");
+    if (config != NULL && config[0] == '/')
+    {
+        return string_copy(config);
+    }
+#endif
+
+    const char* home = getenv("HOME");
+    return string_format("%s/" SETTINGS_FOLDER, home != NULL ? home : "");
+}
+
+bool Platform_is_folder(const char* path)
+{
+    struct stat status;
+    return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
+}
+
 void Platform_list_folder(const char* path, Platform_FolderFunction function, void* data)
 {
     DIR* folder = opendir(path);
@@ -412,6 +412,7 @@ void Platform_list_folder(const char* path, Platform_FolderFunction function, vo
 static locale_t date_locale;
 #endif
 static locale_t case_locale;
+static pthread_once_t locales_once = PTHREAD_ONCE_INIT;
 
 // Apart from the locale of the program, which stays the one of C: the numbers of the settings must have a point
 static void init_locales(void)
@@ -435,8 +436,6 @@ static void init_locales(void)
         case_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
     }
 }
-
-static pthread_once_t locales_once = PTHREAD_ONCE_INIT;
 
 #ifdef __APPLE__
 
@@ -612,45 +611,6 @@ static Platform_VolumeKind get_volume_kind(const struct mntent* mount)
     return strncmp(mount->mnt_dir, "/mnt/", 5) == 0 ? PLATFORM_VOLUME_HARD_DISK : PLATFORM_VOLUME_REMOVABLE;
 }
 
-int Platform_get_volumes(Platform_Volume* volumes, int max_count)
-{
-    static const char* const FOLDERS[] = { "/media/", "/run/media/", "/mnt/" };
-
-    int count = 0;
-    add_volume(volumes, &count, max_count, "/", "File system", PLATFORM_VOLUME_HARD_DISK);
-
-    FILE* mounts = setmntent("/proc/self/mounts", "r");
-    if (mounts == NULL)
-    {
-        return count;
-    }
-
-    struct mntent mount;
-    char buffer[MOUNT_SIZE];
-    bool more = true;
-    while (more && getmntent_r(mounts, &mount, buffer, sizeof(buffer)) != NULL)
-    {
-        for (size_t i = 0; i < sizeof(FOLDERS) / sizeof(FOLDERS[0]); i++)
-        {
-            if (strncmp(mount.mnt_dir, FOLDERS[i], strlen(FOLDERS[i])) != 0)
-            {
-                continue;
-            }
-
-            // A file can be mounted too. A network disk isn't asked, because it doesn't answer if it's disconnected
-            const Platform_VolumeKind kind = get_volume_kind(&mount);
-            if (kind == PLATFORM_VOLUME_NETWORK || Platform_is_folder(mount.mnt_dir))
-            {
-                more = add_volume(volumes, &count, max_count, mount.mnt_dir, get_last_name(mount.mnt_dir), kind);
-            }
-            break;
-        }
-    }
-
-    endmntent(mounts);
-    return count;
-}
-
 // Reads a line as XDG_MUSIC_DIR="$HOME/Music" of the file where the desktops keep the folders of the user, whose names are translated
 static char* get_xdg_folder(const char* key, const char* home)
 {
@@ -701,6 +661,45 @@ static char* get_xdg_folder(const char* key, const char* home)
 
     fclose(file);
     return result;
+}
+
+int Platform_get_volumes(Platform_Volume* volumes, int max_count)
+{
+    static const char* const FOLDERS[] = { "/media/", "/run/media/", "/mnt/" };
+
+    int count = 0;
+    add_volume(volumes, &count, max_count, "/", "File system", PLATFORM_VOLUME_HARD_DISK);
+
+    FILE* mounts = setmntent("/proc/self/mounts", "r");
+    if (mounts == NULL)
+    {
+        return count;
+    }
+
+    struct mntent mount;
+    char buffer[MOUNT_SIZE];
+    bool more = true;
+    while (more && getmntent_r(mounts, &mount, buffer, sizeof(buffer)) != NULL)
+    {
+        for (size_t i = 0; i < sizeof(FOLDERS) / sizeof(FOLDERS[0]); i++)
+        {
+            if (strncmp(mount.mnt_dir, FOLDERS[i], strlen(FOLDERS[i])) != 0)
+            {
+                continue;
+            }
+
+            // A file can be mounted too. A network disk isn't asked, because it doesn't answer if it's disconnected
+            const Platform_VolumeKind kind = get_volume_kind(&mount);
+            if (kind == PLATFORM_VOLUME_NETWORK || Platform_is_folder(mount.mnt_dir))
+            {
+                more = add_volume(volumes, &count, max_count, mount.mnt_dir, get_last_name(mount.mnt_dir), kind);
+            }
+            break;
+        }
+    }
+
+    endmntent(mounts);
+    return count;
 }
 
 #endif

@@ -28,6 +28,9 @@ typedef struct
     uint8_t bit;
 } KeyMapping;
 
+bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
+bool Keyboard_key_pressed = false;
+
 static const KeyMapping KEY_MAPPINGS[] =
 {
     { KEYBOARD_KEY_SHIFT, 0, 0 }, { KEYBOARD_KEY_BACKSPACE, 0, 0 },
@@ -42,9 +45,6 @@ static const KeyMapping KEY_MAPPINGS[] =
     { KEYBOARD_KEY_RETURN, 6, 0 }, { 'L', 6, 1 }, { 'K', 6, 2 }, { 'J', 6, 3 }, { 'H', 6, 4 },
     { KEYBOARD_KEY_SPACE, 7, 0 }, { KEYBOARD_KEY_CONTROL, 7, 1 }, { 'M', 7, 2 }, { 'N', 7, 3 }, { 'B', 7, 4 },
 };
-
-bool Keyboard_virtual_key_pressed[KEYBOARD_KEY_COUNT];
-bool Keyboard_key_pressed = false;
 
 static Keyboard_Stroke strokes[STROKES_MAX];
 static int stroke_count = 0;

@@ -27,6 +27,7 @@ void UI_action_show_rom_file_error(const char* first_line, Model_RomResult resul
 bool UI_action_change_model(int choice);
 
 void UI_action_run(Shortcuts_Action action);
+void UI_action_close_context(void); // Before an action that the context menu can call
 
 void UI_action_open_media(void);
 void UI_action_save_media(void);

@@ -180,6 +180,7 @@ WIN32
     src/ui/widgets/ui_list.c
     src/ui/widgets/ui_line.c
     src/ui/ui_actions.c
+    src/ui/ui_actions_files.c
     src/ui/widgets/ui_slider.c
     src/ui/windows/ui_window_top_menu.c
     src/ui/windows/ui_window_settings.c

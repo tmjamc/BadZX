@@ -88,6 +88,7 @@ static uint32_t recording_data_index;
 static uint8_t recording_bits_mask;
 static int64_t recording_read_tact;
 
+#pragma region Blocks
 static bool block_type_is_played(Tape_BlockType type)
 {
     switch (type)
@@ -189,7 +190,9 @@ static inline bool next_block_is_stop_or_end(int block_index)
 
     return next_player_block_index >= Tape_player_block_count || block_stops_tape(Tape_player_blocks[next_player_block_index].block);
 }
+#pragma endregion
 
+#pragma region Pulses and bits
 // Moves the next edge, by a time in T-states of a 3.5 MHz CPU
 static inline void add_tacts(int64_t tape_tacts)
 {
@@ -217,7 +220,9 @@ static inline bool data_ended(const Tape_Block* block)
 {
     return data_index == block->data_length || (block->used_bits_mask && data_index == block->data_length - 1 && (data_bits_mask & block->used_bits_mask));
 }
+#pragma endregion
 
+#pragma region Direct recordings and lists of pulses
 // Sets the level of the next samples of a recording, a bit each, and returns how many have it. A long silence is taken in parts
 static int take_recorded_samples(const Tape_Block* block)
 {
@@ -294,7 +299,9 @@ static void read_pulses(const Tape_Block* block)
         pulses[i] = bytes_read16(block->data + i * 2);
     }
 }
+#pragma endregion
 
+#pragma region Playing a block
 // Returns the first step of the block. The blocks without edges are skipped
 static Step prepare_block(const Tape_Block* block)
 {
@@ -544,7 +551,9 @@ static NO_INLINE bool process_edges(void)
     Tape_player_sample = (int16_t)(-(int)tape_signal & TAPE_SAMPLE_LEVEL);
     return tape_signal;
 }
+#pragma endregion
 
+#pragma region Instant load
 // Sets the registers that LD-BYTES leaves at the end of a load: C, the parity in H, and DE and IX moved past the bytes
 // processed.
 static void set_load_result(uint8_t parity, int processed)
@@ -712,7 +721,9 @@ done:
 
     return true;
 }
+#pragma endregion
 
+#pragma region List of blocks
 Tape_PlayerListResult Tape_player_build_block_list(void)
 {
     list_version++;
@@ -835,7 +846,9 @@ Tape_PlayerListResult Tape_player_build_block_list(void)
 
     return result;
 }
+#pragma endregion
 
+#pragma region Play, stop and signal
 void Tape_player_set_index(int block_index)
 {
     tape_signal = false;
@@ -928,7 +941,9 @@ void Tape_player_clean_up(void)
     Tape_player_blocks = NULL;
     Tape_player_block_count = 0;
 }
+#pragma endregion
 
+#pragma region Auto play
 void Tape_player_detect_loader(void)
 {
     if (Tape_player_block_count == 0 || Tape_player_block_index >= Tape_player_block_count)
@@ -983,7 +998,9 @@ void Tape_player_track_ear_bit(void)
         Tape_player_release(); // In case the interrupt routine didn't get to its end
     }
 }
+#pragma endregion
 
+#pragma region Progress and saved state
 float Tape_player_get_progress(void)
 {
     if (Tape_player_block_count == 0)
@@ -1115,3 +1132,4 @@ void Tape_player_set_state(const Tape_PlayerState* state)
         read_pulses(Tape_player_blocks[Tape_player_block_index].block);
     }
 }
+#pragma endregion

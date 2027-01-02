@@ -107,6 +107,7 @@ static Next next_step;
 static Game_Search shown_search;
 static int search_number;
 
+#pragma region Games in JSON
 static void free_screens(Game_Lookup* lookup)
 {
     for (int i = 0; i < GAME_SCREEN_COUNT; i++)
@@ -193,7 +194,9 @@ static int get_json(const char* address, cJSON** json)
     free(data);
     return status;
 }
+#pragma endregion
 
+#pragma region Database
 static void save_file(const uint8_t* md5, const Game_Info* game)
 {
     Platform_lock(&database_lock);
@@ -235,7 +238,9 @@ static Game_LookupState save_game_of_file(const uint8_t* md5, int game_id, Game_
     save_file(md5, game);
     return GAME_LOOKUP_FOUND;
 }
+#pragma endregion
 
+#pragma region Screens
 // Another file was selected meanwhile
 static bool is_replaced(void)
 {
@@ -349,7 +354,9 @@ static void remove_empty_screens(Game_Lookup* found)
         }
     }
 }
+#pragma endregion
 
+#pragma region Search
 // The other computers of ZXDB, that BadZX doesn't emulate. An unknown one can be a Spectrum
 static bool is_other_computer(const char* machine)
 {
@@ -473,7 +480,9 @@ static void search_games(const char* text, Game_Search* found)
 
     found->state = found->count > 0 ? GAME_LOOKUP_SEVERAL : (status == 200 ? GAME_LOOKUP_NOT_FOUND : GAME_LOOKUP_NO_ANSWER);
 }
+#pragma endregion
 
+#pragma region Answering a request
 static Game_LookupState look_online(const Request* request, Game_Lookup* found, cJSON** entry)
 {
     char address[ADDRESS_SIZE];
@@ -599,7 +608,9 @@ static void look_in_database(const char* path, Answer* found)
             break;
     }
 }
+#pragma endregion
 
+#pragma region Worker thread
 // Waits for a request. Returns false when BadZX closes
 static bool take_request(Worker* worker, Request* request)
 {
@@ -797,7 +808,9 @@ static void send_request(Step step, const Game_Info* choice)
 
     next_step = NEXT_ANSWER;
 }
+#pragma endregion
 
+#pragma region Public functions
 void Game_lookup_select(const char* path)
 {
     if (path == NULL || strlen(path) >= sizeof(selected_path))
@@ -969,3 +982,4 @@ void Game_lookup_clean_up(void)
     free_screens(&answer.lookup);
     Platform_unlock(&lock);
 }
+#pragma endregion

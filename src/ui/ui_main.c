@@ -167,6 +167,7 @@ static bool show_debug = false;
 static bool show_debug = true;
 #endif
 
+#pragma region Windows and their order
 static RenderPass get_render_pass(const UI_Window* window)
 {
     if (window->flags & UI_WINDOW_MODAL)
@@ -226,7 +227,9 @@ static void bring_window_to_front(int window_index)
     }
     window_list[latest_window_index] = window;
 }
+#pragma endregion
 
+#pragma region Keyboard
 static void add_input(InputEvent event)
 {
     Platform_lock(&input_lock);
@@ -374,7 +377,9 @@ static bool process_list_key(const InputEvent* event)
     }
     return true;
 }
+#pragma endregion
 
+#pragma region Mouse
 // The detached UI isn't over the screen. A notification has nothing to click, so it's as the screen under it
 static bool is_mouse_over_screen(void)
 {
@@ -568,7 +573,9 @@ static void process_mouse_position(int x, int y)
 
     update_window_under_mouse();
 }
+#pragma endregion
 
+#pragma region Queue of the input
 static int get_modifiers(bool shift, bool ctrl, bool alt)
 {
     return (shift ? SHORTCUTS_SHIFT : 0) | (ctrl ? SHORTCUTS_CONTROL : 0) | (alt ? SHORTCUTS_ALT : 0);
@@ -744,7 +751,9 @@ static void process_input(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region Drawing
 static void update_tooltip(void)
 {
     const bool same_control = UI_tooltip != NULL && last_tooltip != NULL && (tooltip_action != NULL ? tooltip_action == last_tooltip_action : UI_tooltip == last_tooltip);
@@ -896,7 +905,9 @@ static void update_modal_pause(void)
         Main_set_paused(false);
     }
 }
+#pragma endregion
 
+#pragma region Start, end and frame
 void UI_init(void)
 {
     Jobs_init();
@@ -1072,7 +1083,9 @@ void UI_render(void)
 
     update_modal_pause();
 }
+#pragma endregion
 
+#pragma region Input from the app
 void UI_process_input_character(uint32_t c, bool pressed)
 {
     add_input((InputEvent){ .type = INPUT_CHAR, .character = c, .pressed = pressed, .modal = UI_modal_count > 0, .shift = UI_key_pressed[KEYBOARD_KEY_SHIFT], .ctrl = UI_key_pressed[KEYBOARD_KEY_CONTROL], .alt = UI_key_pressed[KEYBOARD_KEY_ALT] });
@@ -1234,7 +1247,9 @@ void UI_forget_mouse_position(void)
 {
     add_input((InputEvent){ .type = INPUT_FORGET_MOUSE_POSITION });
 }
+#pragma endregion
 
+#pragma region Opening and closing windows
 void UI_window_open(UI_Window* window)
 {
     // The new window needs the pointer
@@ -1352,7 +1367,9 @@ int UI_window_find_index(const UI_Window* window)
 
     return window_index;
 }
+#pragma endregion
 
+#pragma region Scale, tooltips and fades
 float UI_get_scale(float monitor_scale)
 {
     if (Settings_current.display.ui_scale >= SETTINGS_DISPLAY_UI_SCALE_MIN)
@@ -1493,3 +1510,4 @@ void UI_editor_click(void)
     UI_active_editor = (UI_Edit*)UI_hover_sender;
     UI_active_editor->clicked_x = (float)UI_mouse_x;
 }
+#pragma endregion

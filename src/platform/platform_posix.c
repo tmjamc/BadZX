@@ -70,6 +70,7 @@ struct Platform_Thread
     bool ended;
 };
 
+#pragma region Clock
 int64_t Platform_get_ticks(void)
 {
     struct timespec now;
@@ -91,7 +92,9 @@ void Platform_pause_cpu(void)
     __asm__ volatile("yield");
 #endif
 }
+#pragma endregion
 
+#pragma region Threads, locks and atomics
 static void* thread_run(void* param)
 {
     Platform_Thread* thread = param;
@@ -209,7 +212,9 @@ long Platform_atomic_or(Platform_Atomic* atomic, long bits)
 {
     return __atomic_fetch_or(&atomic->value, bits, __ATOMIC_SEQ_CST);
 }
+#pragma endregion
 
+#pragma region Files
 FILE* Platform_open_file(const char* path, const char* mode)
 {
     return fopen(path, mode);
@@ -291,7 +296,9 @@ void Platform_create_folder(const char* path)
 {
     mkdir(path, FOLDER_PERMISSIONS);
 }
+#pragma endregion
 
+#pragma region Folders
 char* Platform_get_app_data_folder(void)
 {
 #ifndef __APPLE__
@@ -398,7 +405,9 @@ void Platform_list_folder(const char* path, Platform_FolderFunction function, vo
 
     closedir(folder);
 }
+#pragma endregion
 
+#pragma region Dates and texts
 #ifndef __APPLE__
 static locale_t date_locale;
 #endif
@@ -483,7 +492,9 @@ uint32_t Platform_lower_case(uint32_t character)
     pthread_once(&locales_once, init_locales);
     return (uint32_t)towlower_l((wint_t)character, case_locale);
 }
+#pragma endregion
 
+#pragma region Volumes, and folders of the user and of BadZX
 static bool add_volume(Platform_Volume* volumes, int* count, int max_count, const char* path, const char* name, Platform_VolumeKind kind)
 {
     // Another disk can be mounted on the same folder
@@ -786,7 +797,9 @@ char* Platform_get_program_folder(void)
 
     return string_copy(path);
 }
+#pragma endregion
 
+#pragma region System
 bool Platform_open_in_browser(const char* path)
 {
     char* const arguments[] = { OPENER, (char*)path, NULL };
@@ -977,3 +990,4 @@ const uint8_t* Platform_get_resource(int resource_id, const char* type, size_t* 
     *size = 0;
     return NULL;
 }
+#pragma endregion

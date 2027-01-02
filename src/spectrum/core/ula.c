@@ -166,6 +166,7 @@ static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
 static void render_up_to(int last_tact);
 static void skip_drawn_tacts(void);
 
+#pragma region Drawing the cells
 // Two versions of the functions that work on many pixels at once: with AVX2, and in plain C for the processors without it (ARM).
 // Both give the same pixels
 #ifdef __AVX2__
@@ -294,7 +295,9 @@ static inline uint8_t ink_edges(uint8_t ink_pixels)
 {
     return ink_pixels ^ (uint8_t)((ink_pixels >> 1) | (last_cell_ink_pixels << 7));
 }
+#pragma endregion
 
+#pragma region Catch-up
 // cell_addr is the pixel address of the cell in the frame (its column), pixel_addr and attr_addr what the ULA reads (snow changes them)
 static inline void render_screen_cell(uint32_t* ptr, uint16_t cell_addr, uint16_t pixel_addr, uint16_t attr_addr)
 {
@@ -455,7 +458,9 @@ void ULA_get_frame_in_progress(uint32_t* frame, uint32_t* previous_frame)
         memcpy(previous_frame + t->screen_buffer_index, ULA_frame + t->screen_buffer_index, size);
     }
 }
+#pragma endregion
 
+#pragma region Table of the T-states
 // What each T-state draws, and where. The other fields get their default value
 static void set_tact_drawing(void)
 {
@@ -621,7 +626,9 @@ static void build_tact_info(void)
 
     list_draw_tacts();
 }
+#pragma endregion
 
+#pragma region Colours
 static uint32_t grb_to_color(uint8_t grb)
 {
     const unsigned g = (grb >> 5) & 0x07;
@@ -706,7 +713,9 @@ static void build_color_tables(void)
         border_edge[color] = mix_late_color(PALETTE[color], PALETTE[7]);
     }
 }
+#pragma endregion
 
+#pragma region Clock
 // Advances the clock. Before each T-state whose count is a multiple of 16 the devices run; then the T-states are counted, and the frame
 // ends after its last one. Done in runs up to the next device tick; the drawing catches up later (render_up_to)
 static inline void advance(int tacts)
@@ -745,7 +754,9 @@ static inline void contended_tacts(uint16_t addr, int tacts, bool allowed, bool 
     ULA_contended_tacts += wait;
     advance(wait + tacts);
 }
+#pragma endregion
 
+#pragma region Start and end
 void ULA_init(void)
 {
     tacts_per_frame = Model_current->tacts_per_frame;
@@ -785,7 +796,9 @@ void ULA_clean_up(void)
     next_draw = 0;
     first_draw = 0;
 }
+#pragma endregion
 
+#pragma region T-states of the CPU
 void ULA_tact(void)
 {
     advance(1);
@@ -877,7 +890,9 @@ void ULA_m1_t4_tact(uint16_t addr)
 
     advance(1);
 }
+#pragma endregion
 
+#pragma region Ports and floating bus
 void ULA_io_pre_tacts(uint16_t addr)
 {
     if (Settings_current.display.ulaplus && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
@@ -972,7 +987,9 @@ void ULA_port_write(uint8_t data)
     ULA_render_catch_up();
     ULA_port_data = data;
 }
+#pragma endregion
 
+#pragma region ULAplus
 void ULA_ulaplus_register_write(uint8_t value)
 {
     plus_register = value;
@@ -1015,7 +1032,9 @@ uint8_t ULA_ulaplus_data_read(void)
 
     return plus_palette[plus_register & ULAPLUS_SUBGROUP_MASK];
 }
+#pragma endregion
 
+#pragma region Keyboard, clock and frames
 void ULA_set_current_tact(int tact)
 {
     ULA_current_tact = tact;
@@ -1074,7 +1093,9 @@ void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels)
         }
     }
 }
+#pragma endregion
 
+#pragma region Saved state
 void ULA_get_internal_state(ULA_InternalState* state)
 {
     state->device_tact = (int)(ULA_tacts & DEVICES_PERIOD_MASK);
@@ -1153,7 +1174,9 @@ void ULA_set_picture(const ULA_Picture* picture)
     ULA_border_snow_tact = picture->border_snow_tact;
     ULA_border_snow_data = picture->border_snow_data;
 }
+#pragma endregion
 
+#pragma region Bus noise
 // Called before each frame. The bus noise is only stored for the frames that are drawn: the others keep the last picture and its noise
 void ULA_start_bus_noise(void)
 {
@@ -1172,3 +1195,4 @@ void ULA_start_bus_noise(void)
     }
     bus_noise_on = on;
 }
+#pragma endregion

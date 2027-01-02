@@ -268,6 +268,7 @@ static const State_Part STATE_PARTS[] =
 
 #define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
 
+#pragma region Drive, head and tracks
 static uint16_t sector_bytes(uint8_t n)
 {
     return (uint16_t)(128u << (n > 8 ? 8 : n));
@@ -420,7 +421,9 @@ static uint8_t drive_st3(int unit, int head)
 
     return st3;
 }
+#pragma endregion
 
+#pragma region Results and interrupts
 static void update_ready(int unit)
 {
     Drive* d = &drives[unit];
@@ -483,7 +486,9 @@ static void finish(uint8_t ic, uint8_t st1, uint8_t st2)
 
     begin_result(7, true);
 }
+#pragma endregion
 
+#pragma region Seeks
 static void start_seek(int unit, uint8_t target, bool recalibrate);
 
 static void seek_done(int unit, uint8_t st0)
@@ -605,7 +610,9 @@ static void start_seek(int unit, uint8_t target, bool recalibrate)
 
     seek_eval(unit);
 }
+#pragma endregion
 
+#pragma region Search of a sector
 static void search_failed(void)
 {
     uint8_t st1 = 0;
@@ -950,7 +957,9 @@ static void sector_done(void)
 
     advance_sector();
 }
+#pragma endregion
 
+#pragma region Execution of the commands
 static bool cpu_late(void)
 {
     return ++op.stall >= UPD_TIMEOUT_TICKS;
@@ -1524,7 +1533,9 @@ static void byte_tick(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region Commands and ports
 static int command_length(uint8_t first)
 {
     switch (first & 0x1f)
@@ -1770,7 +1781,9 @@ static void write_data(uint8_t value)
             break;
     }
 }
+#pragma endregion
 
+#pragma region Reading a .dsk
 static void free_track(UPD_Track* t)
 {
     for (int i = 0; i < t->sector_count; i++)
@@ -1979,7 +1992,9 @@ static bool can_save_standard(const UPD_Disk* disk, uint32_t* track_size)
     *track_size = common;
     return true;
 }
+#pragma endregion
 
+#pragma region Clock and state
 void UPD_set_motor(bool on)
 {
     UPD_motor = on;
@@ -2084,7 +2099,9 @@ void UPD_clean_up(void)
         UPD_eject_disk((uint8_t)i);
     }
 }
+#pragma endregion
 
+#pragma region Inserting, saving and ejecting disks
 static void put_disk(int unit, UPD_Disk* disk)
 {
     UPD_disks[unit] = disk;
@@ -2346,7 +2363,9 @@ bool UPD_save_disk(int unit, const char* file_name)
     disk->modified = false;
     return true;
 }
+#pragma endregion
 
+#pragma region Ports
 uint8_t UPD_io_read(uint16_t port)
 {
     sync_to_source();
@@ -2376,3 +2395,4 @@ void UPD_io_write(uint16_t port, uint8_t value)
             break;
     }
 }
+#pragma endregion

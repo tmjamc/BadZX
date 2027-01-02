@@ -180,6 +180,7 @@ static bool save_tape;
 static DiskType disk_type;
 static DiskActivity disk_activity;
 
+#pragma region What the runner replaces of BadZX
 void Keyboard_update(void)
 {
     uint8_t rows[KEY_MATRIX_ROWS];
@@ -215,7 +216,9 @@ void Audio_tact(void)
     Beeper_update_sample();
     Tape_player_get_signal(false);
 }
+#pragma endregion
 
+#pragma region Lists and events
 static bool press_key(const char* name, uint8_t* rows)
 {
     for (size_t i = 0; i < sizeof(KEY_NAMES) / sizeof(KEY_NAMES[0]); i++)
@@ -399,7 +402,9 @@ static int parse_events(char* text, Event* events)
 
     return count;
 }
+#pragma endregion
 
+#pragma region Screenshots and texts
 static void write_big_endian32(FILE* file, uint32_t value)
 {
     const uint8_t bytes[4] = { (uint8_t)(value >> 24), (uint8_t)(value >> 16), (uint8_t)(value >> 8), (uint8_t)value };
@@ -620,7 +625,9 @@ static void save_transcript(const char* output_folder, int index, const char* pa
 
     fclose(file);
 }
+#pragma endregion
 
+#pragma region ROMs
 // After Spectrum_init the CPU is at its reset state, so the machine starts from the new ROM
 static bool load_rom(const char* path)
 {
@@ -648,7 +655,9 @@ static bool load_rom(const char* path)
     free(data);
     return loaded;
 }
+#pragma endregion
 
+#pragma region RZX playback and recording
 static bool rzx_test; // The test plays an RZX recording, and stops at its end
 
 static void print_rzx_blocks(const Rzx_Recording* recording)
@@ -1099,7 +1108,9 @@ static void check_recording(const char* name, const Snapshot_Z80* recorded)
         printf("    RZX disk: %s by the recorded run, %s by the playback\n", written ? "changed" : "not changed", *modified ? "CHANGED" : "not changed");
     }
 }
+#pragma endregion
 
+#pragma region Loading the tests, disks and tapes
 static bool load_disk(const Test_ListModel* model, const char* path, DiskType type)
 {
     const bool loaded = type == DISK_BETA
@@ -1291,7 +1302,9 @@ static void print_saved_tape(void)
 
     free(data);
 }
+#pragma endregion
 
+#pragma region Rewind
 static void press_keys(int frame, const Event* events, int event_count)
 {
     memset(keyboard_rows, 0, sizeof(keyboard_rows));
@@ -1439,7 +1452,9 @@ static void check_rewind(int frames, const Event* events, int event_count)
     printf("    Rewind: %d of %d ends identical, %d states after going on from one\n", same, REWIND_CHECKS, Rewind_count());
     Machine_state_free(end);
 }
+#pragma endregion
 
+#pragma region Running the tests
 static void run_test(int index, const Test_ListModel* model, int frames, const char* path, const Event* events, int event_count, const char* output_folder)
 {
     memset(&Settings_current, 0, sizeof(Settings_current));
@@ -1704,3 +1719,4 @@ int main(int argc, char** argv)
     free(transcript);
     return 0;
 }
+#pragma endregion

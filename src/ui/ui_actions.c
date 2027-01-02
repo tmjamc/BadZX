@@ -91,6 +91,7 @@
 // What waits for the answer about the recording in progress
 static void(*recording_action)(void);
 
+#pragma region Opening files
 static void stop_recording_and_go_on(void)
 {
     Rzx_record_stop();
@@ -204,7 +205,9 @@ static void on_select_file(const char* file_name)
         on_select_pokes(file_name);
     }
 }
+#pragma endregion
 
+#pragma region Saving files
 // The file that waits for the user to confirm that it is replaced, and what saves it
 static char replace_path[PATHS_SIZE];
 static void(*replace_save)(const char*);
@@ -304,7 +307,9 @@ static void on_finish_rzx_file(const char* file_name)
 
     save_rzx_file(file_name, MESSAGE_RZX_FINISH_PATH_TOO_LONG, Main_finish_rzx);
 }
+#pragma endregion
 
+#pragma region New tapes
 static bool tape_not_created = false; // The new tape for what the Spectrum is saving
 
 static void create_tape(const char* file_name)
@@ -380,7 +385,9 @@ static void on_new_tape_file(const char* file_name)
 
     save_file(file_name, added_extension, MESSAGE_TAPE_PATH_TOO_LONG, create_tape);
 }
+#pragma endregion
 
+#pragma region Saving disks
 // The disk being saved or created, and what to do with the file chosen for it
 static bool saves_beta_disk;
 static int saved_drive;
@@ -568,7 +575,9 @@ void UI_action_ask_p3dos_disk_changes(const char* title, int drive, void(*action
 {
     ask_disk_changes(title, 1 << (BETA_DRIVE_COUNT + drive), action);
 }
+#pragma endregion
 
+#pragma region New disks
 static char new_disk_path[PATHS_SIZE];
 
 static void insert_new_disk(void)
@@ -671,7 +680,9 @@ void UI_action_update_disks(void)
         UI_action_quit();
     }
 }
+#pragma endregion
 
+#pragma region Opening and saving: the actions
 static inline void close_context(void)
 {
     if (UI_window_find_index(&UI_window_context_menu) != -1)
@@ -773,7 +784,9 @@ static void open_record_dialog(void)
 {
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_RZX, on_record_rzx_file);
 }
+#pragma endregion
 
+#pragma region RZX recordings
 // Asks for the file first: the recording starts when it's accepted. A recording that goes on keeps its file, unless it's already written
 void UI_action_record_rzx(void)
 {
@@ -824,7 +837,9 @@ void UI_action_stop_rzx(void)
     close_context();
     Main_stop_rzx();
 }
+#pragma endregion
 
+#pragma region Screenshot, pause, reset and NMI
 void UI_action_save_media(void)
 {
     close_context();
@@ -933,7 +948,9 @@ void UI_action_update_magic_button(void)
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, MESSAGE_MAGIC_MISSED);
     }
 }
+#pragma endregion
 
+#pragma region DivMMC, ROMs and models
 static void show_file_error(const char* first_line, const char* reason, const char* path)
 {
     // The name in its own line, as the folder can be wider than the window
@@ -1056,7 +1073,9 @@ void UI_action_select_model(void)
     close_context();
     UI_window_settings_open(&UI_settings_model);
 }
+#pragma endregion
 
+#pragma region Saving to tape
 void UI_action_new_tape(void)
 {
     UI_window_open_file_open(UI_OPEN_FILE_MODE_SAVE, FILE_TYPE_TAP, on_new_tape_file);
@@ -1265,7 +1284,9 @@ static void toggle_manager(UI_Window* window, void(*open)(void))
         UI_window_close(window, true);
     }
 }
+#pragma endregion
 
+#pragma region Windows and display
 void UI_action_tape_manager(void)
 {
     toggle_manager(&UI_window_tape_manager, UI_window_tape_manager_open);
@@ -1379,7 +1400,9 @@ void UI_action_settings(void)
     close_context();
     UI_window_settings_open(NULL);
 }
+#pragma endregion
 
+#pragma region Help
 // Returns the message of the error, or NULL
 static const char* open_manual(void)
 {
@@ -1439,7 +1462,9 @@ void UI_action_about(void)
     close_context();
     UI_window_about_open();
 }
+#pragma endregion
 
+#pragma region Closing BadZX
 static void close_app_now(void)
 {
     closing = true;
@@ -1557,7 +1582,9 @@ void UI_action_quit(void)
 
     ask_disks_and_close();
 }
+#pragma endregion
 
+#pragma region Running an action by its shortcut
 void UI_action_run(Shortcuts_Action action)
 {
     static void(* const actions[SHORTCUTS_ACTION_COUNT])(void) =
@@ -1599,3 +1626,4 @@ void UI_action_run(Shortcuts_Action action)
         actions[action]();
     }
 }
+#pragma endregion

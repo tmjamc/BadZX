@@ -112,6 +112,7 @@ static bool rzx_autosave_running = false;
 static bool rzx_autosave_failed = false; // It has already been told
 static int64_t rzx_autosave_tick;
 
+#pragma region Messages
 // Returned strings are literals: the notification window keeps the pointer, not a copy
 static const char* snapshot_result_message(bool load, Snapshot_Z80Result result)
 {
@@ -220,7 +221,9 @@ static void notify_rzx_playback(void)
 
     UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, rzx_message);
 }
+#pragma endregion
 
+#pragma region RZX playback
 void Main_seek_rzx(uint32_t frame)
 {
     if ((Rzx_recording && !Rzx_record_review()) || !Rzx_playing || Rzx_take_over_pending)
@@ -298,7 +301,9 @@ static void update_rzx_end(void)
         UI_window_notification_notify(UI_NOTIFICATION_TYPE_MESSAGE, UI_TEXT_ICON_STOP " Playback finished.");
     }
 }
+#pragma endregion
 
+#pragma region RZX recording
 // Tells how a recording was written. If it failed, asks for another name: the recording is still in memory
 static void notify_rzx_written(void)
 {
@@ -519,7 +524,9 @@ void Main_undo_rzx_cut(void)
         rzx_autosave_due = true;
     }
 }
+#pragma endregion
 
+#pragma region Rewind
 static void show_rewind(int index)
 {
     Main_rewind_index = index;
@@ -652,7 +659,9 @@ void Main_cancel_rewind(void)
     end_rewind();
     Main_set_paused(rewind_was_paused);
 }
+#pragma endregion
 
+#pragma region Loading and saving files
 static void free_file_job(FileJob* job)
 {
     Snapshot_z80_free(job->snapshot);
@@ -754,7 +763,9 @@ static void snapshot_save_done(void* data, bool completed)
 
     free_file_job(job);
 }
+#pragma endregion
 
+#pragma region Emulation thread
 static inline void process_requests(void)
 {
     if (rzx_ready != NULL)
@@ -1025,7 +1036,9 @@ static void thread_run(void* data)
     Display_in_thread_clean_up();
     Display_unlock();
 }
+#pragma endregion
 
+#pragma region Start and end
 bool Main_init(void)
 {
     if (!Display_init() || !Audio_init())
@@ -1052,7 +1065,9 @@ void Main_clean_up(void)
 
     Audio_clean_up();
 }
+#pragma endregion
 
+#pragma region Requests of the UI
 void Main_reset(void)
 {
     reset_request = true;
@@ -1150,7 +1165,9 @@ void Main_finish_rzx(const char* file_name)
 
     Jobs_run_save(rzx_save_work, rzx_finish_done, save);
 }
+#pragma endregion
 
+#pragma region Start and stop of the thread
 bool Main_start(void)
 {
     // The emulation can go on with the normal priority
@@ -1178,7 +1195,9 @@ void Main_stop(void)
     Platform_thread_wait_from_window(thread);
     thread = NULL;
 }
+#pragma endregion
 
+#pragma region Pause and debugger
 void Main_stop_in_debugger(void)
 {
     debugger_stop_request = true;
@@ -1217,3 +1236,4 @@ void Main_run_new_machine(void)
     Debugger_continue();
     Main_set_paused(false);
 }
+#pragma endregion

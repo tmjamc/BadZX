@@ -209,6 +209,7 @@ static int64_t game_ticks = 0;
 static void(*on_select_file)(const char*);
 static bool keep_open = false;
 
+#pragma region Rows of the table
 static void free_rows(UI_TableRow* rows, int count)
 {
     for (int i = 0; i < count; i++)
@@ -406,7 +407,9 @@ static void add_zip_entry(void* data, const char* name, uint64_t size, time_t ti
     }
     free(folder);
 }
+#pragma endregion
 
+#pragma region Listing a folder or a zip
 static void listing_work(void* data)
 {
     Listing* listing = data;
@@ -630,7 +633,9 @@ static void get_files(const char* path, const char* selected_file)
 
     Jobs_run(listing_work, listing_done, listing);
 }
+#pragma endregion
 
+#pragma region Volumes and folders of the user
 static void volumes_work(void* data)
 {
     Volumes* volumes = data;
@@ -688,7 +693,9 @@ static void home_folders_list_click(void)
 {
     get_files(user_folders_paths[user_folders_list.selected_index], NULL);
 }
+#pragma endregion
 
+#pragma region Buttons and boxes
 static void button_parent_click(void)
 {
     char buffer[PATHS_SIZE + 1];
@@ -798,7 +805,9 @@ static void button_cancel_click(void)
 {
     UI_window_close(&UI_window_open_file, true);
 }
+#pragma endregion
 
+#pragma region Panel of the game
 // The files that are chosen from another window, which aren't games
 static bool is_part_filter(uint16_t filter)
 {
@@ -1073,7 +1082,9 @@ static void select_next_model(void)
 {
     select_model((model_choice + 1) % Model_choice_count());
 }
+#pragma endregion
 
+#pragma region Drawing
 static void render(UI_Window* window)
 {
     if (!UI_window_render(window))
@@ -1208,7 +1219,9 @@ static void render(UI_Window* window)
         button_ok_click();
     }
 }
+#pragma endregion
 
+#pragma region Keyboard
 static void on_key(uint8_t key)
 {
     if (key == KEYBOARD_KEY_BACKSPACE)
@@ -1307,7 +1320,9 @@ static void on_char(uint32_t c)
     UI_edit_select_all(&edit_file_name);
     UI_edit_char_event(&edit_file_name, c, true, false, false, false);
 }
+#pragma endregion
 
+#pragma region Opening and closing the dialog
 static void on_close(void)
 {
     open_single_file = false;
@@ -1462,3 +1477,4 @@ void UI_window_open_file_keep_open(void)
 {
     keep_open = true;
 }
+#pragma endregion

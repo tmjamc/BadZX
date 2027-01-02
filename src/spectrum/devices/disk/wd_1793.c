@@ -340,6 +340,7 @@ static const State_Part STATE_PARTS[] =
 
 #define STATE_PART_COUNT ((int)(sizeof(STATE_PARTS) / sizeof(STATE_PARTS[0])))
 
+#pragma region Disk data and images
 static void led_on(int value)
 {
     WD_drive = selected_disk_index;
@@ -447,7 +448,9 @@ static void scl_to_trd(WD_Disk* disk, uint8_t* trd_track_0)
 
     disk->scl_data_offset = (9 + (number_of_files * 14)) - 4096;
 }
+#pragma endregion
 
+#pragma region Steps of the disk under the head
 static void disk_step_read(void)
 {
     WD_Disk* disk = WD_disks[selected_disk_index];
@@ -604,7 +607,9 @@ static void disk_step_write(uint8_t byte)
         }
     }
 }
+#pragma endregion
 
+#pragma region Commands of the head (type I)
 // Stops the current command without an interrupt, as Force Interrupt does.
 static void stop_command(void)
 {
@@ -767,7 +772,9 @@ static void end_type_i(void)
         end_process();
     }
 }
+#pragma endregion
 
+#pragma region Commands of sectors and tracks (types II and III)
 // Read Address: gives the bytes of a sector header to the CPU
 static void read_address_byte(void)
 {
@@ -1168,7 +1175,9 @@ static void write_track_byte(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region State machine
 // Runs the current stage of the command
 static void process(void)
 {
@@ -1515,7 +1524,9 @@ static void write_step(uint8_t disk_index, uint8_t signal)
     byte_to_write = byte_at_head;
     process();
 }
+#pragma endregion
 
+#pragma region Ports, clock and state
 void WD_io_write(uint16_t port, uint8_t value)
 {
     switch (port & 0x00ff)
@@ -1979,7 +1990,9 @@ void WD_clean_up(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region Inserting, saving and ejecting disks
 // The disk keeps the buffer, or it's freed if it isn't a right image. The path can be NULL
 static bool insert_image(int unit, uint8_t* buffer, size_t length, const char* path)
 {
@@ -2247,3 +2260,4 @@ bool WD_get_boot_file(int unit, uint8_t name[WD_FILE_NAME_LENGTH])
 
     return found;
 }
+#pragma endregion

@@ -103,6 +103,7 @@ static const float font_baseline[TEXT_FONT_COUNT] = { 18.0f, 17.0f, MONO_BASELIN
 
 static Font current_font = FONT_NORMAL;
 
+#pragma region Tables of the glyphs
 static const Glyph glyphs_large[] =
 {
     /*    00 */ { 0 },                          // EOS
@@ -927,7 +928,9 @@ static const int kerning_counts[TEXT_FONT_COUNT] =
     (int)(sizeof(kernings_small) / sizeof(kernings_small[0])),
     0
 };
+#pragma endregion
 
+#pragma region Fonts and textures
 static void build_kerning_table(void)
 {
     for (int i = 0; i < TEXT_FONT_COUNT; i++)
@@ -1020,7 +1023,9 @@ static void load_texture_2x(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region Drawing the glyphs
 static void begin_render(const float rgba[4])
 {
     glUseProgram(shader_id);
@@ -1056,7 +1061,9 @@ static void build_mono_glyphs(void)
         }
     }
 }
+#pragma endregion
 
+#pragma region Start and end
 void UI_text_init(void)
 {
     build_mono_glyphs();
@@ -1098,7 +1105,9 @@ void UI_text_clean_up(void)
     glDeleteTextures(1, &texture);
     glDeleteTextures(1, &texture_2x);
 }
+#pragma endregion
 
+#pragma region Texts and images
 void UI_text_render(const char* text, float x, float y, const float rgba[4])
 {
     UI_text_render_trim(text, x, y, rgba, 0.0f);
@@ -1267,7 +1276,9 @@ void UI_text_render_texture(unsigned int texture_id, float x, float y, float wid
     glBindTexture(GL_TEXTURE_2D, texture_id);
     draw_quads(1);
 }
+#pragma endregion
 
+#pragma region Sizes of a text
 float UI_text_line_height(void)
 {
     return font_line_height[current_font];
@@ -1353,3 +1364,4 @@ void UI_text_set_font(const char* font)
 {
     select_font((uint8_t)font[0]);
 }
+#pragma endregion

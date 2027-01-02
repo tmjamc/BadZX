@@ -67,6 +67,7 @@ static bool skip_control_char = false;
 
 static UI_Edit* pasting_edit = NULL;
 
+#pragma region Characters and carets
 static int text_length(const UI_Edit* edit)
 {
     return (int)strlen(edit->text);
@@ -187,7 +188,9 @@ static int caret_index_at(const UI_Edit* edit, float x)
 
     return x - left >= (right - left) * 0.5f ? end : start;
 }
+#pragma endregion
 
+#pragma region Words
 static int char_class(char c)
 {
     const unsigned char u = (unsigned char)c;
@@ -288,7 +291,9 @@ static void word_range_at(const UI_Edit* edit, int pos, int* start, int* end)
     *start = s;
     *end = e;
 }
+#pragma endregion
 
+#pragma region Changing the text
 static void begin_edit(UI_Edit* edit, uint8_t kind)
 {
     const bool continues = kind != EDIT_KIND_OTHER && edit->last_edit == kind && edit->last_edit_caret == edit->caret_position && edit->caret_start == edit->caret_position;
@@ -368,7 +373,9 @@ static int insert_text(UI_Edit* edit, const char* s, int count)
 
     return count;
 }
+#pragma endregion
 
+#pragma region Selection, clipboard and undo
 bool UI_edit_has_selection(const UI_Edit* edit)
 {
     return edit->caret_start != edit->caret_position && edit->caret_position >= 0;
@@ -475,7 +482,9 @@ void UI_edit_undo(UI_Edit* edit)
     edit->last_edit = EDIT_KIND_NONE;
     reset_caret_blink();
 }
+#pragma endregion
 
+#pragma region Mouse
 static void mouse_pressed(UI_Edit* edit, float x)
 {
     const int64_t now = Platform_get_ticks();
@@ -542,7 +551,9 @@ static void mouse_dragged(UI_Edit* edit, float x)
         }
     }
 }
+#pragma endregion
 
+#pragma region Drawing
 bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, float* y)
 {
     if (dragging && !UI_mouse_button_pressed[0])
@@ -657,7 +668,9 @@ bool UI_edit_render(const UI_Window* parent_window, UI_Edit* edit, float* x, flo
 
     return hover;
 }
+#pragma endregion
 
+#pragma region Keyboard
 static void move_caret(UI_Edit* edit, int position, bool extend)
 {
     edit->caret_position = position;
@@ -864,3 +877,4 @@ void UI_edit_char_event(UI_Edit* edit, uint32_t c, bool pressed, bool shift, boo
     insert_text(edit, text, length);
     end_edit(edit);
 }
+#pragma endregion

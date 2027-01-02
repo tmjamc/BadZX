@@ -15,8 +15,8 @@
 
 typedef struct
 {
-    uint8_t c, h, r, n;
-    uint8_t st1, st2;
+    uint8_t c, h, r, n; // Its ID, with the names of the datasheet: cylinder, head, record (its number) and size, 128 << n bytes
+    uint8_t st1, st2;   // What the controller answers when reading it
     uint16_t size;
     uint32_t data_length; // In the file, where it can be shorter than the sector, or have several copies of it
     uint8_t copies;
@@ -45,7 +45,7 @@ typedef struct
     bool write_protect;
     bool modified; // Something was written since it was inserted or saved
     bool extended;
-    bool have_weak;
+    bool has_weak_sectors; // With several copies, read one after the other
     UPD_Track tracks[UPD_MAX_TRACKS][UPD_MAX_SIDES];
 } UPD_Disk;
 

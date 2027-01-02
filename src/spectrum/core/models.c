@@ -71,6 +71,7 @@ const Model_Info MODEL_ZX_SPECTRUM_16K =
     .has_snow = true,
     .has_flash_bug = true,
     .has_narrow_ink = true,
+    .has_ear_fade = true,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -110,6 +111,7 @@ const Model_Info MODEL_ZX_SPECTRUM_48K =
     .has_snow = true,
     .has_flash_bug = true,
     .has_narrow_ink = true,
+    .has_ear_fade = true,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -149,6 +151,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K =
     .has_snow = true,
     .has_flash_bug = true,
     .has_narrow_ink = true,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -188,6 +191,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2 =
     .has_snow = true,
     .has_flash_bug = true,
     .has_narrow_ink = true,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -227,6 +231,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS2A =
     .has_snow = false,
     .has_flash_bug = false,
     .has_narrow_ink = false,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -266,6 +271,7 @@ const Model_Info MODEL_ZX_SPECTRUM_128K_PLUS3 =
     .has_snow = false,
     .has_flash_bug = false,
     .has_narrow_ink = false,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = false
 };
@@ -313,6 +319,7 @@ const Model_Info MODEL_INVES_SPECTRUM_PLUS =
     .has_snow = false,
     .has_flash_bug = false,
     .has_narrow_ink = false,
+    .has_ear_fade = false,
     .ay_3_8912 = false,
     .beta_disk = false
 };
@@ -352,6 +359,7 @@ const Model_Info MODEL_PENTAGON_128K =
     .has_snow = false,
     .has_flash_bug = false,
     .has_narrow_ink = false,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = true
 };
@@ -393,6 +401,7 @@ const Model_Info MODEL_SCORPION_256K =
     .has_snow = false,
     .has_flash_bug = false,
     .has_narrow_ink = false,
+    .has_ear_fade = false,
     .ay_3_8912 = true,
     .beta_disk = true
 };

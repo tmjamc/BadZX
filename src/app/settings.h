@@ -43,6 +43,7 @@
 #define SETTINGS_DEFAULT_QUIRKS_INVES_BORDER_SNOW       true
 #define SETTINGS_DEFAULT_QUIRKS_GHOST_KEYS              true
 #define SETTINGS_DEFAULT_QUIRKS_NARROW_INK              true
+#define SETTINGS_DEFAULT_QUIRKS_EAR_FADE                true
 #define SETTINGS_DEFAULT_QUIRKS_LATE_TIMINGS            false
 #define SETTINGS_DEFAULT_OPEN_FILE_RECENT_ENTRIES       20
 
@@ -232,6 +233,7 @@ typedef struct
     bool inves_border_snow;
     bool ghost_keys;
     bool narrow_ink;
+    bool ear_fade;     // Of the speaker bit in the EAR input (has_ear_fade)
     bool late_timings; // Only some machines have them, so it's off by default (Model_LateTimings)
 } Settings_Quirks;
 

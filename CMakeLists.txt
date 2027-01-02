@@ -433,7 +433,7 @@ else()
     target_compile_definitions(test_runner PRIVATE _DEFAULT_SOURCE)
 
     find_package(Threads REQUIRED)
-    target_link_libraries(test_runner PRIVATE Threads::Threads ${CMAKE_DL_LIBS} ${badzx_core_libraries})
+    target_link_libraries(test_runner PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m ${badzx_core_libraries})
 endif()
 
 # A few tests with files of the repository, whose screens must be the same on every system

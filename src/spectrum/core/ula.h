@@ -34,6 +34,8 @@ typedef struct
     bool plus_mode;
     uint8_t plus_register;
     uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
+    double ear_charge;      // Of the EAR input, when the speaker bit changed last
+    int speaker_tacts;      // Since then
 } ULA_InternalState;
 
 // The pictures, and the point where the frame is being drawn: what the state above leaves out, as a new frame draws it again
@@ -113,6 +115,7 @@ void ULA_draw_screen(const uint8_t* screen, uint32_t* pixels);
 void ULA_get_internal_state(ULA_InternalState* state);
 // After ULA_init and ULA_set_current_tact, when the clock starts from 0
 void ULA_set_internal_state(const ULA_InternalState* state);
+void ULA_replace_clock(int64_t tacts); // Another value for ULA_tacts, without any time passing
 void ULA_get_picture(ULA_Picture* picture); // Before ULA_get_internal_state: it draws up to this T-state
 void ULA_set_picture(const ULA_Picture* picture); // After everything else, also ULA_tacts
 

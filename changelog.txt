@@ -24,6 +24,8 @@ Joysticks
 
 Quirks
 ------
+- On the 16K and 48K, a program that reads back what it sends to the speaker sees it fade, as
+  on a real 48K. It can be turned off in Settings, Quirks.
 - Late timings: on some real 16K, 48K, 128K and +2 the interrupt comes 1 T-state earlier. It's
   off by default: turn it on in Settings, Quirks.
 

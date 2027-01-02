@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "models.h"
 #include "memory.h"
 #include "spectrum.h"
@@ -33,6 +34,14 @@
 #define PORT_FE_EAR                     0x40
 #define PORT_FE_SPEAKER                 0x10
 #define KEYBOARD_ROWS                   8
+
+// The fade of the EAR input after the speaker bit goes from 1 to 0, as its capacitors discharge. Fitted to the photos of Woodmass's Speaker 2 EAR
+// Test on a real 48K Issue 6A: after 37 T-states of speaker it already has the shortest one, and a long one fades in 630 T-states
+#define EAR_CHARGE_TACTS                500.0   // Time constants
+#define EAR_DISCHARGE_TACTS             1250.0
+#define EAR_THRESHOLD                   0.604   // The input is 1 over this part of the full charge
+#define EAR_SHORTEST_FADE_TACTS         60      // Between 12 and 112 in the photos
+#define EAR_SETTLED_TACTS               100000  // Nothing changes after them
 #define SPACE_KEY_ROW                   7
 #define SPACE_KEY_BIT                   0x01
 
@@ -163,6 +172,10 @@ static uint8_t last_cell_ink_pixels;    // and its pixels drawn with the ink, af
 static uint8_t plus_register;
 static uint8_t plus_palette[ULA_PLUS_PALETTE_SIZE];
 static uint32_t plus_colors[ULA_PLUS_PALETTE_SIZE];
+
+static double ear_charge;               // The charge of the EAR input when the speaker bit changed last, from 0 to 1
+static int64_t speaker_change_tacts;    // ULA_tacts then
+static int ear_fade_tacts;              // How long the input stays at 1 since then, when the bit went to 0
 
 static void render_up_to(int last_tact);
 static void rebuild_border_colors(void);
@@ -779,6 +792,8 @@ void ULA_init(void)
     flash_mask = 0x7f;
     disable_render_counter = 0;
     ULA_port_data = 0xff;
+    ear_charge = 0.0;
+    speaker_change_tacts = 0;
     ULA_border_snow_tact = NO_BORDER_SNOW_TACT;
     ULA_border_snow_data = 0x00;
     ULA_bus_noise = NULL;
@@ -893,6 +908,30 @@ void ULA_m1_t4_tact(uint16_t addr)
 #pragma endregion
 
 #pragma region Ports and floating bus
+static int get_speaker_tacts(void)
+{
+    return (int)min(ULA_tacts - speaker_change_tacts, EAR_SETTLED_TACTS);
+}
+
+static double get_ear_charge(void)
+{
+    return (ULA_port_data & PORT_FE_SPEAKER) != 0
+        ? 1.0 - (1.0 - ear_charge) * exp(-get_speaker_tacts() / EAR_CHARGE_TACTS)
+        : ear_charge * exp(-get_speaker_tacts() / EAR_DISCHARGE_TACTS);
+}
+
+// After the speaker bit changes. It only matters when it goes to 0
+static void update_ear_fade(void)
+{
+    const int tacts = ear_charge > EAR_THRESHOLD ? (int)(EAR_DISCHARGE_TACTS * log(ear_charge / EAR_THRESHOLD)) : 0;
+    ear_fade_tacts = max(tacts, EAR_SHORTEST_FADE_TACTS);
+}
+
+static inline bool is_ear_fading(void)
+{
+    return Model_current->has_ear_fade && Settings_current.quirks.ear_fade && ULA_tacts - speaker_change_tacts < ear_fade_tacts;
+}
+
 void ULA_io_pre_tacts(uint16_t addr)
 {
     if (Settings_current.display.ulaplus && (addr == ULAPLUS_PORT_REGISTER || addr == ULAPLUS_PORT_DATA))
@@ -949,7 +988,7 @@ uint8_t ULA_io_read(uint16_t addr)
 {
     // The EAR input also sees the speaker output (bit 4 of the last write, as an Issue 3 48K), except on the +2A and +3 (Fuse, Es.pectrum).
     // Not while the tape plays: its signal drives the input (azesmbog's Non-Standard Tape Test writes bit 4 while it loads)
-    const bool speaker = !Model_current->has_gate_array && !Tape_player_is_playing && (ULA_port_data & PORT_FE_SPEAKER) != 0;
+    const bool speaker = !Model_current->has_gate_array && !Tape_player_is_playing && ((ULA_port_data & PORT_FE_SPEAKER) != 0 || is_ear_fading());
     uint8_t data = PORT_FE_UNUSED_BITS | PORT_FE_KEY_BITS | (Tape_player_get_signal(true) != speaker ? PORT_FE_EAR : 0);
 
     Tape_player_detect_loader();
@@ -985,7 +1024,20 @@ uint8_t ULA_read_gate_array_bus(void)
 void ULA_port_write(uint8_t data)
 {
     ULA_render_catch_up();
+
+    const bool speaker_changes = ((data ^ ULA_port_data) & PORT_FE_SPEAKER) != 0;
+    if (speaker_changes)
+    {
+        ear_charge = get_ear_charge();
+        speaker_change_tacts = ULA_tacts;
+    }
+
     ULA_port_data = data;
+
+    if (speaker_changes)
+    {
+        update_ear_fade();
+    }
 }
 #pragma endregion
 
@@ -1102,6 +1154,8 @@ void ULA_get_internal_state(ULA_InternalState* state)
     state->current_frame = ULA_current_frame;
     state->snow_active_phase = snow_active_phase;
     state->port_data = ULA_port_data;
+    state->ear_charge = ear_charge;
+    state->speaker_tacts = get_speaker_tacts();
     state->plus_mode = plus_mode;
     state->plus_register = plus_register;
     memcpy(state->plus_palette, plus_palette, sizeof(plus_palette));
@@ -1124,6 +1178,16 @@ void ULA_set_internal_state(const ULA_InternalState* state)
     }
     plus_on = plus_mode && Settings_current.display.ulaplus;
     rebuild_border_colors();
+
+    ear_charge = state->ear_charge;
+    speaker_change_tacts = ULA_tacts - state->speaker_tacts;
+    update_ear_fade();
+}
+
+void ULA_replace_clock(int64_t tacts)
+{
+    speaker_change_tacts += tacts - ULA_tacts;
+    ULA_tacts = tacts;
 }
 
 void ULA_get_picture(ULA_Picture* picture)

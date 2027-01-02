@@ -118,7 +118,7 @@ static void add_state(void)
 static void restore(const State* state)
 {
     Machine_state_apply(state->machine);
-    ULA_tacts = state->tacts;
+    ULA_replace_clock(state->tacts);
     Beeper_init(); // It measures from the clock
     ZX_printer_sync_clock();
     Tape_player_set_state(&state->tape);

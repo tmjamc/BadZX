@@ -1488,7 +1488,7 @@ static void set_settings(const Test_ListModel* model)
     Settings_current.devices.tape_auto_start_stop = true;
     Settings_current.devices.tape_fast_loading = true;
     Settings_current.devices.tape_instant_loading = !no_instant;
-    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink, .late_timings = late_timings };
+    Settings_current.quirks = (Settings_Quirks){ .floating_bus = true, .snow = true, .flash_bug = true, .inves_border_snow = true, .ghost_keys = true, .narrow_ink = narrow_ink, .ear_fade = true, .late_timings = late_timings };
     Settings_current.devices.joysticks[0].type = kempston ? JOYSTICK_TYPE_KEMPSTON : JOYSTICK_TYPE_NONE;
 }
 

@@ -2,15 +2,13 @@
 
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#include "app_internal.h"
 #include "settings.h"
 #include "paths.h"
 #include "platform.h"
 #include "str.h"
-#include "keyboard.h"
-#include "kempston_mouse.h"
 #include "main.h"
 #include "display.h"
 #include "game_controller.h"
@@ -35,23 +33,8 @@
 #endif
 
 #define WINDOW_TITLE        "BadZX"
-#define WHEEL_UNITS         120  // Of the UI, for each step of the wheel
 #define FRAMES_PER_SECOND   50
 #define CONTROLLER_POLL_SECONDS 0.004 // While a controller is connected
-
-#define CAPS_LOCK_TICKS     (PLATFORM_TICKS_PER_SECOND * 60 / 1000) // Three frames
-
-// What the other threads ask the main thread, the only one that can use the windows
-#define REQUEST_CLOSE       0x01
-#define REQUEST_FULL_SCREEN 0x02
-#define REQUEST_UI_DETACH   0x04
-#define REQUEST_COPY        0x08
-#define REQUEST_PASTE       0x10
-#define REQUEST_RATE        0x20
-#define REQUEST_UI_SCALE    0x40
-#define REQUEST_UI_CLOSE    0x80
-#define REQUEST_ASK_CLOSE   0x100
-#define REQUEST_MOUSE       0x200
 
 #define CLOSE_QUESTION_SECONDS 2 // Closing again after this time without an answer of the emulation thread closes without asking
 
@@ -73,46 +56,14 @@ typedef struct
     int bottom;
 } WindowFrame;
 
-typedef struct
-{
-    int key;
-    uint8_t code;
-} KeyCode;
-
 GLFWwindow* App_main_window = NULL;
 GLFWwindow* App_ui_window = NULL;
-bool App_cursor_outside_client = false;
 float App_main_window_scale = 1.0f;
 float App_ui_window_scale = 1.0f;
 int App_ui_window_width = 0; // Also maximized
 int App_ui_window_height = 0;
 int App_refresh_rates[APP_REFRESH_RATES_MAX];
 int App_refresh_rate_count = 0;
-
-static const KeyCode KEY_CODES[] =
-{
-    { GLFW_KEY_BACKSPACE, KEYBOARD_KEY_BACKSPACE }, { GLFW_KEY_TAB, KEYBOARD_KEY_TAB }, { GLFW_KEY_ENTER, KEYBOARD_KEY_RETURN }, { GLFW_KEY_KP_ENTER, KEYBOARD_KEY_RETURN },
-    { GLFW_KEY_LEFT_SHIFT, KEYBOARD_KEY_SHIFT }, { GLFW_KEY_RIGHT_SHIFT, KEYBOARD_KEY_SHIFT },
-    { GLFW_KEY_LEFT_CONTROL, KEYBOARD_KEY_CONTROL }, { GLFW_KEY_RIGHT_CONTROL, KEYBOARD_KEY_CONTROL },
-    { GLFW_KEY_LEFT_ALT, KEYBOARD_KEY_ALT }, { GLFW_KEY_RIGHT_ALT, KEYBOARD_KEY_ALT },
-    { GLFW_KEY_CAPS_LOCK, KEYBOARD_KEY_CAPS_LOCK }, { GLFW_KEY_ESCAPE, KEYBOARD_KEY_ESCAPE }, { GLFW_KEY_SPACE, KEYBOARD_KEY_SPACE },
-    { GLFW_KEY_PAGE_UP, KEYBOARD_KEY_PAGE_UP }, { GLFW_KEY_PAGE_DOWN, KEYBOARD_KEY_PAGE_DOWN },
-    { GLFW_KEY_END, KEYBOARD_KEY_END }, { GLFW_KEY_HOME, KEYBOARD_KEY_HOME },
-    { GLFW_KEY_LEFT, KEYBOARD_KEY_LEFT }, { GLFW_KEY_UP, KEYBOARD_KEY_UP }, { GLFW_KEY_RIGHT, KEYBOARD_KEY_RIGHT }, { GLFW_KEY_DOWN, KEYBOARD_KEY_DOWN },
-    { GLFW_KEY_INSERT, KEYBOARD_KEY_INSERT }, { GLFW_KEY_DELETE, KEYBOARD_KEY_DELETE },
-    { GLFW_KEY_F1, KEYBOARD_KEY_F1 }, { GLFW_KEY_F2, KEYBOARD_KEY_F2 }, { GLFW_KEY_F3, KEYBOARD_KEY_F3 }, { GLFW_KEY_F4, KEYBOARD_KEY_F4 },
-    { GLFW_KEY_F5, KEYBOARD_KEY_F5 }, { GLFW_KEY_F6, KEYBOARD_KEY_F6 }, { GLFW_KEY_F7, KEYBOARD_KEY_F7 }, { GLFW_KEY_F8, KEYBOARD_KEY_F8 },
-    { GLFW_KEY_F9, KEYBOARD_KEY_F9 }, { GLFW_KEY_F10, KEYBOARD_KEY_F10 }, { GLFW_KEY_F11, KEYBOARD_KEY_F11 }, { GLFW_KEY_F12, KEYBOARD_KEY_F12 },
-};
-
-// The numeric keypad without the number lock
-static const KeyCode KEYPAD_CODES[] =
-{
-    { GLFW_KEY_KP_0, KEYBOARD_KEY_INSERT }, { GLFW_KEY_KP_DECIMAL, KEYBOARD_KEY_DELETE },
-    { GLFW_KEY_KP_1, KEYBOARD_KEY_END }, { GLFW_KEY_KP_2, KEYBOARD_KEY_DOWN }, { GLFW_KEY_KP_3, KEYBOARD_KEY_PAGE_DOWN },
-    { GLFW_KEY_KP_4, KEYBOARD_KEY_LEFT }, { GLFW_KEY_KP_6, KEYBOARD_KEY_RIGHT },
-    { GLFW_KEY_KP_7, KEYBOARD_KEY_HOME }, { GLFW_KEY_KP_8, KEYBOARD_KEY_UP }, { GLFW_KEY_KP_9, KEYBOARD_KEY_PAGE_UP },
-};
 
 static Platform_Atomic requests;
 
@@ -134,409 +85,6 @@ static WindowRect ui_rect;
 static WindowFrame main_frame;
 static WindowFrame ui_frame;
 static bool full_screen = false;
-static Platform_Atomic mouse_captured; // What was asked for
-static bool pointer_captured = false; // What the window has
-static int captured_x; // The last position sent, in pixels
-static int captured_y;
-
-static uint8_t held_codes[GLFW_KEY_LAST + 1]; // The code sent when each key was pressed, 0 if it's not pressed
-
-static void add_request(long request)
-{
-    Platform_atomic_or(&requests, request);
-    glfwPostEmptyEvent();
-}
-
-#pragma region Keyboard
-static uint8_t find_code(const KeyCode* codes, size_t count, int key)
-{
-    for (size_t i = 0; i < count; i++)
-    {
-        if (codes[i].key == key)
-        {
-            return codes[i].code;
-        }
-    }
-
-    return 0;
-}
-
-// GLFW gives the position of the key, with the name that it has on a US keyboard. The letters are the ones of the layout of the user.
-// Returns 0 for the keys that BadZX doesn't use
-static uint8_t get_code(int key, int scancode, int mods)
-{
-    if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9)
-    {
-        return (uint8_t)key;
-    }
-
-    const char* name = glfwGetKeyName(key, scancode);
-    if (name != NULL && name[1] == '\0' && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= 'A' && name[0] <= 'Z')))
-    {
-        return (uint8_t)(name[0] & ~0x20);
-    }
-
-    // A layout with other letters (Greek, Cyrillic): their positions
-    if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z && (name == NULL || (uint8_t)name[0] >= 0x80))
-    {
-        return (uint8_t)key;
-    }
-
-    if ((mods & GLFW_MOD_NUM_LOCK) == 0)
-    {
-        const uint8_t code = find_code(KEYPAD_CODES, sizeof(KEYPAD_CODES) / sizeof(KEYPAD_CODES[0]), key);
-        if (code != 0)
-        {
-            return code;
-        }
-    }
-
-    return find_code(KEY_CODES, sizeof(KEY_CODES) / sizeof(KEY_CODES[0]), key);
-}
-
-// Several keys can have the same code (both SHIFT). AltGr is also CONTROL, as in Windows
-static bool is_code_held(uint8_t code)
-{
-    if (code == KEYBOARD_KEY_CONTROL && held_codes[GLFW_KEY_RIGHT_ALT] != 0)
-    {
-        return true;
-    }
-
-    return memchr(held_codes, code, sizeof(held_codes)) != NULL;
-}
-
-static void release_code(uint8_t code)
-{
-    if (!is_code_held(code))
-    {
-        UI_process_input_keyboard(code, false, false);
-    }
-}
-
-#ifdef __APPLE__
-// Command + another key is a shortcut of the UI, as with CONTROL on the other systems, but the Spectrum doesn't receive it.
-// Returns false if the key is processed as usual
-static bool process_mac_key(GLFWwindow* window, int key, int scancode, int action, int mods)
-{
-    // macOS tells when its light goes on and off, not when the key is pressed and released. It isn't one of those when GLFW releases the
-    // keys because the window lost the focus
-    if (key == GLFW_KEY_CAPS_LOCK)
-    {
-        if (glfwGetWindowAttrib(window, GLFW_FOCUSED))
-        {
-            UI_process_input_keyboard(KEYBOARD_KEY_CAPS_LOCK, true, false);
-            const int64_t end = Platform_get_ticks() + CAPS_LOCK_TICKS;
-            while (Platform_get_ticks() < end)
-            {
-                Platform_wait_briefly();
-            }
-            UI_process_input_keyboard(KEYBOARD_KEY_CAPS_LOCK, false, false);
-        }
-        return true;
-    }
-
-    const bool modifier = key >= GLFW_KEY_LEFT_SHIFT && key <= GLFW_KEY_RIGHT_SUPER;
-    if (action == GLFW_RELEASE || modifier || held_codes[key] != 0)
-    {
-        return false;
-    }
-
-    if (mods & GLFW_MOD_SUPER)
-    {
-        const uint8_t code = get_code(key, scancode, mods);
-        if (code != 0 && code < KEYBOARD_KEY_F1)
-        {
-            UI_process_input_shortcut(code);
-        }
-        return true;
-    }
-
-    // Still held after releasing Command
-    return action == GLFW_REPEAT;
-}
-#endif
-
-static void on_key(GLFWwindow* window, int key, int scancode, int action, int mods)
-{
-    if (key < 0 || key > GLFW_KEY_LAST)
-    {
-        return;
-    }
-
-#ifdef __APPLE__
-    if (process_mac_key(window, key, scancode, action, mods))
-    {
-        return;
-    }
-#else
-    (void)window;
-#endif
-
-    // The code sent when it was pressed, even if the layout or the number lock changed meanwhile
-    if (action == GLFW_RELEASE)
-    {
-        const uint8_t code = held_codes[key];
-        held_codes[key] = 0;
-
-        if (code != 0)
-        {
-            release_code(code);
-
-            if (key == GLFW_KEY_RIGHT_ALT)
-            {
-                release_code(KEYBOARD_KEY_CONTROL);
-            }
-        }
-
-        return;
-    }
-
-    const uint8_t code = held_codes[key] != 0 ? held_codes[key] : get_code(key, scancode, mods);
-
-    // Alt + F4 and Alt + Space (the menu of the window, which takes the release of the key) are for the system
-    if (code == 0 || ((key == GLFW_KEY_F4 || key == GLFW_KEY_SPACE) && (mods & GLFW_MOD_ALT)))
-    {
-        return;
-    }
-
-    held_codes[key] = code;
-
-    if (key == GLFW_KEY_RIGHT_ALT)
-    {
-        UI_process_input_keyboard(KEYBOARD_KEY_CONTROL, true, action == GLFW_REPEAT);
-    }
-
-    UI_process_input_keyboard(code, true, action == GLFW_REPEAT);
-}
-
-static void on_char(GLFWwindow* window, unsigned int character)
-{
-    (void)window;
-    UI_process_input_character(character, true);
-}
-#pragma endregion
-
-#pragma region Mouse
-// The window that shows the UI hides the pointer of the system: the UI draws its own
-static bool has_ui(const GLFWwindow* window)
-{
-    return Settings_current.windows.ui_detached ? window == App_ui_window : window == App_main_window;
-}
-
-// The pixels of each unit of the size of a window and of the positions in it. They are the same but on the Retina screens of macOS
-static float get_pixels_per_unit(GLFWwindow* window)
-{
-    int width;
-    int pixels;
-    glfwGetWindowSize(window, &width, NULL);
-    glfwGetFramebufferSize(window, &pixels, NULL);
-    return width > 0 && pixels > 0 ? (float)pixels / width : 1.0f;
-}
-
-// What has moved since the last time, in pixels. GLFW doesn't move the pointer while it's captured, and its position has no limits
-static void send_mouse_movement(double x, double y)
-{
-    const float pixels = get_pixels_per_unit(App_main_window);
-    const int pixel_x = (int)(x * pixels);
-    const int pixel_y = (int)(y * pixels);
-    UI_process_input_spectrum_mouse_move(pixel_x - captured_x, pixel_y - captured_y);
-    captured_x = pixel_x;
-    captured_y = pixel_y;
-}
-
-static void leave_client_area(GLFWwindow* window)
-{
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-
-    // GLFW doesn't change it outside the window, where the mouse can be while a button is held
-    Platform_show_pointer();
-
-    App_cursor_outside_client = true;
-    UI_process_input_mouse_leave();
-}
-
-static void on_mouse_position(GLFWwindow* window, double x, double y)
-{
-    if (pointer_captured)
-    {
-        if (window == App_main_window)
-        {
-            send_mouse_movement(x, y);
-        }
-        return;
-    }
-
-    if (!has_ui(window))
-    {
-        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-        return;
-    }
-
-    const float pixels = get_pixels_per_unit(window);
-    UI_process_input_mouse_position((int)(x * pixels), (int)(y * pixels));
-
-    int width;
-    int height;
-    glfwGetWindowSize(window, &width, &height);
-
-    if (x >= 0.0 && x <= width && y >= 0.0 && y <= height)
-    {
-        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
-        App_cursor_outside_client = false;
-        UI_process_input_mouse_enter();
-    }
-    else
-    {
-        leave_client_area(window);
-    }
-}
-
-// As App_capture_mouse asked
-static void update_mouse_capture(void)
-{
-    const bool focused = glfwGetWindowAttrib(App_main_window, GLFW_FOCUSED);
-    if (!focused)
-    {
-        Platform_atomic_store(&mouse_captured, false);
-    }
-
-    const bool capture = Platform_atomic_load(&mouse_captured) != 0;
-    if (capture == pointer_captured)
-    {
-        return;
-    }
-
-    pointer_captured = capture;
-    glfwSetInputMode(App_main_window, GLFW_CURSOR, capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
-
-    double x;
-    double y;
-    glfwGetCursorPos(App_main_window, &x, &y);
-
-    if (capture)
-    {
-        App_cursor_outside_client = true;
-        UI_forget_mouse_position();
-
-        const float pixels = get_pixels_per_unit(App_main_window);
-        captured_x = (int)(x * pixels);
-        captured_y = (int)(y * pixels);
-    }
-    else if (focused)
-    {
-        on_mouse_position(App_main_window, x, y);
-    }
-}
-
-static void on_mouse_enter(GLFWwindow* window, int entered)
-{
-    if (!entered && !pointer_captured && has_ui(window))
-    {
-        leave_client_area(window);
-    }
-}
-
-// GLFW has no double click. The third click in a row is a normal one again
-static bool is_double_click(GLFWwindow* window)
-{
-    static const GLFWwindow* last_window = NULL; // NULL after a double click
-    static int64_t last_tick = 0;
-    static double last_x = 0.0;
-    static double last_y = 0.0;
-
-    double x;
-    double y;
-    glfwGetCursorPos(window, &x, &y);
-    const int64_t tick = Platform_get_ticks();
-
-    const bool double_click = window == last_window && Platform_is_double_click(tick - last_tick, (int)(x - last_x), (int)(y - last_y));
-
-    last_window = double_click ? NULL : window;
-    last_tick = tick;
-    last_x = x;
-    last_y = y;
-
-    return double_click;
-}
-
-static void on_mouse_button(GLFWwindow* window, int button, int action, int mods)
-{
-    (void)mods;
-
-    if (button > GLFW_MOUSE_BUTTON_MIDDLE)
-    {
-        return;
-    }
-
-    if (pointer_captured && window == App_main_window)
-    {
-        UI_process_input_spectrum_mouse_button((uint8_t)button, action != GLFW_RELEASE);
-        return;
-    }
-
-    // The click that detached the UI is released in the window that had it
-    if (action == GLFW_RELEASE)
-    {
-        UI_process_input_mouse_button((uint8_t)button, false);
-    }
-    else if (has_ui(window))
-    {
-        if (button == GLFW_MOUSE_BUTTON_LEFT && is_double_click(window))
-        {
-            UI_process_input_mouse_dbl_click();
-        }
-        else
-        {
-            UI_process_input_mouse_button((uint8_t)button, true);
-        }
-    }
-    else if (window == App_main_window)
-    {
-        UI_process_input_screen_click((uint8_t)button);
-    }
-}
-
-static void on_scroll(GLFWwindow* window, double x, double y)
-{
-    if (pointer_captured && window == App_main_window)
-    {
-        UI_process_input_spectrum_mouse_wheel((int16_t)(y * KEMPSTON_MOUSE_WHEEL_STEP));
-        return;
-    }
-
-    if (!has_ui(window))
-    {
-        return;
-    }
-
-    if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS)
-    {
-        x += y;
-        y = 0.0;
-    }
-
-    UI_process_input_mouse_wheel((int16_t)(x * WHEEL_UNITS), (int16_t)(y * WHEEL_UNITS));
-}
-
-static void on_focus(GLFWwindow* window, int focused)
-{
-    // The refresh rate can have changed meanwhile
-    if (focused)
-    {
-        add_request(REQUEST_FULL_SCREEN);
-    }
-
-    if (!focused && window == App_main_window)
-    {
-        update_mouse_capture();
-    }
-
-    if (!focused && has_ui(window))
-    {
-        leave_client_area(window);
-    }
-}
-#pragma endregion
 
 #pragma region Windows
 static void update_rect(GLFWwindow* window)
@@ -560,7 +108,7 @@ static void on_position(GLFWwindow* window, int x, int y)
     // It can be in another monitor (Windows + Shift + an arrow key)
     if (full_screen && window == App_main_window)
     {
-        add_request(REQUEST_FULL_SCREEN);
+        App_add_request(REQUEST_FULL_SCREEN);
     }
 }
 
@@ -610,13 +158,13 @@ static void on_main_window_close(GLFWwindow* window)
 
     glfwSetWindowShouldClose(window, GLFW_FALSE);
     Platform_atomic_store(&close_question, true);
-    add_request(REQUEST_ASK_CLOSE);
+    App_add_request(REQUEST_ASK_CLOSE);
 }
 
 static void on_ui_window_close(GLFWwindow* window)
 {
     glfwSetWindowShouldClose(window, GLFW_FALSE);
-    add_request(REQUEST_UI_CLOSE);
+    App_add_request(REQUEST_UI_CLOSE);
 }
 
 // The monitor that shows the largest part of a rectangle, or NULL if it's outside all of them
@@ -680,7 +228,7 @@ static void update_size_limits(void)
 {
     const WindowFrame frame = get_window_frame(App_main_window);
 
-    const float scale = UI_get_scale(App_main_window_scale) / get_pixels_per_unit(App_main_window);
+    const float scale = UI_get_scale(App_main_window_scale) / App_get_pixels_per_unit(App_main_window);
     int width = (int)(MAIN_WINDOW_MIN_WIDTH * scale);
     int height = (int)(MAIN_WINDOW_MIN_HEIGHT * scale);
 
@@ -979,7 +527,7 @@ static void process_requests(void)
 
     if (pending & REQUEST_MOUSE)
     {
-        update_mouse_capture();
+        App_update_mouse_capture();
     }
 }
 #pragma endregion
@@ -1051,13 +599,7 @@ static GLFWwindow* create_window(int width, int height, GLFWwindow* share)
     }
 
     glfwSetInputMode(window, GLFW_LOCK_KEY_MODS, GLFW_TRUE);
-    glfwSetKeyCallback(window, on_key);
-    glfwSetCharCallback(window, on_char);
-    glfwSetCursorPosCallback(window, on_mouse_position);
-    glfwSetCursorEnterCallback(window, on_mouse_enter);
-    glfwSetMouseButtonCallback(window, on_mouse_button);
-    glfwSetScrollCallback(window, on_scroll);
-    glfwSetWindowFocusCallback(window, on_focus);
+    App_set_input_callbacks(window);
     return window;
 }
 
@@ -1372,9 +914,15 @@ NO_INLINE int App_main(int argument_count, char** arguments)
 }
 #pragma endregion
 
+void App_add_request(long request)
+{
+    Platform_atomic_or(&requests, request);
+    glfwPostEmptyEvent();
+}
+
 void App_close(void)
 {
-    add_request(REQUEST_CLOSE);
+    App_add_request(REQUEST_CLOSE);
 }
 
 void App_set_ask_before_close(bool ask)
@@ -1389,7 +937,7 @@ bool App_take_close_question(void)
 
 void App_update_full_screen(void)
 {
-    add_request(REQUEST_FULL_SCREEN);
+    App_add_request(REQUEST_FULL_SCREEN);
 }
 
 void App_toggle_detach_ui(void)
@@ -1401,30 +949,19 @@ void App_toggle_detach_ui(void)
         Display_set_viewport(Display_viewport_width, Display_viewport_height);
     }
 
-    add_request(REQUEST_UI_DETACH);
-}
-
-void App_capture_mouse(bool capture)
-{
-    Platform_atomic_store(&mouse_captured, capture);
-    add_request(REQUEST_MOUSE);
-}
-
-bool App_is_mouse_captured(void)
-{
-    return Platform_atomic_load(&mouse_captured) != 0;
+    App_add_request(REQUEST_UI_DETACH);
 }
 
 void App_update_ui_scale(void)
 {
-    add_request(REQUEST_UI_SCALE);
+    App_add_request(REQUEST_UI_SCALE);
 }
 
 void App_set_refresh_rate(int refresh_rate, bool change_back)
 {
     Platform_atomic_store(&requested_refresh_rate, refresh_rate);
     Platform_atomic_store(&change_refresh_rate_back, change_back);
-    add_request(REQUEST_RATE);
+    App_add_request(REQUEST_RATE);
 }
 
 void App_copy_text(const char* text, size_t length)
@@ -1433,13 +970,13 @@ void App_copy_text(const char* text, size_t length)
     if (copy != NULL)
     {
         free(replace_copied_text(copy));
-        add_request(REQUEST_COPY);
+        App_add_request(REQUEST_COPY);
     }
 }
 
 void App_paste_text(void)
 {
-    add_request(REQUEST_PASTE);
+    App_add_request(REQUEST_PASTE);
 }
 
 bool App_show_error(const char* message)

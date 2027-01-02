@@ -141,6 +141,7 @@ WIN32
     src/app/main_rzx.c
     src/app/settings.c
     src/app/app.c
+    src/app/app_input.c
     src/app/pgo_train.c
     src/app/measure.c
     src/app/debug_server.c
